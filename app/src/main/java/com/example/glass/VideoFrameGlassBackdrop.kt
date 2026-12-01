@@ -140,8 +140,8 @@ fun VideoGlassSampler(
                     }
                 }
             }
-            // ~12 fps while playing; a paused picture does not change, so it is refreshed only rarely
-            delay(if (playing) 180L else 600L)
+            // ~30 fps while playing for frame-accurate live glass; paused picture refreshes rarely
+            delay(if (playing) 32L else 400L)
         }
     }
 }
@@ -227,12 +227,15 @@ half4 main(float2 coord) {
     } else {
         outc = content.eval(src);
     }
-    // Glossy 3D specular highlight from top-left + opposite inner caustic reflection
+    // Glossy 3D specular highlight from top-left + opposite inner caustic reflection (fast polynomial powers for 60fps+)
+    float t2 = t * t;
+    float t3 = t2 * t;
+    float t4 = t2 * t2;
     float2 lightDir = float2(-0.7071, -0.7071);
     float ndl = dot(g, lightDir);
-    float topLeftSpec = pow(t, 2.8) * clamp(ndl, 0.0, 1.0) * 0.36;
-    float innerCaustic = pow(t, 2.2) * clamp(-ndl, 0.0, 1.0) * 0.14;
-    float rimGlow = pow(t, 4.5) * 0.14;
+    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.36;
+    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.14;
+    float rimGlow = t4 * 0.14;
     outc.rgb = clamp(outc.rgb + half3(topLeftSpec + innerCaustic + rimGlow), half3(0.0), half3(1.0));
     if (depth > 0.5) {
         // Total-internal-reflection dark glass edge right at the outer bevel + subtle inner bevel shadow

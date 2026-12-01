@@ -3128,8 +3128,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        // Liquid Glass: translucent frosted button; OFF = the original solid button
-                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = false) {
+                        // Liquid Glass: translucent frosted/3D refractive button; OFF = the original solid button
+                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
                             this
                             .shadow(
                             elevation = 18.dp,
@@ -3212,8 +3212,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        // Liquid Glass: translucent frosted button; OFF = the original solid button
-                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = false) {
+                        // Liquid Glass: translucent frosted/3D refractive button; OFF = the original solid button
+                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
                             this
                             .shadow(18.dp, fabShape, ambientColor = com.example.ui.theme.AccentSkyBlue.copy(alpha = 0.50f), spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.60f))
                         .clip(fabShape)
@@ -3267,8 +3267,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .size(60.dp)
-                        // Liquid Glass: translucent frosted button; OFF = the original solid button
-                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = false) {
+                        // Liquid Glass: translucent frosted/3D refractive button; OFF = the original solid button
+                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
                             this
                             .shadow(18.dp, fabShape, ambientColor = com.example.ui.theme.AccentSkyBlue.copy(alpha = 0.50f), spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.60f))
                         .clip(fabShape)
@@ -3335,8 +3335,8 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .height(60.dp)
-                        // Liquid Glass: translucent frosted button; OFF = the original solid button
-                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = false) {
+                        // Liquid Glass: translucent frosted/3D refractive button; OFF = the original solid button
+                        .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
                             this
                             .shadow(18.dp, fabShape, ambientColor = com.example.ui.theme.AccentSkyBlue.copy(alpha = 0.50f), spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.60f))
                         .clip(fabShape)
