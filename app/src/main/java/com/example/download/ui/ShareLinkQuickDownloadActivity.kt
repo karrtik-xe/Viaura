@@ -49,6 +49,7 @@ class QuickDownloadActivity : ComponentActivity() {
                 systemTone = settings.systemTone,
                 amoledBlackMode = settings.amoledBlackMode,
                 liquidGlassMode = settings.liquidGlassMode,
+                liquidGlass3d = settings.liquidGlass3d,
                 useSystemFont = settings.useSystemFont,
                 liquidGlassParams = settings.liquidGlassParams,
                 liquidGlassControls = settings.liquidGlassControls

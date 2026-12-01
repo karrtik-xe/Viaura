@@ -53,6 +53,7 @@ data class UiState(
     val customThemeGradients: Map<String, List<Long>> = emptyMap(),
     val amoledBlackMode: Boolean = false,
     val liquidGlassMode: Boolean = true,
+    val liquidGlass3d: Boolean = false,
     // Liquid Glass options (see LiquidGlassParams)
     val liquidGlassParams: com.example.ui.components.LiquidGlassParams = com.example.ui.components.LiquidGlassParams(),
     // Liquid Glass sliders (seek bars, settings sliders) and ON / OFF switches (only used while liquidGlassMode is ON)

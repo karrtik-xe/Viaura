@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -80,8 +81,15 @@ fun liquidGlassPanelFill(isDark: Boolean, transparency: Float): Color {
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 1f))
 }
 
-/** Fill of small floating elements (buttons, bars, chips, cards) that sit on top of blurred content. */
+/** Fill of small floating elements (buttons, bars, chips, cards) that sit on top of blurred/refracted content. */
 fun liquidGlassFill(isDark: Boolean, transparency: Float, tint: Float = 50f): Color {
+    if (ViauraSurfaceStyle.liquidGlass3d) {
+        // 3D Refractive Glass: keep the surface crystal-clear so background details & refracted edges shine through
+        val t = (tint / 100f).coerceIn(0f, 1f)
+        val f = glassSliderFraction(transparency)
+        val alpha = (if (isDark) 0.05f + 0.30f * t else 0.08f + 0.34f * t) * (0.45f + 0.55f * f)
+        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 0.45f))
+    }
     val f = glassSliderFraction(transparency)
     val alpha = (if (isDark) 0.22f + 0.66f * f else 0.40f + 0.52f * f) * (tint / 50f).coerceIn(0f, 2f)
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 1f))
@@ -89,11 +97,15 @@ fun liquidGlassFill(isDark: Boolean, transparency: Float, tint: Float = 50f): Co
 
 /** Fill of the video player's own controls (they float over the video, so they are lighter than app surfaces). */
 fun liquidGlassPlayerFill(isDark: Boolean, transparency: Float, tint: Float = 50f): Color {
-    // The player controls float over a live (blurred) copy of the video, so the fill stays light: the "Glass Tint"
+    // The player controls float over a live copy of the video, so the fill stays light: the "Glass Tint"
     // slider alone decides how strong the colour wash is (the video colours show through the rest).
     val t = (tint / 100f).coerceIn(0f, 1f)
     val base = if (isDark) (if (ViauraSurfaceStyle.amoled) Color(0xFF000000) else Color(0xFF0B1220)) else Color.White
-    val alpha = if (isDark) 0.04f + 0.46f * t else 0.10f + 0.55f * t
+    val alpha = if (ViauraSurfaceStyle.liquidGlass3d) {
+        if (isDark) 0.02f + 0.28f * t else 0.04f + 0.32f * t
+    } else {
+        if (isDark) 0.04f + 0.46f * t else 0.10f + 0.55f * t
+    }
     return base.copy(alpha = alpha.coerceIn(0f, 1f))
 }
 
@@ -172,27 +184,33 @@ fun Modifier.glassOuterShadow(shape: Shape, radius: Dp, color: Color, dy: Dp = 2
 // Backdrop blur (haze-style, no extra dependency)
 // ------------------------------------------------------------------------------------------------
 
-/** A recorded copy of the content that scrolls behind the glass elements. Glass elements draw it blurred. */
+/** A recorded copy of the content that scrolls behind the glass elements. Glass elements draw it blurred/refracted. */
 @Stable
 class LiquidBackdropState(val layer: GraphicsLayer) {
     /** Window position of the source content (so a glass element can line the copy up exactly). */
     var origin: Offset by mutableStateOf(Offset.Zero)
+    /** Guards against re-entrant recording if a glass element is nested inside the source subtree. */
+    var isRecording: Boolean = false
 }
 
 /** Provided by the screen that owns the blur source (see [liquidBackdropSource]); glass elements outside the source use it for the real blur. */
 val LocalLiquidBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
 
 /**
- * Marks the content that should appear blurred behind glass elements. IMPORTANT: glass elements must be siblings
- * of the content carrying this modifier (never children of it).
+ * Marks the content that should appear blurred/refracted behind glass elements.
  */
 fun Modifier.liquidBackdropSource(state: LiquidBackdropState?, enabled: Boolean): Modifier {
     if (!enabled || state == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     return this
         .onGloballyPositioned { state.origin = it.positionInWindow() }
         .drawWithContent {
-            state.layer.record {
-                this@drawWithContent.drawContent()
+            state.isRecording = true
+            try {
+                state.layer.record {
+                    this@drawWithContent.drawContent()
+                }
+            } finally {
+                state.isRecording = false
             }
             drawLayer(state.layer)
         }
@@ -221,6 +239,7 @@ fun Modifier.liquidGlass(
     val backdrop = LocalLiquidBackdrop.current
     val useBlur = backdropBlur && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val params = LocalLiquidGlassParams.current
+    val is3d = LocalLiquidGlass3d.current
     val tint = fill ?: liquidGlassFill(isDark, transparency, params.tint)
     val hl = liquidHighlightScale()
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -239,11 +258,30 @@ fun Modifier.liquidGlass(
         m = m
             .onGloballyPositioned { origin = it.positionInWindow() }
             .drawWithCache {
-                // the blur effect is rebuilt only when the size / blur setting changes, not on every frame
-                val radius = (2f + 34f * params.blur / 200f).dp.toPx()
-                blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+                if (is3d) {
+                    val effect = try {
+                        buildLiquidGlassRenderEffect(
+                            w = size.width,
+                            h = size.height,
+                            density = density,
+                            shape = shape,
+                            layoutDirection = layoutDirection,
+                            densityObj = this,
+                            params = params,
+                            is3d = true
+                        )
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    blurLayer.renderEffect = effect?.asComposeRenderEffect()
+                } else {
+                    // the blur effect is rebuilt only when the size / blur setting changes, not on every frame
+                    val radius = (2f + 34f * params.blur / 200f).dp.toPx()
+                    blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+                }
                 onDrawBehind {
-                    if (size.width > 0f && size.height > 0f) {
+                    if (!backdrop.isRecording && size.width > 0f && size.height > 0f) {
+                        blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
                         blurLayer.record {
                             translate(left = backdrop.origin.x - origin.x, top = backdrop.origin.y - origin.y) {
                                 drawLayer(backdrop.layer)

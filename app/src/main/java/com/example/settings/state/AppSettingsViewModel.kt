@@ -228,6 +228,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
+    fun setLiquidGlass3d(enabled: Boolean) {
+        val current = _uiState.value
+        val nextParams = if (enabled) {
+            com.example.ui.components.LiquidGlassParams.preset3d()
+        } else {
+            com.example.ui.components.LiquidGlassParams()
+        }
+        val newState = current.copy(liquidGlass3d = enabled, liquidGlassParams = nextParams)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
     fun setLiquidGlassControls(enabled: Boolean) {
         val newState = _uiState.value.copy(liquidGlassControls = enabled)
         _uiState.value = newState

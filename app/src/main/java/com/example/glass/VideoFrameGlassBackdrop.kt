@@ -186,6 +186,131 @@ half4 main(float2 coord) {
 }
 """
 
+private const val LENS_3D_AGSL = """
+uniform shader content;
+uniform float2 size;
+uniform float radius;
+uniform float height;
+uniform float amount;
+uniform float ca;
+uniform float depth;
+half4 main(float2 coord) {
+    float2 c = size * 0.5;
+    float2 pc = coord - c;
+    float2 q = abs(pc) - (c - float2(radius));
+    float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+    float d = -sd;
+    if (d >= height) {
+        return content.eval(coord);
+    }
+    float t = clamp(1.0 - max(d, 0.0) / height, 0.0, 1.0);
+    float2 s = float2(pc.x < 0.0 ? -1.0 : 1.0, pc.y < 0.0 ? -1.0 : 1.0);
+    float2 g;
+    if (q.x > 0.0 && q.y > 0.0) {
+        g = normalize(q) * s;
+    } else if (q.x > q.y) {
+        g = float2(s.x, 0.0);
+    } else {
+        g = float2(0.0, s.y);
+    }
+    // Smooth convex curved-glass profile: gentle bend near inner bezel, strong optical magnification at the curved rim
+    float curve = t * t * (2.2 - 1.2 * t);
+    float shift = amount * curve * (1.0 + 0.35 * t);
+    float2 src = clamp(coord - g * shift, float2(0.5), size - float2(0.5));
+    half4 outc;
+    if (ca > 0.001) {
+        float2 caVec = g * shift * (ca * 1.45);
+        half4 cr = content.eval(clamp(src - caVec, float2(0.5), size - float2(0.5)));
+        half4 cg = content.eval(src);
+        half4 cb = content.eval(clamp(src + caVec, float2(0.5), size - float2(0.5)));
+        outc = half4(cr.r, cg.g, cb.b, cg.a);
+    } else {
+        outc = content.eval(src);
+    }
+    // Glossy 3D specular highlight from top-left + opposite inner caustic reflection
+    float2 lightDir = float2(-0.7071, -0.7071);
+    float ndl = dot(g, lightDir);
+    float topLeftSpec = pow(t, 2.8) * clamp(ndl, 0.0, 1.0) * 0.36;
+    float innerCaustic = pow(t, 2.2) * clamp(-ndl, 0.0, 1.0) * 0.14;
+    float rimGlow = pow(t, 4.5) * 0.14;
+    outc.rgb = clamp(outc.rgb + half3(topLeftSpec + innerCaustic + rimGlow), half3(0.0), half3(1.0));
+    if (depth > 0.5) {
+        // Total-internal-reflection dark glass edge right at the outer bevel + subtle inner bevel shadow
+        float outerEdge = smoothstep(0.84, 1.0, t);
+        float innerBevel = smoothstep(0.15, 0.55, t) * (1.0 - smoothstep(0.55, 0.90, t));
+        outc.rgb *= half(1.0 - 0.18 * outerEdge - 0.05 * innerBevel);
+    }
+    return outc;
+}
+"""
+
+/**
+ * Shared RenderEffect chain (colour/vibrancy -> blur -> optical lens refraction) used by both
+ * [videoGlassBackdrop] (player controls & Settings preview) and [Modifier.liquidGlass] (app bars & cards).
+ */
+internal fun buildLiquidGlassRenderEffect(
+    w: Float,
+    h: Float,
+    density: Float,
+    shape: Shape,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    densityObj: androidx.compose.ui.unit.Density,
+    params: LiquidGlassParams,
+    is3d: Boolean,
+    blurScale: Float = 1f
+): RenderEffect? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || w <= 0f || h <= 0f) return null
+    var e: RenderEffect? = null
+    // 1) colour: vibrancy + saturation + contrast + brightness
+    val sat = (params.saturation / 100f).coerceIn(0f, 2f) * (if (params.vibrancy) 1.35f else 1f)
+    val contrast = (params.contrast / 100f).coerceIn(0f, 2f)
+    val bright = (params.brightness / 100f).coerceIn(-1f, 1f) * 255f
+    if (kotlin.math.abs(sat - 1f) > 0.02f || kotlin.math.abs(contrast - 1f) > 0.02f || kotlin.math.abs(bright) > 1f) {
+        val cm = ColorMatrix().apply { setSaturation(sat) }
+        val off = (1f - contrast) * 128f + bright
+        cm.postConcat(
+            ColorMatrix(
+                floatArrayOf(
+                    contrast, 0f, 0f, 0f, off,
+                    0f, contrast, 0f, 0f, off,
+                    0f, 0f, contrast, 0f, off,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+        )
+        e = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
+    }
+    // 2) blur
+    val blurPx = 19f * (params.blur / 100f) * density * blurScale
+    if (blurPx >= 0.5f) {
+        val blurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+        e = if (e == null) blurEffect else RenderEffect.createChainEffect(blurEffect, e)
+    }
+    // 3) lens refraction (Android 13+)
+    val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (is3d) sharedLens3dShader else sharedLensShader
+    } else null
+    if (lens != null && params.refractionHeight > 0f && params.refractionAmount > 0f &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    ) {
+        val outline = shape.createOutline(androidx.compose.ui.geometry.Size(w, h), layoutDirection, densityObj)
+        val corner = if (outline is Outline.Rounded) outline.roundRect.topLeftCornerRadius.x else 0f
+        val baseHeightDp = if (is3d) 16f else 12f
+        val baseAmountDp = if (is3d) 26f else 20f
+        val lensHeight = (baseHeightDp * density * params.refractionHeight / 100f).coerceAtMost(minOf(w, h) * 0.5f)
+        val lensAmount = (baseAmountDp * density * params.refractionAmount / 100f).coerceAtMost(minOf(w, h) * 0.48f)
+        lens.setFloatUniform("size", w, h)
+        lens.setFloatUniform("radius", corner.coerceAtMost(minOf(w, h) * 0.5f))
+        lens.setFloatUniform("height", lensHeight)
+        lens.setFloatUniform("amount", lensAmount)
+        lens.setFloatUniform("ca", if (params.chromaticAberration) 0.08f else 0f)
+        lens.setFloatUniform("depth", if (params.depthEffect) 1f else 0f)
+        val lensEffect = RenderEffect.createRuntimeShaderEffect(lens, "content")
+        e = if (e == null) lensEffect else RenderEffect.createChainEffect(lensEffect, e)
+    }
+    return e
+}
+
 /**
  * Draws the blurred / saturated / refracted live video behind a player glass control. Must be applied AFTER
  * `.clip(shape)` and BEFORE the translucent fill. Does nothing when there is no video sample.
@@ -195,66 +320,28 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
     val source = LocalVideoGlassSource.current ?: return this
     if (!LocalLiquidGlass.current || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val params = LocalLiquidGlassParams.current
+    val is3d = LocalLiquidGlass3d.current
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
-    // one shared shader: compiling the AGSL for every control each time the controls fade in caused a stutter on touch
-    val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) sharedLensShader else null
 
     return this
         .onGloballyPositioned { origin = it.positionInWindow() }
         .drawWithCache {
             val w = size.width
             val h = size.height
-            var effect: RenderEffect? = null
-            try {
-                if (w > 0f && h > 0f) {
-                    var e: RenderEffect? = null
-                    // 1) colour: vibrancy + saturation + contrast + brightness
-                    val sat = (params.saturation / 100f).coerceIn(0f, 2f) * (if (params.vibrancy) 1.35f else 1f)
-                    val contrast = (params.contrast / 100f).coerceIn(0f, 2f)
-                    val bright = (params.brightness / 100f).coerceIn(-1f, 1f) * 255f
-                    if (kotlin.math.abs(sat - 1f) > 0.02f || kotlin.math.abs(contrast - 1f) > 0.02f || kotlin.math.abs(bright) > 1f) {
-                        val cm = ColorMatrix().apply { setSaturation(sat) }
-                        val off = (1f - contrast) * 128f + bright
-                        cm.postConcat(
-                            ColorMatrix(
-                                floatArrayOf(
-                                    contrast, 0f, 0f, 0f, off,
-                                    0f, contrast, 0f, 0f, off,
-                                    0f, 0f, contrast, 0f, off,
-                                    0f, 0f, 0f, 1f, 0f
-                                )
-                            )
-                        )
-                        e = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-                    }
-                    // 2) blur
-                    val blurPx = 19f * (params.blur / 100f) * density
-                    if (blurPx >= 0.5f) {
-                        val blurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
-                        e = if (e == null) blurEffect else RenderEffect.createChainEffect(blurEffect, e)
-                    }
-                    // 3) lens refraction (Android 13+)
-                    if (lens != null && params.refractionHeight > 0f && params.refractionAmount > 0f &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    ) {
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        val corner = if (outline is Outline.Rounded) outline.roundRect.topLeftCornerRadius.x else 0f
-                        val lensHeight = (12f * density * params.refractionHeight / 100f).coerceAtMost(minOf(w, h) * 0.5f)
-                        val lensAmount = (20f * density * params.refractionAmount / 100f).coerceAtMost(minOf(w, h) * 0.45f)
-                        lens.setFloatUniform("size", w, h)
-                        lens.setFloatUniform("radius", corner.coerceAtMost(minOf(w, h) * 0.5f))
-                        lens.setFloatUniform("height", lensHeight)
-                        lens.setFloatUniform("amount", lensAmount)
-                        lens.setFloatUniform("ca", if (params.chromaticAberration) 0.08f else 0f)
-                        lens.setFloatUniform("depth", if (params.depthEffect) 1f else 0f)
-                        val lensEffect = RenderEffect.createRuntimeShaderEffect(lens, "content")
-                        e = if (e == null) lensEffect else RenderEffect.createChainEffect(lensEffect, e)
-                    }
-                    effect = e
-                }
+            val effect = try {
+                buildLiquidGlassRenderEffect(
+                    w = w,
+                    h = h,
+                    density = density,
+                    shape = shape,
+                    layoutDirection = layoutDirection,
+                    densityObj = this,
+                    params = params,
+                    is3d = is3d
+                )
             } catch (_: Throwable) {
-                effect = null
+                null
             }
             // no effect at all (everything 0) = just draw the sharp video copy
             layer.renderEffect = effect?.asComposeRenderEffect()
@@ -350,11 +437,12 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
         }
 }
 
-private val sharedLensShader: RuntimeShader? by lazy(LazyThreadSafetyMode.NONE) { createLensShader() }
+private val sharedLensShader: RuntimeShader? by lazy(LazyThreadSafetyMode.NONE) { createLensShader(LENS_AGSL) }
+private val sharedLens3dShader: RuntimeShader? by lazy(LazyThreadSafetyMode.NONE) { createLensShader(LENS_3D_AGSL) }
 
-private fun createLensShader(): RuntimeShader? {
+private fun createLensShader(code: String): RuntimeShader? {
     return try {
-        RuntimeShader(LENS_AGSL)
+        RuntimeShader(code)
     } catch (_: Throwable) {
         null
     }

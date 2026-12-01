@@ -330,6 +330,7 @@ fun SettingsSheet(
     onCustomThemeGradientChange: (String, List<Long>?) -> Unit = { _, _ -> },
     onAmoledBlackModeChange: (Boolean) -> Unit = {},
     onLiquidGlassModeChange: (Boolean) -> Unit = {},
+    onLiquidGlass3dChange: (Boolean) -> Unit = {},
     onLiquidGlassParamsChange: (LiquidGlassParams) -> Unit = {},
     onLiquidGlassControlsChange: (Boolean) -> Unit = {},
     onUseSystemFontChange: (Boolean) -> Unit = {},
@@ -2017,6 +2018,17 @@ HorizontalPager(
                                             exit = ExitTransition.None
                                         ) {
                                             Column {
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                HorizontalDivider(color = borderColor)
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                PlayerSwitchRow(
+                                                    title = "3D Liquid Glass",
+                                                    description = "Apple-style crystal refractive glass with curved optical edge distortion, glossy highlights, and vivid background clarity",
+                                                    checked = uiState.liquidGlass3d,
+                                                    primaryText = primaryText,
+                                                    secondaryText = secondaryText,
+                                                    onChange = onLiquidGlass3dChange
+                                                )
                                                 // Liquid Glass sliders (seek bars, settings sliders) + ON / OFF switches
                                                 Spacer(modifier = Modifier.height(10.dp))
                                                 HorizontalDivider(color = borderColor)
@@ -2101,7 +2113,12 @@ HorizontalPager(
                                                     .fillMaxWidth()
                                                     .clip(RoundedCornerShape(16.dp))
                                                     .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                                                    .clickable { onLiquidGlassParamsChange(LiquidGlassParams()) }
+                                                    .clickable {
+                                                        onLiquidGlassParamsChange(
+                                                            if (uiState.liquidGlass3d) com.example.ui.components.LiquidGlassParams.preset3d()
+                                                            else com.example.ui.components.LiquidGlassParams()
+                                                        )
+                                                    }
                                                     .padding(vertical = 12.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {

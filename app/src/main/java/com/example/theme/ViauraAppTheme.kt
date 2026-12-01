@@ -51,6 +51,7 @@ fun VideoPlayerTheme(
     systemTone: com.example.ui.state.SystemTone? = null,
     amoledBlackMode: Boolean = false,
     liquidGlassMode: Boolean = false,
+    liquidGlass3d: Boolean = false,
     useSystemFont: Boolean = false,
     liquidGlassParams: com.example.ui.components.LiquidGlassParams = com.example.ui.components.LiquidGlassParams(),
     liquidGlassControls: Boolean = false,
@@ -141,6 +142,9 @@ fun VideoPlayerTheme(
     }
     if (com.example.ui.components.ViauraSurfaceStyle.liquidGlass != liquidGlassMode) {
         com.example.ui.components.ViauraSurfaceStyle.liquidGlass = liquidGlassMode
+    }
+    if (com.example.ui.components.ViauraSurfaceStyle.liquidGlass3d != liquidGlass3d) {
+        com.example.ui.components.ViauraSurfaceStyle.liquidGlass3d = liquidGlass3d
     }
     com.example.ui.components.ViauraSurfaceStyle.let { st ->
         if (st.glassBlur != liquidGlassParams.blur) st.glassBlur = liquidGlassParams.blur
@@ -258,6 +262,7 @@ fun VideoPlayerTheme(
         com.example.ui.components.LocalAppScale provides appScale,
         com.example.ui.components.LocalPanelTransparency provides glassBlurTransparency,
         com.example.ui.components.LocalLiquidGlass provides liquidGlassMode,
+        com.example.ui.components.LocalLiquidGlass3d provides (liquidGlassMode && liquidGlass3d),
         com.example.ui.components.LocalLiquidGlassParams provides liquidGlassParams,
         com.example.ui.components.LocalLiquidGlassControls provides (liquidGlassMode && liquidGlassControls),
         com.example.ui.components.LocalSeekbarStyle provides seekbarStyle,

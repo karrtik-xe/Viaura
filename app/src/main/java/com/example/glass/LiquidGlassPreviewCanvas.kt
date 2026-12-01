@@ -48,7 +48,42 @@ private const val CELLS_X = 16
 private const val CELLS_Y = 8
 private const val CELL_PX = 14
 
-private fun buildCheckerBitmap(isDark: Boolean): Bitmap {
+private fun buildPreviewBitmap(isDark: Boolean, is3d: Boolean): Bitmap {
+    if (is3d) {
+        // High-contrast crisp diagonal rainbow stripes (like the 3D Liquid Glass reference) so optical
+        // edge refraction, chromatic dispersion, and center clarity are immediately visible.
+        val w = 320
+        val h = 170
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = AndroidCanvas(bmp)
+        val p = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG)
+        val stripes = if (isDark) {
+            intArrayOf(
+                0xFF0F172A.toInt(), 0xFF3B82F6.toInt(), 0xFF8B5CF6.toInt(),
+                0xFFEC4899.toInt(), 0xFFF59E0B.toInt(), 0xFF10B981.toInt(),
+                0xFF06B6D4.toInt(), 0xFF111827.toInt()
+            )
+        } else {
+            intArrayOf(
+                0xFF2563EB.toInt(), 0xFF9333EA.toInt(), 0xFFDB2777.toInt(),
+                0xFFF59E0B.toInt(), 0xFF10B981.toInt(), 0xFF06B6D4.toInt(),
+                0xFF1E293B.toInt(), 0xFFF43F5E.toInt()
+            )
+        }
+        val stripeW = 24f
+        c.save()
+        c.rotate(-28f, w * 0.5f, h * 0.5f)
+        var x = -w.toFloat()
+        var idx = 0
+        while (x < w * 2f) {
+            p.color = stripes[idx % stripes.size]
+            c.drawRect(x, -h.toFloat(), x + stripeW, h * 2f, p)
+            x += stripeW
+            idx++
+        }
+        c.restore()
+        return bmp
+    }
     val colors = if (isDark) {
         intArrayOf(0xFF1D4ED8.toInt(), 0xFFDB2777.toInt(), 0xFF0F766E.toInt(), 0xFFD97706.toInt(), 0xFF7C3AED.toInt())
     } else {
@@ -65,7 +100,7 @@ private fun buildCheckerBitmap(isDark: Boolean): Bitmap {
 }
 
 /**
- * Live preview for the Liquid Glass sliders (Settings > Interface Appearance). A coloured checker board stands in for
+ * Live preview for the Liquid Glass sliders (Settings > Interface Appearance). A coloured pattern stands in for
  * the video; the glass card on top goes through exactly the same pipeline as the real player controls
  * (blur -> saturation -> lens refraction -> tint -> sheen -> highlight border) and reads the same slider values,
  * so what you see here is what the controls look like.
@@ -74,9 +109,10 @@ private fun buildCheckerBitmap(isDark: Boolean): Bitmap {
 fun LiquidGlassPreview(modifier: Modifier = Modifier) {
     val isDark = isAppInDarkTheme()
     val params = LocalLiquidGlassParams.current
-    // The checker board is drawn off the main thread: building it inside composition froze the page while it opened
-    val imageState = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, isDark) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { buildCheckerBitmap(isDark).asImageBitmap() }
+    val is3d = LocalLiquidGlass3d.current
+    // The preview bitmap is drawn off the main thread: building it inside composition froze the page while it opened
+    val imageState = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, isDark, is3d) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { buildPreviewBitmap(isDark, is3d).asImageBitmap() }
     }
     val image = imageState.value
     if (image == null) {
@@ -105,7 +141,7 @@ fun LiquidGlassPreview(modifier: Modifier = Modifier) {
                 srcSize = IntSize(image.width, image.height),
                 dstOffset = IntOffset.Zero,
                 dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                filterQuality = FilterQuality.None
+                filterQuality = if (is3d) FilterQuality.Medium else FilterQuality.None
             )
         }
 

@@ -307,6 +307,7 @@ internal fun BoxScope.PinnedSearchLayer(
                     onCustomThemeGradientChange = { id, cols -> viewModel?.setCustomThemeGradient(id, cols) },
                     onAmoledBlackModeChange = { viewModel?.setAmoledBlackMode(it) },
                     onLiquidGlassModeChange = { viewModel?.setLiquidGlassMode(it) },
+                    onLiquidGlass3dChange = { viewModel?.setLiquidGlass3d(it) },
                     onLiquidGlassParamsChange = { viewModel?.setLiquidGlassParams(it) },
                     onLiquidGlassControlsChange = { viewModel?.setLiquidGlassControls(it) },
                     onUseSystemFontChange = { viewModel?.setUseSystemFont(it) },
