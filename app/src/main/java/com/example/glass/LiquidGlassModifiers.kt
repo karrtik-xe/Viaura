@@ -34,14 +34,18 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.example.ui.theme.isAppInDarkTheme
@@ -258,15 +262,19 @@ fun Modifier.liquidGlass(
         m = m
             .onGloballyPositioned { origin = it.positionInWindow() }
             .drawWithCache {
+                val halfW = (size.width * 0.5f).coerceAtLeast(1f)
+                val halfH = (size.height * 0.5f).coerceAtLeast(1f)
+                val halfIntSize = IntSize(halfW.toInt().coerceAtLeast(1), halfH.toInt().coerceAtLeast(1))
+                val halfDensity = Density(density * 0.5f, fontScale)
                 if (is3d) {
                     val effect = try {
                         buildLiquidGlassRenderEffect(
-                            w = size.width,
-                            h = size.height,
-                            density = density,
+                            w = halfW,
+                            h = halfH,
+                            density = halfDensity.density,
                             shape = shape,
                             layoutDirection = layoutDirection,
-                            densityObj = this,
+                            densityObj = halfDensity,
                             params = params,
                             is3d = true
                         )
@@ -276,18 +284,25 @@ fun Modifier.liquidGlass(
                     blurLayer.renderEffect = effect?.asComposeRenderEffect()
                 } else {
                     // the blur effect is rebuilt only when the size / blur setting changes, not on every frame
-                    val radius = (2f + 34f * params.blur / 200f).dp.toPx()
+                    val radius = (2f + 34f * params.blur / 200f).dp.toPx() * 0.5f
                     blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
                 }
                 onDrawBehind {
                     if (!backdrop.isRecording && size.width > 0f && size.height > 0f) {
                         blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
-                        blurLayer.record {
-                            translate(left = backdrop.origin.x - origin.x, top = backdrop.origin.y - origin.y) {
+                        blurLayer.record(size = halfIntSize) {
+                            withTransform({
+                                scale(0.5f, 0.5f, pivot = Offset.Zero)
+                                translate(left = backdrop.origin.x - origin.x, top = backdrop.origin.y - origin.y)
+                            }) {
                                 drawLayer(backdrop.layer)
                             }
                         }
-                        drawLayer(blurLayer)
+                        withTransform({
+                            scale(2f, 2f, pivot = Offset.Zero)
+                        }) {
+                            drawLayer(blurLayer)
+                        }
                     }
                 }
             }
