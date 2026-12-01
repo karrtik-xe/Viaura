@@ -8,6 +8,7 @@ import com.example.ui.theme.AccentContainerLight
 import com.example.ui.theme.AccentSkyBlueStrong
 import androidx.compose.foundation.Image
 import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.liquidBackdropSource
 import com.example.ui.components.cardSurface
 import com.example.background.AnimatedBackground
 import com.example.background.BackgroundType
@@ -1666,12 +1667,26 @@ fun HomeScreen(
         else -> 36.dp
     }
 
-    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+    val backdropLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val backdropState = remember(backdropLayer) { com.example.ui.components.LiquidBackdropState(backdropLayer) }
+
+    CompositionLocalProvider(
+        LocalDensity provides scaledDensity,
+        com.example.ui.components.LocalLiquidBackdrop provides backdropState
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(backgroundBrush)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(backgroundBrush)
+                    .liquidBackdropSource(
+                        backdropState,
+                        com.example.ui.components.LocalLiquidGlass.current
+                    )
+            ) {
             // Settings > Appearance > Background: the animation plays behind every folder / video list of Home.
             // With Appearance = System it only plays while "Show over wallpaper" is ON.
             val activeBackdrop = rememberActiveBackground()
@@ -3086,6 +3101,7 @@ fun HomeScreen(
             }
         }
     }
+            } // end liquidBackdropSource Box
 
             // 5. Recent/resume floating action buttons.
             // HOME: resume the last video globally, or the last video belonging to the
@@ -4023,6 +4039,7 @@ fun HomeScreen(
                     onCustomThemeGradientChange = { id, cols -> viewModel?.setCustomThemeGradient(id, cols) },
                     onAmoledBlackModeChange = { viewModel?.setAmoledBlackMode(it) },
                     onLiquidGlassModeChange = { viewModel?.setLiquidGlassMode(it) },
+                    onLiquidGlass3dChange = { viewModel?.setLiquidGlass3d(it) },
                     onLiquidGlassParamsChange = { viewModel?.setLiquidGlassParams(it) },
                     onLiquidGlassControlsChange = { viewModel?.setLiquidGlassControls(it) },
                     onUseSystemFontChange = { viewModel?.setUseSystemFont(it) },

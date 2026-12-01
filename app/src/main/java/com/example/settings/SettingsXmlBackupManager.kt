@@ -65,6 +65,7 @@ object ViauraSettingsXmlManager {
         writeSetting("customThemeGradients", com.example.ui.state.encodeCustomThemeGradients(state.customThemeGradients))
         writeSetting("amoledBlackMode", state.amoledBlackMode)
         writeSetting("liquidGlassMode", state.liquidGlassMode)
+        writeSetting("liquidGlass3d", state.liquidGlass3d)
         writeSetting("liquidGlassParams", state.liquidGlassParams.encode())
         writeSetting("liquidGlassControls", state.liquidGlassControls)
         writeSetting("useSystemFont", state.useSystemFont)
@@ -484,6 +485,7 @@ object ViauraSettingsXmlManager {
                 val customThemeGradients = com.example.ui.state.decodeCustomThemeGradients(getStr("customThemeGradients", com.example.ui.state.encodeCustomThemeGradients(currentUiState.customThemeGradients)))
                 val amoledBlackMode = getBool("amoledBlackMode", currentUiState.amoledBlackMode)
                 val liquidGlassMode = getBool("liquidGlassMode", currentUiState.liquidGlassMode)
+                val liquidGlass3d = getBool("liquidGlass3d", currentUiState.liquidGlass3d)
                 val liquidGlassParams = com.example.ui.components.LiquidGlassParams.decode(getStr("liquidGlassParams", currentUiState.liquidGlassParams.encode()))
                 val liquidGlassControls = getBool("liquidGlassControls", currentUiState.liquidGlassControls)
                 val useSystemFont = getBool("useSystemFont", currentUiState.useSystemFont)
@@ -777,6 +779,7 @@ object ViauraSettingsXmlManager {
                     customThemeGradients = customThemeGradients,
                     amoledBlackMode = amoledBlackMode,
                     liquidGlassMode = liquidGlassMode,
+                    liquidGlass3d = liquidGlass3d,
                     liquidGlassParams = liquidGlassParams,
                     liquidGlassControls = liquidGlassControls,
                     useSystemFont = useSystemFont,
