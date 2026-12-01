@@ -1678,6 +1678,17 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
+            val tabSwipeIndex = activeTabs.indexOf(barSelectedTab)
+            val tabSwipeBlocked = currentFolder != null || isOnlineVideoOpen || selectedMusicFolder != null ||
+                selectedRecentsFolder != null || selectedPlaylist != null ||
+                MediaDetailState.plugin != null || MediaDetailState.provider != null ||
+                (effectiveSelectedTab == NavigationTab.NETWORK && showDownloads && !isDownloadsBarTab) ||
+                isSelectionMode || isSlashSearchMode
+            val switchBottomTab: (NavigationTab) -> Unit = { newTab ->
+                if (newTab == NavigationTab.DOWNLOADS) showDownloads = true
+                else if (newTab == NavigationTab.NETWORK) showDownloads = false
+                currentBottomTab = newTab
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1694,17 +1705,6 @@ fun HomeScreen(
                 (uiState.themeMode != ThemeMode.SYSTEM || activeBackdrop.overWallpaper)
             ) {
                 AnimatedBackground(type = activeBackdrop.type, parallax = activeBackdrop.parallax)
-            }
-            val tabSwipeIndex = activeTabs.indexOf(barSelectedTab)
-            val tabSwipeBlocked = currentFolder != null || isOnlineVideoOpen || selectedMusicFolder != null ||
-                selectedRecentsFolder != null || selectedPlaylist != null ||
-                MediaDetailState.plugin != null || MediaDetailState.provider != null ||
-                (effectiveSelectedTab == NavigationTab.NETWORK && showDownloads && !isDownloadsBarTab) ||
-                isSelectionMode || isSlashSearchMode
-            val switchBottomTab: (NavigationTab) -> Unit = { newTab ->
-                if (newTab == NavigationTab.DOWNLOADS) showDownloads = true
-                else if (newTab == NavigationTab.NETWORK) showDownloads = false
-                currentBottomTab = newTab
             }
             Column(
                 modifier = Modifier
