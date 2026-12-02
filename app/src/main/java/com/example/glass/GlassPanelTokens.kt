@@ -102,8 +102,8 @@ val LocalAmoledBlack = compositionLocalOf { false }
 fun glassPanelColor(isDark: Boolean, glassBlurTransparency: Float): Color {
     // Liquid Glass: one central translucent "frosted" tint for every sheet / panel / dialog (see LiquidGlassModifiers.kt)
     if (ViauraSurfaceStyle.liquidGlass) return liquidGlassPanelFill(isDark, glassBlurTransparency)
-    val factor = (glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
-    val alpha = (0.70f + 0.28f * factor).coerceIn(0.70f, 0.98f)
+    val f = ((glassBlurTransparency - 10f) / 90f).coerceIn(0f, 1f)
+    val alpha = (0.15f + 0.83f * f).coerceIn(0.15f, 0.98f)
     // Theme = System and the phone is in light mode: every panel / popup uses the same white as the folder & video cards
     if (ViauraSurfaceStyle.systemMode && !isDark) return Neutral.F8FAFC.copy(alpha = alpha)
     return (if (isDark) Neutral.D1B2630 else Neutral.DAE3E9).copy(alpha = alpha)

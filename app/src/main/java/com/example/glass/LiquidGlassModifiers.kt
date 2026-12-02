@@ -83,12 +83,12 @@ fun liquidGlassPanelFill(isDark: Boolean, transparency: Float): Color {
     val f = glassSliderFraction(transparency)
     if (ViauraSurfaceStyle.liquidGlass3d) {
         val t = (ViauraSurfaceStyle.glassTint / 100f).coerceIn(0f, 1f)
-        val baseAlpha = if (isDark) 0.16f + 0.42f * t else 0.26f + 0.44f * t
-        val alpha = baseAlpha * (0.60f + 0.40f * f)
-        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.12f, 0.74f))
+        val baseAlpha = if (isDark) 0.22f + 0.48f * t else 0.34f + 0.48f * t
+        val alpha = baseAlpha * (0.28f + 0.72f * f)
+        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.08f, 0.88f))
     }
-    val alpha = if (isDark) 0.34f + 0.60f * f else 0.58f + 0.38f * f
-    return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 1f))
+    val alpha = if (isDark) 0.16f + 0.78f * f else 0.28f + 0.68f * f
+    return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.12f, 0.96f))
 }
 
 /** Fill of small floating elements (buttons, bars, chips, cards) that sit on top of blurred/refracted content. */
@@ -216,8 +216,9 @@ class LiquidBackdropState(val layer: GraphicsLayer) {
 /** Provided by the screen that owns the blur source (see [liquidBackdropSource]); glass elements outside the source use it for the real blur. */
 val LocalLiquidBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
 
-/** Background-only backdrop (wallpaper / animated background) for cards inside a scrollable list when 3D Liquid Glass is ON. */
-val LocalCardBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
+/** Global guard to prevent nested GraphicsLayer.record() calls (crashes HWUI/Skia on Android 16). */
+@Volatile
+private var isRecordingAnyBackdropLayer = false
 
 /**
  * Marks the content that should appear blurred/refracted behind glass elements.
@@ -227,15 +228,26 @@ fun Modifier.liquidBackdropSource(state: LiquidBackdropState?, enabled: Boolean)
     return this
         .onGloballyPositioned { state.origin = it.positionInWindow() }
         .drawWithContent {
+            if (isRecordingAnyBackdropLayer || size.width < 2f || size.height < 2f) {
+                drawContent()
+                return@drawWithContent
+            }
             state.isRecording = true
+            isRecordingAnyBackdropLayer = true
             try {
                 state.layer.record {
                     this@drawWithContent.drawContent()
                 }
+            } catch (_: Throwable) {
             } finally {
                 state.isRecording = false
+                isRecordingAnyBackdropLayer = false
             }
-            drawLayer(state.layer)
+            try {
+                drawLayer(state.layer)
+            } catch (_: Throwable) {
+                drawContent()
+            }
         }
 }
 
@@ -261,7 +273,7 @@ fun Modifier.liquidGlass(
     if (!LocalLiquidGlass.current) return this
     val params = LocalLiquidGlassParams.current
     val is3d = LocalLiquidGlass3d.current
-    val effectiveBackdrop = if (backdropBlur) LocalLiquidBackdrop.current else if (is3d) LocalCardBackdrop.current else null
+    val effectiveBackdrop = if (backdropBlur) LocalLiquidBackdrop.current else null
     val useBlur = effectiveBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val tint = fill ?: liquidGlassFill(isDark, transparency, params.tint)
     val hl = liquidHighlightScale()
@@ -307,20 +319,29 @@ fun Modifier.liquidGlass(
                     blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
                 }
                 onDrawBehind {
-                    if (!effectiveBackdrop.isRecording && size.width > 0f && size.height > 0f) {
-                        blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
-                        blurLayer.record(size = halfIntSize) {
-                            withTransform({
-                                scale(0.5f, 0.5f, pivot = Offset.Zero)
-                                translate(left = effectiveBackdrop.origin.x - origin.x, top = effectiveBackdrop.origin.y - origin.y)
-                            }) {
-                                drawLayer(effectiveBackdrop.layer)
+                    if (!isRecordingAnyBackdropLayer && !effectiveBackdrop.isRecording && size.width >= 2f && size.height >= 2f) {
+                        try {
+                            blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
+                            isRecordingAnyBackdropLayer = true
+                            try {
+                                blurLayer.record(size = halfIntSize) {
+                                    withTransform({
+                                        scale(0.5f, 0.5f, pivot = Offset.Zero)
+                                        translate(left = effectiveBackdrop.origin.x - origin.x, top = effectiveBackdrop.origin.y - origin.y)
+                                    }) {
+                                        drawLayer(effectiveBackdrop.layer)
+                                    }
+                                }
+                            } finally {
+                                isRecordingAnyBackdropLayer = false
                             }
-                        }
-                        withTransform({
-                            scale(2f, 2f, pivot = Offset.Zero)
-                        }) {
-                            drawLayer(blurLayer)
+                            withTransform({
+                                scale(2f, 2f, pivot = Offset.Zero)
+                            }) {
+                                drawLayer(blurLayer)
+                            }
+                        } catch (_: Throwable) {
+                            isRecordingAnyBackdropLayer = false
                         }
                     }
                 }
@@ -478,33 +499,40 @@ fun liquidWindowBlurRadius(blurParam: Float, slider: Float): Int {
     return (if (ViauraSurfaceStyle.liquidGlass3d) base * 0.35f else base).toInt().coerceAtLeast(0)
 }
 
-/** Applies the Liquid Glass blur-behind to a dialog window (Android 12+). Called by configureEdgeToEdgeDialogWindow for every dialog. */
+/** Applies the glass blur-behind to a dialog window (Android 12+), following the UI Glass Blur & Opacity slider whether Liquid Glass is ON or OFF. */
 fun applyLiquidWindowBlur(window: android.view.Window) {
-    if (!ViauraSurfaceStyle.liquidGlass || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     try {
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        val effectiveBlur = if (ViauraSurfaceStyle.liquidGlass) ViauraSurfaceStyle.glassBlur else 100f
+        val radius = liquidWindowBlurRadius(effectiveBlur, ViauraSurfaceStyle.glassTransparency)
         val attrs = window.attributes
-        attrs.blurBehindRadius = liquidWindowBlurRadius(ViauraSurfaceStyle.glassBlur, ViauraSurfaceStyle.glassTransparency)
+        if (radius > 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            attrs.blurBehindRadius = radius
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            attrs.blurBehindRadius = 0
+        }
         window.attributes = attrs
     } catch (_: Throwable) {
     }
 }
 
 /**
- * Call inside a Dialog / ModalBottomSheet content: while Liquid Glass is ON (Android 12+) the whole screen behind the
- * sheet is blurred by the system, so the translucent sheet looks like frosted glass. The blur strength follows the
- * glass slider. Does nothing when OFF, on older Android versions, or when the device does not support window blur.
+ * Call inside a Dialog / ModalBottomSheet content: blurs the screen behind the sheet according to the
+ * "UI Glass Blur & Opacity" slider (both when Liquid Glass is ON and OFF on Android 12+).
  */
 @Composable
 fun LiquidDialogBlur() {
     val liquid = LocalLiquidGlass.current
+    val is3d = LocalLiquidGlass3d.current
     val blurStrength = LocalLiquidGlassParams.current.blur
     val sliderValue = LocalPanelTransparency.current
     val view = LocalView.current
     // Keyed (NOT a SideEffect): the window attributes are an IPC to the window manager, so they must be written only
     // when Liquid Glass or the blur strength really changes - not on every recomposition / animation frame.
-    DisposableEffect(liquid, blurStrength, sliderValue, view) {
-        if (!liquid || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@DisposableEffect onDispose { }
+    DisposableEffect(liquid, is3d, blurStrength, sliderValue, view) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@DisposableEffect onDispose { }
         try {
             var provider: DialogWindowProvider? = view as? DialogWindowProvider
             var parent: ViewParent? = view.parent
@@ -514,11 +542,18 @@ fun LiquidDialogBlur() {
             }
             val window = provider?.window
             if (window != null) {
-                val radius = liquidWindowBlurRadius(blurStrength, sliderValue)
+                val effectiveBlur = if (liquid) blurStrength else 100f
+                val radius = liquidWindowBlurRadius(effectiveBlur, sliderValue)
                 val attrs = window.attributes
-                if (attrs.blurBehindRadius != radius || (attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) == 0) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    attrs.blurBehindRadius = radius
+                if (radius > 0) {
+                    if (attrs.blurBehindRadius != radius || (attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) == 0) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        attrs.blurBehindRadius = radius
+                        window.attributes = attrs
+                    }
+                } else if ((attrs.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0 || attrs.blurBehindRadius != 0) {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    attrs.blurBehindRadius = 0
                     window.attributes = attrs
                 }
             }
