@@ -679,13 +679,14 @@ fun VideoPlayerOverlay(
     }
 
     // Keep player volume HUD and mpv boost synced with physical phone volume buttons
+    val syncOnVolumeBoostChange by rememberUpdatedState(onVolumeBoostChange)
     DisposableEffect(context, audioManager, maxVolume) {
         val syncSystemVolume = {
             val sysVol = (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: currentVolume).coerceIn(0, maxVolume)
             if (sysVol != currentVolume) {
                 currentVolume = sysVol
                 if (sysVol < maxVolume && hudVolumePercent > 1.0f) {
-                    updatedOnVolumeBoostChange(100)
+                    syncOnVolumeBoostChange(100)
                     hudVolumePercent = (sysVol.toFloat() / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                 } else if (hudVolumePercent <= 1.0f) {
                     hudVolumePercent = (sysVol.toFloat() / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)

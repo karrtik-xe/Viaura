@@ -20,6 +20,7 @@ import com.example.ui.components.glassCardBorder
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.StyledIcon
@@ -1709,7 +1710,7 @@ fun HomeScreen(
                 AnimatedBackground(type = activeBackdrop.type, parallax = activeBackdrop.parallax)
             }
             val densityLocal = LocalDensity.current
-            var headerHeightPx by remember { mutableIntStateOf(0) }
+            var headerHeightPx by remember { mutableStateOf(0) }
             val headerHeightDp = if (headerHeightPx > 0) with(densityLocal) { headerHeightPx.toDp() } else 60.dp
 
             Box(
