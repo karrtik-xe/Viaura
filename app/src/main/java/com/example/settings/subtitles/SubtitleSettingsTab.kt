@@ -2052,6 +2052,16 @@ internal fun PlayerSettingsPanel(
             HorizontalDivider(color = borderColor)
 
             PlayerSwitchRow(
+                title = "Seekbar live thumbnail preview",
+                description = "Show a rounded Liquid Glass live frame preview above the seekbar while sliding",
+                checked = settings.thumbFastPreview,
+                primaryText = primaryText,
+                secondaryText = secondaryText
+            ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
+
+            HorizontalDivider(color = borderColor)
+
+            PlayerSwitchRow(
                 title = "Swap volume and brightness slider",
                 description = "Swipe left for volume and right for brightness",
                 checked = settings.swapVolumeBrightness,

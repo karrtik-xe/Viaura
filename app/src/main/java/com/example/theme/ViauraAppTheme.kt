@@ -148,6 +148,7 @@ fun VideoPlayerTheme(
     }
     com.example.ui.components.ViauraSurfaceStyle.let { st ->
         if (st.glassBlur != liquidGlassParams.blur) st.glassBlur = liquidGlassParams.blur
+        if (st.glassTint != liquidGlassParams.tint) st.glassTint = liquidGlassParams.tint
         if (st.highlightStyle != liquidGlassParams.highlightStyle) st.highlightStyle = liquidGlassParams.highlightStyle
         if (st.highlightStrength != liquidGlassParams.highlightStrength) st.highlightStrength = liquidGlassParams.highlightStrength
         if (st.highlightWidth != liquidGlassParams.highlightWidth) st.highlightWidth = liquidGlassParams.highlightWidth

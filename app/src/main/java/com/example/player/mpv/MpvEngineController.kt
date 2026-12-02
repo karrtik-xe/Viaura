@@ -3147,6 +3147,7 @@ class MpvPlayerController {
     private var currentAudioChannelMode: AudioChannelMode = AudioChannelMode.AUTO_SAFE
     private var currentVolumeNormalization: Boolean = false
     private var currentDynamicRangeCompression: Boolean = false
+    private var currentNightMode: Boolean = false
     private var currentVoiceEnhance: Boolean = false
     private var currentAudioSurroundMode: AudioSurroundMode = AudioSurroundMode.OFF
     private var currentEqualizerEnabled: Boolean = false
@@ -3217,13 +3218,18 @@ class MpvPlayerController {
                 filterList.add("lavfi=[acompressor=threshold=-20dB:ratio=4:attack=15:release=150:makeup=2dB]")
             }
 
+            // 6b. Night Mode / Dialogue Boost (tames loud SFX & boosts vocal frequencies cleanly without crackle)
+            if (currentNightMode) {
+                filterList.add("lavfi=[highpass=f=85,acompressor=threshold=-22dB:ratio=4.5:attack=10:release=180:makeup=3dB,equalizer=f=220:t=q:w=1.2:g=-2.5,equalizer=f=1800:t=q:w=1.0:g=3.5,equalizer=f=3200:t=q:w=1.2:g=4.0]")
+            }
+
             // 7. Surround / Spatial Sound Filter
             if (currentAudioSurroundMode != AudioSurroundMode.OFF && currentAudioSurroundMode.filterString.isNotBlank()) {
                 filterList.add(currentAudioSurroundMode.filterString)
             }
 
             // 8. Peak Limiter / Soft-Clipping protection (asc=false for instant zero-latency processing)
-            val hasBoostOrHighEq = currentVolumeLevel > 100 || currentVolumeBoostDb > 0.05f || (currentEqualizerEnabled && (currentEq60Hz > 0.5f || currentEq230Hz > 0.5f || currentEq910Hz > 0.5f || currentEq3600Hz > 0.5f || currentEq14000Hz > 0.5f))
+            val hasBoostOrHighEq = currentNightMode || currentVolumeLevel > 100 || currentVolumeBoostDb > 0.05f || (currentEqualizerEnabled && (currentEq60Hz > 0.5f || currentEq230Hz > 0.5f || currentEq910Hz > 0.5f || currentEq3600Hz > 0.5f || currentEq14000Hz > 0.5f))
             // Once the limiter has been needed it stays in the chain: adding / removing a filter while a slider is dragged
             // across the +0.5 dB point would rebuild the whole chain one extra time (audible gap).
             if (hasBoostOrHighEq) limiterKeptInChain = true
@@ -3575,11 +3581,21 @@ class MpvPlayerController {
     }
 
     /** Applies channel mode, normalization and DRC in ONE filter-chain rebuild (three separate calls could rebuild it up to three times). */
-    fun setAudioProcessing(mode: AudioChannelMode, normalization: Boolean, drc: Boolean) {
+    fun setAudioProcessing(mode: AudioChannelMode, normalization: Boolean, drc: Boolean, nightMode: Boolean = false) {
         try {
             currentAudioChannelMode = mode
             currentVolumeNormalization = normalization
             currentDynamicRangeCompression = drc
+            currentNightMode = nightMode
+            updateAudioFilters(immediate = true)
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
+    }
+
+    fun setNightMode(enabled: Boolean) {
+        try {
+            currentNightMode = enabled
             updateAudioFilters(immediate = true)
         } catch (t: Throwable) {
             t.printStackTrace()

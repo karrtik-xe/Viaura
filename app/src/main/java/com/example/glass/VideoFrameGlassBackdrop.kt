@@ -214,12 +214,12 @@ half4 main(float2 coord) {
         g = float2(0.0, s.y);
     }
     // Smooth convex curved-glass profile: gentle bend near inner bezel, strong optical magnification at the curved rim
-    float curve = t * t * (2.5 - 1.5 * t);
-    float shift = amount * curve * (1.0 + 0.45 * t);
+    float curve = t * t * (2.2 - 1.2 * t);
+    float shift = amount * curve * (1.0 + 0.35 * t);
     float2 src = clamp(coord - g * shift, float2(0.5), size - float2(0.5));
     half4 outc;
     if (ca > 0.001) {
-        float2 caVec = g * shift * (ca * 1.65);
+        float2 caVec = g * shift * (ca * 1.45);
         half4 cr = content.eval(clamp(src - caVec, float2(0.5), size - float2(0.5)));
         half4 cg = content.eval(src);
         half4 cb = content.eval(clamp(src + caVec, float2(0.5), size - float2(0.5)));
@@ -233,15 +233,15 @@ half4 main(float2 coord) {
     float t4 = t2 * t2;
     float2 lightDir = float2(-0.7071, -0.7071);
     float ndl = dot(g, lightDir);
-    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.48;
-    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.22;
-    float rimGlow = t4 * 0.22;
+    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.36;
+    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.14;
+    float rimGlow = t4 * 0.14;
     outc.rgb = clamp(outc.rgb + half3(topLeftSpec + innerCaustic + rimGlow), half3(0.0), half3(1.0));
     if (depth > 0.5) {
         // Total-internal-reflection dark glass edge right at the outer bevel + subtle inner bevel shadow
-        float outerEdge = smoothstep(0.82, 1.0, t);
-        float innerBevel = smoothstep(0.12, 0.50, t) * (1.0 - smoothstep(0.50, 0.88, t));
-        outc.rgb *= half(1.0 - 0.22 * outerEdge - 0.06 * innerBevel);
+        float outerEdge = smoothstep(0.84, 1.0, t);
+        float innerBevel = smoothstep(0.15, 0.55, t) * (1.0 - smoothstep(0.55, 0.90, t));
+        outc.rgb *= half(1.0 - 0.18 * outerEdge - 0.05 * innerBevel);
     }
     return outc;
 }
@@ -298,15 +298,15 @@ internal fun buildLiquidGlassRenderEffect(
     ) {
         val outline = shape.createOutline(androidx.compose.ui.geometry.Size(w, h), layoutDirection, densityObj)
         val corner = if (outline is Outline.Rounded) outline.roundRect.topLeftCornerRadius.x else 0f
-        val baseHeightDp = if (is3d) 22f else 12f
-        val baseAmountDp = if (is3d) 34f else 20f
+        val baseHeightDp = if (is3d) 16f else 12f
+        val baseAmountDp = if (is3d) 26f else 20f
         val lensHeight = (baseHeightDp * density * params.refractionHeight / 100f).coerceAtMost(minOf(w, h) * 0.5f)
         val lensAmount = (baseAmountDp * density * params.refractionAmount / 100f).coerceAtMost(minOf(w, h) * 0.48f)
         lens.setFloatUniform("size", w, h)
         lens.setFloatUniform("radius", corner.coerceAtMost(minOf(w, h) * 0.5f))
         lens.setFloatUniform("height", lensHeight)
         lens.setFloatUniform("amount", lensAmount)
-        lens.setFloatUniform("ca", if (params.chromaticAberration) (if (is3d) 0.12f else 0.08f) else 0f)
+        lens.setFloatUniform("ca", if (params.chromaticAberration) 0.08f else 0f)
         lens.setFloatUniform("depth", if (params.depthEffect) 1f else 0f)
         val lensEffect = RenderEffect.createRuntimeShaderEffect(lens, "content")
         e = if (e == null) lensEffect else RenderEffect.createChainEffect(lensEffect, e)

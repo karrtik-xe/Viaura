@@ -84,7 +84,8 @@ enum class AudioSurroundMode(
 data class TrackAudioConfig(
     val channelMode: AudioChannelMode = AudioChannelMode.AUTO_SAFE,
     val volumeNormalization: Boolean = false,
-    val dynamicRangeCompression: Boolean = false
+    val dynamicRangeCompression: Boolean = false,
+    val nightMode: Boolean = false
 )
 
 /**

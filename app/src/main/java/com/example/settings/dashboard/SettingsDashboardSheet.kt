@@ -603,9 +603,7 @@ fun SettingsSheet(
 
     val sheetBg = glassPanelColor(isDark, uiState.glassBlurTransparency)
 
-    val cardBg = if (LocalLiquidGlass.current && LocalLiquidGlass3d.current) {
-        liquidGlassFill(isDark, uiState.glassBlurTransparency, LocalLiquidGlassParams.current.tint)
-    } else if (isDark) {
+    val cardBg = if (isDark) {
         if (alphaFactor >= 0.99f) Neutral.D1E293B
         else Neutral.D1E293B.copy(alpha = (0.08f + 0.50f * alphaFactor).coerceIn(0.08f, 0.90f))
     } else {
@@ -613,13 +611,7 @@ fun SettingsSheet(
         else Neutral.FFFFFF.copy(alpha = (0.08f + 0.50f * alphaFactor).coerceIn(0.08f, 0.90f))
     }
     val segmentedBg = if (isDark) Color(0x33FFFFFF) else Color(0x1A000000)
-    val borderColor = if (LocalLiquidGlass.current && LocalLiquidGlass3d.current) {
-        if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.55f)
-    } else if (LocalLiquidGlass.current) {
-        if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-    } else {
-        if (isDark) AccentSkyBlue.copy(alpha = 0.20f) else AccentSkyBlueStrong.copy(alpha = 0.18f)
-    }
+    val borderColor = if (isDark) AccentSkyBlue.copy(alpha = 0.20f) else AccentSkyBlueStrong.copy(alpha = 0.18f)
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
 

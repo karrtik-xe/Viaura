@@ -1669,13 +1669,10 @@ fun HomeScreen(
 
     val backdropLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val backdropState = remember(backdropLayer) { com.example.ui.components.LiquidBackdropState(backdropLayer) }
-    val cardBackdropLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val cardBackdropState = remember(cardBackdropLayer) { com.example.ui.components.LiquidBackdropState(cardBackdropLayer) }
 
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
-        com.example.ui.components.LocalLiquidBackdrop provides backdropState,
-        com.example.ui.components.LocalCardBackdrop provides cardBackdropState
+        com.example.ui.components.LocalLiquidBackdrop provides backdropState
     ) {
         Box(
             modifier = Modifier
@@ -1695,18 +1692,10 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(backgroundBrush)
                     .liquidBackdropSource(
                         backdropState,
                         com.example.ui.components.LocalLiquidGlass.current
-                    )
-            ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(backgroundBrush)
-                    .liquidBackdropSource(
-                        cardBackdropState,
-                        com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current
                     )
             ) {
             // Settings > Appearance > Background: the animation plays behind every folder / video list of Home.
@@ -1716,7 +1705,6 @@ fun HomeScreen(
                 (uiState.themeMode != ThemeMode.SYSTEM || activeBackdrop.overWallpaper)
             ) {
                 AnimatedBackground(type = activeBackdrop.type, parallax = activeBackdrop.parallax)
-            }
             }
             Column(
                 modifier = Modifier

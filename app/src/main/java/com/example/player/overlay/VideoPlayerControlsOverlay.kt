@@ -340,6 +340,7 @@ fun VideoPlayerOverlay(
     onTrackChannelModeChange: (trackId: Int, mode: AudioChannelMode) -> Unit = { _, _ -> },
     onTrackVolumeNormalizationChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
     onTrackDynamicRangeCompressionChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
+    onTrackNightModeChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
     selectedSubtitleTrackId: Int = 0,
     secondarySubtitleTrackId: Int = 0,
     lastTouchedSubtitleTrackId: Int = 0,
@@ -2962,6 +2963,7 @@ fun VideoPlayerOverlay(
                     onTrackChannelModeChange = onTrackChannelModeChange,
                     onTrackVolumeNormalizationChange = onTrackVolumeNormalizationChange,
                     onTrackDynamicRangeCompressionChange = onTrackDynamicRangeCompressionChange,
+                    onTrackNightModeChange = onTrackNightModeChange,
                     onImportAudio = onImportAudio,
                     onShowNotification = notifyAction,
                     onOpenAudioDelay = { openPanel(PlayerPanelType.AUDIO_DELAY) },
@@ -4446,6 +4448,9 @@ fun PlayerScrubberBar(
     var previewBitmap by remember(previewVideoUri, previewVideoPath) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var previewTargetMs by remember { mutableLongStateOf(0L) }
     val previewSource = remember(previewVideoUri, previewVideoPath) { SeekPreviewFrameSource(context, previewVideoUri, previewVideoPath) }
+    LaunchedEffect(thumbFastPreview, previewSource) {
+        if (thumbFastPreview && !isLiveStream) previewSource.prewarm()
+    }
     DisposableEffect(previewSource) { onDispose { previewSource.release() } }
 
     fun requestPreview(targetMs: Long) {
@@ -4799,31 +4804,42 @@ fun PlayerScrubberBar(
                 }
             }
 
-            // Small rounded picture above the slider while sliding ("Seek Slider > Frame preview while sliding")
+            // Rounded 16:9 Liquid Glass frame preview above the seekbar while sliding
             if (scrubDragging && deferredSeek) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
-                val boxSize = 96.dp
-                val boxPx = with(density) { boxSize.roundToPx() }
+                val boxW = 152.dp
+                val boxH = 86.dp
+                val boxWPx = with(density) { boxW.roundToPx() }
+                val boxHPx = with(density) { boxH.roundToPx() }
                 val gapPx = with(density) { 12.dp.roundToPx() }
                 androidx.compose.ui.window.Popup(
                     alignment = Alignment.TopStart,
-                    offset = androidx.compose.ui.unit.IntOffset(0, -(boxPx + gapPx)),
+                    offset = androidx.compose.ui.unit.IntOffset(0, -(boxHPx + gapPx)),
                     properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)
                 ) {
                     // this popup is as wide as the slider and stays where it is; only the picture inside moves with the finger
-                    Box(modifier = Modifier.width(with(density) { barWidthPx.toDp() }).height(boxSize)) {
-                        val x = (scrubFraction * barWidthPx - boxPx / 2f)
-                            .coerceIn(0f, (barWidthPx - boxPx).coerceAtLeast(0f))
+                    Box(modifier = Modifier.width(with(density) { barWidthPx.toDp() }).height(boxH)) {
+                        val x = (scrubFraction * barWidthPx - boxWPx / 2f)
+                            .coerceIn(0f, (barWidthPx - boxWPx).coerceAtLeast(0f))
                             .toInt()
-                        val shape = RoundedCornerShape(26.dp)
+                        val shape = RoundedCornerShape(16.dp)
+                        val isLiquid = LocalLiquidGlass.current
                         Box(
                             modifier = Modifier
                                 .offset { androidx.compose.ui.unit.IntOffset(x, 0) }
-                                .size(boxSize)
-                                .shadow(12.dp, shape)
+                                .size(width = boxW, height = boxH)
+                                .shadow(14.dp, shape)
                                 .clip(shape)
-                                .background(Color(0xFF12151B))
-                                .border(1.4.dp, Color.White.copy(alpha = 0.75f), shape)
+                                .background(Color(0xFF0E131D).copy(alpha = if (isLiquid) 0.72f else 0.94f))
+                                .then(
+                                    if (isLiquid) {
+                                        Modifier
+                                            .background(liquidGlassSheenBrush(true), shape)
+                                            .liquidGlassBorder(shape, isDark = true, base = 1.2.dp)
+                                    } else {
+                                        Modifier.border(1.3.dp, Color.White.copy(alpha = 0.75f), shape)
+                                    }
+                                )
                         ) {
                             val frame = previewBitmap
                             if (frame != null) {
@@ -4833,13 +4849,25 @@ fun PlayerScrubberBar(
                                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                                if (isLiquid) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(liquidGlassSheenBrush(true))
+                                    )
+                                }
                             }
+                            val pillShape = RoundedCornerShape(10.dp)
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 7.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.Black.copy(alpha = 0.55f))
+                                    .padding(bottom = 6.dp)
+                                    .clip(pillShape)
+                                    .background(Color.Black.copy(alpha = if (isLiquid) 0.45f else 0.62f))
+                                    .then(
+                                        if (isLiquid) Modifier.border(0.8.dp, Color.White.copy(alpha = 0.35f), pillShape)
+                                        else Modifier
+                                    )
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
