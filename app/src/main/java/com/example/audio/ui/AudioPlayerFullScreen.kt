@@ -2958,6 +2958,8 @@ fun AudioPlayerScreen(
 
         // 6. EQUALIZER MODAL SHEET (Full Equalizer Controls)
         if (showEqualizerSheet) {
+            val audioVolumeLimit by AudioPlaybackManager.audioVolumeLimit.collectAsState()
+            LaunchedEffect(Unit) { AudioPlaybackManager.loadAudioVolumeLimit(context) }
             AudioEqualizerPanel(
                 isLandscape = isLandscapeLayout,
                 audioPlayerSide = true,
@@ -2976,6 +2978,8 @@ fun AudioPlayerScreen(
                 onEq14000HzChange = { eq14000Hz = it },
                 volumeBoostDb = volumeBoostDb,
                 onVolumeBoostDbChange = { volumeBoostDb = it },
+                audioVolumeLimitPercent = audioVolumeLimit,
+                onAudioVolumeLimitChange = { AudioPlaybackManager.setAudioVolumeLimit(context, it) },
                 currentPreset = currentEqPreset,
                 onSelectPreset = { preset ->
                     currentEqPreset = preset.id
@@ -2993,6 +2997,7 @@ fun AudioPlayerScreen(
                     eq3600Hz = 0f
                     eq14000Hz = 0f
                     volumeBoostDb = 0f
+                    AudioPlaybackManager.setAudioVolumeLimit(context, 100)
                 },
                 onShowNotification = { msg ->
                     statusToastMessage = msg

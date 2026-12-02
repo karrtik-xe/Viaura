@@ -18,8 +18,10 @@ import com.example.ui.components.LocalPanelTransparency
 import com.example.ui.components.glassPanelColor
 import com.example.ui.components.glassCardBorder
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.StyledIcon
 import com.example.ui.components.FolderGlyphType
 import androidx.compose.material.icons.outlined.LockOpen
@@ -1706,7 +1708,11 @@ fun HomeScreen(
             ) {
                 AnimatedBackground(type = activeBackdrop.type, parallax = activeBackdrop.parallax)
             }
-            Column(
+            val densityLocal = LocalDensity.current
+            var headerHeightPx by remember { mutableIntStateOf(0) }
+            val headerHeightDp = if (headerHeightPx > 0) with(densityLocal) { headerHeightPx.toDp() } else 60.dp
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     // Swipe left / right anywhere on the page to move to the next / previous tab.
@@ -1719,6 +1725,13 @@ fun HomeScreen(
                     )
                     .padding(top = safeTopPadding + 8.dp)
                     .padding(horizontal = 16.dp)
+            ) {
+            // Overlay HeaderBar + SearchBar on top (zIndex = 2f) so content glides smoothly behind it
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(2f)
+                    .onGloballyPositioned { headerHeightPx = it.size.height }
             ) {
                 // 1. Top App Bar (HeaderBar or SelectionTopBar with Liquid Glass)
                 if (isHomeSelectionMode) {
@@ -2028,7 +2041,29 @@ fun HomeScreen(
                         }
                     }
                 }
+            } // end overlay HeaderBar + SearchBar Column
 
+                // Content scrolls smoothly behind the HeaderBar and fades out gradually instead of clipping at a hard line
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = (headerHeightDp - 14.dp).coerceAtLeast(0.dp))
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val fadePx = 22.dp.toPx()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    1f to Color.Black,
+                                    startY = 0f,
+                                    endY = fadePx
+                                ),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                ) {
+                run {
                 when (effectiveSelectedTab) {
                     NavigationTab.MUSIC -> {
                         Spacer(modifier = Modifier.height(4.dp))
@@ -2478,7 +2513,7 @@ fun HomeScreen(
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         items(
@@ -2546,7 +2581,7 @@ fun HomeScreen(
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(2),
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
@@ -2586,7 +2621,7 @@ fun HomeScreen(
                                     LazyColumn(
                                         state = libraryListState,
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         items(
@@ -2635,7 +2670,7 @@ fun HomeScreen(
                                 if (displayedFolders.isEmpty()) {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         if (searchQuery.isBlank()) {
@@ -2713,7 +2748,7 @@ fun HomeScreen(
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(2),
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
@@ -2761,7 +2796,7 @@ fun HomeScreen(
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         if (searchQuery.isBlank()) {
@@ -2858,7 +2893,7 @@ fun HomeScreen(
                                 state = folderContentGridState,
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -2975,7 +3010,7 @@ fun HomeScreen(
                             LazyColumn(
                                 state = folderContentListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                                contentPadding = PaddingValues(top = 18.dp, bottom = 84.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // 1. Subfolders Section
@@ -3099,7 +3134,9 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+                } // end run
+            } // end behind-header content Column
+        } // end main Box
     }
             } // end liquidBackdropSource Box
 

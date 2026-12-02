@@ -189,11 +189,22 @@ fun DownloadsTabContent(
     var moveCopyCompletedCount by remember { mutableIntStateOf(0) }
     var moveCopyTotalCount by remember { mutableIntStateOf(0) }
 
-    // Remove deleted items from selection
+    // Remove deleted items from selection and prune completed items whose files were deleted from their folder
     LaunchedEffect(allDownloads) {
         val existingIds = allDownloads.map { it.id }.toSet()
         if (selectedIds.any { it !in existingIds }) {
             selectedIds = selectedIds.filter { it in existingIds }.toSet()
+        }
+        val completedToCheck = allDownloads.filter { it.status == DownloadStatus.COMPLETED }
+        if (completedToCheck.isNotEmpty()) {
+            val missingIds = withContext(Dispatchers.IO) {
+                completedToCheck.filter { !com.example.util.DownloadFileSaver.exists(context, it) }.map { it.id }
+            }
+            if (missingIds.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    missingIds.forEach { DownloadStore.remove(context, it) }
+                }
+            }
         }
     }
 

@@ -107,6 +107,34 @@ object AudioPlaybackManager {
     private val _lyricsSourceType = MutableStateFlow(LyricsSourceType.LOCAL)
     val lyricsSourceType = _lyricsSourceType.asStateFlow()
 
+    private val _audioVolumeLimit = MutableStateFlow(100)
+    val audioVolumeLimit = _audioVolumeLimit.asStateFlow()
+    @Volatile private var volumeLimitLoaded = false
+
+    fun loadAudioVolumeLimit(context: Context) {
+        if (volumeLimitLoaded) return
+        volumeLimitLoaded = true
+        try {
+            val saved = context.applicationContext
+                .getSharedPreferences("viaura_audio_prefs", Context.MODE_PRIVATE)
+                .getInt("audio_volume_limit", 100)
+                .coerceIn(10, 100)
+            _audioVolumeLimit.value = saved
+        } catch (_: Throwable) {}
+    }
+
+    fun setAudioVolumeLimit(context: Context, percent: Int) {
+        val clamped = percent.coerceIn(10, 100)
+        _audioVolumeLimit.value = clamped
+        volumeLimitLoaded = true
+        try {
+            context.applicationContext
+                .getSharedPreferences("viaura_audio_prefs", Context.MODE_PRIVATE)
+                .edit().putInt("audio_volume_limit", clamped).apply()
+        } catch (_: Throwable) {}
+        applyOutputVolume()
+    }
+
     // Keep embedded/imported and online models separate; AudioTrackItem.lyricsText remains the
     // backwards-compatible LRC/TXT representation used by the audio-library cache.
     private val embeddedLyricsByPath = ConcurrentHashMap<String, Lyrics>()
@@ -763,6 +791,7 @@ object AudioPlaybackManager {
     ) {
         val appContext = context.applicationContext
         applicationContext = appContext
+        loadAudioVolumeLimit(appContext)
         if (audioManager == null) {
             audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         }
@@ -2218,7 +2247,9 @@ object AudioPlaybackManager {
         val base = if (eqVolumeBoostDb > 0.05f) {
             Math.pow(10.0, (eqVolumeBoostDb / 25.0)).toFloat().coerceIn(1.0f, 2.0f)
         } else 1.0f
-        return if (duckedForFocus) base * 0.2f else base
+        val limitScale = (_audioVolumeLimit.value / 100f).coerceIn(0.05f, 1.0f)
+        val scaled = base * limitScale
+        return if (duckedForFocus) scaled * 0.2f else scaled
     }
 
     /** Moves the volume to the wanted level in small steps (no jump = no click) when another app starts / stops its sound. */
