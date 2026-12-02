@@ -527,9 +527,16 @@ private fun PlayerGlassModalSheetContent(
                                     .liquidGlassBorder(sheetShape, isDark, 1.dp)
                             } else Modifier
                         } else if (liquidGlass) {
+                            val rimStrength = (LocalLiquidGlassParams.current.highlightStrength / 100f).coerceIn(0f, 2f)
+                            val rimBrush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = ((if (isDark) 0.18f else 0.45f) * rimStrength).coerceIn(0f, 1f)),
+                                    Color.White.copy(alpha = ((if (isDark) 0.04f else 0.14f) * rimStrength).coerceIn(0f, 1f))
+                                )
+                            )
                             Modifier
                                 .background(liquidGlassSheenBrush(isDark))
-                                .border(1.2.dp, liquidGlassBorderBrush(isDark), sheetShape)
+                                .border(glassBorderWidth(1.dp).coerceAtLeast(0.5.dp), rimBrush, sheetShape)
                         } else {
                             Modifier.border(1.5.dp, dynamicBorderColor, sheetShape)
                         }

@@ -167,10 +167,14 @@ fun OnlineFolderCard(
         modifier = modifier
             .fillMaxWidth()
             .cardSurface {
-                this
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                if (com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current) {
+                    this.liquidGlassOr(RoundedCornerShape(16.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) { this }
+                } else {
+                    this
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(com.example.ui.components.cardTone(surfaceColor))
+                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                }
             }
             .clickable(onClick = onClick)
             .padding(14.dp)
@@ -239,22 +243,26 @@ fun AudioFolderListCard(
         modifier = modifier
             .fillMaxWidth()
             .cardSurface(keepWhenSelected = isSelected) {
-                this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
-                    )
+                if (!isSelected && com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current) {
+                    this.liquidGlassOr(RoundedCornerShape(16.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) { this }
+                } else {
+                    this
+                        .shadow(
+                            elevation = if (isSelected) 8.dp else 0.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
+                            spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
+                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(com.example.ui.components.cardTone(surfaceColor))
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
+                            } else {
+                                Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            }
+                        )
+                }
             }
             .then(
                 if (!isRenaming) {
@@ -463,22 +471,26 @@ fun AudioFolderGridCard(
         modifier = modifier
             .fillMaxWidth()
             .cardSurface(keepWhenSelected = isSelected) {
-                this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
-                    )
+                if (!isSelected && com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current) {
+                    this.liquidGlassOr(RoundedCornerShape(16.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) { this }
+                } else {
+                    this
+                        .shadow(
+                            elevation = if (isSelected) 8.dp else 0.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
+                            spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
+                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(com.example.ui.components.cardTone(surfaceColor))
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
+                            } else {
+                                Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            }
+                        )
+                }
             }
             .then(
                 if (!isRenaming) {
