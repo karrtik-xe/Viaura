@@ -24,7 +24,7 @@ class SeekPreviewFrameSource(
 ) {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "seek-preview").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
-    private val cache = LruCache<Long, Bitmap>(40)
+    private val cache = LruCache<Long, Bitmap>(80)
     private val lock = Any()
     private var latestTargetMs = -1L
     private var onFrame: ((Bitmap) -> Unit)? = null
@@ -32,7 +32,15 @@ class SeekPreviewFrameSource(
     @Volatile private var released = false
     private var retriever: MediaMetadataRetriever? = null
 
-    private fun key(ms: Long) = ms / 120L
+    private fun key(ms: Long) = ms / 250L
+
+    /** Pre-opens MediaMetadataRetriever in the background so the first scrub frame decodes instantly. */
+    fun prewarm() {
+        if (released || retriever != null) return
+        try {
+            worker.execute { if (!released) open() }
+        } catch (_: Throwable) {}
+    }
 
     fun request(targetMs: Long, deliver: (Bitmap) -> Unit) {
         if (released) return
@@ -89,7 +97,9 @@ class SeekPreviewFrameSource(
         retriever?.let { return it }
         return try {
             val r = MediaMetadataRetriever()
+            val localFile = path?.takeIf { it.isNotBlank() }?.let { java.io.File(it) }
             when {
+                localFile != null && localFile.isFile && localFile.canRead() -> r.setDataSource(localFile.absolutePath)
                 uri != null -> r.setDataSource(context, uri)
                 !path.isNullOrBlank() -> r.setDataSource(path)
                 else -> { r.release(); return null }

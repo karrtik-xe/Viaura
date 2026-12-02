@@ -231,15 +231,10 @@ fun AudioTrackListCard(
             .fillMaxWidth()
             // Remove Card UI: no card (fill / border / played-progress fill), only thumbnail + text
             .cardSurface {
-                val cardModifier = if (com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current) {
-                    this.liquidGlassOr(RoundedCornerShape(16.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) { this }
-                } else {
-                    this
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(com.example.ui.components.cardTone(surfaceColor))
-                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                }
-                cardModifier
+                this
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(com.example.ui.components.cardTone(surfaceColor))
+                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
                     // played part of the track: the card itself fills from the left (no thin line on the thumbnail)
                     .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, RoundedCornerShape(16.dp))
             }
@@ -642,15 +637,10 @@ fun AudioTrackGridCard(
             .fillMaxWidth()
             // Remove Card UI: no card (fill / border / played-progress fill), only thumbnail + text
             .cardSurface {
-                val cardModifier = if (com.example.ui.components.LocalLiquidGlass.current && com.example.ui.components.LocalLiquidGlass3d.current) {
-                    this.liquidGlassOr(RoundedCornerShape(16.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) { this }
-                } else {
-                    this
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(com.example.ui.components.cardTone(surfaceColor))
-                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                }
-                cardModifier
+                this
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(com.example.ui.components.cardTone(surfaceColor))
+                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
                     // played part of the track: the card itself fills from the left (no thin line on the thumbnail)
                     .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, RoundedCornerShape(16.dp))
             }

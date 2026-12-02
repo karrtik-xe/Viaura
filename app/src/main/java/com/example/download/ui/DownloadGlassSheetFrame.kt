@@ -233,10 +233,10 @@ fun DownloadGlassSheet(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(32.dp)
+                                .width(40.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(secondaryText.copy(alpha = 0.36f))
+                                .background(secondaryText.copy(alpha = 0.4f))
                         )
                     }
                 }

@@ -82,8 +82,10 @@ fun liquidGlassBase(isDark: Boolean): Color = when {
 fun liquidGlassPanelFill(isDark: Boolean, transparency: Float): Color {
     val f = glassSliderFraction(transparency)
     if (ViauraSurfaceStyle.liquidGlass3d) {
-        val alpha = if (isDark) 0.16f + 0.44f * f else 0.28f + 0.44f * f
-        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.14f, 0.75f))
+        val t = (ViauraSurfaceStyle.glassTint / 100f).coerceIn(0f, 1f)
+        val baseAlpha = if (isDark) 0.16f + 0.42f * t else 0.26f + 0.44f * t
+        val alpha = baseAlpha * (0.60f + 0.40f * f)
+        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.12f, 0.74f))
     }
     val alpha = if (isDark) 0.34f + 0.60f * f else 0.58f + 0.38f * f
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 1f))
@@ -173,13 +175,23 @@ fun Modifier.liquidGlassBorder(shape: Shape, isDark: Boolean, base: Dp = 1.dp): 
 @Composable
 fun liquidHighlightScale(): Float = (LocalLiquidGlassParams.current.highlightStrength / 100f).coerceIn(0f, 2f)
 
-/** Soft glossy sheen drawn over the fill (light comes from the top-left). */
-fun liquidGlassSheenBrush(isDark: Boolean): Brush = Brush.linearGradient(
-    0.00f to Color.White.copy(alpha = if (isDark) 0.16f else 0.38f),
-    0.45f to Color.White.copy(alpha = 0f),
-    // Light theme: the lower-right fades to a soft slate shade (not white) so the glass has depth against a white page.
-    1.00f to if (isDark) Color.White.copy(alpha = 0.06f) else Neutral.S64748B.copy(alpha = 0.09f)
-)
+/** Soft glossy sheen drawn over the fill (light comes from the top-left; 3D mode adds curved-edge caustic). */
+fun liquidGlassSheenBrush(isDark: Boolean): Brush = if (ViauraSurfaceStyle.liquidGlass3d) {
+    Brush.linearGradient(
+        0.00f to Color.White.copy(alpha = if (isDark) 0.24f else 0.52f),
+        0.26f to Color.White.copy(alpha = if (isDark) 0.05f else 0.14f),
+        0.55f to Color.Transparent,
+        0.82f to Color.Transparent,
+        1.00f to if (isDark) Color.White.copy(alpha = 0.13f) else Neutral.S64748B.copy(alpha = 0.10f)
+    )
+} else {
+    Brush.linearGradient(
+        0.00f to Color.White.copy(alpha = if (isDark) 0.16f else 0.38f),
+        0.45f to Color.White.copy(alpha = 0f),
+        // Light theme: the lower-right fades to a soft slate shade (not white) so the glass has depth against a white page.
+        1.00f to if (isDark) Color.White.copy(alpha = 0.06f) else Neutral.S64748B.copy(alpha = 0.09f)
+    )
+}
 
 /**
  * Soft shadow that is drawn ONLY outside the shape. Compose's Modifier.shadow() also darkens the inside of a translucent

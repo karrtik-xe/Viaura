@@ -1024,7 +1024,7 @@ private fun VideoPlayerScreenImpl(
 
     LaunchedEffect(selectedAudioTrackId, trackAudioConfigs, resolvedPlayablePath) {
         val config = trackAudioConfigs[selectedAudioTrackId] ?: TrackAudioConfig()
-        controller.setAudioProcessing(config.channelMode, config.volumeNormalization, config.dynamicRangeCompression)
+        controller.setAudioProcessing(config.channelMode, config.volumeNormalization, config.dynamicRangeCompression, config.nightMode)
     }
 
     // Audio Equalizer & Dynamic Filter Sync
@@ -3542,6 +3542,23 @@ private fun VideoPlayerScreenImpl(
                         )
                     }
                     showNotification("Dynamic Range Compression: ${if (enabled) "On" else "Off"}")
+                },
+                onTrackNightModeChange = @androidx.compose.runtime.DontMemoize { trackId, enabled ->
+                    val old = trackAudioConfigs[trackId] ?: TrackAudioConfig()
+                    val updated = old.copy(nightMode = enabled)
+                    val newMap = trackAudioConfigs + (trackId to updated)
+                    trackAudioConfigs = newMap
+                    if (trackId == selectedAudioTrackId) {
+                        controller.setNightMode(enabled)
+                    }
+                    coroutineScope.launch {
+                        val current = PlayerSettings.load(context)
+                        PlayerSettings.save(
+                            context,
+                            current.copy(trackAudioConfigsJson = PlayerSettings.encodeTrackAudioConfigs(newMap))
+                        )
+                    }
+                    showNotification("Night Mode (Dialogue Boost): ${if (enabled) "On" else "Off"}")
                 },
                 onRemoveSubtitleTrack = @androidx.compose.runtime.DontMemoize { trackId ->
                     val trackToRemove = realSubtitleTracks.firstOrNull { it.id == trackId }

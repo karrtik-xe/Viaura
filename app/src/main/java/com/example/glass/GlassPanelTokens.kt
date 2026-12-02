@@ -141,6 +141,8 @@ object ViauraSurfaceStyle {
     var glassTransparency: Float by mutableStateOf(85f)
     /** Liquid Glass blur (%), for code that has no composition (dialog window blur). */
     var glassBlur: Float by mutableStateOf(100f)
+    /** Liquid Glass tint (%), for code that has no composition (sheet/panel fills). */
+    var glassTint: Float by mutableStateOf(50f)
     /** Liquid Glass highlight border options, read by the border helpers. */
     var highlightStyle: Int by mutableStateOf(0)
     var highlightStrength: Float by mutableStateOf(100f)

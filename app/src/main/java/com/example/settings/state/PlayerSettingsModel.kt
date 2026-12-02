@@ -552,10 +552,12 @@ data class PlayerSettings(
                     } ?: AudioChannelMode.AUTO_SAFE
                     val volNorm = item.optBoolean("volumeNormalization", false)
                     val drc = item.optBoolean("dynamicRangeCompression", false)
+                    val nightMode = item.optBoolean("nightMode", false)
                     result[trackId] = TrackAudioConfig(
                         channelMode = channelMode,
                         volumeNormalization = volNorm,
-                        dynamicRangeCompression = drc
+                        dynamicRangeCompression = drc,
+                        nightMode = nightMode
                     )
                 }
             } catch (_: Throwable) {}
@@ -569,6 +571,7 @@ data class PlayerSettings(
                 item.put("channelMode", config.channelMode.id)
                 item.put("volumeNormalization", config.volumeNormalization)
                 item.put("dynamicRangeCompression", config.dynamicRangeCompression)
+                item.put("nightMode", config.nightMode)
                 obj.put(trackId.toString(), item)
             }
             return obj.toString()

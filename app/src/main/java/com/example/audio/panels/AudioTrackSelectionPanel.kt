@@ -258,6 +258,7 @@ fun AudioSelectionPanel(
     onTrackChannelModeChange: (trackId: Int, mode: AudioChannelMode) -> Unit = { _, _ -> },
     onTrackVolumeNormalizationChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
     onTrackDynamicRangeCompressionChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
+    onTrackNightModeChange: (trackId: Int, enabled: Boolean) -> Unit = { _, _ -> },
     onImportAudio: () -> Unit = {},
     onShowNotification: (String) -> Unit = {},
     onOpenAudioDelay: () -> Unit = {},
@@ -676,6 +677,36 @@ fun AudioSelectionPanel(
                                 fontSize = 13.sp,
                                 fontWeight = if (isDrcActive) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isDrcActive) Color.White else SheetButtonTextColor,
+                                maxLines = 1
+                            )
+                        }
+
+                        // Night mode / Dialogue boost toggle
+                        val isNightModeActive = currentActiveConfig.nightMode
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(
+                                    if (isNightModeActive) Modifier.background(AccentGradient)
+                                    else Modifier.background(SheetButtonBgColor)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isNightModeActive) Color(0x60FFFFFF)
+                                    else SheetButtonBorderColor,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .cardBounceClick(scaleDown = 0.94f) {
+                                    onTrackNightModeChange(effectiveSelectedId, !isNightModeActive)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Night mode (Dialogue boost)",
+                                fontSize = 13.sp,
+                                fontWeight = if (isNightModeActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isNightModeActive) Color.White else SheetButtonTextColor,
                                 maxLines = 1
                             )
                         }
