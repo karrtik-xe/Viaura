@@ -678,6 +678,42 @@ fun VideoPlayerOverlay(
         mutableFloatStateOf((currentVolume.toFloat() / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f))
     }
 
+    // Keep player volume HUD and mpv boost synced with physical phone volume buttons
+    DisposableEffect(context, audioManager, maxVolume) {
+        val syncSystemVolume = {
+            val sysVol = (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: currentVolume).coerceIn(0, maxVolume)
+            if (sysVol != currentVolume) {
+                currentVolume = sysVol
+                if (sysVol < maxVolume && hudVolumePercent > 1.0f) {
+                    updatedOnVolumeBoostChange(100)
+                    hudVolumePercent = (sysVol.toFloat() / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                } else if (hudVolumePercent <= 1.0f) {
+                    hudVolumePercent = (sysVol.toFloat() / maxVolume.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                }
+            }
+        }
+        syncSystemVolume()
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: android.content.Intent?) {
+                if (intent?.action == "android.media.VOLUME_CHANGED_ACTION") {
+                    syncSystemVolume()
+                }
+            }
+        }
+        val filter = android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(receiver, filter)
+            }
+        } catch (_: Throwable) {}
+        onDispose {
+            try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+        }
+    }
+
     // Double Tap / Single Tap seek animation
     var currentSeekFeedbackSeconds by remember { mutableIntStateOf(doubleTapSeekSeconds) }
     var showDoubleTapSeekLeft by remember { mutableStateOf(false) }

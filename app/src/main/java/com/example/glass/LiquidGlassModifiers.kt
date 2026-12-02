@@ -78,14 +78,14 @@ fun liquidGlassBase(isDark: Boolean): Color = when {
     else -> Neutral.DAE3E9
 }
 
-/** Fill of sheets / panels / dialogs (crystal-clear translucent in 3D mode, frosted readable otherwise). */
+/** Fill of sheets / panels / dialogs (blurred & readable in 3D mode so background text never clashes). */
 fun liquidGlassPanelFill(isDark: Boolean, transparency: Float): Color {
     val f = glassSliderFraction(transparency)
     if (ViauraSurfaceStyle.liquidGlass3d) {
         val t = (ViauraSurfaceStyle.glassTint / 100f).coerceIn(0f, 1f)
-        val baseAlpha = if (isDark) 0.22f + 0.48f * t else 0.34f + 0.48f * t
-        val alpha = baseAlpha * (0.28f + 0.72f * f)
-        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.08f, 0.88f))
+        val baseAlpha = if (isDark) 0.44f + 0.40f * t else 0.56f + 0.34f * t
+        val alpha = baseAlpha * (0.48f + 0.52f * f)
+        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.24f, 0.92f))
     }
     val alpha = if (isDark) 0.16f + 0.78f * f else 0.28f + 0.68f * f
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.12f, 0.96f))
@@ -494,9 +494,11 @@ fun Modifier.liquidGlassEdge(shape: Shape, isDark: Boolean): Modifier {
  */
 fun liquidWindowBlurRadius(blurParam: Float, slider: Float): Int {
     val sliderFactor = ((slider - 10f) / 90f).coerceIn(0f, 1f)
-    val base = ((4f + 36f * blurParam / 200f) * sliderFactor)
-    // In 3D Liquid Glass mode, keep window blur light & crystal-clear so background colors/details stay vivid behind sheets
-    return (if (ViauraSurfaceStyle.liquidGlass3d) base * 0.35f else base).toInt().coerceAtLeast(0)
+    if (sliderFactor <= 0.01f) return 0
+    // Keep window blur strong enough behind Settings Dashboard & Download sheets even in 3D mode so background text never clashes
+    val minPx = if (ViauraSurfaceStyle.liquidGlass3d) 14f else 4f
+    val maxPx = 36f
+    return ((minPx + maxPx * blurParam / 200f) * sliderFactor).toInt().coerceAtLeast(0)
 }
 
 /** Applies the glass blur-behind to a dialog window (Android 12+), following the UI Glass Blur & Opacity slider whether Liquid Glass is ON or OFF. */

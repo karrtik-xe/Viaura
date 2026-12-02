@@ -35,12 +35,24 @@ object CrashReporter {
                 val sw = StringWriter()
                 error.printStackTrace(PrintWriter(sw))
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+                val recentLog = readRecentLogcat(80)
                 val text = buildString {
+                    append("=== VIAURA CRASH REPORT ===\n")
+                    append("Type: Uncaught Kotlin/Java Exception\n")
                     append("Time: ").append(stamp).append('\n')
-                    append("Thread: ").append(thread.name).append('\n')
+                    append("App: ").append(com.example.BuildConfig.VERSION_NAME)
+                        .append(" (build ").append(com.example.BuildConfig.BUILD_NUMBER).append(")\n")
+                    append("Thread: ").append(thread.name).append(" (id=").append(thread.id).append(")\n")
                     append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
-                    append(" / Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n\n")
+                        .append(" / Android ").append(Build.VERSION.RELEASE)
+                        .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
+                    append("Exception: ").append(error::class.java.name).append(": ").append(error.message ?: "-").append("\n\n")
+                    append("--- STACK TRACE ---\n")
                     append(sw.toString())
+                    if (recentLog.isNotBlank()) {
+                        append("\n--- RECENT LOGCAT ---\n")
+                        append(recentLog)
+                    }
                 }
                 File(app.filesDir, FILE_NAME).writeText(text.take(60_000))
             } catch (_: Throwable) {
@@ -91,10 +103,58 @@ object CrashReporter {
                 else -> return null
             }
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(newest.timestamp))
-            "$label\nTime: $stamp\nDetails: ${newest.description ?: "-"}\n" +
-                "Device: ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+            val traceText = try {
+                newest.traceInputStream?.bufferedReader()?.use { it.readText() }?.take(36_000).orEmpty()
+            } catch (_: Throwable) {
+                ""
+            }
+            val logTail = if (traceText.isBlank()) readRecentLogcat(120) else ""
+            buildString {
+                append("=== VIAURA CRASH REPORT ===\n")
+                append("Type: ").append(label).append('\n')
+                append("Time: ").append(stamp).append('\n')
+                append("App: ").append(com.example.BuildConfig.VERSION_NAME)
+                    .append(" (build ").append(com.example.BuildConfig.BUILD_NUMBER).append(")\n")
+                append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                    .append(" / Android ").append(Build.VERSION.RELEASE)
+                    .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
+                append("Exit Status: ").append(newest.status)
+                    .append(" | Importance: ").append(newest.importance)
+                    .append(" | PSS: ").append(newest.pss / 1024L).append(" MB\n")
+                append("Details: ").append(newest.description ?: "-").append("\n\n")
+                if (traceText.isNotBlank()) {
+                    append("--- SYSTEM TRACE / TOMBSTONE ---\n")
+                    append(traceText).append('\n')
+                } else if (logTail.isNotBlank()) {
+                    append("--- RECENT LOGCAT ---\n")
+                    append(logTail).append('\n')
+                }
+            }
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    private fun readRecentLogcat(lines: Int): String {
+        return try {
+            val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", lines.toString()))
+            val out = proc.inputStream.bufferedReader().use { it.readText() }
+            try { proc.destroy() } catch (_: Throwable) {}
+            out.lineSequence()
+                .filter { line ->
+                    line.contains(" E ") || line.contains(" F ") ||
+                        line.contains("AndroidRuntime", ignoreCase = true) ||
+                        line.contains("FATAL", ignoreCase = true) ||
+                        line.contains("Exception", ignoreCase = true) ||
+                        line.contains("com.example", ignoreCase = true) ||
+                        line.contains("viaura", ignoreCase = true)
+                }
+                .toList()
+                .takeLast(60)
+                .joinToString("\n")
+                .take(16_000)
+        } catch (_: Throwable) {
+            ""
         }
     }
 }

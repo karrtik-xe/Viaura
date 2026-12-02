@@ -1866,6 +1866,8 @@ fun AudioEqualizerPanel(
     onEq14000HzChange: (Float) -> Unit,
     volumeBoostDb: Float,
     onVolumeBoostDbChange: (Float) -> Unit,
+    audioVolumeLimitPercent: Int? = null,
+    onAudioVolumeLimitChange: ((Int) -> Unit)? = null,
     currentPreset: String,
     onSelectPreset: (EqualizerPreset) -> Unit,
     onReset: () -> Unit,
@@ -2046,6 +2048,59 @@ fun AudioEqualizerPanel(
                 thickness = 1.dp,
                 modifier = Modifier.padding(vertical = 2.dp)
             )
+
+            // 2b. Audio Sound Limit (Audio Player only — caps audio output even at full phone volume)
+            if (audioVolumeLimitPercent != null && onAudioVolumeLimitChange != null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "AUDIO SOUND LIMIT",
+                            color = if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        Text(
+                            text = "${audioVolumeLimitPercent}%",
+                            color = if (audioVolumeLimitPercent < 100) {
+                                if (isLowGlassOpacity) Color(0xFF818CF8) else Color(0xFF2D1F3D)
+                            } else {
+                                if (isLowGlassOpacity) Neutral.S64748B else Neutral.S94A3B8
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    HorizontalBoostChunkySlider(
+                        value = audioVolumeLimitPercent.toFloat(),
+                        onValueChange = { onAudioVolumeLimitChange(it.roundToInt().coerceIn(10, 100)) },
+                        valueRange = 10f..100f,
+                        enabled = true,
+                        isLowGlassOpacity = isLowGlassOpacity
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("10%", color = if (isLowGlassOpacity) Neutral.S64748B else Neutral.S94A3B8, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Text("100% (Max)", color = if (isLowGlassOpacity) Neutral.S64748B else Neutral.S94A3B8, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+
+                HorizontalDivider(
+                    color = if (isLowGlassOpacity) Color(0x26FFFFFF) else Neutral.E2E8F0,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+            }
 
             // 3. Volume Boost Section
             Column(
