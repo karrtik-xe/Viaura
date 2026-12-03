@@ -2248,7 +2248,9 @@ fun HomeScreen(
                         )
                     }
                     NavigationTab.HOME -> {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        // No spacer above the folder / video lists: they carry LIST_TOP_GAP as contentPadding, so scrolled items
+                        // glide up to the header's bottom edge instead of being cut a few dp earlier.
+                        if (isOnlineVideoOpen || !hasPermission) Spacer(modifier = Modifier.height(4.dp))
 
                 // Permission Warning Banner if permission is not granted (Liquid Glass Frosted style)
                 if (!hasPermission) {
@@ -2500,7 +2502,7 @@ fun HomeScreen(
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         items(
@@ -2568,7 +2570,7 @@ fun HomeScreen(
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(2),
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
@@ -2608,7 +2610,7 @@ fun HomeScreen(
                                     LazyColumn(
                                         state = libraryListState,
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         items(
@@ -2657,7 +2659,7 @@ fun HomeScreen(
                                 if (displayedFolders.isEmpty()) {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         if (searchQuery.isBlank()) {
@@ -2735,7 +2737,7 @@ fun HomeScreen(
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(2),
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
@@ -2783,7 +2785,7 @@ fun HomeScreen(
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         if (searchQuery.isBlank()) {
@@ -2880,7 +2882,7 @@ fun HomeScreen(
                                 state = folderContentGridState,
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -2997,7 +2999,7 @@ fun HomeScreen(
                             LazyColumn(
                                 state = folderContentListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 8.dp, bottom = 84.dp),
+                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // 1. Subfolders Section
@@ -6084,7 +6086,7 @@ fun SlashPlaylistFinderContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Mode Header Tag

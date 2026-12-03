@@ -19,7 +19,122 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 |---|---|
 | App start, permissions at launch, PiP, intent handling, HOME↔PLAYER navigation | `app/AppEntryActivity.kt` |
 | Splash screen | `app/StartupSplashScreen.kt` |
-| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashReportSheet.kt` |
+| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashTombstoneDecoder.kt` (native-crash tombstone → readable text), `app/CrashReportSheet.kt` |
+| In-app updater (GitHub releases) | `app/update/GithubReleaseUpdater.kt`, `app/update/UpdateSettingsCardAndSheet.kt` |
+| Home screen / folder list / Recent button logic | `library/home/HomeLibraryScreen.kt` |
+| Scan the phone for videos, VideoItem / VideoFolder models | `library/scan/VideoFolderScanEngine.kt`, `library/scan/VideoLibraryModels.kt` |
+| Video list card / grid card (Remove Card UI: `library/cards/CardStyleSettings.kt`, progress bar on thumbnail: `library/cards/ThumbnailPlayedProgress.kt`) | `library/cards/VideoListItemCard.kt`, `library/cards/VideoGridItemCard.kt` |
+| Video thumbnails (cache, load, prefetch) | `library/thumbnails/` |
+| Sort & View popup | `library/sort/` |
+| Playlists tab, favourites, saved, add-to-playlist | `library/playlists/` |
+| Recently played tab and resume history | `library/history/` |
+| Private vault | `library/vault/` |
+| Bulk rename / inline rename | `library/rename/` |
+| MKV tracks, chapters, attachments (EBML read/write) | `library/mkv/MkvEbmlEngine.kt` |
+| Media Information screen | `library/info/` |
+| Archive (zip/rar) playlists | `library/archive/` |
+| M3U / IPTV playlists | `library/m3u/` |
+| Video player screen (state, gestures, back animation) | `player/screen/VideoPlayerScreenHost.kt` |
+| Video player on-screen controls / gestures / top bar | `player/overlay/VideoPlayerControlsOverlay.kt` |
+| Video player 3-dot menu (video settings, filters, speed, …) | `player/panels/PlayerMoreMenuPanel.kt` |
+| Glass bottom sheet frame of player panels | `player/panels/PlayerGlassModalSheet.kt`, colours: `player/panels/PlayerPanelGlassTokens.kt` |
+| mpv engine wrapper (load, seek, tracks, filters, hwdec) | `player/mpv/MpvEngineController.kt` |
+| mpv Android surface view | `player/mpv/MpvSurfaceHostView.kt` |
+| Mini video player (popup / background) | `player/mini/` |
+| Sleep timer logic / UI | `player/SleepTimerController.kt`, `player/panels/SleepTimerPanel.kt` |
+| Chapters list, skip intro/outro button | `player/chapters/`, `player/panels/ChapterSelectionPanel.kt` |
+| Control layout editor (customise buttons) | `player/layout/` |
+| Smart auto playback (codec / HDR advice) | `player/smart/SmartAutoPlaybackAdvisor.kt` |
+| Subtitle track picker panel | `subtitles/panels/SubtitleSelectionPanel.kt` |
+| Subtitle delay panel | `subtitles/panels/SubtitleDelayPanel.kt` |
+| Subtitle style panel (typography, colours, misc) | `subtitles/style/` |
+| ASS/SSA styles editor and override engine | `subtitles/ass/` |
+| Subtitle format conversion (SRT/VTT/… → ASS) | `subtitles/engine/` |
+| Subtitle fonts (embedded, user, Google, Go-Noto fallback) | `subtitles/fonts/` |
+| Remember chosen subtitle per video | `subtitles/store/` |
+| Subtitle file picker / raw subtitle text editor | `subtitles/ui/` |
+| Audio player full screen | `audio/ui/AudioPlayerFullScreen.kt` |
+| Audio playback engine, queue, effects | `audio/AudioQueuePlaybackCore.kt` |
+| Audio notification / foreground service | `audio/notification/` |
+| Audio EQ, channel, surround models; language matching | `audio/settings/` |
+| Audio tab (folders, tracks, cards) | `audio/library/` |
+| Audio audio-track picker / delay panel (video player) | `audio/panels/` |
+| Album art loading and colours | `audio/artwork/` |
+| Lyrics lookup (repository, cache, providers) | `lyrics/LyricsLookupRepository.kt`, `lyrics/providers/` |
+| Karaoke lyrics view | `lyrics/ui/KaraokeLyricsPanel.kt` |
+| Online music (YouTube Music search/stream) | `online/music/` |
+| Online video (YouTube streams, comments, quality) | `online/video/` |
+| Online recommendations / interest profile | `online/recommend/` |
+| Online home panels, swipe toolbar, channel page | `online/ui/` |
+| Network tab (paste link & play, recent streams) | `network/ui/`, `network/stream/` |
+| DNS-over-HTTPS, shared HTTP client, connectivity | `network/` |
+| Local bypass proxy / provider network settings | `network/bypass/` |
+| Media plugins: install, list, run (Vega / CloudStream) | `providers/store/PluginInstallStore.kt`, `providers/ProviderApiRepository.kt` |
+| Plugin JS runtime host (Vega) and native crypto, cookies | `providers/runtime/`, asset `app/src/main/assets/media/provider_js_runtime.js` |
+| In-app browser (Cloudflare / login for providers) | `providers/browser/` |
+| Provider title page (seasons, quality, audio) | `providers/detail/` |
+| Provider home page, hero slider, post cards | `providers/ui/` |
+| Provider stream resolve, failover, server race | `providers/playback/` |
+| Provider download sheet (server / quality probing) | `providers/download/` |
+| Manga reader | `providers/manga/` |
+| Download queue, store, foreground service | `download/` |
+| Download sheets (online + link) and Downloads tab | `download/ui/` |
+| HTTP chunked / HLS / DASH downloader | `download/http/` |
+| MKV muxing of downloads, tag writing | `download/mux/`, `download/tagging/` |
+| Torrent download / file picker | `torrent/` |
+| yt-dlp runtime (install, update, worker) | `ytdlp/` |
+| AI translation (provider, API key, subtitle translator) | `ai/` |
+| Settings dashboard (sheet, tabs) | `settings/dashboard/SettingsDashboardSheet.kt` |
+| Settings > Subtitles tab | `settings/subtitles/SubtitleSettingsTab.kt` |
+| Settings > Folders / About / AI / Advanced / Appearance | `settings/folders/`, `settings/about/`, `settings/ai/`, `settings/advanced/`, `settings/appearance/` |
+| App settings state, preferences, ViewModel, UI strings | `settings/state/` |
+| Player settings data class (every player option) | `settings/state/PlayerSettingsModel.kt` |
+| UI languages (English / Hinglish / Hindi) | `settings/i18n/`, JSON in `app/src/main/assets/lang/` |
+| Settings export/import XML | `settings/SettingsXmlBackupManager.kt` |
+| Colours, theme, fonts, wallpaper "System" tone | `theme/` |
+| Liquid glass modifiers, sliders, switches, pull-to-refresh | `glass/` |
+| Small reusable widgets (bounce click, header bar, icons) | `widgets/` (in zip) |
+| Icons (vector XML) | zip `app/src/viaura-icons.zip`, see section 6 |
+| CloudStream engine / extractors | zip `app/src/cloudstream-lib.zip` (see rule R4) |
+| CI / build | `.github/workflows/build-apk.yml` (section 8) |
+
+## 3. Rules (must follow)
+
+- **R1 – Packages are NOT folders.** Folders are feature folders. Every Kotlin file keeps its original `package` (e.g. `com.example.ui.components`, `com.example.util`). Never change a package: manifest, proguard, imports and R8 rely on them. To find a symbol use section 10, not the package.
+- **R2 – File names are unique** (case-insensitive) across the project. Top-level functions compile to a class named `<FileName>Kt`; two files with the same name in one package would collide in the JVM.
+- **R3 – Split files share package-level symbols.** Helpers that used to be file-private and are needed by two files are `internal`. Before adding a new top-level helper, search the whole package for the same name.
+- **R4 – `cloudstream-lib` file names and packages must never change.** `.cs3` extensions call facade classes such as `MainAPIKt`/`UtilsKt` by file name. Edit inside `app/src/cloudstream-lib.zip` only (unzip → edit → re-zip with the same layout).
+- **R5 – No new big open-source files in git.** Fonts, python stdlib, yt-dlp, QuickJS, CA bundle, libpython are downloaded by CI (section 8). Do not commit them.
+- **R6 – Small-file folders stay zipped** (section 7). Edit the unpacked copy locally, then re-zip with `cd app/src && zip -X -r <zip> <folder>`.
+- **R7 – UI**: reuse `glass/` modifiers, `theme/` tokens, `viaura_*` icons. Use `ViauraSlider` / `ViauraSwitch`, never raw Material `Slider`/`Switch`. Settings files import `com.example.ui.i18n.Text` so texts are translated.
+- **R8 – Languages**: user-visible text is the English string in code; translations are keys of the three JSON files (`app/src/main/assets/lang/`). Add a new text to all three.
+- **R9 – No APK build / no emulator in AI sessions**; static checks only. Never claim "verified" for something that was not run.
+- **R10 – Torrents are download-only in the UI**; `torrent/TorrentLoopbackStreamServer.kt` is only used by provider links (`providers/playback/PluginStreamResolver.kt`, `providers/ProviderApiRepository.kt`).
+- **R12 – List top gap**: every folder / video list directly under the header uses `contentPadding = PaddingValues(top = LIST_TOP_GAP, ...)` (12dp) and NO extra Spacer above it, so the same gap shows on every tab and scrolled items glide up to the header's bottom edge.
+- **R11 – Do not rename or move files again without** updating `.github/legacy-paths.txt` (old paths removed by CI) and this file.
+
+# PROJECT BRAIN — Viaura (read this first)
+
+Single source of truth for any AI tool or human working on this repo. Everything below describes the CURRENT layout only.
+
+## 1. What this project is
+
+- **Viaura**: native Android video + audio player. applicationId `god.kartik.viaura`; Gradle namespace / R root `com.example` (never change).
+- UI: 100% Jetpack Compose, own liquid-glass design (see rule R7). Video engine: libmpv (`player/mpv/`). Subtitles: custom pipeline (`subtitles/`).
+- Online music/video: NewPipeExtractor (no API key). Lyrics: many providers (`lyrics/`). Network > Media plugins: Vega (JS) + CloudStream (.cs3) providers (`providers/`, module `cloudstream-lib`).
+- Downloads: own downloader (`download/`), torrents download-only (`torrent/`), yt-dlp runtime (`ytdlp/`).
+- Build: GitHub Actions only (`.github/workflows/build-apk.yml`). No local APK build is expected. Origin: Google AI Studio Android export.
+- Gradle modules: `:app` and `:cloudstream-lib` (sources live in `app/src/cloudstream-lib.zip`, unpacked before Gradle starts).
+
+## 2. Task → file finder
+
+Paths are relative to `app/src/main/java/com/example/` unless they start with `app/`, `.github/` or `tools/`.
+
+| I want to change… | Open |
+|---|---|
+| App start, permissions at launch, PiP, intent handling, HOME↔PLAYER navigation | `app/AppEntryActivity.kt` |
+| Splash screen | `app/StartupSplashScreen.kt` |
+| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashTombstoneDecoder.kt` (native-crash tombstone → readable text), `app/CrashReportSheet.kt` |
 | In-app updater (GitHub releases) | `app/update/GithubReleaseUpdater.kt`, `app/update/UpdateSettingsCardAndSheet.kt` |
 | Home screen / folder list / Recent button logic | `library/home/HomeLibraryScreen.kt` |
 | Scan the phone for videos, VideoItem / VideoFolder models | `library/scan/VideoFolderScanEngine.kt`, `library/scan/VideoLibraryModels.kt` |
@@ -112,120 +227,6 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 - **R10 – Torrents are download-only in the UI**; `torrent/TorrentLoopbackStreamServer.kt` is only used by provider links (`providers/playback/PluginStreamResolver.kt`, `providers/ProviderApiRepository.kt`).
 - **R11 – Do not rename or move files again without** updating `.github/legacy-paths.txt` (old paths removed by CI) and this file.
 
-# PROJECT BRAIN — Viaura (read this first)
-
-Single source of truth for any AI tool or human working on this repo. Everything below describes the CURRENT layout only.
-
-## 1. What this project is
-
-- **Viaura**: native Android video + audio player. applicationId `god.kartik.viaura`; Gradle namespace / R root `com.example` (never change).
-- UI: 100% Jetpack Compose, own liquid-glass design (see rule R7). Video engine: libmpv (`player/mpv/`). Subtitles: custom pipeline (`subtitles/`).
-- Online music/video: NewPipeExtractor (no API key). Lyrics: many providers (`lyrics/`). Network > Media plugins: Vega (JS) + CloudStream (.cs3) providers (`providers/`, module `cloudstream-lib`).
-- Downloads: own downloader (`download/`), torrents download-only (`torrent/`), yt-dlp runtime (`ytdlp/`).
-- Build: GitHub Actions only (`.github/workflows/build-apk.yml`). No local APK build is expected. Origin: Google AI Studio Android export.
-- Gradle modules: `:app` and `:cloudstream-lib` (sources live in `app/src/cloudstream-lib.zip`, unpacked before Gradle starts).
-
-## 2. Task → file finder
-
-Paths are relative to `app/src/main/java/com/example/` unless they start with `app/`, `.github/` or `tools/`.
-
-| I want to change… | Open |
-|---|---|
-| App start, permissions at launch, PiP, intent handling, HOME↔PLAYER navigation | `app/AppEntryActivity.kt` |
-| Splash screen | `app/StartupSplashScreen.kt` |
-| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashReportSheet.kt` |
-| In-app updater (GitHub releases) | `app/update/GithubReleaseUpdater.kt`, `app/update/UpdateSettingsCardAndSheet.kt` |
-| Home screen / folder list / Recent button logic | `library/home/HomeLibraryScreen.kt` |
-| Scan the phone for videos, VideoItem / VideoFolder models | `library/scan/VideoFolderScanEngine.kt`, `library/scan/VideoLibraryModels.kt` |
-| Video list card / grid card (Remove Card UI: `library/cards/CardStyleSettings.kt`, progress bar on thumbnail: `library/cards/ThumbnailPlayedProgress.kt`) | `library/cards/VideoListItemCard.kt`, `library/cards/VideoGridItemCard.kt` |
-| Video thumbnails (cache, load, prefetch) | `library/thumbnails/` |
-| Sort & View popup | `library/sort/` |
-| Playlists tab, favourites, saved, add-to-playlist | `library/playlists/` |
-| Recently played tab and resume history | `library/history/` |
-| Private vault | `library/vault/` |
-| Bulk rename / inline rename | `library/rename/` |
-| MKV tracks, chapters, attachments (EBML read/write) | `library/mkv/MkvEbmlEngine.kt` |
-| Media Information screen | `library/info/` |
-| Archive (zip/rar) playlists | `library/archive/` |
-| M3U / IPTV playlists | `library/m3u/` |
-| Video player screen (state, gestures, back animation) | `player/screen/VideoPlayerScreenHost.kt` |
-| Video player on-screen controls / gestures / top bar | `player/overlay/VideoPlayerControlsOverlay.kt` |
-| Video player 3-dot menu (video settings, filters, speed, …) | `player/panels/PlayerMoreMenuPanel.kt` |
-| Glass bottom sheet frame of player panels | `player/panels/PlayerGlassModalSheet.kt`, colours: `player/panels/PlayerPanelGlassTokens.kt` |
-| mpv engine wrapper (load, seek, tracks, filters, hwdec) | `player/mpv/MpvEngineController.kt` |
-| mpv Android surface view | `player/mpv/MpvSurfaceHostView.kt` |
-| Mini video player (popup / background) | `player/mini/` |
-| Sleep timer logic / UI | `player/SleepTimerController.kt`, `player/panels/SleepTimerPanel.kt` |
-| Chapters list, skip intro/outro button | `player/chapters/`, `player/panels/ChapterSelectionPanel.kt` |
-| Control layout editor (customise buttons) | `player/layout/` |
-| Smart auto playback (codec / HDR advice) | `player/smart/SmartAutoPlaybackAdvisor.kt` |
-| Subtitle track picker panel | `subtitles/panels/SubtitleSelectionPanel.kt` |
-| Subtitle delay panel | `subtitles/panels/SubtitleDelayPanel.kt` |
-| Subtitle style panel (typography, colours, misc) | `subtitles/style/` |
-| ASS/SSA styles editor and override engine | `subtitles/ass/` |
-| Subtitle format conversion (SRT/VTT/… → ASS) | `subtitles/engine/` |
-| Subtitle fonts (embedded, user, Google, Go-Noto fallback) | `subtitles/fonts/` |
-| Remember chosen subtitle per video | `subtitles/store/` |
-| Subtitle file picker / raw subtitle text editor | `subtitles/ui/` |
-| Audio player full screen | `audio/ui/AudioPlayerFullScreen.kt` |
-| Audio playback engine, queue, effects | `audio/AudioQueuePlaybackCore.kt` |
-| Audio notification / foreground service | `audio/notification/` |
-| Audio EQ, channel, surround models; language matching | `audio/settings/` |
-| Audio tab (folders, tracks, cards) | `audio/library/` |
-| Audio audio-track picker / delay panel (video player) | `audio/panels/` |
-| Album art loading and colours | `audio/artwork/` |
-| Lyrics lookup (repository, cache, providers) | `lyrics/LyricsLookupRepository.kt`, `lyrics/providers/` |
-| Karaoke lyrics view | `lyrics/ui/KaraokeLyricsPanel.kt` |
-| Online music (YouTube Music search/stream) | `online/music/` |
-| Online video (YouTube streams, comments, quality) | `online/video/` |
-| Online recommendations / interest profile | `online/recommend/` |
-| Online home panels, swipe toolbar, channel page | `online/ui/` |
-| Network tab (paste link & play, recent streams) | `network/ui/`, `network/stream/` |
-| DNS-over-HTTPS, shared HTTP client, connectivity | `network/` |
-| Local bypass proxy / provider network settings | `network/bypass/` |
-| Media plugins: install, list, run (Vega / CloudStream) | `providers/store/PluginInstallStore.kt`, `providers/ProviderApiRepository.kt` |
-| Plugin JS runtime host (Vega) and native crypto, cookies | `providers/runtime/`, asset `app/src/main/assets/media/provider_js_runtime.js` |
-| In-app browser (Cloudflare / login for providers) | `providers/browser/` |
-| Provider title page (seasons, quality, audio) | `providers/detail/` |
-| Provider home page, hero slider, post cards | `providers/ui/` |
-| Provider stream resolve, failover, server race | `providers/playback/` |
-| Provider download sheet (server / quality probing) | `providers/download/` |
-| Manga reader | `providers/manga/` |
-| Download queue, store, foreground service | `download/` |
-| Download sheets (online + link) and Downloads tab | `download/ui/` |
-| HTTP chunked / HLS / DASH downloader | `download/http/` |
-| MKV muxing of downloads, tag writing | `download/mux/`, `download/tagging/` |
-| Torrent download / file picker | `torrent/` |
-| yt-dlp runtime (install, update, worker) | `ytdlp/` |
-| AI translation (provider, API key, subtitle translator) | `ai/` |
-| Settings dashboard (sheet, tabs) | `settings/dashboard/SettingsDashboardSheet.kt` |
-| Settings > Subtitles tab | `settings/subtitles/SubtitleSettingsTab.kt` |
-| Settings > Folders / About / AI / Advanced / Appearance | `settings/folders/`, `settings/about/`, `settings/ai/`, `settings/advanced/`, `settings/appearance/` |
-| App settings state, preferences, ViewModel, UI strings | `settings/state/` |
-| Player settings data class (every player option) | `settings/state/PlayerSettingsModel.kt` |
-| UI languages (English / Hinglish / Hindi) | `settings/i18n/`, JSON in `app/src/main/assets/lang/` |
-| Settings export/import XML | `settings/SettingsXmlBackupManager.kt` |
-| Colours, theme, fonts, wallpaper "System" tone | `theme/` |
-| Liquid glass modifiers, sliders, switches, pull-to-refresh | `glass/` |
-| Small reusable widgets (bounce click, header bar, icons) | `widgets/` (in zip) |
-| Icons (vector XML) | zip `app/src/viaura-icons.zip`, see section 6 |
-| CloudStream engine / extractors | zip `app/src/cloudstream-lib.zip` (see rule R4) |
-| CI / build | `.github/workflows/build-apk.yml` (section 8) |
-
-## 3. Rules (must follow)
-
-- **R1 – Packages are NOT folders.** Folders are feature folders. Every Kotlin file keeps its original `package` (e.g. `com.example.ui.components`, `com.example.util`). Never change a package: manifest, proguard, imports and R8 rely on them. To find a symbol use section 10, not the package.
-- **R2 – File names are unique** (case-insensitive) across the project. Top-level functions compile to a class named `<FileName>Kt`; two files with the same name in one package would collide in the JVM.
-- **R3 – Split files share package-level symbols.** Helpers that used to be file-private and are needed by two files are `internal`. Before adding a new top-level helper, search the whole package for the same name.
-- **R4 – `cloudstream-lib` file names and packages must never change.** `.cs3` extensions call facade classes such as `MainAPIKt`/`UtilsKt` by file name. Edit inside `app/src/cloudstream-lib.zip` only (unzip → edit → re-zip with the same layout).
-- **R5 – No new big open-source files in git.** Fonts, python stdlib, yt-dlp, QuickJS, CA bundle, libpython are downloaded by CI (section 8). Do not commit them.
-- **R6 – Small-file folders stay zipped** (section 7). Edit the unpacked copy locally, then re-zip with `cd app/src && zip -X -r <zip> <folder>`.
-- **R7 – UI**: reuse `glass/` modifiers, `theme/` tokens, `viaura_*` icons. Use `ViauraSlider` / `ViauraSwitch`, never raw Material `Slider`/`Switch`. Settings files import `com.example.ui.i18n.Text` so texts are translated.
-- **R8 – Languages**: user-visible text is the English string in code; translations are keys of the three JSON files (`app/src/main/assets/lang/`). Add a new text to all three.
-- **R9 – No APK build / no emulator in AI sessions**; static checks only. Never claim "verified" for something that was not run.
-- **R10 – Torrents are download-only in the UI**; `torrent/TorrentLoopbackStreamServer.kt` is only used by provider links (`providers/playback/PluginStreamResolver.kt`, `providers/ProviderApiRepository.kt`).
-- **R11 – Do not rename or move files again without** updating `.github/legacy-paths.txt` (old paths removed by CI) and this file.
-
 
 # PROJECT BRAIN — Viaura (read this first)
 
@@ -248,7 +249,7 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 |---|---|
 | App start, permissions at launch, PiP, intent handling, HOME↔PLAYER navigation | `app/AppEntryActivity.kt` |
 | Splash screen | `app/StartupSplashScreen.kt` |
-| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashReportSheet.kt` |
+| Crash report shown on next start | `app/CrashReasonRecorder.kt`, `app/CrashTombstoneDecoder.kt` (native-crash tombstone → readable text), `app/CrashReportSheet.kt` |
 | In-app updater (GitHub releases) | `app/update/GithubReleaseUpdater.kt`, `app/update/UpdateSettingsCardAndSheet.kt` |
 | Home screen / folder list / Recent button logic | `library/home/HomeLibraryScreen.kt` |
 | Scan the phone for videos, VideoItem / VideoFolder models | `library/scan/VideoFolderScanEngine.kt`, `library/scan/VideoLibraryModels.kt` |
@@ -365,6 +366,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | `AppEntryActivity.kt` | Contains Screen, MainActivity | Screen, MainActivity | 1109 |
 | `AppStorageFolders.kt` | AppStorageManager | AppStorageManager | 176 |
 | `CrashReasonRecorder.kt` | Keeps the reason of the last crash so it can be read on the phone itself (no computer / logcat needed). | CrashReporter | 101 |
+| `CrashTombstoneDecoder.kt` | Turns the binary native-crash tombstone (Android 12+) into readable text and removes undrawable characters. | CrashTombstoneDecoder | 0 |
 | `CrashReportSheet.kt` | Shows the reason of the previous run's crash (see CrashReporter). Same bottom sheet as the Download sheet (it follows the | CrashReportDialog | 102 |
 | `HapticFeedbackController.kt` | Centralized, global haptic feedback controller for Viaura. | AppHaptics | 145 |
 | `PictureInPictureState.kt` | Lightweight global holder so any Composable can react to Picture-in-Picture mode | PipModeState | 24 |
@@ -1577,6 +1579,8 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `ControlsAnimationStyle` | `settings/state/ThemeAndDisplayOptionEnums.kt` |
 | `CrashReportDialog` | `app/CrashReportSheet.kt` |
 | `CrashReporter` | `app/CrashReasonRecorder.kt` |
+| `CrashTombstoneDecoder` | `app/CrashTombstoneDecoder.kt` |
+| `LIST_TOP_GAP` | `library/home/HomeFolderTreeHelpers.kt` |
 | `CreateEmptyPlaylistSheet` | `library/playlists/PlaylistOptionsAndCreateSheets.kt` |
 | `CustomPlaylist` | `library/playlists/CustomPlaylistStore.kt` |
 | `CustomPlaylistsTabContent` | `library/playlists/CustomPlaylistsTab.kt` |

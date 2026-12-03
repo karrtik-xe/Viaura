@@ -916,7 +916,7 @@ fun CustomPlaylistsTabContent(
                             .onGloballyPositioned { coordinates ->
                                 listViewportHeightPx = coordinates.size.height.toFloat()
                             },
-                        contentPadding = PaddingValues(bottom = if (isVideoSelection) 120.dp else 140.dp),
+                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = if (isVideoSelection) 120.dp else 140.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if ((if (isAudioPlaylist) shownAudioTracks.isEmpty() else shownVideos.isEmpty())) {

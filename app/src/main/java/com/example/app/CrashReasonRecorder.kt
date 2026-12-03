@@ -5,11 +5,13 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import java.io.File
+import java.io.InputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Keeps the reason of the last crash so it can be read on the phone itself (no computer / logcat needed).
@@ -17,18 +19,55 @@ import java.util.Locale
  * - A Kotlin / Java crash is written to `last_crash.txt` right before the process dies, then the normal crash handling goes on.
  * - A native crash (libmpv, JNI) cannot be caught from Kotlin; on Android 11+ the system's own exit record of the
  *   previous run (signal / reason) is read instead.
+ *   Since Android 12 that record is a binary tombstone; [CrashTombstoneDecoder] turns it into readable text (signal, backtrace, registers ...).
+ * - [breadcrumb] notes the last important actions (e.g. "play download X") and they are printed at the end of the next crash report.
  * [consume] returns the text once (and forgets it), MainActivity shows it in a dialog with a Copy button.
  */
 object CrashReporter {
     private const val FILE_NAME = "last_crash.txt"
     private const val PREFS = "crash_reporter"
     private const val KEY_LAST_EXIT_TS = "last_exit_ts"
+    private const val CRUMB_FILE = "crash_breadcrumbs.txt"
+    private const val MAX_CRUMBS = 14
     @Volatile private var installed = false
+    @Volatile private var appContext: Context? = null
+    private val crumbs = ArrayDeque<String>()
+    private val crumbWriter = Executors.newSingleThreadExecutor { r -> Thread(r, "crash-crumbs").apply { isDaemon = true } }
+
+    /** Remembers one short line ("what the app was doing"); it survives a native crash and is shown in the next crash report. */
+    fun breadcrumb(message: String) {
+        try {
+            val line = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()) + "  " + message.replace('\n', ' ').take(400)
+            val snapshot = synchronized(crumbs) {
+                crumbs.addLast(line)
+                while (crumbs.size > MAX_CRUMBS) crumbs.removeFirst()
+                crumbs.joinToString("\n")
+            }
+            val dir = appContext?.filesDir ?: return
+            crumbWriter.execute {
+                try { File(dir, CRUMB_FILE).writeText(snapshot) } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun takeBreadcrumbs(app: Context): String {
+        return try {
+            val f = File(app.filesDir, CRUMB_FILE)
+            val text = if (f.isFile) f.readText() else ""
+            f.delete()
+            synchronized(crumbs) { crumbs.clear() }
+            if (text.isBlank()) "" else "\n--- LAST ACTIONS BEFORE THE CRASH ---\n" + CrashTombstoneDecoder.sanitize(text) + "\n"
+        } catch (_: Throwable) {
+            ""
+        }
+    }
 
     fun install(context: Context) {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        appContext = app
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -53,6 +92,13 @@ object CrashReporter {
                         append("\n--- RECENT LOGCAT ---\n")
                         append(recentLog)
                     }
+                    synchronized(crumbs) {
+                        if (crumbs.isNotEmpty()) {
+                            append("\n--- LAST ACTIONS BEFORE THE CRASH ---\n")
+                            append(crumbs.joinToString("\n"))
+                            append('\n')
+                        }
+                    }
                 }
                 File(app.filesDir, FILE_NAME).writeText(text.take(60_000))
             } catch (_: Throwable) {
@@ -67,8 +113,9 @@ object CrashReporter {
         try {
             val f = File(app.filesDir, FILE_NAME)
             if (f.isFile) {
-                val text = f.readText()
+                val text = CrashTombstoneDecoder.sanitize(f.readText())
                 f.delete()
+                try { File(app.filesDir, CRUMB_FILE).delete() } catch (_: Throwable) {}
                 markExitSeen(app)
                 if (text.isNotBlank()) return text
             }
@@ -103,8 +150,9 @@ object CrashReporter {
                 else -> return null
             }
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(newest.timestamp))
+            // A native crash is a binary protobuf tombstone (Android 12+): decode it, never print the raw bytes
             val traceText = try {
-                newest.traceInputStream?.bufferedReader()?.use { it.readText() }?.take(36_000).orEmpty()
+                newest.traceInputStream?.use { CrashTombstoneDecoder.decode(readCapped(it, 6_000_000)) }.orEmpty().take(40_000)
             } catch (_: Throwable) {
                 ""
             }
@@ -129,10 +177,24 @@ object CrashReporter {
                     append("--- RECENT LOGCAT ---\n")
                     append(logTail).append('\n')
                 }
-            }
+                append(takeBreadcrumbs(app))
+            }.let { CrashTombstoneDecoder.sanitize(it) }
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private fun readCapped(input: InputStream, max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (total < max) {
+            val n = input.read(buf, 0, minOf(buf.size, max - total))
+            if (n <= 0) break
+            out.write(buf, 0, n)
+            total += n
+        }
+        return out.toByteArray()
     }
 
     private fun readRecentLogcat(lines: Int): String {

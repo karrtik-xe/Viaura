@@ -596,7 +596,7 @@ fun AudioMusicTabContent(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 150.dp),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -642,7 +642,7 @@ fun AudioMusicTabContent(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             item(contentType = "online_folder") {
@@ -710,7 +710,7 @@ fun AudioMusicTabContent(
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 150.dp),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -773,7 +773,7 @@ fun AudioMusicTabContent(
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (activeTrackList.isNotEmpty()) {

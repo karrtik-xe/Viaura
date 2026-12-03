@@ -2693,6 +2693,7 @@ class MpvPlayerController {
             _playbackFailed.value = true
             return
         }
+        com.example.util.CrashReporter.breadcrumb("mpv loadVideo: ${filePath.take(300)} start=${startPositionMs}ms")
         val isFdOrStream = filePath.startsWith("fd://") || filePath.startsWith("http://") || filePath.startsWith("https://") || filePath.startsWith("rtsp://")
         if (!isFdOrStream) {
             val file = File(filePath)

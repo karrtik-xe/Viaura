@@ -354,6 +354,17 @@ fun DownloadsTabContent(
     }
 
     fun playDownloadedItem(item: DownloadItem) {
+        // Written to the crash report: if the app dies right after this tap, the next report shows which file it was.
+        val tapFile = item.filePath?.let { File(it) }
+        com.example.util.CrashReporter.breadcrumb(
+            "Downloads tap: \"${item.title}\" audio=${item.isAudio} status=${item.status} type=${item.sourceType} " +
+                "path=${item.filePath} exists=${tapFile?.isFile} size=${tapFile?.length()} uri=${item.fileUri}"
+        )
+        // A finished download whose file is gone / empty must never be handed to the player (it would open the web source or an empty path).
+        if ((tapFile == null || !tapFile.isFile || tapFile.length() <= 0L) && item.fileUri.isNullOrBlank()) {
+            android.widget.Toast.makeText(context, "This file is missing or empty", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (item.isAudio) {
             val track = completedAudioTracks.firstOrNull { it.id == downloadAudioId(item.id) }
                 ?: downloadToAudioTrack(item, durationCache[item.id] ?: 0L)
@@ -500,7 +511,7 @@ fun DownloadsTabContent(
             }
         } else {
             // Match the spacing used by regular folders, with processing items above downloaded media.
-            val contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
+            val contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 96.dp)
 
             if (layoutMode == LayoutMode.GRID) {
                 LazyVerticalGrid(

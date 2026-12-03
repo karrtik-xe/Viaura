@@ -386,7 +386,7 @@ fun RecentlyPlayedTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            contentPadding = PaddingValues(bottom = 140.dp),
+                            contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 140.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -409,7 +409,7 @@ fun RecentlyPlayedTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            contentPadding = PaddingValues(bottom = 140.dp),
+                            contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 140.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(
