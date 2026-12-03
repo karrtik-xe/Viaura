@@ -17,7 +17,6 @@ import com.example.ui.components.glassOuterShadow
 import com.example.ui.components.liquidGlassBorder
 import com.example.ui.components.videoGlassBackdrop
 import com.example.ui.components.ViauraSurfaceStyle
-import com.example.ui.components.expressiveToggleFill
 import com.example.ui.components.liquidGlassBorderBrush
 import com.example.ui.components.liquidGlassPlayerFill
 import com.example.ui.components.liquidGlassSheenBrush
@@ -1926,6 +1925,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = R.drawable.viaura_song,
                         contentDescription = "Audio Track",
+                        isActive = audioTracks.any { it.isSelected || it.id == selectedAudioTrackId },
                         enabled = !hideTrackButtons,
                         modifier = Modifier.graphicsLayer { alpha = if (hideTrackButtons) 0f else 1f },
                         onClick = {
@@ -2005,6 +2005,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = R.drawable.viaura_speed,
                         contentDescription = "Playback Speed",
+                        isActive = playbackSpeed != 1.0,
                         onClick = {
                             notifyInteraction()
                             openRootPanel(PlayerPanelType.SPEED)
@@ -2084,6 +2085,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = R.drawable.viaura_magnifer_zoom_in,
                         contentDescription = "Video Zoom",
+                        isActive = videoZoomScale != 1.0f || isPanAndZoomEnabled,
                         onClick = {
                             notifyInteraction()
                             openRootPanel(PlayerPanelType.VIDEO_ZOOM)
@@ -2105,6 +2107,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = nextMode.iconRes,
                         contentDescription = "Display Mode: Switch to ${nextMode.label}",
+                        isActive = aspectRatioMode != AspectRatioMode.FIT,
                         onClick = {
                             notifyInteraction()
                             onAspectRatioChange(nextMode)
@@ -2147,6 +2150,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = R.drawable.viaura_video_setting,
                         contentDescription = "Video Equalizer",
+                        isActive = videoFilterPreset != VideoFilterPreset.NONE || !manualVideoAdjustments.isNeutral(),
                         onClick = {
                             notifyInteraction()
                             openRootPanel(PlayerPanelType.VIDEO_SETTING_FILTER)
@@ -3339,8 +3343,7 @@ fun FloatingCircleButton(
         modifier = modifier
             .size(size)
             .bounceClick(enabled = enabled, scaleDown = 0.86f, onClick = onClick)
-            .playerGlassSurface(effectiveBg, effectiveBorder, buttonShape)
-            .expressiveToggleFill(isActive, buttonShape),
+            .playerGlassSurface(effectiveBg, effectiveBorder, buttonShape),
         contentAlignment = Alignment.Center
     ) {
         if (customContent != null) {
@@ -3403,6 +3406,8 @@ fun AbLoopInlineMorphButton(
     val isLoopActive = loopPointA != null && loopPointB != null
     val effectiveBg = getEffectiveGlassBg(null)
     val effectiveBorder = getEffectiveGlassBorder(null)
+    // Material 3 UI style: a set A-B loop turns the collapsed circle into a rounded square (Original: unchanged)
+    val abShape = com.example.ui.components.rememberExpressiveToggleShape(isLoopActive && !isExpanded, 44.dp)
 
     Box(
         modifier = modifier
@@ -3411,7 +3416,7 @@ fun AbLoopInlineMorphButton(
             .playerGlassSurface(
                 effectiveBg,
                 if (isLoopActive) Color(0x66FBBF24) else effectiveBorder,
-                RoundedCornerShape(22.dp),
+                if (com.example.ui.components.LocalMaterial3Expressive.current) abShape else RoundedCornerShape(22.dp),
                 highlightBorder = isLoopActive
             ),
         contentAlignment = Alignment.Center

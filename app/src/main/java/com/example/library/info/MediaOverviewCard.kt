@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -78,6 +79,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -214,6 +216,9 @@ internal fun OverviewCard(
     ).filter { it.second.isNotBlank() }
 
     val q = searchQuery.trim().lowercase(Locale.ROOT)
+    // Quality badges + one detail line: every value comes from the file's own tracks (nothing is guessed).
+    val qualityBadges = buildVideoQualityBadges(all)
+    val qualityDetailLine = buildVideoDetailLine(all)
     val filterRows = { list: List<Pair<String, String>> ->
         if (q.isBlank()) list else list.filter {
             it.first.lowercase(Locale.ROOT).contains(q) || it.second.lowercase(Locale.ROOT).contains(q)
@@ -245,10 +250,15 @@ internal fun OverviewCard(
                             contentDescription = "Video thumbnail",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(150.dp)
+                                .aspectRatio((bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(1.2f, 2.4f))
                                 .clip(RoundedCornerShape(10.dp)),
-                            contentScale = ContentScale.Crop
+                            contentScale = ContentScale.Crop,
+                            filterQuality = FilterQuality.High
                         )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    if (q.isBlank() && qualityBadges.isNotEmpty()) {
+                        MediaQualityBadgesPanel(qualityBadges, qualityDetailLine)
                         Spacer(Modifier.height(10.dp))
                     }
                     if (filteredGeneral.isNotEmpty()) {
@@ -301,11 +311,16 @@ internal fun OverviewCard(
                     contentDescription = "Video thumbnail",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(158.dp)
+                        .aspectRatio((bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(1.2f, 2.4f))
                         .clip(RoundedCornerShape(18.dp)),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.High
                 )
             }
+        }
+
+        if (q.isBlank() && qualityBadges.isNotEmpty()) {
+            MediaQualityBadgesPanel(qualityBadges, qualityDetailLine)
         }
 
         if (filteredGeneral.isNotEmpty()) {
@@ -518,7 +533,8 @@ internal fun TrackCard(
                     .fillMaxWidth()
                     .height(if (expressive) 136.dp else 130.dp)
                     .clip(RoundedCornerShape(if (expressive) 16.dp else 10.dp)),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High
             )
             Spacer(Modifier.height(10.dp))
         }
@@ -1485,7 +1501,7 @@ fun getUniqueDestinationFile(targetDir: File, proposedFileName: String): File {
     }
 }
 
-internal fun buildInformationText(data: MediaInfoData?, active: MediaInfoSection, video: VideoItem): String {
+internal fun buildInformationText(data: MediaInfoData?, active: MediaInfoSection, video: VideoItem, lyricsText: String = ""): String {
     if (data == null) return "Media: ${video.displayName}"
     val meta = data.metadata
     val builder = StringBuilder()
@@ -1521,6 +1537,9 @@ internal fun buildInformationText(data: MediaInfoData?, active: MediaInfoSection
         }
         MediaInfoSection.CHAPTERS -> {
             builder.appendLine(buildChapterText(data.chapters, "ogm"))
+        }
+        MediaInfoSection.LYRICS -> {
+            if (lyricsText.isNotBlank()) builder.appendLine(lyricsText) else builder.appendLine("No lyrics found.")
         }
         MediaInfoSection.ATTACHMENTS -> {
             builder.appendLine("=== ATTACHMENTS ===")

@@ -3732,7 +3732,8 @@ fun HomeScreen(
                 MediaInformationScreen(
                     video = videoItem,
                     uiState = uiState,
-                    onBack = { selectedAudioForInfo = null }
+                    onBack = { selectedAudioForInfo = null },
+                    isAudio = true
                 )
             }
 

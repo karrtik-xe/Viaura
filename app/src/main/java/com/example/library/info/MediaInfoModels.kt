@@ -132,7 +132,9 @@ enum class MediaInfoSection(val title: String) {
     AUDIO("Audios"),
     SUBTITLE("Subtitles"),
     CHAPTERS("Chapters"),
-    ATTACHMENTS("Attachments")
+    ATTACHMENTS("Attachments"),
+    /** Audio files only: replaces the video / subtitle / chapter / attachment tabs. */
+    LYRICS("Lyrics")
 }
 
 data class MediaInfoData(
