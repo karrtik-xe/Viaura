@@ -52,6 +52,8 @@ fun CrashReportDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // characters a font cannot draw (replacement characters / control codes) used to show as "?" boxes
+    val cleanReport = remember(report) { com.example.util.CrashTombstoneDecoder.sanitize(report) }
     val primary = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondary = if (isDark) DarkTextSecondary else LightTextSecondary
     DownloadGlassSheet(isDark = isDark, glassBlurTransparency = glassBlurTransparency, onDismiss = onDismiss) {
@@ -77,7 +79,7 @@ fun CrashReportDialog(
         ) {
             SelectionContainer {
                 Text(
-                    text = report,
+                    text = cleanReport,
                     color = primary,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
@@ -110,7 +112,7 @@ fun CrashReportDialog(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         try {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("crash report", report))
+                            cm.setPrimaryClip(ClipData.newPlainText("crash report", cleanReport))
                             Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
                         } catch (_: Throwable) {
                         }

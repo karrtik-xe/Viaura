@@ -238,6 +238,10 @@ import com.example.ui.theme.LightTextSecondary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.unit.Dp
+
+/** Gap between the top header bar and the first folder / video card, the same on every tab (Home, Music, Playlists, Recents, Downloads). */
+internal val LIST_TOP_GAP: Dp = 12.dp
 
 /**
  * Recursively removes just-deleted videos/folders from an already-scanned [VideoFolder] tree,
