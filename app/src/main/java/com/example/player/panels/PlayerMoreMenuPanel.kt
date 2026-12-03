@@ -290,278 +290,201 @@ fun MoreMenuSelectionPanel(
             )
         }
     ) {
+        val menuEntries = buildList {
+            data class MoreMenuEntry(
+                val icon: ImageVector? = null,
+                val iconRes: Int? = null,
+                val title: String,
+                val subtitle: String,
+                val badgeValue: String?,
+                val isActive: Boolean = false,
+                val onClick: () -> Unit
+            )
+            if (onOpenPlayerLayoutDialog != null) {
+                add(MoreMenuEntry(
+                    icon = Icons.Outlined.DashboardCustomize,
+                    title = "Player Layout",
+                    subtitle = "Seekbar style & custom layout",
+                    badgeValue = null,
+                    onClick = { onOpenPlayerLayoutDialog() }
+                ))
+            }
+            if (onOpenVideoQualityDialog != null) {
+                add(MoreMenuEntry(
+                    icon = Icons.Outlined.HighQuality,
+                    title = "Video Quality",
+                    subtitle = "Stream resolution: ${selectedOnlineQuality ?: "Auto"}",
+                    badgeValue = (selectedOnlineQuality ?: "Auto").substringBefore(" ("),
+                    onClick = { onOpenVideoQualityDialog() }
+                ))
+            }
+            if (onOpenAudioDelay != null) {
+                add(MoreMenuEntry(
+                    icon = Icons.Outlined.Timelapse,
+                    title = "Audio delay",
+                    subtitle = "Audio synchronization & delay offset",
+                    badgeValue = null,
+                    onClick = { onOpenAudioDelay() }
+                ))
+            }
+            if (onOpenEqualizer != null) {
+                add(MoreMenuEntry(
+                    iconRes = com.example.R.drawable.viaura_equalizer,
+                    title = "Equalizer",
+                    subtitle = "5-band audio equalizer & volume boost",
+                    badgeValue = null,
+                    onClick = { onOpenEqualizer() }
+                ))
+            }
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.Speed,
+                title = "Playback Speed",
+                subtitle = "Current: ${playbackSpeed}x",
+                badgeValue = "${playbackSpeed}x",
+                onClick = { onOpenSpeedDialog() }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.ZoomIn,
+                title = "Video Zoom",
+                subtitle = "Scale and pan video frame",
+                badgeValue = null,
+                onClick = { onOpenVideoZoomDialog() }
+            ))
+            add(MoreMenuEntry(
+                iconRes = com.example.R.drawable.viaura_video_setting,
+                title = "Video Setting",
+                subtitle = "Filters, Color Presets & Video Adjustments",
+                badgeValue = null,
+                onClick = { onOpenVideoEqDialog() }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.Repeat,
+                title = "A-B Repeat Loop",
+                subtitle = "Repeat selected section",
+                badgeValue = null,
+                onClick = { onOpenAbLoopDialog() }
+            ))
+            val nextRatio = aspectRatioMode.next()
+            add(MoreMenuEntry(
+                iconRes = nextRatio.iconRes,
+                title = "Display Mode",
+                subtitle = "Mode: ${aspectRatioMode.label}",
+                badgeValue = aspectRatioMode.label,
+                onClick = { onAspectRatioChange(nextRatio) }
+            ))
+            val nextDec = when (decoderMode) {
+                DecoderMode.AUTO -> DecoderMode.HW_PLUS
+                DecoderMode.HW_PLUS -> DecoderMode.HW
+                DecoderMode.HW -> DecoderMode.SW
+                DecoderMode.SW -> DecoderMode.AUTO
+            }
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.Memory,
+                title = "Hardware Decoder",
+                subtitle = if (decoderMode == DecoderMode.AUTO) "Smart Auto Playback: best decoder per video" else "Engine: ${decoderMode.label}",
+                badgeValue = decoderMode.label,
+                onClick = { onDecoderModeChange(nextDec) }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.Headphones,
+                title = "Audio-Only Mode",
+                subtitle = if (isAudioOnly) "Active (Screen savings)" else "Play audio with screen off",
+                badgeValue = if (isAudioOnly) "ON" else "OFF",
+                isActive = isAudioOnly,
+                onClick = { onAudioOnlyChange(!isAudioOnly) }
+            ))
+            val (nextRepeat, repeatLabel) = when (repeatMode) {
+                PlayerRepeatMode.OFF -> PlayerRepeatMode.ALL to "All"
+                PlayerRepeatMode.ALL -> PlayerRepeatMode.ONE to "One"
+                PlayerRepeatMode.ONE -> PlayerRepeatMode.OFF to "Off"
+            }
+            val repeatIcon = if (repeatMode == PlayerRepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat
+            add(MoreMenuEntry(
+                icon = repeatIcon,
+                title = "Repeat Mode",
+                subtitle = "Repeat: $repeatLabel",
+                badgeValue = repeatLabel,
+                isActive = repeatMode != PlayerRepeatMode.OFF,
+                onClick = { onRepeatModeChange(nextRepeat) }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.Shuffle,
+                title = "Shuffle Playback",
+                subtitle = if (isShuffle) "Random order enabled" else "Sequential order",
+                badgeValue = if (isShuffle) "ON" else "OFF",
+                isActive = isShuffle,
+                onClick = { onShuffleChange(!isShuffle) }
+            ))
+            val nextMode = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) GestureSensitivityMode.LINEAR else GestureSensitivityMode.EXPONENTIAL
+            val gestureIcon = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) Icons.Outlined.Speed else Icons.Outlined.Tune
+            add(MoreMenuEntry(
+                icon = gestureIcon,
+                title = "Gesture Scaling",
+                subtitle = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) "Exponential (Perceptual curve)" else "Linear (1:1 Uniform steps)",
+                badgeValue = gestureSensitivityMode.shortLabel,
+                isActive = gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL,
+                onClick = { onGestureSensitivityModeChange(nextMode) }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.PhotoCamera,
+                title = "Take Screenshot",
+                subtitle = "Save current video frame to gallery",
+                badgeValue = null,
+                onClick = {
+                    onDismissRequest()
+                    onTakeScreenshot()
+                }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.PictureInPictureAlt,
+                title = "Picture-in-Picture",
+                subtitle = "Continue playing in floating mini window",
+                badgeValue = null,
+                onClick = {
+                    onDismissRequest()
+                    onTogglePiP()
+                }
+            ))
+            add(MoreMenuEntry(
+                icon = Icons.Outlined.ScreenRotation,
+                title = "Rotate Screen",
+                subtitle = if (isLandscape) "Switch to Portrait" else "Switch to Landscape",
+                badgeValue = null,
+                onClick = {
+                    onDismissRequest()
+                    onToggleOrientation()
+                }
+            ))
+            if (onOpenSleepTimer != null) {
+                add(MoreMenuEntry(
+                    iconRes = com.example.R.drawable.viaura_sleep,
+                    title = "Sleep timer",
+                    subtitle = if (sleepTimerActive) "Closes in ${com.example.util.SleepTimerManager.formatCountdown(sleepTimerRemainingMs)}" else "Stop playback & close the app after a set time",
+                    badgeValue = if (sleepTimerActive) com.example.util.SleepTimerManager.formatCountdown(sleepTimerRemainingMs) else null,
+                    isActive = sleepTimerActive,
+                    onClick = { onOpenSleepTimer() }
+                ))
+            }
+        }
+        val expressive = com.example.ui.components.LocalMaterial3Expressive.current
         LazyColumn(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp)),
             contentPadding = PaddingValues(vertical = 4.dp)
         ) {
-            // 0. Player Layout (Seekbar style & layout)
-            if (onOpenPlayerLayoutDialog != null) {
-                item {
-                    MenuActionItem(
-                        icon = Icons.Outlined.DashboardCustomize,
-                        title = "Player Layout",
-                        subtitle = "Seekbar style & custom layout",
-                        badgeValue = null,
-                        onClick = {
-                            onOpenPlayerLayoutDialog()
-                        }
-                    )
-                }
-            }
-
-            // Stream Video Quality
-            if (onOpenVideoQualityDialog != null) {
-                item {
-                    MenuActionItem(
-                        icon = Icons.Outlined.HighQuality,
-                        title = "Video Quality",
-                        subtitle = "Stream resolution: ${selectedOnlineQuality ?: "Auto"}",
-                        badgeValue = (selectedOnlineQuality ?: "Auto").substringBefore(" ("),
-                        onClick = {
-                            onOpenVideoQualityDialog()
-                        }
-                    )
-                }
-            }
-
-            // Audio Delay & Sync
-            if (onOpenAudioDelay != null) {
-                item {
-                    MenuActionItem(
-                        icon = Icons.Outlined.Timelapse,
-                        title = "Audio delay",
-                        subtitle = "Audio synchronization & delay offset",
-                        badgeValue = null,
-                        onClick = {
-                            onOpenAudioDelay()
-                        }
-                    )
-                }
-            }
-
-            // Equalizer
-            if (onOpenEqualizer != null) {
-                item {
-                    MenuActionItem(
-                        iconRes = com.example.R.drawable.viaura_equalizer,
-                        title = "Equalizer",
-                        subtitle = "5-band audio equalizer & volume boost",
-                        badgeValue = null,
-                        onClick = {
-                            onOpenEqualizer()
-                        }
-                    )
-                }
-            }
-
-            // 1. Playback Speed
-            item {
+            itemsIndexed(menuEntries) { idx, entry ->
                 MenuActionItem(
-                    icon = Icons.Outlined.Speed,
-                    title = "Playback Speed",
-                    subtitle = "Current: ${playbackSpeed}x",
-                    badgeValue = "${playbackSpeed}x",
-                    onClick = {
-                        onOpenSpeedDialog()
-                    }
+                    icon = entry.icon,
+                    iconRes = entry.iconRes,
+                    title = entry.title,
+                    subtitle = if (expressive) entry.subtitle else "",
+                    badgeValue = entry.badgeValue,
+                    isActive = entry.isActive,
+                    segmentPosition = segmentPositionFor(idx, menuEntries.size),
+                    onClick = entry.onClick
                 )
-            }
-
-            // 2. Video Zoom
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.ZoomIn,
-                    title = "Video Zoom",
-                    subtitle = "Scale and pan video frame",
-                    badgeValue = null,
-                    onClick = {
-                        onOpenVideoZoomDialog()
-                    }
-                )
-            }
-
-            // 3. Video Adjustments / Video Setting
-            item {
-                MenuActionItem(
-                    iconRes = com.example.R.drawable.viaura_video_setting,
-                    title = "Video Setting",
-                    subtitle = "Filters, Color Presets & Video Adjustments",
-                    badgeValue = null,
-                    onClick = {
-                        onOpenVideoEqDialog()
-                    }
-                )
-            }
-
-            // 3. A-B Repeat Loop
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.Repeat,
-                    title = "A-B Repeat Loop",
-                    subtitle = "Repeat selected section",
-                    badgeValue = null,
-                    onClick = {
-                        onOpenAbLoopDialog()
-                    }
-                )
-            }
-
-            // 4. Aspect Ratio Cycle
-            item {
-                val nextRatio = aspectRatioMode.next()
-                MenuActionItem(
-                    iconRes = nextRatio.iconRes,
-                    title = "Display Mode",
-                    subtitle = "Mode: ${aspectRatioMode.label}",
-                    badgeValue = aspectRatioMode.label,
-                    onClick = {
-                        onAspectRatioChange(nextRatio)
-                    }
-                )
-            }
-
-            // 5. Decoder Mode Cycle
-            item {
-                val nextDec = when (decoderMode) {
-                    DecoderMode.AUTO -> DecoderMode.HW_PLUS
-                    DecoderMode.HW_PLUS -> DecoderMode.HW
-                    DecoderMode.HW -> DecoderMode.SW
-                    DecoderMode.SW -> DecoderMode.AUTO
-                }
-                MenuActionItem(
-                    icon = Icons.Outlined.Memory,
-                    title = "Hardware Decoder",
-                    subtitle = if (decoderMode == DecoderMode.AUTO) "Smart Auto Playback: best decoder per video" else "Engine: ${decoderMode.label}",
-                    badgeValue = decoderMode.label,
-                    onClick = {
-                        onDecoderModeChange(nextDec)
-                    }
-                )
-            }
-
-            // 6. Audio-Only Mode Toggle
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.Headphones,
-                    title = "Audio-Only Mode",
-                    subtitle = if (isAudioOnly) "Active (Screen savings)" else "Play audio with screen off",
-                    badgeValue = if (isAudioOnly) "ON" else "OFF",
-                    isActive = isAudioOnly,
-                    onClick = {
-                        onAudioOnlyChange(!isAudioOnly)
-                    }
-                )
-            }
-
-            // 7. Repeat Mode Cycle
-            item {
-                val (nextRepeat, repeatLabel) = when (repeatMode) {
-                    PlayerRepeatMode.OFF -> PlayerRepeatMode.ALL to "All"
-                    PlayerRepeatMode.ALL -> PlayerRepeatMode.ONE to "One"
-                    PlayerRepeatMode.ONE -> PlayerRepeatMode.OFF to "Off"
-                }
-                val repeatIcon = if (repeatMode == PlayerRepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat
-                MenuActionItem(
-                    icon = repeatIcon,
-                    title = "Repeat Mode",
-                    subtitle = "Repeat: $repeatLabel",
-                    badgeValue = repeatLabel,
-                    isActive = repeatMode != PlayerRepeatMode.OFF,
-                    onClick = {
-                        onRepeatModeChange(nextRepeat)
-                    }
-                )
-            }
-
-            // 8. Shuffle Toggle
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.Shuffle,
-                    title = "Shuffle Playback",
-                    subtitle = if (isShuffle) "Random order enabled" else "Sequential order",
-                    badgeValue = if (isShuffle) "ON" else "OFF",
-                    isActive = isShuffle,
-                    onClick = {
-                        onShuffleChange(!isShuffle)
-                    }
-                )
-            }
-
-            // 8.5 Gesture Scaling (Exponential vs Linear)
-            item {
-                val nextMode = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) GestureSensitivityMode.LINEAR else GestureSensitivityMode.EXPONENTIAL
-                val gestureIcon = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) Icons.Outlined.Speed else Icons.Outlined.Tune
-                MenuActionItem(
-                    icon = gestureIcon,
-                    title = "Gesture Scaling",
-                    subtitle = if (gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL) "Exponential (Perceptual curve)" else "Linear (1:1 Uniform steps)",
-                    badgeValue = gestureSensitivityMode.shortLabel,
-                    isActive = gestureSensitivityMode == GestureSensitivityMode.EXPONENTIAL,
-                    onClick = {
-                        onGestureSensitivityModeChange(nextMode)
-                    }
-                )
-            }
-
-            // 9. Take Screenshot
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.PhotoCamera,
-                    title = "Take Screenshot",
-                    subtitle = "Save current video frame to gallery",
-                    badgeValue = null,
-                    onClick = {
-                        onDismissRequest()
-                        onTakeScreenshot()
-                    }
-                )
-            }
-
-            // 10. Picture-in-Picture
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.PictureInPictureAlt,
-                    title = "Picture-in-Picture",
-                    subtitle = "Continue playing in floating mini window",
-                    badgeValue = null,
-                    onClick = {
-                        onDismissRequest()
-                        onTogglePiP()
-                    }
-                )
-            }
-
-            // 11. Rotate Screen
-            item {
-                MenuActionItem(
-                    icon = Icons.Outlined.ScreenRotation,
-                    title = "Rotate Screen",
-                    subtitle = if (isLandscape) "Switch to Portrait" else "Switch to Landscape",
-                    badgeValue = null,
-                    onClick = {
-                        onDismissRequest()
-                        onToggleOrientation()
-                    }
-                )
-            }
-
-            // 12. Sleep Timer (always the last item)
-            if (onOpenSleepTimer != null) {
-                item {
-                    MenuActionItem(
-                        iconRes = com.example.R.drawable.viaura_sleep,
-                        title = "Sleep timer",
-                        subtitle = if (sleepTimerActive) "Closes in ${com.example.util.SleepTimerManager.formatCountdown(sleepTimerRemainingMs)}" else "Stop playback & close the app after a set time",
-                        badgeValue = if (sleepTimerActive) com.example.util.SleepTimerManager.formatCountdown(sleepTimerRemainingMs) else null,
-                        isActive = sleepTimerActive,
-                        onClick = {
-                            onOpenSleepTimer()
-                        }
-                    )
-                }
             }
         }
     }
@@ -1093,19 +1016,32 @@ fun VideoSettingSelectionPanel(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OutputOptionChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (expressive) 4.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expressive) 6.dp else 8.dp)
     ) {
-        options.forEach { (value, label) ->
+        options.forEachIndexed { idx, (value, label) ->
             val isSelected = value == selected
+            val chipShape = if (expressive) {
+                rememberAnimatedConnectedTabShape(
+                    index = idx,
+                    count = options.size,
+                    isSelected = isSelected,
+                    outer = 20.dp,
+                    unselectedInner = 6.dp,
+                    selectedInner = 12.dp
+                )
+            } else {
+                RoundedCornerShape(12.dp)
+            }
             Box(
                 modifier = Modifier
                     .height(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(chipShape)
                     .background(if (isSelected) AccentGradient else SolidColor(SheetButtonBgColor))
-                    .border(1.dp, if (isSelected) Color(0x40FFFFFF) else SheetButtonBorderColor, RoundedCornerShape(12.dp))
+                    .border(1.dp, if (isSelected) Color(if (expressive) 0x45FFFFFF else 0x40FFFFFF) else SheetButtonBorderColor, chipShape)
                     .cardBounceClick(scaleDown = 0.93f) { onSelect(value) }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
@@ -1124,12 +1060,13 @@ private fun OutputOptionChips(options: List<Pair<String, String>>, selected: Str
 
 @Composable
 private fun OutputSwitchRow(title: String, note: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val rowShape = RoundedCornerShape(if (com.example.ui.components.LocalMaterial3Expressive.current) 20.dp else 12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(rowShape)
             .background(SheetButtonBgColor)
-            .border(1.dp, SheetButtonBorderColor, RoundedCornerShape(12.dp))
+            .border(1.dp, SheetButtonBorderColor, rowShape)
             .clickable(enabled = enabled) { onChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -3541,6 +3478,7 @@ internal fun SwipeableTrackItem(
     // false (default): swipe RIGHT -> LEFT removes the row (audio tracks).
     // true: swipe LEFT -> RIGHT removes the row (uploaded subtitles).
     swipeLeftToRightToRemove: Boolean = false,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -3557,6 +3495,7 @@ internal fun SwipeableTrackItem(
             selectedBgColor = selectedBgColor,
             selectionTag = selectionTag,
             translationStatus = translationStatus,
+            segmentPosition = segmentPosition,
             onClick = onClick
         )
         return
@@ -3569,6 +3508,7 @@ internal fun SwipeableTrackItem(
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 85.dp.toPx() }
     val cornerPx = with(density) { 12.dp.toPx() }
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 12.dp)
     // +1 = the row travels to the right, -1 = to the left while it is being removed.
     val dir = if (swipeLeftToRightToRemove) 1f else -1f
     val removeRed = Color(0xFFEF4444)
@@ -3585,7 +3525,7 @@ internal fun SwipeableTrackItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { rowWidthPx = it.width.toFloat() }
-                .clip(RoundedCornerShape(12.dp))
+                .clip(rowShape)
                 // Red "remove" surface: drawn behind the row, only in the strip the row has
                 // already slid away from, so the whole card visibly slides (not just its text).
                 .drawBehind {
@@ -3725,13 +3665,23 @@ internal fun SelectableTrackItem(
     selectedBgColor: Color = ActiveItemBg,
     selectionTag: String? = null,
     translationStatus: TrackTranslationStatus = TrackTranslationStatus.Idle,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 12.dp)
+    val unselectedBg = if (!expressive) {
+        Color.Transparent
+    } else if (LocalLiquidGlass.current) {
+        Color.White.copy(alpha = if (isAppInDarkTheme()) 0.06f else 0.30f)
+    } else {
+        SheetButtonBgColor.copy(alpha = 0.50f)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) selectedBgColor else Color.Transparent)
+            .clip(rowShape)
+            .background(if (isSelected) selectedBgColor else unselectedBg)
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -3920,13 +3870,23 @@ internal fun SelectableChapterItem(
     title: String,
     timestamp: String,
     isCurrent: Boolean,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 12.dp)
+    val unselectedBg = if (!expressive) {
+        Color.Transparent
+    } else if (LocalLiquidGlass.current) {
+        Color.White.copy(alpha = if (isAppInDarkTheme()) 0.06f else 0.30f)
+    } else {
+        SheetButtonBgColor.copy(alpha = 0.50f)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isCurrent) ActiveItemBg else Color.Transparent)
+            .clip(rowShape)
+            .background(if (isCurrent) ActiveItemBg else unselectedBg)
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
@@ -3965,15 +3925,33 @@ private fun MenuActionItem(
     subtitle: String,
     badgeValue: String?,
     isActive: Boolean = false,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 22.dp, inner = 6.dp, originalCorner = 12.dp)
+    val isDarkSheet = LocalSheetIsLowGlassOpacity.current || isAppInDarkTheme()
+    val unselectedBg = if (!expressive) {
+        Color.Transparent
+    } else if (LocalLiquidGlass.current) {
+        Color.White.copy(alpha = if (isDarkSheet) 0.08f else 0.34f)
+    } else {
+        SheetButtonBgColor.copy(alpha = 0.65f)
+    }
+    val badgeBg = if (isActive) {
+        ActiveHighlightColor.copy(alpha = 0.20f)
+    } else if (isDarkSheet) {
+        Color.White.copy(alpha = 0.11f)
+    } else {
+        Neutral.E2E8F0.copy(alpha = 0.72f)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isActive) ActiveItemBg else Color.Transparent)
+            .clip(rowShape)
+            .background(if (isActive) ActiveItemBg else unselectedBg)
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .padding(horizontal = 12.dp, vertical = if (expressive) 10.dp else 11.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -3985,30 +3963,69 @@ private fun MenuActionItem(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                if (iconRes != null) {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(iconRes),
-                        contentDescription = null,
-                        tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
-                        modifier = Modifier.size(20.dp)
-                    )
-                } else if (icon != null) {
-                    StyledIcon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
-                        modifier = Modifier.size(20.dp)
-                    )
+                if (iconRes != null || icon != null) {
+                    if (!expressive) {
+                        if (iconRes != null) {
+                            Icon(
+                                painter = androidx.compose.ui.res.painterResource(iconRes),
+                                contentDescription = null,
+                                tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else if (icon != null) {
+                            StyledIcon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(com.example.ui.components.expressiveIconShape())
+                                .background(badgeBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (iconRes != null) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(iconRes),
+                                    contentDescription = null,
+                                    tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else if (icon != null) {
+                                StyledIcon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isActive) ActiveHighlightColor else Neutral.S475569,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
-                Text(
-                    text = title,
-                    color = if (isActive) ActiveHighlightColor else NormalItemColor,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 14.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(
+                        text = title,
+                        color = if (isActive) ActiveHighlightColor else NormalItemColor,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 14.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = SecondaryTextColor,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
             if (!badgeValue.isNullOrBlank()) {
@@ -4494,93 +4511,180 @@ fun SeekbarStyleSelectionCard(
         label = "SeekbarPreviewProgress"
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            SeekbarStyle.entries.forEachIndexed { index, style ->
-                val isSelected = currentStyle == style
-                val isFirst = index == 0
-                val isLast = index == SeekbarStyle.entries.size - 1
+    if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(cardBg)
+                .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SeekbarStyle.entries.forEachIndexed { index, style ->
+                    val isSelected = currentStyle == style
+                    val isFirst = index == 0
+                    val isLast = index == SeekbarStyle.entries.size - 1
 
-                val itemCornerShape = when {
-                    isFirst && isLast -> RoundedCornerShape(16.dp)
-                    isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                    isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                    else -> RoundedCornerShape(0.dp)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(itemCornerShape)
-                        .clickable { onSelectStyle(style) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Left: Style Label & Visual Seekbar Preview
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 16.dp)
-                    ) {
-                        Text(
-                            text = style.displayName,
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (isSelected) ActiveHighlightColor else textPrimary
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Visual Preview Track animating back and forth
-                        SeekbarPreviewTrack(
-                            style = style,
-                            progressFraction = animatedProgress,
-                            activeColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
-                            inactiveColor = if (isDark) Neutral.D334155 else Color(0xFFBAE6FD),
-                            thumbColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
-                            onDarkBackdrop = isDark,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(22.dp)
-                        )
+                    val itemCornerShape = when {
+                        isFirst && isLast -> RoundedCornerShape(16.dp)
+                        isFirst -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                        isLast -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+                        else -> RoundedCornerShape(0.dp)
                     }
 
-                    // Right: Custom Radio Button Indicator matching user's design
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .border(
-                                width = if (isSelected) 2.2.dp else 1.8.dp,
-                                color = if (isSelected) ActiveHighlightColor else textSecondary.copy(alpha = 0.6f),
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(itemCornerShape)
+                            .clickable { onSelectStyle(style) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (isSelected) {
-                            Box(
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 16.dp)
+                        ) {
+                            Text(
+                                text = style.displayName,
+                                fontSize = 15.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) ActiveHighlightColor else textPrimary
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            SeekbarPreviewTrack(
+                                style = style,
+                                progressFraction = animatedProgress,
+                                activeColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
+                                inactiveColor = if (isDark) Neutral.D334155 else Color(0xFFBAE6FD),
+                                thumbColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
+                                onDarkBackdrop = isDark,
                                 modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(ActiveHighlightColor)
+                                    .fillMaxWidth()
+                                    .height(22.dp)
                             )
                         }
+
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (isSelected) 2.2.dp else 1.8.dp,
+                                    color = if (isSelected) ActiveHighlightColor else textSecondary.copy(alpha = 0.6f),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(ActiveHighlightColor)
+                                )
+                            }
+                        }
+                    }
+
+                    if (index < SeekbarStyle.entries.size - 1) {
+                        HorizontalDivider(
+                            color = dividerColor,
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
                     }
                 }
+            }
+        }
+        return
+    }
 
-                if (index < SeekbarStyle.entries.size - 1) {
-                    HorizontalDivider(
-                        color = dividerColor,
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
+    ) {
+        SeekbarStyle.entries.forEachIndexed { index, style ->
+            val isSelected = currentStyle == style
+            val itemCornerShape = rememberSegmentShape(
+                position = segmentPositionFor(index, SeekbarStyle.entries.size),
+                outer = 24.dp,
+                inner = 6.dp
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = itemCornerShape,
+                        fallbackBg = if (isSelected) {
+                            if (isDark) AccentSkyBlue.copy(alpha = 0.16f) else AccentContainerLight
+                        } else cardBg,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) ActiveHighlightColor else cardBorder
+                        ),
+                        borderColor = if (isSelected) ActiveHighlightColor else cardBorder,
+                        isDark = isDark
                     )
+                    .clickable { onSelectStyle(style) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Left: Style Label & Visual Seekbar Preview
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp)
+                ) {
+                    Text(
+                        text = style.displayName,
+                        fontSize = 15.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isSelected) ActiveHighlightColor else textPrimary
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Visual Preview Track animating back and forth
+                    SeekbarPreviewTrack(
+                        style = style,
+                        progressFraction = animatedProgress,
+                        activeColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
+                        inactiveColor = if (isDark) Neutral.D334155 else Color(0xFFBAE6FD),
+                        thumbColor = if (isSelected) ActiveHighlightColor else AccentSkyBlueStrong,
+                        onDarkBackdrop = isDark,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(22.dp)
+                    )
+                }
+
+                // Right: Custom Radio Button Indicator matching user's design
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = if (isSelected) 2.2.dp else 1.8.dp,
+                            color = if (isSelected) ActiveHighlightColor else textSecondary.copy(alpha = 0.6f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(AccentGradient)
+                        )
+                    }
                 }
             }
         }
@@ -4652,14 +4756,13 @@ fun PlayerLayoutSelectionPanel(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 16.dp)
         ) {
-            // Sub-tabs: "Control Layout" & "Seekbar Style"
+            // Sub-tabs: "Control Layout" & "Seekbar Style" (underline bar style preserved in both Original and Material 3)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Tab 0: Control Layout
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -4680,11 +4783,20 @@ fun PlayerLayoutSelectionPanel(
                             .fillMaxWidth(0.8f)
                             .height(3.dp)
                             .clip(RoundedCornerShape(1.5.dp))
-                            .background(if (selectedSubTab == 0) ActiveHighlightColor else Color.Transparent)
+                            .then(
+                                if (selectedSubTab == 0) {
+                                    if (com.example.ui.components.LocalMaterial3Expressive.current) {
+                                        Modifier.background(AccentGradient)
+                                    } else {
+                                        Modifier.background(ActiveHighlightColor)
+                                    }
+                                } else {
+                                    Modifier.background(Color.Transparent)
+                                }
+                            )
                     )
                 }
 
-                // Tab 1: Seekbar Style
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -4705,7 +4817,17 @@ fun PlayerLayoutSelectionPanel(
                             .fillMaxWidth(0.8f)
                             .height(3.dp)
                             .clip(RoundedCornerShape(1.5.dp))
-                            .background(if (selectedSubTab == 1) ActiveHighlightColor else Color.Transparent)
+                            .then(
+                                if (selectedSubTab == 1) {
+                                    if (com.example.ui.components.LocalMaterial3Expressive.current) {
+                                        Modifier.background(AccentGradient)
+                                    } else {
+                                        Modifier.background(ActiveHighlightColor)
+                                    }
+                                } else {
+                                    Modifier.background(Color.Transparent)
+                                }
+                            )
                     )
                 }
             }
@@ -4761,43 +4883,97 @@ private fun StreamChoiceRow(
     title: String,
     subtitle: String,
     selected: Boolean,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val shape = rememberSegmentShape(segmentPosition, outer = 22.dp, inner = 6.dp, originalCorner = 14.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) ActiveItemBg else Color.Transparent)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) ActiveHighlightColor else SecondaryTextColor.copy(alpha = 0.28f), shape)
+            .background(
+                if (selected) ActiveItemBg
+                else if (expressive) Color.White.copy(alpha = if (isAppInDarkTheme()) 0.06f else 0.30f)
+                else Color.Transparent
+            )
+            .border(
+                if (selected) 1.5.dp else 1.dp,
+                if (selected) ActiveHighlightColor else SecondaryTextColor.copy(alpha = if (expressive) 0.24f else 0.28f),
+                shape
+            )
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (badge != null) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Neutral.S64748B),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = badge, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+            if (!expressive) {
+                if (badge != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Neutral.S64748B),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = badge, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                } else if (iconRes != null) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(iconRes),
+                        contentDescription = null,
+                        tint = if (selected) ActiveHighlightColor else Neutral.S475569,
+                        modifier = Modifier.size(26.dp)
+                    )
+                } else if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) ActiveHighlightColor else Neutral.S475569,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
-            } else if (iconRes != null) {
-                Icon(
-                    painter = androidx.compose.ui.res.painterResource(iconRes),
-                    contentDescription = null,
-                    tint = if (selected) ActiveHighlightColor else Neutral.S475569,
-                    modifier = Modifier.size(26.dp)
-                )
-            } else if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) ActiveHighlightColor else Neutral.S475569,
-                    modifier = Modifier.size(26.dp)
-                )
+            } else {
+                if (badge != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(com.example.ui.components.expressiveIconShape())
+                            .background(if (selected) AccentGradient else SolidColor(Neutral.S64748B)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = badge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                } else if (iconRes != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(com.example.ui.components.expressiveIconShape())
+                            .background(if (selected) ActiveHighlightColor.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(iconRes),
+                            contentDescription = null,
+                            tint = if (selected) ActiveHighlightColor else Neutral.S475569,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(com.example.ui.components.expressiveIconShape())
+                            .background(if (selected) ActiveHighlightColor.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) ActiveHighlightColor else Neutral.S475569,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -4862,43 +5038,55 @@ fun PluginStreamPanel(
         }
     ) {
         val serverList: @Composable () -> Unit = {
-            data.servers.forEach { sv ->
-                StreamChoiceRow(
-                    iconRes = null,
-                    icon = Icons.Outlined.Dns,
-                    badge = null,
-                    title = sv.title,
-                    subtitle = sv.info,
-                    selected = sv.key == data.selectedServerKey,
-                    onClick = { onSelectServer(sv.key); onDismissRequest() }
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 6.dp))) {
+                data.servers.forEachIndexed { idx, sv ->
+                    StreamChoiceRow(
+                        iconRes = null,
+                        icon = Icons.Outlined.Dns,
+                        badge = null,
+                        title = sv.title,
+                        subtitle = sv.info,
+                        selected = sv.key == data.selectedServerKey,
+                        segmentPosition = segmentPositionFor(idx, data.servers.size),
+                        onClick = { onSelectServer(sv.key); onDismissRequest() }
+                    )
+                }
             }
         }
         val qualityList: @Composable () -> Unit = {
-            data.qualities.forEach { q ->
-                StreamChoiceRow(
-                    iconRes = if (q.badge == null) com.example.R.drawable.viaura_video_setting else null,
-                    icon = null,
-                    badge = q.badge,
-                    title = q.title,
-                    subtitle = q.info,
-                    selected = q.key == data.selectedQualityKey,
-                    onClick = { onSelectQuality(q.key); onDismissRequest() }
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 6.dp))) {
+                data.qualities.forEachIndexed { idx, q ->
+                    StreamChoiceRow(
+                        iconRes = if (q.badge == null) com.example.R.drawable.viaura_video_setting else null,
+                        icon = null,
+                        badge = q.badge,
+                        title = q.title,
+                        subtitle = q.info,
+                        selected = q.key == data.selectedQualityKey,
+                        segmentPosition = segmentPositionFor(idx, data.qualities.size),
+                        onClick = { onSelectQuality(q.key); onDismissRequest() }
+                    )
+                }
             }
         }
         @Composable
         fun ColumnTitle(text: String) {
-            Text(
-                text = text,
-                color = NormalItemColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
+            if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+                Text(
+                    text = text,
+                    color = NormalItemColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            } else {
+                ExpressiveSectionHeader(
+                    title = text.uppercase(),
+                    titleColor = NormalItemColor,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+            }
         }
         if (isLandscape) {
             Row(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4954,20 +5142,22 @@ fun VideoQualitySelectionPanel(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp)),
             contentPadding = PaddingValues(vertical = 4.dp)
         ) {
-            items(qualities) { quality ->
+            itemsIndexed(qualities) { idx, quality ->
                 val isAuto = quality == "Auto"
                 val isSelected = quality == selectedQuality || (isAuto && selectedQuality?.startsWith("Auto") == true)
                 MenuActionItem(
                     icon = Icons.Outlined.HighQuality,
                     title = quality,
-                    subtitle = if (isAuto) {
+                    subtitle = if (!com.example.ui.components.LocalMaterial3Expressive.current) "" else if (isAuto) {
                         if (isSelected) "Follows your internet speed · now ${selectedQuality?.substringAfter("(", "")?.substringBefore(")").orEmpty()}"
                         else "Follows your internet speed"
                     } else if (isSelected) "Active stream quality" else "",
                     badgeValue = if (isSelected) "✓" else null,
+                    isActive = isSelected,
+                    segmentPosition = segmentPositionFor(idx, qualities.size),
                     onClick = {
                         onSelectQuality(quality)
                         onDismissRequest()

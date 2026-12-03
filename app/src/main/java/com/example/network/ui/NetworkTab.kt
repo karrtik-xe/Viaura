@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -474,15 +475,16 @@ fun NetworkTabContent(
                         }
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
                         ) {
-                            items(recents, key = { it.url }) { entry ->
+                            itemsIndexed(recents, key = { _, it -> it.url }) { idx, entry ->
                                 RecentStreamRow(
                                     entry = entry,
                                     primaryText = primaryText,
                                     secondaryText = secondaryText,
                                     surfaceColor = surfaceColor,
                                     borderColor = borderColor,
+                                    segmentPosition = com.example.ui.components.segmentPositionFor(idx, recents.size),
                                     onClick = { playLink(entry.url) },
                                     onRemove = { RecentStreamStore.remove(context, entry.url) },
                                     onDownload = { downloadLink = entry.url }

@@ -581,19 +581,20 @@ internal fun MediaSectionHeader(
         modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val badgeShape = com.example.ui.components.expressiveIconShape(RoundedCornerShape(14.dp))
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(badgeShape)
                 .background(surfaceColor)
-                .border(1.dp, borderColor, RoundedCornerShape(14.dp)),
+                .border(1.dp, borderColor, badgeShape),
             contentAlignment = Alignment.Center
         ) {
             StyledIcon(
                 drawableRes = iconRes,
                 contentDescription = null,
                 tint = primaryText,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(if (com.example.ui.components.LocalMaterial3Expressive.current) 19.dp else 20.dp)
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

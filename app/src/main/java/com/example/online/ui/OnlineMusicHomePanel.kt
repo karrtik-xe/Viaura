@@ -898,12 +898,13 @@ fun OnlineMusicPanel(
                             }
                             val trackItem = if (progress != baseTrackItem.playbackProgress) baseTrackItem.copy(playbackProgress = progress) else baseTrackItem
 
-                            Box(Modifier.swipeLeftForActions(selected = actionState.contains(result)) { actionTarget = result }) {
+                            Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = result }) {
                                 AudioTrackGridCard(
                                     track = trackItem,
                                     isCurrent = isCurrent,
                                     isPlaying = isCurrent && isPlaying,
                                     isDark = isDark,
+                                    isSelected = actionState.contains(result),
                                     visibleFields = visibleFields.copy(showExtension = false),
                                     onClick = { actionTarget = null; playOnlineTrack(result) }
                                 )
@@ -952,12 +953,13 @@ fun OnlineMusicPanel(
                             }
                             val trackItem = if (progress != baseTrackItem.playbackProgress) baseTrackItem.copy(playbackProgress = progress) else baseTrackItem
 
-                            Box(Modifier.swipeLeftForActions(selected = actionState.contains(result)) { actionTarget = result }) {
+                            Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = result }) {
                                 AudioTrackListCard(
                                     track = trackItem,
                                     isCurrent = isCurrent,
                                     isPlaying = isCurrent && isPlaying,
                                     isDark = isDark,
+                                    isSelected = actionState.contains(result),
                                     visibleFields = visibleFields.copy(showExtension = false),
                                     onClick = { actionTarget = null; playOnlineTrack(result) }
                                 )

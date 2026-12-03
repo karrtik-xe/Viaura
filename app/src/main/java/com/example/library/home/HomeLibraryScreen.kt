@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import com.example.ui.components.liquidGlassOr
 import com.example.ui.components.liquidBackdropSource
 import com.example.ui.components.cardSurface
+import com.example.ui.components.selectionFrame
 import com.example.background.AnimatedBackground
 import com.example.background.BackgroundType
 import com.example.background.rememberActiveBackground
@@ -144,6 +145,19 @@ import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.DirectoryPickerAction
 import com.example.ui.components.DynamicBottomNavigation
+import com.example.ui.components.ExpressiveCookieShape
+import com.example.ui.components.ExpressiveSectionHeader
+import com.example.ui.components.LocalInsideLiquidBackdropSource
+import com.example.ui.components.LocalLiquidBackdrop
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.LocalMaterial3Expressive
+import com.example.ui.components.SegmentPosition
+import com.example.ui.components.expressiveIconShape
+import com.example.ui.components.expressiveListSpacing
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberGridSegmentShape
+import com.example.ui.components.rememberSegmentShape
+import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.swipeBetweenTabs
 import com.example.ui.components.FloatingDirectoryPickerSheet
 import com.example.ui.components.glideToItem
@@ -1701,6 +1715,14 @@ fun HomeScreen(
                         com.example.ui.components.LocalLiquidGlass.current
                     )
             ) {
+            val screenShapeEpoch = remember(effectiveSelectedTab, currentFolder?.id) {
+                com.example.ui.components.ExpressiveShapeClock.next()
+            }
+            CompositionLocalProvider(
+                LocalLiquidBackdrop provides null,
+                LocalInsideLiquidBackdropSource provides true,
+                com.example.ui.components.LocalExpressiveShapeEpoch provides screenShapeEpoch
+            ) {
             // Settings > Appearance > Background: the animation plays behind every folder / video list of Home.
             // With Appearance = System it only plays while "Show over wallpaper" is ON.
             val activeBackdrop = rememberActiveBackground()
@@ -2611,13 +2633,13 @@ fun HomeScreen(
                                         state = libraryListState,
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                                     ) {
-                                        items(
+                                        itemsIndexed(
                                             items = allLibraryVideos,
-                                            key = { "lib_list_${it.id}_${it.path}" },
-                                            contentType = { "video_card" }
-                                        ) { video ->
+                                            key = { _, it -> "lib_list_${it.id}_${it.path}" },
+                                            contentType = { _, _ -> "video_card" }
+                                        ) { idx, video ->
                                             com.example.ui.components.DeleteAnimatedBox(
                                                 key = video.path,
                                                 modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -2646,7 +2668,8 @@ fun HomeScreen(
                                                     thumbnailQuality = uiState.thumbnailQuality,
                                                     thumbnailFallbackSecond = uiState.thumbnailFallbackSecond,
                                                     showNetworkThumbnails = uiState.showNetworkThumbnails,
-                                                    onThumbnailClick = if (uiState.tapThumbnailToSelect) { { toggleVideoSelection(video) } } else null
+                                                    onThumbnailClick = if (uiState.tapThumbnailToSelect) { { toggleVideoSelection(video) } } else null,
+                                                    segmentPosition = segmentPositionFor(idx, allLibraryVideos.size)
                                                 )
                                             }
                                         }
@@ -2786,7 +2809,7 @@ fun HomeScreen(
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                                     ) {
                                         if (searchQuery.isBlank()) {
                                             item(contentType = "online_video_folder") {
@@ -2796,13 +2819,14 @@ fun HomeScreen(
                                                     subtitle = "Search & stream any video online",
                                                     onClick = { com.example.ui.components.OnlineVideoFeedState.isOpen = true }
                                                 )
+                                                Spacer(modifier = Modifier.height(6.dp))
                                             }
                                         }
-                                        items(
+                                        itemsIndexed(
                                             items = displayedFolders,
-                                            key = { "f_list_${it.id}" },
-                                            contentType = { "folder_card" }
-                                        ) { folder ->
+                                            key = { _, it -> "f_list_${it.id}" },
+                                            contentType = { _, _ -> "folder_card" }
+                                        ) { idx, folder ->
                                             com.example.ui.components.DeleteAnimatedBox(
                                                 key = folder.id,
                                                 modifier = Modifier.animateItem()
@@ -2815,6 +2839,7 @@ fun HomeScreen(
                                                     isRenaming = renamingFolderId == folder.id,
                                                     onConfirmRename = { newName -> handleFolderRename(folder, newName) },
                                                     onCancelRename = { renamingFolderId = null },
+                                                    segmentPosition = segmentPositionFor(idx, displayedFolders.size),
                                                     onClick = {
                                                         if (isSelectionMode) {
                                                             toggleFolderSelection(folder)
@@ -2878,34 +2903,41 @@ fun HomeScreen(
                                 }
                             }
                         } else if (homeContentLayoutMode == LayoutMode.GRID) {
+                            val hasLeadingSection = displayedSubFolders.isNotEmpty() || displayedVideos.isNotEmpty()
                             LazyVerticalGrid(
                                 state = folderContentGridState,
                                 columns = GridCells.Fixed(2),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
+                                contentPadding = PaddingValues(top = if (hasLeadingSection) 10.dp else LIST_TOP_GAP, bottom = 84.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // 1. Subfolders Section
                                 if (displayedSubFolders.isNotEmpty()) {
                                     item(span = { GridItemSpan(2) }, contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
-                                        ) {
-                                            StyledIcon(
-                                imageVector = Icons.Outlined.Folder,
-                                                contentDescription = null,
-                                                tint = AccentMid,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "FOLDERS (${displayedSubFolders.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        if (!LocalMaterial3Expressive.current) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Folder,
+                                                    contentDescription = null,
+                                                    tint = AccentMid,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "FOLDERS (${displayedSubFolders.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "FOLDERS (${displayedSubFolders.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 0.dp
                                             )
                                         }
                                     }
@@ -2941,23 +2973,34 @@ fun HomeScreen(
                                 // 2. Videos Section
                                 if (displayedVideos.isNotEmpty()) {
                                     item(span = { GridItemSpan(2) }, contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
-                                        ) {
-                                            StyledIcon(
-                                imageVector = Icons.Outlined.Movie,
-                                                contentDescription = null,
-                                                tint = AccentSkyBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "VIDEOS (${displayedVideos.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        val vidHeaderTop = if (displayedSubFolders.isEmpty()) 0.dp else 6.dp
+                                        if (!LocalMaterial3Expressive.current) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = vidHeaderTop)
+                                            ) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Movie,
+                                                    contentDescription = null,
+                                                    tint = AccentSkyBlue,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "VIDEOS (${displayedVideos.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "VIDEOS (${displayedVideos.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 0.dp,
+                                                modifier = Modifier.padding(top = vidHeaderTop)
                                             )
                                         }
                                     }
@@ -2996,40 +3039,47 @@ fun HomeScreen(
                                 }
                             }
                         } else {
+                            val hasLeadingSection = displayedSubFolders.isNotEmpty() || displayedVideos.isNotEmpty()
                             LazyColumn(
                                 state = folderContentListState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                contentPadding = PaddingValues(top = if (hasLeadingSection) 10.dp else LIST_TOP_GAP, bottom = 84.dp),
+                                verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                             ) {
                                 // 1. Subfolders Section
                                 if (displayedSubFolders.isNotEmpty()) {
                                     item(contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                                        ) {
-                                            StyledIcon(
-                                imageVector = Icons.Outlined.Folder,
-                                                contentDescription = null,
-                                                tint = AccentMid,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "FOLDERS (${displayedSubFolders.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        if (!LocalMaterial3Expressive.current) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Folder,
+                                                    contentDescription = null,
+                                                    tint = AccentMid,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "FOLDERS (${displayedSubFolders.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "FOLDERS (${displayedSubFolders.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 8.dp
                                             )
                                         }
                                     }
-                                    items(
+                                    itemsIndexed(
                                         items = displayedSubFolders,
-                                        key = { "f_sub_${it.id}" },
-                                        contentType = { "folder_card" }
-                                    ) { subFolder ->
+                                        key = { _, it -> "f_sub_${it.id}" },
+                                        contentType = { _, _ -> "folder_card" }
+                                    ) { idx, subFolder ->
                                         com.example.ui.components.DeleteAnimatedBox(
                                             key = subFolder.id,
                                             modifier = Modifier.animateItem()
@@ -3042,6 +3092,7 @@ fun HomeScreen(
                                                 isRenaming = renamingFolderId == subFolder.id,
                                                 onConfirmRename = { newName -> handleFolderRename(subFolder, newName) },
                                                 onCancelRename = { renamingFolderId = null },
+                                                segmentPosition = segmentPositionFor(idx, displayedSubFolders.size),
                                                 onClick = {
                                                     if (isSelectionMode) {
                                                         toggleFolderSelection(subFolder)
@@ -3060,31 +3111,42 @@ fun HomeScreen(
                                 // 2. Videos Section (matching reference design: Red NEW Badge, Duration, Title, Size Pill)
                                 if (displayedVideos.isNotEmpty()) {
                                     item(contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                                        ) {
-                                            StyledIcon(
-                                 imageVector = Icons.Outlined.Movie,
-                                                contentDescription = null,
-                                                tint = AccentSkyBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "VIDEOS (${displayedVideos.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        val vidHeaderTop = if (displayedSubFolders.isEmpty()) 0.dp else 10.dp
+                                        if (!LocalMaterial3Expressive.current) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(top = vidHeaderTop)
+                                            ) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Movie,
+                                                    contentDescription = null,
+                                                    tint = AccentSkyBlue,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "VIDEOS (${displayedVideos.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "VIDEOS (${displayedVideos.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 8.dp,
+                                                modifier = Modifier.padding(top = vidHeaderTop)
                                             )
                                         }
                                     }
-                                    items(
+                                    itemsIndexed(
                                         items = displayedVideos,
-                                        key = { "f_vid_${it.id}_${it.path}" },
-                                        contentType = { "video_card" }
-                                    ) { video ->
+                                        key = { _, it -> "f_vid_${it.id}_${it.path}" },
+                                        contentType = { _, _ -> "video_card" }
+                                    ) { idx, video ->
                                         com.example.ui.components.DeleteAnimatedBox(
                                             key = video.path,
                                             modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -3113,7 +3175,8 @@ fun HomeScreen(
                                                 thumbnailQuality = uiState.thumbnailQuality,
                                                 thumbnailFallbackSecond = uiState.thumbnailFallbackSecond,
                                                 showNetworkThumbnails = uiState.showNetworkThumbnails,
-                                                onThumbnailClick = if (uiState.tapThumbnailToSelect) { { toggleVideoSelection(video) } } else null
+                                                onThumbnailClick = if (uiState.tapThumbnailToSelect) { { toggleVideoSelection(video) } } else null,
+                                                segmentPosition = segmentPositionFor(idx, displayedVideos.size)
                                             )
                                         }
                                     }
@@ -3127,6 +3190,7 @@ fun HomeScreen(
             } // end behind-header content Column
         } // end main Box
     }
+            } // end inner LocalInsideLiquidBackdropSource
             } // end liquidBackdropSource Box
 
             // 5. Recent/resume floating action buttons.
@@ -3357,7 +3421,7 @@ fun HomeScreen(
                     .navigationBarsPadding()
                     .padding(end = 20.dp, bottom = fabBottomPadding)
             ) {
-                val fabShape = RoundedCornerShape(20.dp)
+                val fabShape = if (LocalMaterial3Expressive.current) CircleShape else RoundedCornerShape(20.dp)
                 Row(
                     modifier = Modifier
                         .height(60.dp)
@@ -4446,7 +4510,11 @@ fun HomeScreen(
                 // rotation so its landscape layout (artwork/lyrics | controls) can switch on.
                 val realConfig = com.example.ui.theme.LocalRealConfiguration.current
                     ?: androidx.compose.ui.platform.LocalConfiguration.current
-                CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides realConfig) {
+                CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalConfiguration provides realConfig,
+                    LocalLiquidBackdrop provides null,
+                    LocalInsideLiquidBackdropSource provides true
+                ) {
                     AudioPlayerScreen(
                         isDark = isDark,
                         glassBlurTransparency = uiState.glassBlurTransparency,
@@ -4477,6 +4545,7 @@ fun VideoFolderCard(
     onConfirmRename: ((String) -> Unit)? = null,
     onCancelRename: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    segmentPosition: SegmentPosition? = null,
     onClick: () -> Unit
 ) {
     val surfaceColor = if (isDark) {
@@ -4487,29 +4556,29 @@ fun VideoFolderCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 20.dp)
+    } else {
+        RoundedCornerShape(20.dp)
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             // Remove Card UI (Settings > Appearance > Display & Feel): no card, a selected folder keeps its highlight
-            .cardSurface(keepWhenSelected = isSelected) {
+            .cardSurface(shape = cardShape) {
                 this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = cardShape,
+                        fallbackBg = com.example.ui.components.cardTone(surfaceColor),
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
                     )
             }
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -4522,6 +4591,11 @@ fun VideoFolderCard(
             )
             .padding(14.dp)
     ) {
+        com.example.ui.components.SelectionCheckBadge(
+            visible = isSelected,
+            size = 20.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -5174,29 +5248,26 @@ fun VideoFolderGridCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val gridShape = RoundedCornerShape(if (LocalMaterial3Expressive.current) 22.dp else 16.dp)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             // Remove Card UI (Settings > Appearance > Display & Feel): no card, a selected folder keeps its highlight
-            .cardSurface(keepWhenSelected = isSelected) {
+            .cardSurface(shape = gridShape) {
                 this
                     .shadow(
                         elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = gridShape,
                         ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
                         spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
                     )
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(gridShape)
                     .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
-                    )
+                    .border(1.dp, borderColor, gridShape)
             }
+            .selectionFrame(isSelected = isSelected, shape = gridShape, isDark = isDark)
+            .clip(gridShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -5209,6 +5280,11 @@ fun VideoFolderGridCard(
             )
             .padding(12.dp)
     ) {
+        com.example.ui.components.SelectionCheckBadge(
+            visible = isSelected,
+            size = 20.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -6547,8 +6623,8 @@ private fun FolderInformationSheet(
                     .navigationBarsPadding()
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(AccentGradient), contentAlignment = Alignment.Center) {
-                        StyledIcon(imageVector = Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(22.dp), tint = Color.White)
+                    Box(Modifier.size(42.dp).clip(expressiveIconShape(CircleShape)).background(AccentGradient), contentAlignment = Alignment.Center) {
+                        StyledIcon(imageVector = Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(21.dp), tint = Color.White)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -6559,7 +6635,7 @@ private fun FolderInformationSheet(
                 Spacer(Modifier.height(14.dp))
                 LazyColumn(
                     Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                 ) {
                     item {
                         InfoStatGrid(
@@ -6570,11 +6646,12 @@ private fun FolderInformationSheet(
                                 "Total Duration" to formatFolderDuration(allVideos.sumOf { it.durationMs }),
                                 "Created" to createdText
                             ),
-                            primary, secondary, surface, border
+                            primary, secondary, surface, border, isDark
                         )
                     }
                     if (allVideos.isNotEmpty()) {
                         item {
+                            Spacer(Modifier.height(6.dp))
                             Row(
                                 Modifier
                                     .fillMaxWidth()
@@ -6584,9 +6661,13 @@ private fun FolderInformationSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Media inside", color = primary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                                if (!LocalMaterial3Expressive.current) {
+                                    Text("Media inside", color = primary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    ExpressiveSectionHeader(title = "Media inside", isDark = isDark, titleColor = primary, modifier = Modifier.weight(1f))
+                                }
                                 Box(
-                                    Modifier.size(32.dp).clip(CircleShape)
+                                    Modifier.size(32.dp).clip(expressiveIconShape(CircleShape))
                                         .background(if (isDark) Color.White.copy(alpha = .08f) else Color.Black.copy(alpha = .06f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -6600,8 +6681,9 @@ private fun FolderInformationSheet(
                             }
                         }
                         if (expanded) {
-                            items(allVideos.take(60), key = { it.path }) { item ->
-                                FolderMediaPreviewRow(item, isDark)
+                            val previewVideos = allVideos.take(60)
+                            itemsIndexed(previewVideos, key = { _, it -> it.path }) { idx, item ->
+                                FolderMediaPreviewRow(item, isDark, segmentPositionFor(idx, previewVideos.size))
                             }
                         }
                     }
@@ -6613,7 +6695,7 @@ private fun FolderInformationSheet(
 }
 
 @Composable
-private fun FolderMediaPreviewRow(video: VideoItem, isDark: Boolean) {
+private fun FolderMediaPreviewRow(video: VideoItem, isDark: Boolean, segmentPosition: SegmentPosition = SegmentPosition.Single) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var bitmap by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(video.path) {
@@ -6624,10 +6706,18 @@ private fun FolderMediaPreviewRow(video: VideoItem, isDark: Boolean) {
     }
     val primary = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondary = if (isDark) DarkTextSecondary else LightTextSecondary
+    val expressive = LocalMaterial3Expressive.current
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 14.dp)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(if (isDark) Color.White.copy(alpha = .045f) else Color.Black.copy(alpha = .035f))
-            .padding(7.dp),
+        Modifier.fillMaxWidth().clip(rowShape)
+            .background(
+                if (!expressive) {
+                    if (isDark) Color.White.copy(alpha = .045f) else Color.Black.copy(alpha = .035f)
+                } else {
+                    if (isDark) Color.White.copy(alpha = .065f) else Color.Black.copy(alpha = .045f)
+                }
+            )
+            .padding(if (expressive) 8.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(62.dp, 38.dp).clip(RoundedCornerShape(9.dp)).background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0), contentAlignment = Alignment.Center) {
@@ -6697,8 +6787,8 @@ private fun AudioFolderInformationSheet(
                     .navigationBarsPadding()
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(AccentGradient), contentAlignment = Alignment.Center) {
-                        StyledIcon(imageVector = Icons.Outlined.MusicNote, contentDescription = null, modifier = Modifier.size(22.dp), tint = Color.White)
+                    Box(Modifier.size(42.dp).clip(expressiveIconShape(CircleShape)).background(AccentGradient), contentAlignment = Alignment.Center) {
+                        StyledIcon(imageVector = Icons.Outlined.MusicNote, contentDescription = null, modifier = Modifier.size(21.dp), tint = Color.White)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -6714,7 +6804,7 @@ private fun AudioFolderInformationSheet(
                         "Total Duration" to folder.formattedDuration,
                         "Modified" to folder.formattedDate.ifBlank { "—" }
                     ),
-                    primary, secondary, surface, border
+                    primary, secondary, surface, border, isDark
                 )
             }
         }
@@ -6728,14 +6818,78 @@ private fun InfoStatGrid(
     primary: Color,
     secondary: Color,
     surface: Color,
-    border: Color
+    border: Color,
+    isDark: Boolean = com.example.ui.theme.isAppInDarkTheme()
 ) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(surface).border(1.dp, border, RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        items.forEach { (key, value) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(key, color = secondary, fontSize = 11.5.sp, modifier = Modifier.width(115.dp))
-                Text(value.ifBlank { "—" }, color = primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    if (!LocalMaterial3Expressive.current) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(surface)
+                .border(1.dp, border, RoundedCornerShape(18.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            items.forEach { (key, value) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(key, color = secondary, fontSize = 11.5.sp, modifier = Modifier.width(115.dp))
+                    Text(value.ifBlank { "—" }, color = primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                }
             }
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        var i = 0
+        while (i < items.size) {
+            val leftIdx = i
+            val rightIdx = i + 1
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                val (k1, v1) = items[leftIdx]
+                val s1 = rememberGridSegmentShape(leftIdx, items.size, columns = 2, outer = 20.dp, inner = 5.dp)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = s1,
+                            fallbackBg = surface,
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, border),
+                            borderColor = border,
+                            isDark = isDark
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(k1, color = secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(3.dp))
+                    Text(v1.ifBlank { "—" }, color = primary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (rightIdx < items.size) {
+                    val (k2, v2) = items[rightIdx]
+                    val s2 = rememberGridSegmentShape(rightIdx, items.size, columns = 2, outer = 20.dp, inner = 5.dp)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .liquidGlassOr(
+                                enabled = LocalLiquidGlass.current,
+                                shape = s2,
+                                fallbackBg = surface,
+                                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, border),
+                                borderColor = border,
+                                isDark = isDark
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(k2, color = secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(3.dp))
+                        Text(v2.ifBlank { "—" }, color = primary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            i += 2
         }
     }
 }

@@ -75,61 +75,58 @@ fun AdvancedSettingsPanel(
         Spacer(modifier = Modifier.height(20.dp))
 
         // SECTION HEADER: BACKUP & RESTORE
-        Text(
-            text = "BACKUP & RESTORE",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = secondaryText,
-            letterSpacing = 0.5.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Glass Card Container
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
+        val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+        GroupedGlassColumn(
+            title = "BACKUP & RESTORE",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // SETTING 1: EXPORT SETTINGS
-                SettingsActionCardRow(
-                    icon = Icons.Outlined.FileDownload,
-                    title = AppStrings.getExportSettingsTitle(lang),
-                    subtitle = AppStrings.getExportSettingsDesc(lang),
-                    actionLabel = "Export",
-                    testTag = "export_settings_button",
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
                     isDark = isDark,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    borderColor = borderColor,
-                    onClick = {
-                        showExportPicker = true
-                    }
-                )
-
-                HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-
-                // SETTING 2: IMPORT SETTINGS
-                SettingsActionCardRow(
-                    icon = Icons.Outlined.FileUpload,
-                    title = AppStrings.getImportSettingsTitle(lang),
-                    subtitle = AppStrings.getImportSettingsDesc(lang),
-                    actionLabel = "Import",
-                    testTag = "import_settings_button",
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    onClick = if (expressive) ({ showExportPicker = true }) else null
+                ) {
+                    SettingsActionCardRow(
+                        icon = Icons.Outlined.FileDownload,
+                        title = AppStrings.getExportSettingsTitle(lang),
+                        subtitle = AppStrings.getExportSettingsDesc(lang),
+                        actionLabel = "Export",
+                        testTag = "export_settings_button",
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        onClick = { showExportPicker = true }
+                    )
+                }
+            }
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
                     isDark = isDark,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    borderColor = borderColor,
-                    onClick = {
-                        showImportPicker = true
-                    }
-                )
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    onClick = if (expressive) ({ showImportPicker = true }) else null
+                ) {
+                    SettingsActionCardRow(
+                        icon = Icons.Outlined.FileUpload,
+                        title = AppStrings.getImportSettingsTitle(lang),
+                        subtitle = AppStrings.getImportSettingsDesc(lang),
+                        actionLabel = "Import",
+                        testTag = "import_settings_button",
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        onClick = { showImportPicker = true }
+                    )
+                }
             }
         }
 
@@ -471,7 +468,7 @@ private fun SettingsActionCardRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
+                .clip(com.example.ui.components.expressiveIconShape(CircleShape))
                 .background(if (isDark) AccentSkyBlue.copy(alpha = 0.19f) else AccentSkyBlueStrong.copy(alpha = 0.09f)),
             contentAlignment = Alignment.Center
         ) {

@@ -205,3 +205,19 @@ data class SystemTone(val hue: Float, val sat: Float, val depth: Float = 0.5f) {
         }
     }
 }
+
+/**
+ * Global visual design language under Settings > Appearance > Interface Appearance:
+ * - [ORIGINAL]: classic Viaura uniform rounded cards, flat headers, top Media Info chips
+ * - [MATERIAL_3]: Material 3 Expressive segmented containers, scalloped badges, connected tabs & M3E Media Info
+ */
+enum class AppUiStyle(val displayName: String, val description: String) {
+    ORIGINAL(
+        displayName = "Original",
+        description = "Classic Viaura rounded card & traditional layout"
+    ),
+    MATERIAL_3(
+        displayName = "Material 3",
+        description = "Material 3 Expressive segmented groups, scalloped icons & connected tabs"
+    )
+}

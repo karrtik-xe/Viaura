@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -198,6 +199,7 @@ fun FloatingDirectoryPickerSheet(
             currentDir.absolutePath != Environment.getExternalStorageDirectory()?.absolutePath &&
             currentDir.absolutePath != "/storage/emulated/0"
 
+    val pickerShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -207,6 +209,9 @@ fun FloatingDirectoryPickerSheet(
             decorFitsSystemWindows = false
         )
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.example.ui.components.LocalExpressiveShapeEpoch provides pickerShapeEpoch
+        ) {
         val view = LocalView.current
         DisposableEffect(view) {
             configureEdgeToEdgeDialogWindow(
@@ -487,15 +492,26 @@ fun FloatingDirectoryPickerSheet(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 8.dp))
                         ) {
-                            items(filteredItems, key = { it.file.absolutePath }) { item ->
+                            itemsIndexed(filteredItems, key = { _, it -> it.file.absolutePath }) { idx, item ->
+                                val segShape = rememberSegmentShape(
+                                    segmentPositionFor(idx, filteredItems.size),
+                                    outer = 22.dp,
+                                    inner = 6.dp,
+                                    originalCorner = 14.dp
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.40f) else Neutral.F1F5F9.copy(alpha = 0.70f))
-                                        .border(1.dp, if (isDark) borderColor.copy(alpha = 0.6f) else borderColor, RoundedCornerShape(14.dp))
+                                        .liquidGlassOr(
+                                            enabled = LocalLiquidGlass.current,
+                                            shape = segShape,
+                                            fallbackBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.40f) else Neutral.F1F5F9.copy(alpha = 0.70f),
+                                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) borderColor.copy(alpha = 0.6f) else borderColor),
+                                            borderColor = if (isDark) borderColor.copy(alpha = 0.6f) else borderColor,
+                                            isDark = isDark
+                                        )
                                         .clickable {
                                             if (item.isDirectory) {
                                                 currentDir = item.file
@@ -518,9 +534,9 @@ fun FloatingDirectoryPickerSheet(
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(com.example.ui.components.expressiveIconShape(RoundedCornerShape(12.dp)))
                                                 .background(if (isDark) AccentSkyBlue.copy(alpha = 0.18f) else AccentSkyBlue.copy(alpha = 0.12f))
-                                                .border(1.dp, AccentSkyBlue.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                                .border(1.dp, AccentSkyBlue.copy(alpha = 0.45f), com.example.ui.components.expressiveIconShape(RoundedCornerShape(12.dp))),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             StyledIcon(
@@ -778,6 +794,7 @@ fun FloatingDirectoryPickerSheet(
                     }
                 }
             }
+        }
         }
     }
 }

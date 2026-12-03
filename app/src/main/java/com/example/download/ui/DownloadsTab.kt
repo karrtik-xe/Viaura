@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.cardSurface
+import com.example.ui.components.selectionFrame
 import com.example.ui.theme.Neutral
 
 import android.content.Context
@@ -38,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -568,15 +570,23 @@ fun DownloadsTabContent(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
                 ) {
-                    items(
+                    itemsIndexed(
                         items = sectionedItems,
-                        key = { it.stableKey }
-                    ) { entry ->
+                        key = { _, it -> it.stableKey }
+                    ) { idx, entry ->
+                        val prevSame = idx > 0 && sectionedItems[idx - 1].javaClass == entry.javaClass
+                        val nextSame = idx < sectionedItems.lastIndex && sectionedItems[idx + 1].javaClass == entry.javaClass
+                        val segPos = when {
+                            !prevSame && !nextSame -> com.example.ui.components.SegmentPosition.Single
+                            !prevSame -> com.example.ui.components.SegmentPosition.First
+                            !nextSame -> com.example.ui.components.SegmentPosition.Last
+                            else -> com.example.ui.components.SegmentPosition.Middle
+                        }
                         when (entry) {
                             is DownloadsContentEntry.Section -> DownloadsSectionHeader(entry.title, isDark)
-                            is DownloadsContentEntry.Folder -> DownloadsFolderCard(entry, isDark) { onOpenFolderChange(entry.name) }
+                            is DownloadsContentEntry.Folder -> DownloadsFolderCard(entry, isDark, segPos) { onOpenFolderChange(entry.name) }
                             is DownloadsContentEntry.FolderHeader -> DownloadsFolderHeaderRow(entry.name, isDark) { onOpenFolderChange(null) }
                             is DownloadsContentEntry.Media -> {
                                 val item = entry.item
@@ -588,6 +598,7 @@ fun DownloadsTabContent(
                                         isDark = isDark,
                                         visibleFields = if (item.isAudio) visibleFields.copy(showSubtitleIndicator = visibleFields.showLyrics) else visibleFields,
                                         isSelected = isSelected,
+                                        segmentPosition = segPos,
                                         onClick = {
                                             if (isSelectionMode) toggleSelection(item.id) else playDownloadedItem(item)
                                         },
@@ -847,7 +858,7 @@ private fun DownloadingListCard(
     } else {
         if (isSelected) Color(0xFFEEF2FF).copy(alpha = 0.95f) else LightGlassSurface
     }
-    val borderColor = if (isSelected) AccentSkyBlue else (if (isDark) DarkGlassBorder else LightGlassBorder)
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryColor = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryColor = if (isDark) DarkTextSecondary else LightTextSecondary
     val shape = RoundedCornerShape(20.dp)
@@ -855,12 +866,14 @@ private fun DownloadingListCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .cardSurface(shape = RoundedCornerShape(14.dp)) {
+            .cardSurface(shape = shape) {
                 this
                     .clip(shape)
                     .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.5.dp, borderColor, shape)
+                    .border(1.dp, borderColor, shape)
             }
+            .selectionFrame(isSelected = isSelected, shape = shape, isDark = isDark)
+            .clip(shape)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1100,7 +1113,7 @@ private fun DownloadingGridCard(
     } else {
         if (isSelected) Color(0xFFEEF2FF).copy(alpha = 0.95f) else LightGlassSurface
     }
-    val borderColor = if (isSelected) AccentSkyBlue else (if (isDark) DarkGlassBorder else LightGlassBorder)
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryColor = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryColor = if (isDark) DarkTextSecondary else LightTextSecondary
     val shape = RoundedCornerShape(18.dp)
@@ -1108,12 +1121,14 @@ private fun DownloadingGridCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .cardSurface(shape = RoundedCornerShape(12.dp)) {
+            .cardSurface(shape = shape) {
                 this
                     .clip(shape)
                     .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.5.dp, borderColor, shape)
+                    .border(1.dp, borderColor, shape)
             }
+            .selectionFrame(isSelected = isSelected, shape = shape, isDark = isDark)
+            .clip(shape)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

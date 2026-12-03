@@ -99,20 +99,21 @@ internal fun SortTypeCard(
     activeBg: Color,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
     onClick: () -> Unit
 ) {
-    val inactiveBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.40f) else Neutral.F1F5F9.copy(alpha = 0.70f)
-    val cardBorder = if (isSelected) Color(0x40FFFFFF) else if (isDark) Neutral.D334155.copy(alpha = 0.4f) else Neutral.E2E8F0
+    val inactiveBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.42f) else Neutral.F1F5F9.copy(alpha = 0.72f)
+    val cardBorder = if (isSelected) Color(0x45FFFFFF) else if (isDark) Neutral.D334155.copy(alpha = 0.45f) else Neutral.E2E8F0
 
     Box(
         modifier = modifier
             .height(76.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .then(
                 if (isSelected) Modifier.background(AccentGradient)
                 else Modifier.background(inactiveBg)
             )
-            .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, cardBorder, shape)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -122,24 +123,25 @@ internal fun SortTypeCard(
             verticalArrangement = Arrangement.Center
         ) {
             StyledIcon(
-                                drawableRes = icon,
+                drawableRes = icon,
                 contentDescription = label,
                 tint = if (isSelected) Color.White else primaryText,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = label,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) Color.White else primaryText
+                color = if (isSelected) Color.White else primaryText,
+                maxLines = 1
             )
         }
     }
 }
 
 /**
- * 2-Option Direction Pill (e.g. ^ Smallest | v Largest)
+ * 2-Option Connected Segmented Direction Bar (e.g. ^ Smallest | v Largest)
  */
 @Composable
 internal fun SortDirectionPillToggle(
@@ -153,26 +155,91 @@ internal fun SortDirectionPillToggle(
     onLeftClick: () -> Unit,
     onRightClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    if (!LocalMaterial3Expressive.current) {
+        val shape = RoundedCornerShape(22.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(shape)
+                .border(1.2.dp, borderColor, shape)
+                .background(Color.Transparent),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(if (isLeftSelected) Modifier.background(AccentGradient) else Modifier.background(Color.Transparent))
+                    .clickable(onClick = onLeftClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    StyledIcon(
+                        imageVector = Icons.Outlined.KeyboardArrowUp,
+                        contentDescription = null,
+                        tint = if (isLeftSelected) Color.White else primaryText,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = leftLabel,
+                        fontSize = 13.sp,
+                        fontWeight = if (isLeftSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isLeftSelected) Color.White else primaryText
+                    )
+                }
+            }
+            VerticalDivider(modifier = Modifier.fillMaxHeight(), color = borderColor, thickness = 1.2.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(if (!isLeftSelected) Modifier.background(AccentGradient) else Modifier.background(Color.Transparent))
+                    .clickable(onClick = onRightClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    StyledIcon(
+                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = if (!isLeftSelected) Color.White else primaryText,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = rightLabel,
+                        fontSize = 13.sp,
+                        fontWeight = if (!isLeftSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (!isLeftSelected) Color.White else primaryText
+                    )
+                }
+            }
+        }
+        return
+    }
+    val leftShape = rememberAnimatedConnectedTabShape(index = 0, count = 2, isSelected = isLeftSelected)
+    val rightShape = rememberAnimatedConnectedTabShape(index = 1, count = 2, isSelected = !isLeftSelected)
+    val idleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val idleBorder = borderColor.copy(alpha = 0.45f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
-            .clip(shape)
-            .border(1.2.dp, borderColor, shape)
-            .background(Color.Transparent),
+            .height(42.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left option
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .clip(leftShape)
                 .then(
                     if (isLeftSelected) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
+                    else Modifier.background(idleBg)
                 )
+                .border(1.dp, if (isLeftSelected) Color(0x45FFFFFF) else idleBorder, leftShape)
                 .clickable(onClick = onLeftClick),
             contentAlignment = Alignment.Center
         ) {
@@ -181,7 +248,7 @@ internal fun SortDirectionPillToggle(
                 horizontalArrangement = Arrangement.Center
             ) {
                 StyledIcon(
-                                imageVector = Icons.Outlined.KeyboardArrowUp,
+                    imageVector = Icons.Outlined.KeyboardArrowUp,
                     contentDescription = null,
                     tint = if (isLeftSelected) Color.White else primaryText,
                     modifier = Modifier.size(17.dp)
@@ -196,21 +263,16 @@ internal fun SortDirectionPillToggle(
             }
         }
 
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight(),
-            color = borderColor,
-            thickness = 1.2.dp
-        )
-
-        // Right option
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .clip(rightShape)
                 .then(
                     if (!isLeftSelected) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
+                    else Modifier.background(idleBg)
                 )
+                .border(1.dp, if (!isLeftSelected) Color(0x45FFFFFF) else idleBorder, rightShape)
                 .clickable(onClick = onRightClick),
             contentAlignment = Alignment.Center
         ) {
@@ -219,7 +281,7 @@ internal fun SortDirectionPillToggle(
                 horizontalArrangement = Arrangement.Center
             ) {
                 StyledIcon(
-                                imageVector = Icons.Outlined.KeyboardArrowDown,
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
                     contentDescription = null,
                     tint = if (!isLeftSelected) Color.White else primaryText,
                     modifier = Modifier.size(17.dp)
@@ -237,7 +299,7 @@ internal fun SortDirectionPillToggle(
 }
 
 /**
- * 3-Option View Mode Pill (Folder, Tree, Library)
+ * 3-Option Connected Segmented View Mode Bar (Folder, Tree, Library)
  */
 @Composable
 internal fun ViewModePillToggle(
@@ -248,126 +310,102 @@ internal fun ViewModePillToggle(
     primaryText: Color,
     onSelectMode: (ViewMode) -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    if (!LocalMaterial3Expressive.current) {
+        val shape = RoundedCornerShape(22.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(shape)
+                .border(1.2.dp, borderColor, shape)
+                .background(Color.Transparent),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(ViewMode.FOLDER to "Folder", ViewMode.TREE to "Tree", ViewMode.LIBRARY to "Library").forEachIndexed { idx, (mode, label) ->
+                if (idx > 0) {
+                    VerticalDivider(modifier = Modifier.fillMaxHeight(), color = borderColor, thickness = 1.2.dp)
+                }
+                val isSelected = selectedMode == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(if (isSelected) Modifier.background(AccentGradient) else Modifier.background(Color.Transparent))
+                        .clickable { onSelectMode(mode) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isSelected) {
+                            StyledIcon(imageVector = Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        Text(
+                            text = label,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (isSelected) Color.White else primaryText
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    val options = listOf(
+        ViewMode.FOLDER to "Folder",
+        ViewMode.TREE to "Tree",
+        ViewMode.LIBRARY to "Library"
+    )
+    val idleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val idleBorder = borderColor.copy(alpha = 0.45f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
-            .clip(shape)
-            .border(1.2.dp, borderColor, shape)
-            .background(Color.Transparent),
+            .height(42.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Folder
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(
-                    if (selectedMode == ViewMode.FOLDER) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
-                )
-                .clickable { onSelectMode(ViewMode.FOLDER) },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selectedMode == ViewMode.FOLDER) {
-                    StyledIcon(
-                                imageVector = Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+        options.forEachIndexed { idx, (mode, label) ->
+            val isSelected = selectedMode == mode
+            val segShape = rememberAnimatedConnectedTabShape(index = idx, count = options.size, isSelected = isSelected)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(segShape)
+                    .then(
+                        if (isSelected) Modifier.background(AccentGradient)
+                        else Modifier.background(idleBg)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                Text(
-                    text = "Folder",
-                    fontSize = 13.sp,
-                    fontWeight = if (selectedMode == ViewMode.FOLDER) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selectedMode == ViewMode.FOLDER) Color.White else primaryText
-                )
-            }
-        }
-
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight(),
-            color = borderColor,
-            thickness = 1.2.dp
-        )
-
-        // Tree
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(
-                    if (selectedMode == ViewMode.TREE) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
-                )
-                .clickable { onSelectMode(ViewMode.TREE) },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selectedMode == ViewMode.TREE) {
-                    StyledIcon(
-                                imageVector = Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+                    .border(1.dp, if (isSelected) Color(0x45FFFFFF) else idleBorder, segShape)
+                    .clickable { onSelectMode(mode) },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSelected) {
+                        StyledIcon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isSelected) Color.White else primaryText
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
                 }
-                Text(
-                    text = "Tree",
-                    fontSize = 13.sp,
-                    fontWeight = if (selectedMode == ViewMode.TREE) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selectedMode == ViewMode.TREE) Color.White else primaryText
-                )
-            }
-        }
-
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight(),
-            color = borderColor,
-            thickness = 1.2.dp
-        )
-
-        // Library
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(
-                    if (selectedMode == ViewMode.LIBRARY) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
-                )
-                .clickable { onSelectMode(ViewMode.LIBRARY) },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selectedMode == ViewMode.LIBRARY) {
-                    StyledIcon(
-                                imageVector = Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                Text(
-                    text = "Library",
-                    fontSize = 13.sp,
-                    fontWeight = if (selectedMode == ViewMode.LIBRARY) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selectedMode == ViewMode.LIBRARY) Color.White else primaryText
-                )
             }
         }
     }
 }
 
 /**
- * 2-Option Layout Pill (List | Grid)
+ * Connected Segmented Layout Bar (List | Grid [| Feed])
  */
 @Composable
 internal fun LayoutPillToggle(
@@ -380,122 +418,110 @@ internal fun LayoutPillToggle(
     /** Third option (Online Video folder only): the Feed (big thumbnail card) layout. */
     showYoutube: Boolean = false
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    if (!LocalMaterial3Expressive.current) {
+        val shape = RoundedCornerShape(22.dp)
+        val origOptions = buildList {
+            add(LayoutMode.LIST to "List")
+            add(LayoutMode.GRID to "Grid")
+            if (showYoutube) add(LayoutMode.YOUTUBE to "Feed")
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(shape)
+                .border(1.2.dp, borderColor, shape)
+                .background(Color.Transparent),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            origOptions.forEachIndexed { idx, (mode, label) ->
+                if (idx > 0) {
+                    VerticalDivider(modifier = Modifier.fillMaxHeight(), color = borderColor, thickness = 1.2.dp)
+                }
+                val isSelected = selectedLayout == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(if (isSelected) Modifier.background(AccentGradient) else Modifier.background(Color.Transparent))
+                        .clickable { onSelectLayout(mode) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        when (mode) {
+                            LayoutMode.LIST -> StyledIcon(imageVector = Icons.Outlined.ViewList, contentDescription = "List", tint = if (isSelected) Color.White else primaryText, modifier = Modifier.size(18.dp))
+                            LayoutMode.GRID -> StyledIcon(imageVector = Icons.Outlined.GridView, contentDescription = "Grid", tint = if (isSelected) Color.White else primaryText, modifier = Modifier.size(18.dp))
+                            LayoutMode.YOUTUBE -> StyledIcon(drawableRes = R.drawable.viaura_feed_layout, contentDescription = "Feed", tint = if (isSelected) Color.White else primaryText, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = label, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold, color = if (isSelected) Color.White else primaryText)
+                    }
+                }
+            }
+        }
+        return
+    }
+    val options = buildList {
+        add(LayoutMode.LIST to "List")
+        add(LayoutMode.GRID to "Grid")
+        if (showYoutube) add(LayoutMode.YOUTUBE to "Feed")
+    }
+    val idleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val idleBorder = borderColor.copy(alpha = 0.45f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
-            .clip(shape)
-            .border(1.2.dp, borderColor, shape)
-            .background(Color.Transparent),
+            .height(42.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // List
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(
-                    if (selectedLayout == LayoutMode.LIST) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
-                )
-                .clickable { onSelectLayout(LayoutMode.LIST) },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                StyledIcon(
-                                imageVector = Icons.Outlined.ViewList,
-                    contentDescription = "List",
-                    tint = if (selectedLayout == LayoutMode.LIST) Color.White else primaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "List",
-                    fontSize = 13.sp,
-                    fontWeight = if (selectedLayout == LayoutMode.LIST) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selectedLayout == LayoutMode.LIST) Color.White else primaryText
-                )
-            }
-        }
-
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight(),
-            color = borderColor,
-            thickness = 1.2.dp
-        )
-
-        // Grid
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .then(
-                    if (selectedLayout == LayoutMode.GRID) Modifier.background(AccentGradient)
-                    else Modifier.background(Color.Transparent)
-                )
-                .clickable { onSelectLayout(LayoutMode.GRID) },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                StyledIcon(
-                                imageVector = Icons.Outlined.GridView,
-                    contentDescription = "Grid",
-                    tint = if (selectedLayout == LayoutMode.GRID) Color.White else primaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Grid",
-                    fontSize = 13.sp,
-                    fontWeight = if (selectedLayout == LayoutMode.GRID) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (selectedLayout == LayoutMode.GRID) Color.White else primaryText
-                )
-            }
-        }
-
-        if (showYoutube) {
-            VerticalDivider(
-                modifier = Modifier.fillMaxHeight(),
-                color = borderColor,
-                thickness = 1.2.dp
-            )
-
-            // Feed style
+        options.forEachIndexed { idx, (mode, label) ->
+            val isSelected = selectedLayout == mode
+            val segShape = rememberAnimatedConnectedTabShape(index = idx, count = options.size, isSelected = isSelected)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .clip(segShape)
                     .then(
-                        if (selectedLayout == LayoutMode.YOUTUBE) Modifier.background(AccentGradient)
-                        else Modifier.background(Color.Transparent)
+                        if (isSelected) Modifier.background(AccentGradient)
+                        else Modifier.background(idleBg)
                     )
-                    .clickable { onSelectLayout(LayoutMode.YOUTUBE) },
+                    .border(1.dp, if (isSelected) Color(0x45FFFFFF) else idleBorder, segShape)
+                    .clickable { onSelectLayout(mode) },
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    StyledIcon(
-                        drawableRes = R.drawable.viaura_feed_layout,
-                        contentDescription = "Feed",
-                        tint = if (selectedLayout == LayoutMode.YOUTUBE) Color.White else primaryText,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    when (mode) {
+                        LayoutMode.LIST -> StyledIcon(
+                            imageVector = Icons.Outlined.ViewList,
+                            contentDescription = "List",
+                            tint = if (isSelected) Color.White else primaryText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        LayoutMode.GRID -> StyledIcon(
+                            imageVector = Icons.Outlined.GridView,
+                            contentDescription = "Grid",
+                            tint = if (isSelected) Color.White else primaryText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        LayoutMode.YOUTUBE -> StyledIcon(
+                            drawableRes = R.drawable.viaura_feed_layout,
+                            contentDescription = "Feed",
+                            tint = if (isSelected) Color.White else primaryText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Feed",
+                        text = label,
                         fontSize = 13.sp,
-                        fontWeight = if (selectedLayout == LayoutMode.YOUTUBE) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (selectedLayout == LayoutMode.YOUTUBE) Color.White else primaryText
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isSelected) Color.White else primaryText
                     )
                 }
             }
@@ -504,31 +530,33 @@ internal fun LayoutPillToggle(
 }
 
 /**
- * Metadata Field Chip matching screenshot design with AccentGradient
+ * Metadata Field Chip with M3 Expressive pill styling & AccentGradient
  */
 @Composable
 internal fun FieldChip(
     label: String,
     isActive: Boolean,
     modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     onClick: () -> Unit
 ) {
+    val expressive = LocalMaterial3Expressive.current
+    val resolvedShape = if (expressive) shape else RoundedCornerShape(14.dp)
     val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
 
     Box(
         modifier = modifier
             .height(42.dp)
-            .clip(shape)
+            .clip(resolvedShape)
             .then(
                 if (isActive) {
                     Modifier
                         .background(AccentGradient)
-                        .border(1.dp, Color(0x40FFFFFF), shape)
+                        .border(1.dp, if (expressive) Color(0x45FFFFFF) else Color(0x40FFFFFF), resolvedShape)
                 } else {
                     Modifier
                         .background(colorScheme.surfaceVariant.copy(alpha = 0.40f))
-                        .border(1.dp, colorScheme.outline.copy(alpha = 0.50f), shape)
+                        .border(1.dp, colorScheme.outline.copy(alpha = if (expressive) 0.45f else 0.50f), resolvedShape)
                 }
             )
             .clickable(onClick = onClick)

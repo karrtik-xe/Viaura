@@ -216,6 +216,9 @@ class LiquidBackdropState(val layer: GraphicsLayer) {
 /** Provided by the screen that owns the blur source (see [liquidBackdropSource]); glass elements outside the source use it for the real blur. */
 val LocalLiquidBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
 
+/** True inside the subtree being recorded by [liquidBackdropSource] so nested cards/toolbars never sample their own ancestor layer (prevents HWUI RenderNode cycles). */
+val LocalInsideLiquidBackdropSource = compositionLocalOf { false }
+
 /** Global guard to prevent nested GraphicsLayer.record() calls (crashes HWUI/Skia on Android 16). */
 @Volatile
 private var isRecordingAnyBackdropLayer = false
@@ -273,12 +276,13 @@ fun Modifier.liquidGlass(
     if (!LocalLiquidGlass.current) return this
     val params = LocalLiquidGlassParams.current
     val is3d = LocalLiquidGlass3d.current
-    val effectiveBackdrop = if (backdropBlur) LocalLiquidBackdrop.current else null
+    val insideSource = LocalInsideLiquidBackdropSource.current
+    val effectiveBackdrop = if (backdropBlur && !insideSource) LocalLiquidBackdrop.current else null
     val useBlur = effectiveBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val tint = fill ?: liquidGlassFill(isDark, transparency, params.tint)
     val hl = liquidHighlightScale()
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val blurLayer = rememberGraphicsLayer()
+    val blurLayer = if (useBlur) rememberGraphicsLayer() else null
 
     var m: Modifier = this
     if (elevation > 0.dp) {
@@ -289,7 +293,7 @@ fun Modifier.liquidGlass(
         )
     }
     m = m.clip(shape)
-    if (useBlur && effectiveBackdrop != null) {
+    if (useBlur && effectiveBackdrop != null && blurLayer != null) {
         m = m
             .onGloballyPositioned { origin = it.positionInWindow() }
             .drawWithCache {
@@ -319,7 +323,7 @@ fun Modifier.liquidGlass(
                     blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
                 }
                 onDrawBehind {
-                    if (!isRecordingAnyBackdropLayer && !effectiveBackdrop.isRecording && size.width >= 2f && size.height >= 2f) {
+                    if (!isRecordingAnyBackdropLayer && !effectiveBackdrop.isRecording && effectiveBackdrop.layer !== blurLayer && size.width >= 2f && size.height >= 2f) {
                         try {
                             blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
                             isRecordingAnyBackdropLayer = true

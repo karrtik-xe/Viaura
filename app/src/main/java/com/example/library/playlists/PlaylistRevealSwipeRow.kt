@@ -184,7 +184,7 @@ private fun RevealActionButton(
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .clip(CircleShape)
+                .clip(expressiveIconShape(CircleShape))
                 .background(
                     if (active) activeColor.copy(alpha = 0.22f)
                     else if (isDark) Neutral.D1E293B else Neutral.E2E8F0

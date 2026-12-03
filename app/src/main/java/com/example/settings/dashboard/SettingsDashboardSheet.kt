@@ -208,7 +208,10 @@ import com.example.ui.state.TabNavigationStyle
 import com.example.ui.state.ThemeMode
 import com.example.ui.state.ThumbnailQuality
 import com.example.ui.state.ThumbnailStrategy
+import com.example.ui.state.AppUiStyle
 import com.example.ui.state.UiState
+import com.example.ui.components.expressiveIconShape
+import com.example.ui.components.LocalMaterial3Expressive
 import com.example.ui.state.VideoOpeningAnimation
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
@@ -697,9 +700,13 @@ fun SettingsSheet(
         // Back: close the search first, then the sheet
         BackHandler(enabled = searchOpen) { searchOpen = false }
 
+        val dashboardShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
         CompositionLocalProvider(
             LocalDensity provides scaledDensity,
-            LocalGlassBlurTransparency provides uiState.glassBlurTransparency
+            LocalGlassBlurTransparency provides uiState.glassBlurTransparency,
+            LocalOriginalCardBg provides cardBg,
+            LocalOriginalCardBorder provides borderColor,
+            com.example.ui.components.LocalExpressiveShapeEpoch provides dashboardShapeEpoch
         ) {
             Box(
                 modifier = Modifier
@@ -765,13 +772,18 @@ fun SettingsSheet(
                             detectTapGestures { /* consumes tap events on empty areas so they never dismiss */ }
                         }
                 ) {
-HorizontalPager(
+                    HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
                         beyondViewportPageCount = 0,
                         key = { it }
                     ) { page ->
                         val currentCategory = swipeTabs[page % swipeTabCount]
+                        val pageSubKey = if (currentCategory == SettingsCategoryTab.APPEARANCE) appearanceSub else 0
+                        val pageShapeEpoch = remember(page, pageSubKey) { com.example.ui.components.ExpressiveShapeClock.next() }
+                        CompositionLocalProvider(
+                            com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch
+                        ) {
                         Column(modifier = Modifier.fillMaxSize()) {
                         val pageScrollState = rememberScrollState()
                         var pageViewportHeight by remember { mutableFloatStateOf(0f) }
@@ -818,14 +830,7 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // SECTION 1: APP THEME PALETTES
-                        Text(
-                            text = "APP THEME",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = "APP THEME", isDark = isDark)
 
                         var editingThemeId by remember { mutableStateOf<String?>(null) }
                         // Editor only belongs to the selected theme; close it when another theme gets selected.
@@ -916,70 +921,128 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 1.1: THEME MODE & TYPOGRAPHY
-                        Text(
-                            text = AppStrings.getSectionAppearance(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionAppearance(lang), isDark = isDark)
 
                         var showSystemTonePicker by remember { mutableStateOf(false) }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(segmentedBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(22.dp))
-                                .padding(4.dp)
-                        ) {
-                            val modes = listOf(
-                                 Triple(ThemeMode.LIGHT, AppStrings.getLightMode(lang), R.drawable.viaura_sun),
-                                 Triple(ThemeMode.DARK, AppStrings.getDarkMode(lang), R.drawable.viaura_moon),
-                                 Triple(ThemeMode.SYSTEM, "System", R.drawable.viaura_device)
-                             )
-
-                            modes.forEach { (mode, label, icon) ->
-                                val isSelected = uiState.themeMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(if (isSelected) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                                        .then(
-                                            if (mode == ThemeMode.SYSTEM) {
-                                                // single tap = System (wallpaper colours); double tap = muted colour circle picker
-                                                Modifier.pointerInput(Unit) {
-                                                    detectTapGestures(
-                                                        onTap = { onThemeChange(mode) },
-                                                        onDoubleTap = {
-                                                            onThemeChange(mode)
-                                                            showSystemTonePicker = true
-                                                        }
-                                                    )
+                        val modes = listOf(
+                            Triple(ThemeMode.LIGHT, AppStrings.getLightMode(lang), R.drawable.viaura_sun),
+                            Triple(ThemeMode.DARK, AppStrings.getDarkMode(lang), R.drawable.viaura_moon),
+                            Triple(ThemeMode.SYSTEM, "System", R.drawable.viaura_device)
+                        )
+                        if (!LocalMaterial3Expressive.current) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(segmentedBg)
+                                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                                    .padding(4.dp)
+                            ) {
+                                modes.forEach { (mode, label, icon) ->
+                                    val isSelected = uiState.themeMode == mode
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(if (isSelected) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                            .then(
+                                                if (mode == ThemeMode.SYSTEM) {
+                                                    Modifier.pointerInput(Unit) {
+                                                        detectTapGestures(
+                                                            onTap = { onThemeChange(mode) },
+                                                            onDoubleTap = {
+                                                                onThemeChange(mode)
+                                                                showSystemTonePicker = true
+                                                            }
+                                                        )
+                                                    }
+                                                } else {
+                                                    Modifier.clickable { onThemeChange(mode) }
                                                 }
-                                            } else {
-                                                Modifier.clickable { onThemeChange(mode) }
-                                            }
-                                        )
-                                        .padding(vertical = 11.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        StyledIcon(
-                                            drawableRes = icon,
-                                            contentDescription = null,
-                                            tint = if (isSelected) Color.White else secondaryText,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = label,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else secondaryText
-                                        )
+                                            )
+                                            .padding(vertical = 11.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            StyledIcon(
+                                                drawableRes = icon,
+                                                contentDescription = null,
+                                                tint = if (isSelected) Color.White else secondaryText,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) Color.White else secondaryText
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                modes.forEachIndexed { index, (mode, label, icon) ->
+                                    val isSelected = uiState.themeMode == mode
+                                    val segShape = rememberAnimatedConnectedTabShape(
+                                        index = index,
+                                        count = modes.size,
+                                        isSelected = isSelected
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier
+                                                        .clip(segShape)
+                                                        .background(AccentGradient)
+                                                        .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark), segShape) else Modifier)
+                                                        .liquidGlassEdge(segShape, isDark)
+                                                } else {
+                                                    Modifier.liquidGlassOr(segShape, isDark, elevation = 0.dp, backdropBlur = false) {
+                                                        clip(segShape).background(segmentedBg).border(1.dp, borderColor, segShape)
+                                                    }
+                                                }
+                                            )
+                                            .clip(segShape)
+                                            .then(
+                                                if (mode == ThemeMode.SYSTEM) {
+                                                    Modifier.pointerInput(Unit) {
+                                                        detectTapGestures(
+                                                            onTap = { onThemeChange(mode) },
+                                                            onDoubleTap = {
+                                                                onThemeChange(mode)
+                                                                showSystemTonePicker = true
+                                                            }
+                                                        )
+                                                    }
+                                                } else {
+                                                    Modifier.clickable { onThemeChange(mode) }
+                                                }
+                                            )
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            StyledIcon(
+                                                drawableRes = icon,
+                                                contentDescription = null,
+                                                tint = if (isSelected) Color.White else secondaryText,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) Color.White else primaryText
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1005,95 +1068,100 @@ HorizontalPager(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // SUBSECTION: UI STYLE (Original vs Material 3)
+                        ExpressiveSectionHeader(title = "UI STYLE", isDark = isDark)
+                        ExpressiveConnectedTabBar(
+                            items = AppUiStyle.entries,
+                            selectedItem = uiState.uiStyle,
+                            label = { it.displayName },
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            idleBg = segmentedBg,
+                            icon = { style, isSelected ->
+                                StyledIcon(
+                                    imageVector = if (style == AppUiStyle.ORIGINAL) Icons.Outlined.Tune else Icons.Outlined.Palette,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color.White else secondaryText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            itemTestTag = { "ui_style_${it.name.lowercase()}" },
+                            onSelect = { viewModel?.setUiStyle(it) }
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = uiState.uiStyle.description,
+                            fontSize = 11.5.sp,
+                            color = secondaryText,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
                         } // end SettingsChunk
                         SettingsChunk {
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION: DISPLAY & FEEL (kept apart from Liquid Glass)
-                        Text(
-                            text = "DISPLAY & FEEL",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                val isAmoledAvailable = uiState.themeMode != ThemeMode.LIGHT
-                                PlayerSwitchRow(
-                                    title = "AMOLED Black Mode",
-                                    description = if (isAmoledAvailable) "Pure pitch-black (#000000) background for OLED power saving" else "Available in Dark or System mode",
-                                    checked = uiState.amoledBlackMode,
-                                    enabled = isAmoledAvailable,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onAmoledBlackModeChange
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                PlayerSwitchRow(
-                                    title = "Use System Font",
-                                    description = "Use device native typography across the interface",
-                                    checked = uiState.useSystemFont,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onUseSystemFontChange
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                PlayerSwitchRow(
-                                    title = "Haptic Feedback",
-                                    description = "Use subtle vibration feedback for key actions and interactions",
-                                    checked = uiState.hapticFeedback,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onHapticFeedbackChange
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                PlayerSwitchRow(
-                                    title = "Remove Card UI",
-                                    description = "Remove the card behind folders and videos: only the thumbnail and text stay, so the background animation looks clearer",
-                                    checked = CardStyleSettings.removeCards,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = { CardStyleSettings.setRemoveCards(it) }
-                                )
+                        GroupedGlassColumn(title = "DISPLAY & FEEL", isDark = isDark) {
+                            val isAmoledAvailable = uiState.themeMode != ThemeMode.LIGHT
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "AMOLED Black Mode",
+                                        description = if (isAmoledAvailable) "Pure pitch-black (#000000) background for OLED power saving" else "Available in Dark or System mode",
+                                        checked = uiState.amoledBlackMode,
+                                        enabled = isAmoledAvailable,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onAmoledBlackModeChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Use System Font",
+                                        description = "Use device native typography across the interface",
+                                        checked = uiState.useSystemFont,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onUseSystemFontChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Haptic Feedback",
+                                        description = "Use subtle vibration feedback for key actions and interactions",
+                                        checked = uiState.hapticFeedback,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onHapticFeedbackChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Remove Card UI",
+                                        description = "Remove the card behind folders and videos: only the thumbnail and text stay, so the background animation looks clearer",
+                                        checked = CardStyleSettings.removeCards,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = { CardStyleSettings.setRemoveCards(it) }
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 1.2: DISPLAY ZOOM & SCALE
-                        Text(
-                            text = AppStrings.getSectionScaling(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionScaling(lang), isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 18.dp)
-                        ) {
+                        GlassSectionCard(isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1163,23 +1231,9 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 1.3: UI BLUR & GLASS TRANSPARENCY
-                        Text(
-                            text = AppStrings.getSectionGlassBlur(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionGlassBlur(lang), isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 18.dp)
-                        ) {
+                        GlassSectionCard(isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1256,169 +1310,121 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // SECTION 2: FILE BROWSER
-                        Text(
-                            text = "FILE DISPLAY & BADGES",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerSwitchRow(
-                                    title = "Show Full Filename",
-                                    description = "Display full video file extension and unaltered filenames in library",
-                                    checked = uiState.showFullName,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowFullNameChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Show 'NEW' Video Badge",
-                                    description = "Highlight recently discovered videos with a vibrant NEW badge",
-                                    checked = uiState.showNewVideoLabel,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowNewVideoLabelChange
-                                )
-
-                                AnimatedVisibility(visible = uiState.showNewVideoLabel) {
-                                    Column {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        HorizontalDivider(color = borderColor)
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        PlayerSliderRow(
-                                            title = "'NEW' Badge Threshold",
-                                            description = "Maximum age (in days) for a video to be marked as NEW",
-                                            value = uiState.newVideoDaysThreshold,
-                                            min = 1,
-                                            max = 30,
-                                            unit = " days",
-                                            isDark = isDark,
-                                            primaryText = primaryText,
-                                            secondaryText = secondaryText,
-                                            onChange = onNewVideoDaysThresholdChange
-                                        )
-                                    }
+                        GroupedGlassColumn(title = "FILE DISPLAY & BADGES", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Show Full Filename",
+                                        description = "Display full video file extension and unaltered filenames in library",
+                                        checked = uiState.showFullName,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowFullNameChange
+                                    )
                                 }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Show Unplayed Badge on Folders",
-                                    description = "Display number of unplayed videos on top of video folders",
-                                    checked = uiState.showFolderUnplayedBadge,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowFolderUnplayedBadgeChange
-                                )
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Show 'NEW' Video Badge",
+                                        description = "Highlight recently discovered videos with a vibrant NEW badge",
+                                        checked = uiState.showNewVideoLabel,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowNewVideoLabelChange
+                                    )
+                                }
+                            }
+                            segment(visible = uiState.showNewVideoLabel) { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSliderRow(
+                                        title = "'NEW' Badge Threshold",
+                                        description = "Maximum age (in days) for a video to be marked as NEW",
+                                        value = uiState.newVideoDaysThreshold,
+                                        min = 1,
+                                        max = 30,
+                                        unit = " days",
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onNewVideoDaysThresholdChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Show Unplayed Badge on Folders",
+                                        description = "Display number of unplayed videos on top of video folders",
+                                        checked = uiState.showFolderUnplayedBadge,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowFolderUnplayedBadgeChange
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = "DIRECTORY NAVIGATION & LAYOUT",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerSwitchRow(
-                                    title = "Auto-scroll to Last Played",
-                                    description = "Automatically focus and center on the last played video when opening folders",
-                                    checked = uiState.autoScrollToLastPlayed,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onAutoScrollToLastPlayedChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Path Compression in Tree",
-                                    description = "Collapse single-child nested folders into compact combined nodes",
-                                    checked = uiState.treePathCompression,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onTreePathCompressionChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Dual-Pane View on Wide Displays",
-                                    description = "Show folder list and media items side-by-side on tablets and foldables",
-                                    checked = uiState.dualPaneView,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onDualPaneViewChange
-                                )
+                        GroupedGlassColumn(title = "DIRECTORY NAVIGATION & LAYOUT", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Auto-scroll to Last Played",
+                                        description = "Automatically focus and center on the last played video when opening folders",
+                                        checked = uiState.autoScrollToLastPlayed,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onAutoScrollToLastPlayedChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Path Compression in Tree",
+                                        description = "Collapse single-child nested folders into compact combined nodes",
+                                        checked = uiState.treePathCompression,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onTreePathCompressionChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Dual-Pane View on Wide Displays",
+                                        description = "Show folder list and media items side-by-side on tablets and foldables",
+                                        checked = uiState.dualPaneView,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onDualPaneViewChange
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = "WATCHED PROGRESS THRESHOLD",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            PlayerSliderRow(
-                                title = "Watched Status Completion",
-                                description = "Percentage of video length after which it is marked as completed/watched",
-                                value = uiState.watchedThresholdPercent,
-                                min = 50,
-                                max = 100,
-                                unit = "%",
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
-                                onChange = onWatchedThresholdPercentChange
-                            )
+                        GroupedGlassColumn(title = "WATCHED PROGRESS THRESHOLD", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSliderRow(
+                                        title = "Watched Status Completion",
+                                        description = "Percentage of video length after which it is marked as completed/watched",
+                                        value = uiState.watchedThresholdPercent,
+                                        min = 50,
+                                        max = 100,
+                                        unit = "%",
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onWatchedThresholdPercentChange
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(24.dp))
@@ -1426,203 +1432,149 @@ HorizontalPager(
                         SettingsChunk {
 
                         // SECTION 3: THUMBNAILS
-                        Text(
-                            text = "THUMBNAIL EXTRACTION",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerSwitchRow(
-                                    title = "Show Video Thumbnails",
-                                    description = "Generate visual frame previews for videos in lists and grids",
-                                    checked = uiState.showVideoThumbnails,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowVideoThumbnailsChange
-                                )
-
-                                AnimatedVisibility(visible = uiState.showVideoThumbnails) {
-                                    Column {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        HorizontalDivider(color = borderColor)
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        PlayerChoiceRow(
-                                            title = "Extraction Strategy",
-                                            description = "Choose how thumbnail artwork is selected from the video",
-                                            value = uiState.thumbnailStrategy.name,
-                                            options = ThumbnailStrategy.entries.map { it.name to it.displayName },
-                                            isDark = isDark,
-                                            primaryText = primaryText,
-                                            secondaryText = secondaryText,
-                                            borderColor = borderColor,
-                                            alphaFactor = alphaFactor,
-                                            onChange = { sel ->
-                                                onThumbnailStrategyChange(ThumbnailStrategy.entries.firstOrNull { it.name == sel } ?: ThumbnailStrategy.SMART)
-                                            }
-                                        )
-
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        HorizontalDivider(color = borderColor)
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        PlayerChoiceRow(
-                                            title = "Thumbnail Quality",
-                                            description = "Resolution and cache density for image generation",
-                                            value = uiState.thumbnailQuality.name,
-                                            options = ThumbnailQuality.entries.map { it.name to it.displayName },
-                                            isDark = isDark,
-                                            primaryText = primaryText,
-                                            secondaryText = secondaryText,
-                                            borderColor = borderColor,
-                                            alphaFactor = alphaFactor,
-                                            onChange = { sel ->
-                                                onThumbnailQualityChange(ThumbnailQuality.entries.firstOrNull { it.name == sel } ?: ThumbnailQuality.HIGH)
-                                            }
-                                        )
-                                    }
+                        GroupedGlassColumn(title = "THUMBNAIL EXTRACTION", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Show Video Thumbnails",
+                                        description = "Generate visual frame previews for videos in lists and grids",
+                                        checked = uiState.showVideoThumbnails,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowVideoThumbnailsChange
+                                    )
+                                }
+                            }
+                            segment(visible = uiState.showVideoThumbnails) { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Extraction Strategy",
+                                        description = "Choose how thumbnail artwork is selected from the video",
+                                        value = uiState.thumbnailStrategy.name,
+                                        options = ThumbnailStrategy.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onThumbnailStrategyChange(ThumbnailStrategy.entries.firstOrNull { it.name == sel } ?: ThumbnailStrategy.SMART)
+                                        }
+                                    )
+                                }
+                            }
+                            segment(visible = uiState.showVideoThumbnails) { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Thumbnail Quality",
+                                        description = "Resolution and cache density for image generation",
+                                        value = uiState.thumbnailQuality.name,
+                                        options = ThumbnailQuality.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onThumbnailQualityChange(ThumbnailQuality.entries.firstOrNull { it.name == sel } ?: ThumbnailQuality.HIGH)
+                                        }
+                                    )
                                 }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = "THUMBNAIL INTERACTION",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerSwitchRow(
-                                    title = "Tap Thumbnail to Multi-Select",
-                                    description = "Tapping the thumbnail preview directly engages selection mode",
-                                    checked = uiState.tapThumbnailToSelect,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onTapThumbnailToSelectChange
-                                )
-
+                        GroupedGlassColumn(title = "THUMBNAIL INTERACTION", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Tap Thumbnail to Multi-Select",
+                                        description = "Tapping the thumbnail preview directly engages selection mode",
+                                        checked = uiState.tapThumbnailToSelect,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onTapThumbnailToSelectChange
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // SECTION 4: NAVIGATION
-                        Text(
-                            text = "BOTTOM BAR TAB VISIBILITY",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerSwitchRow(
-                                    title = "Videos / Home Tab",
-                                    description = "Display primary video library and folders screen",
-                                    checked = uiState.showHomeTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowHomeTabChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Audio / Music Tab",
-                                    description = "Display dedicated music player and audio files tab",
-                                    checked = uiState.showMusicTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowMusicTabChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Recently Played Tab",
-                                    description = "Display playback history and quick resume section",
-                                    checked = uiState.showRecentsTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowRecentsTabChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Custom Playlists Tab",
-                                    description = "Display custom playlists and categorized series collections",
-                                    checked = uiState.showPlaylistsTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowPlaylistsTabChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Network Tab",
-                                    description = "Paste a link (YouTube and other supported sites, or a direct video URL) and play it in the player",
-                                    checked = uiState.showNetworkTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowNetworkTabChange
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerSwitchRow(
-                                    title = "Downloads Tab",
-                                    description = "Open your downloads directly from the bottom bar",
-                                    checked = uiState.showDownloadsTab,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    onChange = onShowDownloadsTabChange
-                                )
+                        GroupedGlassColumn(title = "BOTTOM BAR TAB VISIBILITY", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Videos / Home Tab",
+                                        description = "Display primary video library and folders screen",
+                                        checked = uiState.showHomeTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowHomeTabChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Audio / Music Tab",
+                                        description = "Display dedicated music player and audio files tab",
+                                        checked = uiState.showMusicTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowMusicTabChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Recently Played Tab",
+                                        description = "Display playback history and quick resume section",
+                                        checked = uiState.showRecentsTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowRecentsTabChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Custom Playlists Tab",
+                                        description = "Display custom playlists and categorized series collections",
+                                        checked = uiState.showPlaylistsTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowPlaylistsTabChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Network Tab",
+                                        description = "Paste a link (YouTube and other supported sites, or a direct video URL) and play it in the player",
+                                        checked = uiState.showNetworkTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowNetworkTabChange
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Downloads Tab",
+                                        description = "Open your downloads directly from the bottom bar",
+                                        checked = uiState.showDownloadsTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowDownloadsTabChange
+                                    )
+                                }
                             }
                         }
 
@@ -1631,117 +1583,86 @@ HorizontalPager(
                         SettingsChunk {
 
                         // SECTION 5: ANIMATIONS
-                        Text(
-                            text = "TRANSITION STYLES",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                        ) {
-                            Column {
-                                PlayerChoiceRow(
-                                    title = "Player Controls Animation",
-                                    description = "Style of on-screen controls overlay entrance and exit",
-                                    value = uiState.controlsAnimationStyle.name,
-                                    options = ControlsAnimationStyle.entries.map { it.name to it.displayName },
-                                    isDark = isDark,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    borderColor = borderColor,
-                                    alphaFactor = alphaFactor,
-                                    onChange = { sel ->
-                                        onControlsAnimationStyleChange(ControlsAnimationStyle.entries.firstOrNull { it.name == sel } ?: ControlsAnimationStyle.DEFAULT)
-                                    }
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerChoiceRow(
-                                    title = "Video Player Enter Transition",
-                                    description = "Visual motion when launching video playback from library",
-                                    value = uiState.videoOpeningAnimation.name,
-                                    options = VideoOpeningAnimation.entries.map { it.name to it.displayName },
-                                    isDark = isDark,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    borderColor = borderColor,
-                                    alphaFactor = alphaFactor,
-                                    onChange = { sel ->
-                                        onVideoOpeningAnimationChange(VideoOpeningAnimation.entries.firstOrNull { it.name == sel } ?: VideoOpeningAnimation.DEFAULT)
-                                    }
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerChoiceRow(
-                                    title = "Screen Transition Style",
-                                    description = "Visual page transition when navigating between application views",
-                                    value = uiState.screenNavigationStyle.name,
-                                    options = ScreenNavigationStyle.entries.map { it.name to it.displayName },
-                                    isDark = isDark,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    borderColor = borderColor,
-                                    alphaFactor = alphaFactor,
-                                    onChange = { sel ->
-                                        onScreenNavigationStyleChange(ScreenNavigationStyle.entries.firstOrNull { it.name == sel } ?: ScreenNavigationStyle.DEFAULT)
-                                    }
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                PlayerChoiceRow(
-                                    title = "Tab Switch Animation",
-                                    description = "Motion when switching between bottom or category tabs",
-                                    value = uiState.tabNavigationStyle.name,
-                                    options = TabNavigationStyle.entries.map { it.name to it.displayName },
-                                    isDark = isDark,
-                                    primaryText = primaryText,
-                                    secondaryText = secondaryText,
-                                    borderColor = borderColor,
-                                    alphaFactor = alphaFactor,
-                                    onChange = { sel ->
-                                        onTabNavigationStyleChange(TabNavigationStyle.entries.firstOrNull { it.name == sel } ?: TabNavigationStyle.DEFAULT)
-                                    }
-                                )
+                        GroupedGlassColumn(title = "TRANSITION STYLES", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Player Controls Animation",
+                                        description = "Style of on-screen controls overlay entrance and exit",
+                                        value = uiState.controlsAnimationStyle.name,
+                                        options = ControlsAnimationStyle.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onControlsAnimationStyleChange(ControlsAnimationStyle.entries.firstOrNull { it.name == sel } ?: ControlsAnimationStyle.DEFAULT)
+                                        }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Video Player Enter Transition",
+                                        description = "Visual motion when launching video playback from library",
+                                        value = uiState.videoOpeningAnimation.name,
+                                        options = VideoOpeningAnimation.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onVideoOpeningAnimationChange(VideoOpeningAnimation.entries.firstOrNull { it.name == sel } ?: VideoOpeningAnimation.DEFAULT)
+                                        }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Screen Transition Style",
+                                        description = "Visual page transition when navigating between application views",
+                                        value = uiState.screenNavigationStyle.name,
+                                        options = ScreenNavigationStyle.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onScreenNavigationStyleChange(ScreenNavigationStyle.entries.firstOrNull { it.name == sel } ?: ScreenNavigationStyle.DEFAULT)
+                                        }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Tab Switch Animation",
+                                        description = "Motion when switching between bottom or category tabs",
+                                        value = uiState.tabNavigationStyle.name,
+                                        options = TabNavigationStyle.entries.map { it.name to it.displayName },
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor,
+                                        onChange = { sel ->
+                                            onTabNavigationStyleChange(TabNavigationStyle.entries.firstOrNull { it.name == sel } ?: TabNavigationStyle.DEFAULT)
+                                        }
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = "ANIMATION SPEED MULTIPLIER",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = "ANIMATION SPEED MULTIPLIER", isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 20.dp, vertical = 18.dp)
-                        ) {
+                        GlassSectionCard(isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1825,48 +1746,23 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // SECTION 6: INTERFACE LANGUAGE
-                        Text(
-                            text = AppStrings.getSectionLanguage(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionLanguage(lang), isDark = isDark)
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(segmentedBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(22.dp))
-                                .padding(4.dp)
-                        ) {
-                            AppLanguage.entries.forEach { appLang ->
-                                val isLangSelected = uiState.language == appLang
-                                val label = when (appLang) {
+                        ExpressiveConnectedTabBar(
+                            items = AppLanguage.entries,
+                            selectedItem = uiState.language,
+                            label = { appLang ->
+                                when (appLang) {
                                     AppLanguage.ENGLISH -> "English"
                                     AppLanguage.HINGLISH -> "Hinglish"
                                     AppLanguage.HINDI -> "हिन्दी"
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(if (isLangSelected) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                                        .clickable { onLanguageChange(appLang) }
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (isLangSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isLangSelected) Color.White else secondaryText
-                                    )
-                                }
-                            }
-                        }
+                            },
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            idleBg = segmentedBg,
+                            onSelect = onLanguageChange
+                        )
 
                         Spacer(modifier = Modifier.height(24.dp))
                         } // end SettingsChunk
@@ -1876,262 +1772,205 @@ HorizontalPager(
                         SettingsChunk {
                         Spacer(modifier = Modifier.height(4.dp))
                         // SECTION: LIQUID GLASS (own section; tap the row to slide the settings open)
-                        Text(
-                            text = "LIQUID GLASS",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = "LIQUID GLASS", isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        ) {
-                            Column {
-                                // The section is always open (no open / close animation). Only the Liquid Glass switch decides
-                                // whether the options below it exist: ON -> they are there at once, OFF -> they are gone.
-                                val liquidDensity = LocalDensity.current
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(AccentSkyBlue.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
+                        val liquidDensity = LocalDensity.current
+                        val gp = uiState.liquidGlassParams
+
+                        GroupedGlassColumn(isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        StyledIcon(imageVector = Icons.Outlined.Tune, contentDescription = null, tint = AccentSkyBlue, modifier = Modifier.size(20.dp))
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = "Liquid Glass", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = (if (uiState.liquidGlassMode) "On" else "Off"),
-                                            fontSize = 11.5.sp,
-                                            color = if (uiState.liquidGlassMode) AccentSkyBlue else secondaryText
+                                        ExpressiveIconBadge(
+                                            icon = Icons.Outlined.Tune,
+                                            isDark = isDark,
+                                            size = 40.dp,
+                                            iconSize = 20.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(text = "Liquid Glass", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "Frosted glassy effect: translucent blur, chamakdaar safed border, round shapes",
+                                                fontSize = 12.sp,
+                                                color = secondaryText,
+                                                lineHeight = 16.sp
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        ViauraSwitch(
+                                            checked = uiState.liquidGlassMode,
+                                            onCheckedChange = onLiquidGlassModeChange,
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = Color.White,
+                                                checkedTrackColor = AccentSkyBlue
+                                            )
                                         )
                                     }
                                 }
+                            }
+                            segment(visible = uiState.liquidGlassMode) { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "3D Liquid Glass",
+                                        description = "Apple-style crystal refractive glass with curved optical edge distortion, glossy highlights, and vivid background clarity",
+                                        checked = uiState.liquidGlass3d,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onLiquidGlass3dChange
+                                    )
+                                }
+                            }
+                            segment(visible = uiState.liquidGlassMode) { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Liquid Glass Sliders & Switches",
+                                        description = "Sliders (video seek bar, audio seek bar, settings) and ON / OFF buttons become liquid glass. The filled part and the ON knob use your selected gradient colour",
+                                        checked = uiState.liquidGlassControls,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onLiquidGlassControlsChange
+                                    )
+                                }
+                            }
+                        }
 
-                                // Liquid Glass options: slide out right under the switch (only while it is ON)
-                                val gp = uiState.liquidGlassParams
-                                @Composable
-                                fun GlassSliderSetting(
-                                    title: String,
-                                    description: String,
-                                    value: Float,
-                                    range: ClosedFloatingPointRange<Float>,
-                                    signed: Boolean = false,
-                                    onChange: (Float) -> Unit
+                        if (uiState.liquidGlassMode) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box {
+                                LiquidGlassPreview()
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            val optionsHeight = with(liquidDensity) {
+                                (pageViewportHeight.toDp() - 170.dp - 24.dp).coerceAtLeast(260.dp)
+                            }
+                            @Composable
+                            fun GlassSliderContent(
+                                title: String,
+                                description: String,
+                                value: Float,
+                                range: ClosedFloatingPointRange<Float>,
+                                signed: Boolean = false,
+                                onChange: (Float) -> Unit
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(color = borderColor)
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text(text = title, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                        Text(text = description, fontSize = 11.5.sp, color = secondaryText)
+                                    }
+                                    val shown = value.roundToInt()
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(AccentGradient)
+                                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                            Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                                            Text(text = description, fontSize = 11.5.sp, color = secondaryText)
-                                        }
-                                        val shown = value.roundToInt()
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(AccentGradient)
-                                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = (if (signed && shown > 0) "+" else "") + "$shown%",
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
+                                        Text(
+                                            text = (if (signed && shown > 0) "+" else "") + "$shown%",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                ViauraSlider(
+                                    value = value.coerceIn(range.start, range.endInclusive),
+                                    onValueChange = onChange,
+                                    valueRange = range,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = AccentPink,
+                                        activeTrackColor = AccentSkyBlue,
+                                        inactiveTrackColor = if (isDark) AccentSkyBlue.copy(alpha = 0.22f) else AccentSkyBlue.copy(alpha = 0.15f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(text = "${range.start.roundToInt()}%", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
+                                    Text(text = "${range.endInclusive.roundToInt()}%", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(optionsHeight)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                GroupedGlassColumn(title = "OPTICS & REFRACTION", isDark = isDark) {
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Opacity", "Strength of the blurred picture behind the glass", gp.opacity, 0f..100f) { onLiquidGlassParamsChange(gp.copy(opacity = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Blur", "How frosted the glass looks", gp.blur, 0f..200f) { onLiquidGlassParamsChange(gp.copy(blur = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Tint Opacity", "Colour wash on top of the glass", gp.tint, 0f..100f) { onLiquidGlassParamsChange(gp.copy(tint = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Refraction Height", "How far from the edge the glass bends the picture", gp.refractionHeight, 0f..200f) { onLiquidGlassParamsChange(gp.copy(refractionHeight = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Refraction Amount", "How strongly the edge bends the picture", gp.refractionAmount, 0f..200f) { onLiquidGlassParamsChange(gp.copy(refractionAmount = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { PlayerSwitchRow("Depth Effect", "Adds depth shading to the bent edge", gp.depthEffect, primaryText = primaryText, secondaryText = secondaryText) { onLiquidGlassParamsChange(gp.copy(depthEffect = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { PlayerSwitchRow("Chromatic Aberration", "Slight colour fringe at the glass edge", gp.chromaticAberration, primaryText = primaryText, secondaryText = secondaryText) { onLiquidGlassParamsChange(gp.copy(chromaticAberration = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { PlayerSwitchRow("Vibrancy", "Boosts the colours seen through the glass", gp.vibrancy, primaryText = primaryText, secondaryText = secondaryText) { onLiquidGlassParamsChange(gp.copy(vibrancy = it)) } } }
+                                }
+
+                                GroupedGlassColumn(title = "COLOR & TONE", isDark = isDark) {
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Saturation", "Colour intensity behind the glass", gp.saturation, 0f..200f) { onLiquidGlassParamsChange(gp.copy(saturation = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Brightness", "Lighter or darker glass", gp.brightness, -100f..100f, signed = true) { onLiquidGlassParamsChange(gp.copy(brightness = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Contrast", "Difference between light and dark behind the glass", gp.contrast, 0f..200f) { onLiquidGlassParamsChange(gp.copy(contrast = it)) } } }
+                                }
+
+                                GroupedGlassColumn(title = "HIGHLIGHTS & RESET", isDark = isDark) {
+                                    segment { pos ->
+                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                            Text(text = "Highlight Style", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                            Text(text = "Look of the shiny glass border", fontSize = 11.5.sp, color = secondaryText)
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            val styles = listOf(0 to "Component", 1 to "Default", 2 to "Ambient", 3 to "Plain")
+                                            ExpressiveConnectedTabBar(
+                                                items = styles,
+                                                selectedItem = styles.firstOrNull { it.first == gp.highlightStyle } ?: styles.first(),
+                                                label = { it.second },
+                                                isDark = isDark,
+                                                borderColor = borderColor,
+                                                onSelect = { onLiquidGlassParamsChange(gp.copy(highlightStyle = it.first)) }
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    ViauraSlider(
-                                        value = value.coerceIn(range.start, range.endInclusive),
-                                        onValueChange = onChange,
-                                        valueRange = range,
-                                        colors = SliderDefaults.colors(
-                                            thumbColor = AccentPink,
-                                            activeTrackColor = AccentSkyBlue,
-                                            inactiveTrackColor = if (isDark) AccentSkyBlue.copy(alpha = 0.22f) else AccentSkyBlue.copy(alpha = 0.15f)
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(text = "${range.start.roundToInt()}%", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
-                                        Text(text = "${range.endInclusive.roundToInt()}%", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
-                                    }
-                                }
-                                @Composable
-                                fun GlassSwitchSetting(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(color = borderColor)
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    PlayerSwitchRow(
-                                        title = title,
-                                        description = description,
-                                        checked = checked,
-                                        primaryText = primaryText,
-                                        secondaryText = secondaryText,
-                                        onChange = onChange
-                                    )
-                                }
-
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = EnterTransition.None,
-                                    exit = ExitTransition.None
-                                ) {
-                                    Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                        HorizontalDivider(color = borderColor)
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        PlayerSwitchRow(
-                                            title = "Liquid Glass",
-                                            description = "Frosted glassy effect: translucent blur, chamakdaar safed border, round shapes",
-                                            checked = uiState.liquidGlassMode,
-                                            primaryText = primaryText,
-                                            secondaryText = secondaryText,
-                                            onChange = onLiquidGlassModeChange
-                                        )
-                                        // Liquid Glass options appear below the switch only while it is ON
-                                        AnimatedVisibility(
-                                            visible = uiState.liquidGlassMode,
-                                            enter = EnterTransition.None,
-                                            exit = ExitTransition.None
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Highlight Strength", "Brightness of the border light", gp.highlightStrength, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightStrength = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Highlight Width", "Thickness of the border", gp.highlightWidth, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightWidth = it)) } } }
+                                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { GlassSliderContent("Highlight Blur", "Softness / glow of the border", gp.highlightBlur, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightBlur = it)) } } }
+                                    segment { pos ->
+                                        GlassSegment(
+                                            position = pos,
+                                            isDark = isDark,
+                                            offFill = cardBg,
+                                            offBorderColor = borderColor,
+                                            onClick = {
+                                                onLiquidGlassParamsChange(
+                                                    if (uiState.liquidGlass3d) com.example.ui.components.LiquidGlassParams.preset3d()
+                                                    else com.example.ui.components.LiquidGlassParams()
+                                                )
+                                            }
                                         ) {
-                                            Column {
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                HorizontalDivider(color = borderColor)
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                PlayerSwitchRow(
-                                                    title = "3D Liquid Glass",
-                                                    description = "Apple-style crystal refractive glass with curved optical edge distortion, glossy highlights, and vivid background clarity",
-                                                    checked = uiState.liquidGlass3d,
-                                                    primaryText = primaryText,
-                                                    secondaryText = secondaryText,
-                                                    onChange = onLiquidGlass3dChange
-                                                )
-                                                // Liquid Glass sliders (seek bars, settings sliders) + ON / OFF switches
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                HorizontalDivider(color = borderColor)
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                PlayerSwitchRow(
-                                                    title = "Liquid Glass Sliders & Switches",
-                                                    description = "Sliders (video seek bar, audio seek bar, settings) and ON / OFF buttons become liquid glass. The filled part and the ON knob use your selected gradient colour",
-                                                    checked = uiState.liquidGlassControls,
-                                                    primaryText = primaryText,
-                                                    secondaryText = secondaryText,
-                                                    onChange = onLiquidGlassControlsChange
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                // Live preview: stays fixed at the top while the options below scroll
-                                                Box {
-                                                    LiquidGlassPreview()
-                                                }
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                // The preview is pinned at the top of the page; the options list takes ALL the remaining height
-                                                // down to the bottom of the sheet (no more small fixed box) and scrolls inside.
-                                                val optionsHeight = with(liquidDensity) {
-                                                    (pageViewportHeight.toDp() - 170.dp - 24.dp).coerceAtLeast(260.dp)
-                                                }
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(optionsHeight)
-                                                        .verticalScroll(rememberScrollState())
-                                                ) {
-                                            GlassSliderSetting("Opacity", "Strength of the blurred picture behind the glass", gp.opacity, 0f..100f) { onLiquidGlassParamsChange(gp.copy(opacity = it)) }
-                                            GlassSliderSetting("Blur", "How frosted the glass looks", gp.blur, 0f..200f) { onLiquidGlassParamsChange(gp.copy(blur = it)) }
-                                            GlassSliderSetting("Tint Opacity", "Colour wash on top of the glass", gp.tint, 0f..100f) { onLiquidGlassParamsChange(gp.copy(tint = it)) }
-                                            GlassSliderSetting("Refraction Height", "How far from the edge the glass bends the picture", gp.refractionHeight, 0f..200f) { onLiquidGlassParamsChange(gp.copy(refractionHeight = it)) }
-                                            GlassSliderSetting("Refraction Amount", "How strongly the edge bends the picture", gp.refractionAmount, 0f..200f) { onLiquidGlassParamsChange(gp.copy(refractionAmount = it)) }
-                                            GlassSwitchSetting("Depth Effect", "Adds depth shading to the bent edge", gp.depthEffect) { onLiquidGlassParamsChange(gp.copy(depthEffect = it)) }
-                                            GlassSwitchSetting("Chromatic Aberration", "Slight colour fringe at the glass edge", gp.chromaticAberration) { onLiquidGlassParamsChange(gp.copy(chromaticAberration = it)) }
-                                            GlassSwitchSetting("Vibrancy", "Boosts the colours seen through the glass", gp.vibrancy) { onLiquidGlassParamsChange(gp.copy(vibrancy = it)) }
-                                            GlassSliderSetting("Saturation", "Colour intensity behind the glass", gp.saturation, 0f..200f) { onLiquidGlassParamsChange(gp.copy(saturation = it)) }
-                                            GlassSliderSetting("Brightness", "Lighter or darker glass", gp.brightness, -100f..100f, signed = true) { onLiquidGlassParamsChange(gp.copy(brightness = it)) }
-                                            GlassSliderSetting("Contrast", "Difference between light and dark behind the glass", gp.contrast, 0f..200f) { onLiquidGlassParamsChange(gp.copy(contrast = it)) }
-
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            HorizontalDivider(color = borderColor)
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            Text(text = "Highlight Style", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                                            Text(text = "Look of the shiny glass border", fontSize = 11.5.sp, color = secondaryText)
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                listOf("Component", "Default", "Ambient", "Plain").forEachIndexed { index, label ->
-                                                    val selected = gp.highlightStyle == index
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .clip(RoundedCornerShape(14.dp))
-                                                            .then(if (selected) Modifier.background(AccentGradient) else Modifier.border(1.dp, borderColor, RoundedCornerShape(14.dp)))
-                                                            .clickable { onLiquidGlassParamsChange(gp.copy(highlightStyle = index)) }
-                                                            .padding(vertical = 9.dp),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            text = label,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                            color = if (selected) Color.White else secondaryText,
-                                                            maxLines = 1
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            GlassSliderSetting("Highlight Strength", "Brightness of the border light", gp.highlightStrength, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightStrength = it)) }
-                                            GlassSliderSetting("Highlight Width", "Thickness of the border", gp.highlightWidth, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightWidth = it)) }
-                                            GlassSliderSetting("Highlight Blur", "Softness / glow of the border", gp.highlightBlur, 0f..200f) { onLiquidGlassParamsChange(gp.copy(highlightBlur = it)) }
-
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            HorizontalDivider(color = borderColor)
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                                                    .clickable {
-                                                        onLiquidGlassParamsChange(
-                                                            if (uiState.liquidGlass3d) com.example.ui.components.LiquidGlassParams.preset3d()
-                                                            else com.example.ui.components.LiquidGlassParams()
-                                                        )
-                                                    }
-                                                    .padding(vertical = 12.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text("Reset Liquid Glass options", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                                            }
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                                }
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                            }
+                                            Text(
+                                                "Reset Liquid Glass options",
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AccentSkyBlue,
+                                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                            )
                                         }
-                                        Spacer(modifier = Modifier.height(10.dp))
                                     }
                                 }
+                                Spacer(modifier = Modifier.height(6.dp))
                             }
                         }
 
@@ -2169,63 +2008,28 @@ HorizontalPager(
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        Text(
-                            text = AppStrings.getSectionPlayback(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(AppStrings.getCopyTimestamp(lang), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
-                                        Text(AppStrings.getCopyTimestampDesc(lang), fontSize = 12.sp, color = secondaryText)
-                                    }
-                                    ViauraSwitch(
+                        GroupedGlassColumn(title = AppStrings.getSectionPlayback(lang), isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getCopyTimestamp(lang),
+                                        description = AppStrings.getCopyTimestampDesc(lang),
                                         checked = uiState.copyTimestampOnDoubleTap,
-                                        onCheckedChange = onCopyTimestampChange,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onCopyTimestampChange
                                     )
                                 }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(AppStrings.getForceSideBySide(lang), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
-                                        Text(AppStrings.getForceSideBySideDesc(lang), fontSize = 12.sp, color = secondaryText)
-                                    }
-                                    ViauraSwitch(
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getForceSideBySide(lang),
+                                        description = AppStrings.getForceSideBySideDesc(lang),
                                         checked = uiState.forceSideBySide,
-                                        onCheckedChange = onSideBySideChange,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onSideBySideChange
                                     )
                                 }
                             }
@@ -2233,151 +2037,95 @@ HorizontalPager(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = AppStrings.getSectionFastSeek(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionFastSeek(lang), isDark = isDark)
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(segmentedBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(4.dp)
-                        ) {
-                            listOf(1, 5, 10, 15).forEach { sec ->
-                                val isSelected = uiState.frameStepAmount == sec
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(if (isSelected) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                                        .clickable { onFrameStepChange(sec) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${sec}s",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else secondaryText
-                                    )
-                                }
-                            }
-                        }
+                        ExpressiveConnectedTabBar(
+                            items = listOf(1, 5, 10, 15),
+                            selectedItem = uiState.frameStepAmount,
+                            label = { "${it}s" },
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            idleBg = segmentedBg,
+                            onSelect = onFrameStepChange
+                        )
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = AppStrings.getSectionGestureSensitivity(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        GroupedGlassColumn(title = AppStrings.getSectionGestureSensitivity(lang), isDark = isDark, unifiedInOriginal = false) {
                             GestureSensitivityMode.entries.forEach { mode ->
                                 val isSelected = uiState.gestureSensitivityMode == mode
                                 val icon = when (mode) {
                                     GestureSensitivityMode.EXPONENTIAL -> Icons.Outlined.Speed
                                     GestureSensitivityMode.LINEAR -> Icons.Outlined.Tune
                                 }
-                                val cardShape = RoundedCornerShape(20.dp)
-                                val cardBackground = if (isSelected) {
-                                    if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight
-                                } else {
-                                    if (isDark) Color(0x1AFFFFFF) else Neutral.F1F5F9
-                                }
-                                val cardBorder = if (isSelected) {
-                                    BorderStroke(1.5.dp, AccentSkyBlue)
-                                } else {
-                                    BorderStroke(1.dp, borderColor)
-                                }
-
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(cardShape)
-                                        .clickable { onGestureSensitivityModeChange(mode) },
-                                    shape = cardShape,
-                                    color = cardBackground,
-                                    border = cardBorder
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                segment { pos ->
+                                    GlassSegment(
+                                        position = pos,
+                                        isDark = isDark,
+                                        isSelected = isSelected,
+                                        selectedFill = if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight,
+                                        selectedBorderColor = AccentSkyBlue,
+                                        offFill = cardBg,
+                                        offBorderColor = borderColor,
+                                        onClick = { onGestureSensitivityModeChange(mode) }
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isSelected) AccentSkyBlue.copy(alpha = 0.2f) else Color(0x15FFFFFF)),
-                                            contentAlignment = Alignment.Center
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
-                                            StyledIcon(
-                                imageVector = icon,
-                                                contentDescription = mode.getDisplayName(lang),
-                                                tint = if (isSelected) AccentSkyBlue else secondaryText,
-                                                modifier = Modifier.size(22.dp)
+                                            ExpressiveIconBadge(
+                                                icon = icon,
+                                                isDark = isDark,
+                                                selected = isSelected,
+                                                size = 40.dp,
+                                                iconSize = 21.dp
                                             )
-                                        }
 
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Text(
-                                                    text = mode.getDisplayName(lang),
-                                                    fontSize = 14.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = primaryText
-                                                )
-                                                if (mode == GestureSensitivityMode.EXPONENTIAL) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(6.dp),
-                                                        color = AccentSkyBlue.copy(alpha = 0.15f)
-                                                    ) {
-                                                        Text(
-                                                            text = AppStrings.getRecommended(lang),
-                                                            fontSize = 9.sp,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = AccentSkyBlue,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = mode.getDisplayName(lang),
+                                                        fontSize = 14.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = primaryText
+                                                    )
+                                                    if (mode == GestureSensitivityMode.EXPONENTIAL) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(6.dp),
+                                                            color = AccentSkyBlue.copy(alpha = 0.15f)
+                                                        ) {
+                                                            Text(
+                                                                text = AppStrings.getRecommended(lang),
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = AccentSkyBlue,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = mode.getDescription(lang),
+                                                    fontSize = 12.sp,
+                                                    color = secondaryText,
+                                                    lineHeight = 16.sp
+                                                )
                                             }
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = mode.getDescription(lang),
-                                                fontSize = 12.sp,
-                                                color = secondaryText,
-                                                lineHeight = 16.sp
+
+                                            RadioButton(
+                                                selected = isSelected,
+                                                onClick = { onGestureSensitivityModeChange(mode) },
+                                                colors = RadioButtonDefaults.colors(
+                                                    selectedColor = AccentSkyBlue,
+                                                    unselectedColor = secondaryText.copy(alpha = 0.6f)
+                                                )
                                             )
                                         }
-
-                                        RadioButton(
-                                            selected = isSelected,
-                                            onClick = { onGestureSensitivityModeChange(mode) },
-                                            colors = RadioButtonDefaults.colors(
-                                                selectedColor = AccentSkyBlue,
-                                                unselectedColor = secondaryText.copy(alpha = 0.6f)
-                                            )
-                                        )
                                     }
                                 }
                             }
@@ -2386,51 +2134,18 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION: PLAYER NOTIFICATIONS
-                        Text(
-                            text = AppStrings.getSectionPlayerNotification(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = AppStrings.getPlayerNotificationTitle(lang),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = primaryText
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = AppStrings.getPlayerNotificationDesc(lang),
-                                        fontSize = 12.sp,
-                                        color = secondaryText,
-                                        lineHeight = 16.sp
+                        GroupedGlassColumn(title = AppStrings.getSectionPlayerNotification(lang), isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getPlayerNotificationTitle(lang),
+                                        description = AppStrings.getPlayerNotificationDesc(lang),
+                                        checked = uiState.showPlayerNotifications,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onShowPlayerNotificationsChange
                                     )
                                 }
-                                ViauraSwitch(
-                                    checked = uiState.showPlayerNotifications,
-                                    onCheckedChange = onShowPlayerNotificationsChange,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = AccentSkyBlue
-                                    )
-                                )
                             }
                         }
 
@@ -2444,22 +2159,9 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // SECTION 1: PREFERRED AUDIO LANGUAGES
-                        Text(
-                            text = AppStrings.getSectionPreferredLanguages(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionPreferredLanguages(lang), isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                        ) {
+                        GlassSectionCard(isDark = isDark, offFill = cardBg, offBorderColor = borderColor, contentPadding = PaddingValues(0.dp)) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 // Header Row (Always visible, tap to expand/collapse)
                                 Row(
@@ -2475,20 +2177,12 @@ HorizontalPager(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .background(AccentSkyBlue.copy(alpha = 0.15f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            StyledIcon(
-                                imageVector = Icons.Outlined.Translate,
-                                                contentDescription = null,
-                                                tint = AccentSkyBlue,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
+                                        ExpressiveIconBadge(
+                                            icon = Icons.Outlined.Translate,
+                                            isDark = isDark,
+                                            size = 40.dp,
+                                            iconSize = 20.dp
+                                        )
 
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -2948,124 +2642,40 @@ HorizontalPager(
                         SettingsChunk {
 
                         // SECTION 2: PLAYBACK & SOUND PROCESSING
-                        Text(
-                            text = AppStrings.getSectionSoundProcessing(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                // 1. Audio Pitch Correction
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = AppStrings.getAudioPitchCorrectionTitle(lang),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryText
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = AppStrings.getAudioPitchCorrectionDesc(lang),
-                                            fontSize = 12.sp,
-                                            color = secondaryText,
-                                            lineHeight = 16.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    ViauraSwitch(
+                        GroupedGlassColumn(title = AppStrings.getSectionSoundProcessing(lang), isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getAudioPitchCorrectionTitle(lang),
+                                        description = AppStrings.getAudioPitchCorrectionDesc(lang),
                                         checked = uiState.enableAudioPitchCorrection,
-                                        onCheckedChange = onEnableAudioPitchCorrectionChange,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onEnableAudioPitchCorrectionChange
                                     )
                                 }
-
-                                HorizontalDivider(color = borderColor)
-
-                                // 2. Volume Normalization
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = AppStrings.getVolumeNormalizationTitle(lang),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryText
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = AppStrings.getVolumeNormalizationDesc(lang),
-                                            fontSize = 12.sp,
-                                            color = secondaryText,
-                                            lineHeight = 16.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    ViauraSwitch(
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getVolumeNormalizationTitle(lang),
+                                        description = AppStrings.getVolumeNormalizationDesc(lang),
                                         checked = uiState.volumeNormalization,
-                                        onCheckedChange = onVolumeNormalizationChange,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onVolumeNormalizationChange
                                     )
                                 }
-
-                                HorizontalDivider(color = borderColor)
-
-                                // 3. Remember Selected Audio Track
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = AppStrings.getRememberAudioTrackTitle(lang),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryText
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = AppStrings.getRememberAudioTrackDesc(lang),
-                                            fontSize = 12.sp,
-                                            color = secondaryText,
-                                            lineHeight = 16.sp
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    ViauraSwitch(
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getRememberAudioTrackTitle(lang),
+                                        description = AppStrings.getRememberAudioTrackDesc(lang),
                                         checked = uiState.rememberSelectedAudioTrack,
-                                        onCheckedChange = onRememberSelectedAudioTrackChange,
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onRememberSelectedAudioTrackChange
                                     )
                                 }
                             }
@@ -3074,71 +2684,25 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 3: BACKGROUND PLAYBACK
-                        Text(
-                            text = AppStrings.getSectionBackgroundPlayback(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = AppStrings.getBackgroundPlaybackTitle(lang),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = primaryText
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = AppStrings.getBackgroundPlaybackDesc(lang),
-                                        fontSize = 12.sp,
-                                        color = secondaryText,
-                                        lineHeight = 16.sp
+                        GroupedGlassColumn(title = AppStrings.getSectionBackgroundPlayback(lang), isDark = isDark, unifiedInOriginal = false) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = AppStrings.getBackgroundPlaybackTitle(lang),
+                                        description = AppStrings.getBackgroundPlaybackDesc(lang),
+                                        checked = uiState.backgroundPlayback,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = onBackgroundPlaybackChange
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                ViauraSwitch(
-                                    checked = uiState.backgroundPlayback,
-                                    onCheckedChange = onBackgroundPlaybackChange,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = AccentSkyBlue
-                                    )
-                                )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 4: AUDIO CHANNELS
-                        Text(
-                            text = AppStrings.getSectionAudioChannels(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        GroupedGlassColumn(title = AppStrings.getSectionAudioChannels(lang), isDark = isDark, unifiedInOriginal = false) {
                             AudioChannelMode.entries.forEach { mode ->
                                 val isSelected = uiState.audioChannelMode == mode
                                 val icon = when (mode) {
@@ -3147,80 +2711,63 @@ HorizontalPager(
                                     AudioChannelMode.MONO -> Icons.Outlined.VolumeUp
                                     AudioChannelMode.LEFT, AudioChannelMode.RIGHT -> Icons.Outlined.SurroundSound
                                 }
-                                val cardShape = RoundedCornerShape(20.dp)
-                                val itemBg = if (isSelected) {
-                                    if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight
-                                } else {
-                                    if (isDark) Color(0x1AFFFFFF) else Neutral.F1F5F9
-                                }
-                                val itemBorder = if (isSelected) {
-                                    if (isDark) AccentSkyBlueStrong else AccentSkyBlue
-                                } else {
-                                    if (isDark) Color(0x22FFFFFF) else Neutral.E2E8F0
-                                }
-                                val iconTint = if (isSelected) {
-                                    if (isDark) AccentSkyBlue else AccentSkyBlueStrong
-                                } else {
-                                    secondaryText
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(cardShape)
-                                        .background(itemBg)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = itemBorder,
-                                            shape = cardShape
-                                        )
-                                        .clickable { onAudioChannelModeChange(mode) }
-                                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
+                                segment { pos ->
+                                    GlassSegment(
+                                        position = pos,
+                                        isDark = isDark,
+                                        isSelected = isSelected,
+                                        selectedFill = if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight,
+                                        selectedBorderColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
+                                        offFill = cardBg,
+                                        offBorderColor = borderColor,
+                                        onClick = { onAudioChannelModeChange(mode) }
                                     ) {
-                                        StyledIcon(
-                                imageVector = icon,
-                                            contentDescription = mode.getDisplayName(lang),
-                                            tint = iconTint,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-
-                                        Spacer(modifier = Modifier.width(14.dp))
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = mode.getDisplayName(lang),
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = primaryText
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            ExpressiveIconBadge(
+                                                icon = icon,
+                                                isDark = isDark,
+                                                selected = isSelected,
+                                                size = 40.dp,
+                                                iconSize = 21.dp
                                             )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = mode.getDescription(lang),
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                color = secondaryText
-                                            )
-                                        }
 
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDark) AccentSkyBlueStrong else AccentSkyBlue),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                StyledIcon(
-                                imageVector = Icons.Outlined.Check,
-                                                    contentDescription = "Selected",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(16.dp)
+                                            Spacer(modifier = Modifier.width(14.dp))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = mode.getDisplayName(lang),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = primaryText
                                                 )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = mode.getDescription(lang),
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    color = secondaryText
+                                                )
+                                            }
+
+                                            if (isSelected) {
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(26.dp)
+                                                        .clip(expressiveIconShape(CircleShape))
+                                                        .background(AccentGradient),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    StyledIcon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Selected",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -3231,23 +2778,9 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // SECTION 5: VOLUME AMPLIFICATION & BOOST
-                        Text(
-                            text = AppStrings.getSectionVolumeBoost(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSectionVolumeBoost(lang), isDark = isDark)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
+                        GlassSectionCard(isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -3315,51 +2848,18 @@ HorizontalPager(
                         val passthroughOut = androidx.compose.runtime.remember { com.example.ui.components.detectPassthroughCapabilities(appCtxForAudio) }
                         if (passthroughOut.supported) {
                             Spacer(modifier = Modifier.height(20.dp))
-                            Text(
-                                text = "AUDIO PASSTHROUGH",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = secondaryText,
-                                letterSpacing = 0.5.sp
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(cardBg)
-                                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                    .padding(16.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Audio passthrough (AC3, EAC3, DTS, TrueHD)",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryText
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "Sends the original sound to your TV / receiver. Equalizer and volume boost do not work while this is on. If it fails, normal sound is used.",
-                                            fontSize = 12.sp,
-                                            color = secondaryText,
-                                            lineHeight = 16.sp
+                            GroupedGlassColumn(title = "AUDIO PASSTHROUGH", isDark = isDark) {
+                                segment { pos ->
+                                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                        PlayerSwitchRow(
+                                            title = "Audio passthrough (AC3, EAC3, DTS, TrueHD)",
+                                            description = "Sends the original sound to your TV / receiver. Equalizer and volume boost do not work while this is on. If it fails, normal sound is used.",
+                                            checked = uiState.playerSettings.audioPassthrough,
+                                            primaryText = primaryText,
+                                            secondaryText = secondaryText,
+                                            onChange = { onPlayerSettingsChange(uiState.playerSettings.copy(audioPassthrough = it)) }
                                         )
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    ViauraSwitch(
-                                        checked = uiState.playerSettings.audioPassthrough,
-                                        onCheckedChange = { onPlayerSettingsChange(uiState.playerSettings.copy(audioPassthrough = it)) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = AccentSkyBlue
-                                        )
-                                    )
                                 }
                             }
                         }
@@ -3440,15 +2940,6 @@ HorizontalPager(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        Text(
-                            text = AppStrings.getSectionHwAccel(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         // The decoder is shared with the player (same stored choice as the player's decoder button):
                         // "Smart Auto Playback" + the three manual modes. A null entry below is the Smart option.
                         val decoderChoicePrefs = remember { context.getSharedPreferences("smart_playback", android.content.Context.MODE_PRIVATE) }
@@ -3462,10 +2953,8 @@ HorizontalPager(
                                 }.getOrDefault(com.example.ui.screens.DecoderMode.AUTO)
                             )
                         }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+
+                        GroupedGlassColumn(title = AppStrings.getSectionHwAccel(lang), isDark = isDark, unifiedInOriginal = false) {
                             (listOf<HwAccelMode?>(null) + HwAccelMode.entries).forEach { mode ->
                                 val rowDecoder = when (mode) {
                                     null -> com.example.ui.screens.DecoderMode.AUTO
@@ -3483,86 +2972,67 @@ HorizontalPager(
                                     HwAccelMode.PREFER -> Icons.Outlined.Memory
                                     HwAccelMode.DISABLE -> Icons.Outlined.Tune
                                 }
-                                val cardShape = RoundedCornerShape(20.dp)
-                                val cardBackground = if (isSelected) {
-                                    if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight
-                                } else {
-                                    if (isDark) Color(0x1AFFFFFF) else Neutral.F1F5F9
-                                }
-                                val cardBorder = if (isSelected) {
-                                    if (isDark) AccentSkyBlueStrong else AccentSkyBlue
-                                } else {
-                                    if (isDark) Color(0x22FFFFFF) else Neutral.E2E8F0
-                                }
-                                val iconTint = if (isSelected) {
-                                    if (isDark) AccentSkyBlue else AccentSkyBlueStrong
-                                } else {
-                                    secondaryText
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(cardShape)
-                                        .background(cardBackground)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = cardBorder,
-                                            shape = cardShape
-                                        )
-                                        .clickable {
+                                segment { pos ->
+                                    GlassSegment(
+                                        position = pos,
+                                        isDark = isDark,
+                                        isSelected = isSelected,
+                                        selectedFill = if (isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight,
+                                        selectedBorderColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
+                                        offFill = cardBg,
+                                        offBorderColor = borderColor,
+                                        onClick = {
                                             storedDecoderMode = rowDecoder
                                             decoderChoicePrefs.edit().putString("decoder_mode", rowDecoder.name).apply()
                                             if (mode != null) onHwAccelModeChange(mode)
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        StyledIcon(
-                                            imageVector = icon,
-                                            contentDescription = rowTitle,
-                                            tint = iconTint,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-
-                                        Spacer(modifier = Modifier.width(14.dp))
-
-                                        Column(
-                                            modifier = Modifier.weight(1f)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = rowTitle,
-                                                fontSize = 15.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = primaryText
+                                            ExpressiveIconBadge(
+                                                icon = icon,
+                                                isDark = isDark,
+                                                selected = isSelected,
+                                                size = 40.dp,
+                                                iconSize = 21.dp
                                             )
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Text(
-                                                text = rowDescription,
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                color = secondaryText
-                                            )
-                                        }
 
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDark) AccentSkyBlueStrong else AccentSkyBlue),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                StyledIcon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = "Selected",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(16.dp)
+                                            Spacer(modifier = Modifier.width(14.dp))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = rowTitle,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = primaryText
                                                 )
+                                                Spacer(modifier = Modifier.height(3.dp))
+                                                Text(
+                                                    text = rowDescription,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 16.sp,
+                                                    color = secondaryText
+                                                )
+                                            }
+
+                                            if (isSelected) {
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(26.dp)
+                                                        .clip(expressiveIconShape(CircleShape))
+                                                        .background(AccentGradient),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    StyledIcon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Selected",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -3572,44 +3042,42 @@ HorizontalPager(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Text(
-                            text = AppStrings.getSectionRenderEngine(lang),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                EngineFeatureRow(
-                                    title = AppStrings.getRenderLibassTitle(lang),
-                                    subtitle = AppStrings.getRenderLibassDesc(lang),
-                                    activeBadgeText = AppStrings.getActiveBadge(lang),
-                                    active = true
-                                )
-                                HorizontalDivider(color = borderColor)
-                                EngineFeatureRow(
-                                    title = AppStrings.getRenderEmbeddedFontsTitle(lang),
-                                    subtitle = AppStrings.getRenderEmbeddedFontsDesc(lang),
-                                    activeBadgeText = AppStrings.getActiveBadge(lang),
-                                    active = true
-                                )
-                                HorizontalDivider(color = borderColor)
-                                EngineFeatureRow(
-                                    title = AppStrings.getRenderHwEqTitle(lang),
-                                    subtitle = AppStrings.getRenderHwEqDesc(lang),
-                                    activeBadgeText = AppStrings.getActiveBadge(lang),
-                                    active = true
-                                )
+                        GroupedGlassColumn(title = AppStrings.getSectionRenderEngine(lang), isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    EngineFeatureRow(
+                                        title = AppStrings.getRenderLibassTitle(lang),
+                                        subtitle = AppStrings.getRenderLibassDesc(lang),
+                                        activeBadgeText = AppStrings.getActiveBadge(lang),
+                                        active = true,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    EngineFeatureRow(
+                                        title = AppStrings.getRenderEmbeddedFontsTitle(lang),
+                                        subtitle = AppStrings.getRenderEmbeddedFontsDesc(lang),
+                                        activeBadgeText = AppStrings.getActiveBadge(lang),
+                                        active = true,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    EngineFeatureRow(
+                                        title = AppStrings.getRenderHwEqTitle(lang),
+                                        subtitle = AppStrings.getRenderHwEqDesc(lang),
+                                        activeBadgeText = AppStrings.getActiveBadge(lang),
+                                        active = true,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    )
+                                }
                             }
                         }
 
@@ -3639,14 +3107,7 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // SECTION 1: CONTROL LAYOUT CUSTOMIZER
-                        Text(
-                            text = "CONTROL LAYOUT CUSTOMIZER",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = "CONTROL LAYOUT CUSTOMIZER", isDark = isDark)
 
                         ControlLayoutEditor(
                             config = uiState.playerLayoutConfig,
@@ -3659,14 +3120,7 @@ HorizontalPager(
                         Spacer(modifier = Modifier.height(24.dp))
 
                         // SECTION 2: SEEKBAR STYLE
-                        Text(
-                            text = AppStrings.getSeekbarStyleTitle(lang).uppercase(),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = secondaryText,
-                            letterSpacing = 0.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveSectionHeader(title = AppStrings.getSeekbarStyleTitle(lang).uppercase(), isDark = isDark)
 
                         SeekbarStyleSelectionCard(
                             currentStyle = uiState.seekbarStyle,
@@ -3676,109 +3130,112 @@ HorizontalPager(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        PlayerSettingsCategory("Playback Buttons", cardBg, borderColor, secondaryText) {
-                            // 1. Portrait playback buttons
-                            PlayerChoiceRow(
-                                title = "Portrait playback buttons",
-                                description = "Position of play/pause and skip buttons in portrait orientation",
-                                value = uiState.playerSettings.portraitPlaybackButtonsPosition,
-                                options = listOf(
-                                    "CENTER" to "Center of screen",
-                                    "BOTTOM" to "Between seekbar and controls"
-                                ),
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
-                                borderColor = borderColor,
-                                alphaFactor = alphaFactor
-                            ) { v ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(portraitPlaybackButtonsPosition = v))
+                        GroupedGlassColumn(title = "Playback Buttons", isDark = isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Portrait playback buttons",
+                                        description = "Position of play/pause and skip buttons in portrait orientation",
+                                        value = uiState.playerSettings.portraitPlaybackButtonsPosition,
+                                        options = listOf(
+                                            "CENTER" to "Center of screen",
+                                            "BOTTOM" to "Between seekbar and controls"
+                                        ),
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor
+                                    ) { v ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(portraitPlaybackButtonsPosition = v))
+                                    }
+                                }
                             }
-
-                            HorizontalDivider(color = borderColor)
-
-                            // 2. Landscape playback buttons
-                            PlayerChoiceRow(
-                                title = "Landscape playback buttons",
-                                description = "Position of play/pause and skip buttons in landscape orientation",
-                                value = uiState.playerSettings.landscapePlaybackButtonsPosition,
-                                options = listOf(
-                                    "CENTER" to "Center of screen",
-                                    "BOTTOM" to "Between seekbar and controls"
-                                ),
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
-                                borderColor = borderColor,
-                                alphaFactor = alphaFactor
-                            ) { v ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(landscapePlaybackButtonsPosition = v))
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Landscape playback buttons",
+                                        description = "Position of play/pause and skip buttons in landscape orientation",
+                                        value = uiState.playerSettings.landscapePlaybackButtonsPosition,
+                                        options = listOf(
+                                            "CENTER" to "Center of screen",
+                                            "BOTTOM" to "Between seekbar and controls"
+                                        ),
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor
+                                    ) { v ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(landscapePlaybackButtonsPosition = v))
+                                    }
+                                }
                             }
-
-                            HorizontalDivider(color = borderColor)
-
-                            // 3. Hide player buttons background
-                            PlayerSwitchRow(
-                                title = "Hide player buttons background",
-                                description = "Hide the background of all player control buttons",
-                                checked = uiState.playerSettings.hidePlayerButtonsBackground,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText
-                            ) { checked ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(hidePlayerButtonsBackground = checked))
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Hide player buttons background",
+                                        description = "Hide the background of all player control buttons",
+                                        checked = uiState.playerSettings.hidePlayerButtonsBackground,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    ) { checked ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(hidePlayerButtonsBackground = checked))
+                                    }
+                                }
                             }
-
-                            HorizontalDivider(color = borderColor)
-
-                            // 4. Always use dark player button backgrounds
-                            PlayerSwitchRow(
-                                title = "Always use dark player button backgrounds",
-                                description = "Keep player control button backgrounds dark in light, dark, and automatic themes",
-                                checked = uiState.playerSettings.alwaysDarkPlayerButtonBackground,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText
-                            ) { checked ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(alwaysDarkPlayerButtonBackground = checked))
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Always use dark player button backgrounds",
+                                        description = "Keep player control button backgrounds dark in light, dark, and automatic themes",
+                                        checked = uiState.playerSettings.alwaysDarkPlayerButtonBackground,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    ) { checked ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(alwaysDarkPlayerButtonBackground = checked))
+                                    }
+                                }
                             }
-
-                            HorizontalDivider(color = borderColor)
-
-                            // 5. Hide player control time
-                            PlayerSliderRow(
-                                title = "Hide player control time",
-                                description = "Inactivity timeout before video controls automatically hide",
-                                value = uiState.playerSettings.hidePlayerControlsTimeoutMs,
-                                min = 500,
-                                max = 10000,
-                                unit = " ms",
-                                presets = listOf(1000, 2000, 3000, 4000, 5000, 7500, 10000),
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText
-                            ) { v ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(hidePlayerControlsTimeoutMs = v))
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSliderRow(
+                                        title = "Hide player control time",
+                                        description = "Inactivity timeout before video controls automatically hide",
+                                        value = uiState.playerSettings.hidePlayerControlsTimeoutMs,
+                                        min = 500,
+                                        max = 10000,
+                                        unit = " ms",
+                                        presets = listOf(1000, 2000, 3000, 4000, 5000, 7500, 10000),
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText
+                                    ) { v ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(hidePlayerControlsTimeoutMs = v))
+                                    }
+                                }
                             }
-
-                            HorizontalDivider(color = borderColor)
-
-                            // 6. Time + Network clock
-                            PlayerChoiceRow(
-                                title = "Time + Network clock",
-                                description = "Format of top header clock and status indicators",
-                                value = uiState.playerSettings.timeNetworkClockFormat,
-                                options = listOf(
-                                    "NONE" to "None",
-                                    "SYSTEM" to "System",
-                                    "12_HOUR" to "12 hour",
-                                    "24_HOUR" to "24 hour"
-                                ),
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
-                                borderColor = borderColor,
-                                alphaFactor = alphaFactor
-                            ) { v ->
-                                onPlayerSettingsChange(uiState.playerSettings.copy(timeNetworkClockFormat = v))
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Time + Network clock",
+                                        description = "Format of top header clock and status indicators",
+                                        value = uiState.playerSettings.timeNetworkClockFormat,
+                                        options = listOf(
+                                            "NONE" to "None",
+                                            "SYSTEM" to "System",
+                                            "12_HOUR" to "12 hour",
+                                            "24_HOUR" to "24 hour"
+                                        ),
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        borderColor = borderColor,
+                                        alphaFactor = alphaFactor
+                                    ) { v ->
+                                        onPlayerSettingsChange(uiState.playerSettings.copy(timeNetworkClockFormat = v))
+                                    }
+                                }
                             }
                         }
 
@@ -3845,6 +3302,7 @@ HorizontalPager(
                 Spacer(modifier = Modifier.height(48.dp))
             }
                         }  // end settings page column
+                        }  // end pageShapeEpoch provider
             }
                 }  // end tab row + content column
                 SettingsSearchOverlay(
@@ -3918,7 +3376,9 @@ private fun EngineFeatureRow(
     title: String,
     subtitle: String,
     activeBadgeText: String = "Active",
-    active: Boolean
+    active: Boolean,
+    primaryText: Color = DarkTextPrimary,
+    secondaryText: Color = DarkTextSecondary
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -3926,8 +3386,8 @@ private fun EngineFeatureRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = DarkTextPrimary)
-            Text(text = subtitle, fontSize = 11.5.sp, color = DarkTextSecondary)
+            Text(text = title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+            Text(text = subtitle, fontSize = 11.5.sp, color = secondaryText)
         }
         if (active) {
             Box(

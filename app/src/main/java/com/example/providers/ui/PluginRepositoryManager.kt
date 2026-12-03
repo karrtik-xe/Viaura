@@ -33,6 +33,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.SegmentPosition
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
+import com.example.ui.components.segmentPositionFor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -391,10 +397,10 @@ fun MediaPluginManager(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 8.dp)),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                items(ordered, key = { it.value }) { plugin ->
+                itemsIndexed(ordered, key = { _, it -> it.value }) { idx, plugin ->
                     val installedVersion = installed.firstOrNull { it.value == plugin.value }?.version
                     PluginRow(
                         modifier = Modifier.animateItem(),
@@ -406,6 +412,8 @@ fun MediaPluginManager(
                         secondaryText = secondaryText,
                         surfaceColor = surfaceColor,
                         borderColor = borderColor,
+                        isDark = isDark,
+                        segmentPosition = com.example.ui.components.segmentPositionFor(idx, ordered.size),
                         onInstall = { install(plugin) },
                         onRemove = { MediaPluginStore.remove(context, plugin.value) }
                     )
@@ -426,17 +434,25 @@ private fun PluginRow(
     secondaryText: Color,
     surfaceColor: Color,
     borderColor: Color,
+    isDark: Boolean = com.example.ui.theme.isAppInDarkTheme(),
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onInstall: () -> Unit,
     onRemove: () -> Unit
 ) {
     val isInstalled = installedVersion != null
     val hasUpdate = isInstalled && installedVersion != plugin.version
+    val segShape = rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 20.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(surfaceColor)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .liquidGlassOr(
+                enabled = LocalLiquidGlass.current,
+                shape = segShape,
+                fallbackBg = surfaceColor,
+                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                borderColor = borderColor,
+                isDark = isDark
+            )
             .then(
                 if (onOpen != null) Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },

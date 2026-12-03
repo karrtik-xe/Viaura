@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -110,29 +111,31 @@ fun VideoItemGridCard(
         com.example.util.PlaybackHistoryManager.getProgressFraction(context, video.id, video.path, video.durationMs)
     }
 
+    val gridShape = RoundedCornerShape(if (LocalMaterial3Expressive.current) 22.dp else 16.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             // Remove Card UI (Settings > Appearance > Display & Feel): no card at all, only thumbnail + text on the page
-            .cardSurface {
+            .cardSurface(shape = gridShape) {
                 this
                     // Liquid Glass: frosted rounded card with specular border; OFF = the original card
-                    .liquidGlassOr(RoundedCornerShape(16.dp), isDark, LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
+                    .liquidGlassOr(gridShape, isDark, LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
                         this
                             .shadow(
                                 elevation = 0.dp,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = gridShape,
                                 ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
                                 spotColor = AccentPink.copy(alpha = 0.45f)
                             )
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(gridShape)
                             .background(com.example.ui.components.cardTone(surfaceColor))
-                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderColor, gridShape)
                     }
                     // watched progress: the card itself fills from the left up to the played part (no thin line on the thumbnail)
-                    .playedProgressFill(if (visibleFields.showProgressBar) effectiveProgress else 0f, isDark, RoundedCornerShape(16.dp))
+                    .playedProgressFill(if (visibleFields.showProgressBar) effectiveProgress else 0f, isDark, gridShape)
             }
-            .then(if (isSelected) Modifier.border(3.dp, AccentGradient, RoundedCornerShape(16.dp)) else Modifier)
+            .selectionFrame(isSelected = isSelected, shape = gridShape, isDark = isDark)
+            .clip(gridShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -147,29 +150,39 @@ fun VideoItemGridCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (visibleFields.showThumbnails) {
-                VideoThumbnailCard(
-                    videoId = video.id,
-                    videoUri = video.uri,
-                    videoPath = video.path,
-                    durationText = durationString,
-                    isNew = video.isNew && visibleFields.showNewBadge,
-                    isDark = isDark,
-                    customGradientSeed = video.displayName.hashCode(),
-                    showDuration = visibleFields.showDuration,
-                    showProgressBar = visibleFields.showProgressBar,
-                    watchedProgress = effectiveProgress,
-                    isSelected = false,
-                    isLastPlayed = isLastPlayed,
-                    thumbnailStrategy = thumbnailStrategy,
-                    thumbnailQuality = thumbnailQuality,
-                    thumbnailFallbackSecond = thumbnailFallbackSecond,
-                    showNetworkThumbnails = showNetworkThumbnails,
-                    remoteThumbnailUrl = video.thumbnailUrl,
-                    onThumbnailClick = onThumbnailClick,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                )
+                ) {
+                    VideoThumbnailCard(
+                        videoId = video.id,
+                        videoUri = video.uri,
+                        videoPath = video.path,
+                        durationText = durationString,
+                        isNew = video.isNew && visibleFields.showNewBadge,
+                        isDark = isDark,
+                        customGradientSeed = video.displayName.hashCode(),
+                        showDuration = visibleFields.showDuration,
+                        showProgressBar = visibleFields.showProgressBar,
+                        watchedProgress = effectiveProgress,
+                        isSelected = false,
+                        isLastPlayed = isLastPlayed,
+                        thumbnailStrategy = thumbnailStrategy,
+                        thumbnailQuality = thumbnailQuality,
+                        thumbnailFallbackSecond = thumbnailFallbackSecond,
+                        showNetworkThumbnails = showNetworkThumbnails,
+                        remoteThumbnailUrl = video.thumbnailUrl,
+                        onThumbnailClick = onThumbnailClick,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    com.example.ui.components.SelectionCheckBadge(
+                        visible = isSelected,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -191,6 +204,12 @@ fun VideoItemGridCard(
                         contentDescription = null,
                         tint = if (isDark) AccentSkyBlue else AccentSkyBlueStrong,
                         modifier = Modifier.size(32.dp)
+                    )
+                    com.example.ui.components.SelectionCheckBadge(
+                        visible = isSelected,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
                     )
                 }
             }

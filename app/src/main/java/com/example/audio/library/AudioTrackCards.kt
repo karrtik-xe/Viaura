@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.cardSurface
+import com.example.ui.components.selectionFrame
 import com.example.ui.components.ThumbnailPlayedProgress
 import com.example.ui.theme.Neutral
 
@@ -109,10 +110,15 @@ import com.example.ui.components.FolderGlyphType
 import com.example.ui.components.InlineRenameField
 import com.example.ui.components.LayoutMode
 import com.example.ui.components.LiquidPullToRefresh
+import com.example.ui.components.LocalMaterial3Expressive
+import com.example.ui.components.LocalPanelTransparency
 import com.example.ui.components.ModernFolderIcon
+import com.example.ui.components.SegmentPosition
 import com.example.ui.components.SortDirection
 import com.example.ui.components.SortField
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
 import com.example.util.FolderBlockListManager
 import com.example.util.PrivateVaultManager
 import com.example.ui.components.ThumbnailCache
@@ -185,14 +191,19 @@ fun AudioTrackListCard(
     onCancelRename: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-,
-    reorderMode: Boolean = false
+    modifier: Modifier = Modifier,
+    reorderMode: Boolean = false,
+    segmentPosition: SegmentPosition? = null
 ) {
     val surfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
+    } else {
+        RoundedCornerShape(if (LocalMaterial3Expressive.current) 20.dp else 16.dp)
+    }
 
     val context = LocalContext.current
     var thumbnailBitmap by remember(track.id, track.path, track.thumbnailUrl) {
@@ -230,15 +241,19 @@ fun AudioTrackListCard(
         modifier = modifier
             .fillMaxWidth()
             // Remove Card UI: no card (fill / border / played-progress fill), only thumbnail + text
-            .cardSurface {
+            .cardSurface(shape = cardShape) {
                 this
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                    .liquidGlassOr(cardShape, isDark, LocalPanelTransparency.current, elevation = 3.dp, backdropBlur = false) {
+                        this
+                            .clip(cardShape)
+                            .background(com.example.ui.components.cardTone(surfaceColor))
+                            .border(1.dp, borderColor, cardShape)
+                    }
                     // played part of the track: the card itself fills from the left (no thin line on the thumbnail)
-                    .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, RoundedCornerShape(16.dp))
+                    .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, cardShape)
             }
-            .then(if (isSelected) Modifier.border(3.dp, AccentGradient, RoundedCornerShape(16.dp)) else Modifier)
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming && !reorderMode) {
                     Modifier.combinedClickable(
@@ -298,6 +313,12 @@ fun AudioTrackListCard(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
+                        com.example.ui.components.SelectionCheckBadge(
+                            visible = isSelected,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(5.dp)
+                        )
                         if (isCurrent && isPlaying) {
                             AnimatedAudioEqualizer(isDark = isDark)
                         } else if (bmp == null) {
@@ -599,6 +620,7 @@ fun AudioTrackGridCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val cardShape = RoundedCornerShape(if (LocalMaterial3Expressive.current) 22.dp else 16.dp)
 
     val context = LocalContext.current
     var thumbnailBitmap by remember(track.id, track.path, track.thumbnailUrl) {
@@ -636,15 +658,19 @@ fun AudioTrackGridCard(
         modifier = modifier
             .fillMaxWidth()
             // Remove Card UI: no card (fill / border / played-progress fill), only thumbnail + text
-            .cardSurface {
+            .cardSurface(shape = cardShape) {
                 this
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                    .liquidGlassOr(cardShape, isDark, LocalPanelTransparency.current, elevation = 3.dp, backdropBlur = false) {
+                        this
+                            .clip(cardShape)
+                            .background(com.example.ui.components.cardTone(surfaceColor))
+                            .border(1.dp, borderColor, cardShape)
+                    }
                     // played part of the track: the card itself fills from the left (no thin line on the thumbnail)
-                    .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, RoundedCornerShape(16.dp))
+                    .playedProgressFill(if (visibleFields.showProgressBar) playedFraction else 0f, isDark, cardShape)
             }
-            .then(if (isSelected) Modifier.border(3.dp, AccentGradient, RoundedCornerShape(16.dp)) else Modifier)
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -692,6 +718,12 @@ fun AudioTrackGridCard(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
+                    com.example.ui.components.SelectionCheckBadge(
+                        visible = isSelected,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
                     if (isCurrent && isPlaying) {
                         AnimatedAudioEqualizer(isDark = isDark)
                     } else if (bmp == null) {

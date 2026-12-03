@@ -72,9 +72,15 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.DeleteConfirmSheet
 import com.example.ui.components.DirectoryPickerAction
+import com.example.ui.components.expressiveIconShape
+import com.example.ui.components.ExpressiveSectionHeader
 import com.example.ui.components.FloatingDirectoryPickerSheet
 import com.example.ui.components.LayoutMode
 import com.example.ui.components.LinkThumbnail
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.SegmentPosition
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
 import com.example.ui.components.SortDirection
 import com.example.ui.components.SortField
 import com.example.ui.components.StyledIcon
@@ -127,25 +133,39 @@ internal sealed interface DownloadsContentEntry {
 }
 
 @Composable
-internal fun DownloadsFolderCard(entry: DownloadsContentEntry.Folder, isDark: Boolean, onClick: () -> Unit) {
+internal fun DownloadsFolderCard(
+    entry: DownloadsContentEntry.Folder,
+    isDark: Boolean,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
+    onClick: () -> Unit
+) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     val primary = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondary = if (isDark) DarkTextSecondary else LightTextSecondary
-    val shape = RoundedCornerShape(16.dp)
+    val shape = rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (isDark) DarkGlassSurface else LightGlassSurface)
-            .border(1.dp, if (isDark) DarkGlassBorder else LightGlassBorder, shape)
+            .liquidGlassOr(
+                enabled = LocalLiquidGlass.current,
+                shape = shape,
+                fallbackBg = if (isDark) DarkGlassSurface else LightGlassSurface,
+                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) DarkGlassBorder else LightGlassBorder),
+                borderColor = if (isDark) DarkGlassBorder else LightGlassBorder,
+                isDark = isDark
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(AccentSkyBlue.copy(alpha = 0.15f)),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(com.example.ui.components.expressiveIconShape(CircleShape))
+                .background(AccentSkyBlue.copy(alpha = if (expressive) 0.16f else 0.15f)),
             contentAlignment = Alignment.Center
         ) {
-            StyledIcon(imageVector = Icons.Outlined.Folder, contentDescription = null, tint = AccentSkyBlue, modifier = Modifier.size(24.dp))
+            StyledIcon(imageVector = Icons.Outlined.Folder, contentDescription = null, tint = AccentSkyBlue, modifier = Modifier.size(if (expressive) 22.dp else 24.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -224,11 +244,20 @@ internal fun downloadHasLyrics(file: File): Boolean = try {
 
 @Composable
 internal fun DownloadsSectionHeader(title: String, isDark: Boolean) {
-    Text(
-        text = title,
-        fontSize = 17.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (isDark) DarkTextPrimary else LightTextPrimary,
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 1.dp)
+    if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+        Text(
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isDark) DarkTextPrimary else LightTextPrimary,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 1.dp)
+        )
+        return
+    }
+    ExpressiveSectionHeader(
+        title = title.uppercase(),
+        isDark = isDark,
+        titleColor = if (isDark) DarkTextPrimary else LightTextPrimary,
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
     )
 }

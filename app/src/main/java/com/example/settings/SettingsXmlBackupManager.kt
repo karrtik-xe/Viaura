@@ -56,6 +56,7 @@ object ViauraSettingsXmlManager {
 
         // 1. APPEARANCE
         serializer.startTag(null, "Appearance")
+        writeSetting("uiStyle", state.uiStyle.name)
         writeSetting("themeMode", state.themeMode.name)
         writeSetting("appScale", state.appScale)
         writeSetting("glassBlurTransparency", state.glassBlurTransparency)
@@ -476,6 +477,7 @@ object ViauraSettingsXmlManager {
                 }
 
                 // 1. Appearance
+                val uiStyle = runCatching { AppUiStyle.valueOf(getStr("uiStyle", currentUiState.uiStyle.name)) }.getOrDefault(currentUiState.uiStyle)
                 val themeMode = runCatching { ThemeMode.valueOf(getStr("themeMode", currentUiState.themeMode.name)) }.getOrDefault(currentUiState.themeMode)
                 val appScale = getFloat("appScale", currentUiState.appScale, 1f, 100f)
                 val glassBlurTransparency = getFloat("glassBlurTransparency", currentUiState.glassBlurTransparency, 10f, 100f)
@@ -775,6 +777,7 @@ object ViauraSettingsXmlManager {
                     showBottomToolbarTextEditor = showBottomToolbarTextEditor,
                     showSearchPanelTextEditor = showSearchPanelTextEditor,
                     textEditorNavStep = textEditorNavStep,
+                    uiStyle = uiStyle,
                     appTheme = appTheme,
                     customThemeGradients = customThemeGradients,
                     amoledBlackMode = amoledBlackMode,

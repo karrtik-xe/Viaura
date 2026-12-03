@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -102,6 +103,7 @@ fun AddToPlaylistDialog(
     val showPendingRow = pendingName != null &&
         (searchQuery.isBlank() || pendingName!!.contains(searchQuery, ignoreCase = true))
 
+    val dialogShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -111,6 +113,9 @@ fun AddToPlaylistDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.example.ui.components.LocalExpressiveShapeEpoch provides dialogShapeEpoch
+        ) {
         val view = LocalView.current
         DisposableEffect(view) {
             configureEdgeToEdgeDialogWindow(
@@ -280,23 +285,29 @@ fun AddToPlaylistDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Create New Playlist quick row
+                val expressiveDialog = com.example.ui.components.LocalMaterial3Expressive.current
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.50f) else Neutral.F1F5F9.copy(alpha = 0.70f))
-                        .border(1.dp, borderColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = RoundedCornerShape(if (expressiveDialog) 22.dp else 14.dp),
+                            fallbackBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.50f) else Neutral.F1F5F9.copy(alpha = 0.70f),
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor.copy(alpha = 0.6f)),
+                            borderColor = borderColor.copy(alpha = 0.6f),
+                            isDark = isDark
+                        )
                         .clickable {
                             newPlaylistTitle = ""
                             showCreateDialog = true
                         }
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = if (expressiveDialog) 14.dp else 12.dp, vertical = if (expressiveDialog) 11.dp else 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(if (expressiveDialog) 38.dp else 36.dp)
+                            .clip(com.example.ui.components.expressiveIconShape(RoundedCornerShape(10.dp)))
                             .background(AccentGradient),
                         contentAlignment = Alignment.Center
                     ) {
@@ -366,15 +377,21 @@ fun AddToPlaylistDialog(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 8.dp))
                         ) {
                             if (showPendingRow) {
                                 item(key = PENDING_PLAYLIST_ID) {
                                     val isPendingSelected = selectedPlaylistIds.contains(PENDING_PLAYLIST_ID)
+                                    val pendingShape = rememberSegmentShape(
+                                        position = if (filteredPlaylists.isEmpty()) SegmentPosition.Single else SegmentPosition.First,
+                                        outer = 22.dp,
+                                        inner = 6.dp,
+                                        originalCorner = 14.dp
+                                    )
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(pendingShape)
                                             .background(
                                                 if (isPendingSelected) AccentSkyBlue.copy(alpha = 0.15f)
                                                 else if (isDark) Neutral.D1E293B.copy(alpha = 0.60f)
@@ -383,7 +400,7 @@ fun AddToPlaylistDialog(
                                             .border(
                                                 width = if (isPendingSelected) 1.5.dp else 1.dp,
                                                 color = if (isPendingSelected) AccentSkyBlue else borderColor.copy(alpha = 0.6f),
-                                                shape = RoundedCornerShape(14.dp)
+                                                shape = pendingShape
                                             )
                                             .clickable {
                                                 if (isPendingSelected) selectedPlaylistIds.remove(PENDING_PLAYLIST_ID)
@@ -440,12 +457,20 @@ fun AddToPlaylistDialog(
                                     }
                                 }
                             }
-                            items(filteredPlaylists, key = { it.id }) { playlist ->
+                            itemsIndexed(filteredPlaylists, key = { _, p -> p.id }) { idx, playlist ->
                                 val isSelected = selectedPlaylistIds.contains(playlist.id)
+                                val totalCount = filteredPlaylists.size + (if (showPendingRow) 1 else 0)
+                                val adjustedIdx = idx + (if (showPendingRow) 1 else 0)
+                                val segShape = rememberSegmentShape(
+                                    position = segmentPositionFor(adjustedIdx, totalCount),
+                                    outer = 22.dp,
+                                    inner = 6.dp,
+                                    originalCorner = 14.dp
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(segShape)
                                         .background(
                                             if (isSelected) AccentSkyBlue.copy(alpha = 0.15f)
                                             else if (isDark) Neutral.D1E293B.copy(alpha = 0.60f)
@@ -454,7 +479,7 @@ fun AddToPlaylistDialog(
                                         .border(
                                             width = if (isSelected) 1.5.dp else 1.dp,
                                             color = if (isSelected) AccentSkyBlue else borderColor.copy(alpha = 0.6f),
-                                            shape = RoundedCornerShape(14.dp)
+                                            shape = segShape
                                         )
                                         .clickable {
                                             if (isSelected) {
@@ -730,6 +755,7 @@ fun AddToPlaylistDialog(
                     }
                 }
             }
+        }
         }
     }
 }

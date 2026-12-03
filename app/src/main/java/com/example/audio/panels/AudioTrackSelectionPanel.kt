@@ -381,7 +381,7 @@ fun AudioSelectionPanel(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp)),
             contentPadding = PaddingValues(top = 2.dp, bottom = 12.dp)
         ) {
             // If user has uploaded custom audio, show Embedded Audio Tracks header
@@ -455,6 +455,7 @@ fun AudioSelectionPanel(
                         badgeTag = null,
                         metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
                         isSelected = isSelected,
+                        segmentPosition = segmentPositionFor(idx, embeddedTracks.size),
                         onClick = {
                             onSelectTrack(track.id)
                         }
@@ -501,7 +502,7 @@ fun AudioSelectionPanel(
                     }
                 }
 
-                itemsIndexed(uploadedTracks, key = { _, t -> "uploaded_audio_${t.id}_${t.originalFilename}" }) { _, track ->
+                itemsIndexed(uploadedTracks, key = { _, t -> "uploaded_audio_${t.id}_${t.originalFilename}" }) { idx, track ->
                     val isSelected = (track.id == effectiveSelectedId)
                     val originalName = track.originalFilename.ifBlank { track.title }
                     val cleanName = if (originalName.matches(Regex("(?i).*\\.(m4a|mp3|aac|opus|ogg|flac|wav)$"))) {
@@ -515,6 +516,7 @@ fun AudioSelectionPanel(
                         badgeTag = null,
                         metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
                         isSelected = isSelected,
+                        segmentPosition = segmentPositionFor(idx, uploadedTracks.size),
                         onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
                         onClick = {
                             onSelectTrack(track.id)
@@ -557,18 +559,31 @@ fun AudioSelectionPanel(
                         AudioChannelMode.REVERSED_STEREO to "Reversed Stereo"
                     )
 
+                    val expressiveAudio = com.example.ui.components.LocalMaterial3Expressive.current
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (expressiveAudio) 4.dp else 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        channelOptions.forEach { (mode, label) ->
+                        channelOptions.forEachIndexed { idx, (mode, label) ->
                             val isChannelSelected = currentActiveConfig.channelMode == mode
+                            val chipShape = if (expressiveAudio) {
+                                rememberAnimatedConnectedTabShape(
+                                    index = idx,
+                                    count = channelOptions.size,
+                                    isSelected = isChannelSelected,
+                                    outer = 20.dp,
+                                    unselectedInner = 6.dp,
+                                    selectedInner = 12.dp
+                                )
+                            } else {
+                                RoundedCornerShape(10.dp)
+                            }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(chipShape)
                                     .then(
                                         if (isChannelSelected) Modifier.background(AccentGradient)
                                         else Modifier.background(SheetButtonBgColor)
@@ -577,7 +592,7 @@ fun AudioSelectionPanel(
                                         width = 1.dp,
                                         color = if (isChannelSelected) Color(0x60FFFFFF)
                                         else SheetButtonBorderColor,
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = chipShape
                                     )
                                     .cardBounceClick(scaleDown = 0.94f) {
                                         onTrackChannelModeChange(effectiveSelectedId, mode)

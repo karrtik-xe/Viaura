@@ -247,8 +247,19 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import com.example.ui.theme.AccentGradientColors
 import androidx.compose.ui.unit.DpOffset
+import com.example.ui.components.ExpressiveConnectedScrollableTabRow
+import com.example.ui.components.ExpressiveCookieShape
+import com.example.ui.components.LocalMaterial3Expressive
+import com.example.ui.components.expressiveIconShape
+import com.example.ui.components.expressiveListSpacing
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.ExpressiveSectionHeader
+import com.example.ui.components.GlassSectionCard
+import com.example.ui.components.GlassSegment
+import com.example.ui.components.GroupedGlassColumn
 import com.example.ui.components.LocalLiquidGlass
 import com.example.ui.components.liquidGlassEdge
+import com.example.ui.components.liquidGlassOr
 import com.example.ui.components.liquidGlassSheenBrush
 
 @Composable
@@ -298,118 +309,130 @@ fun SubtitlesTab(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // SECTION: SUBTITLE PREFERENCES
-        Text(
-            text = "SUBTITLE PREFERENCES",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = secondaryText,
-            letterSpacing = 0.5.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 2. Main Expandable Card named "Subtitles" (or "Subtitle Preferences")
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+        val expressive = LocalMaterial3Expressive.current
+        GroupedGlassColumn(
+            title = "SUBTITLE PREFERENCES",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Header Row (Always visible, tap to expand/collapse)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isSubtitlesExpanded = !isSubtitlesExpanded }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    contentPadding = PaddingValues(0.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Header Row (Always visible, tap to expand/collapse)
+                        Row(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(AccentSkyBlue.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .clickable { isSubtitlesExpanded = !isSubtitlesExpanded }
+                                .padding(if (expressive) 16.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.Subtitles,
-                                contentDescription = null,
-                                tint = AccentSkyBlue,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Preferred Subtitle Languages",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = primaryText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            val currentSubtitleLangs = settings.preferredSubtitleLanguages.trim()
-                            val subtitleSummaryText = if (currentSubtitleLangs.isNotBlank()) {
-                                val targetInfo = if (settings.applySubtitleLanguageToSelectedContentOnly) {
-                                    val total = settings.selectedSubtitleFolders.size + settings.selectedSubtitleVideos.size
-                                    if (total > 0) " • $total items" else " • 0 items"
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (expressive) {
+                                    ExpressiveIconBadge(
+                                        icon = Icons.Outlined.Subtitles,
+                                        isDark = isDark,
+                                        size = 40.dp,
+                                        iconSize = 20.dp
+                                    )
                                 } else {
-                                    " • All media"
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentSkyBlue.copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        StyledIcon(
+                                            imageVector = Icons.Outlined.Subtitles,
+                                            contentDescription = null,
+                                            tint = AccentSkyBlue,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
-                                "$currentSubtitleLangs$targetInfo"
-                            } else {
-                                "Tap to configure"
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Preferred Subtitle Languages",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryText
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    val currentSubtitleLangs = settings.preferredSubtitleLanguages.trim()
+                                    val subtitleSummaryText = if (currentSubtitleLangs.isNotBlank()) {
+                                        val targetInfo = if (settings.applySubtitleLanguageToSelectedContentOnly) {
+                                            val total = settings.selectedSubtitleFolders.size + settings.selectedSubtitleVideos.size
+                                            if (total > 0) " • $total items" else " • 0 items"
+                                        } else {
+                                            " • All media"
+                                        }
+                                        "$currentSubtitleLangs$targetInfo"
+                                    } else {
+                                        "Tap to configure"
+                                    }
+                                    Text(
+                                        text = subtitleSummaryText,
+                                        fontSize = 11.5.sp,
+                                        color = if (currentSubtitleLangs.isNotBlank()) AccentSkyBlue else secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                            Text(
-                                text = subtitleSummaryText,
-                                fontSize = 11.5.sp,
-                                color = if (currentSubtitleLangs.isNotBlank()) AccentSkyBlue else secondaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // Expand / Collapse Chevron Button
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSubtitlesExpanded) AccentSkyBlue.copy(alpha = 0.18f)
+                                        else if (isDark) Color.White.copy(alpha = 0.08f)
+                                        else Color.Black.copy(alpha = 0.05f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                StyledIcon(
+                                    imageVector = if (isSubtitlesExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = if (isSubtitlesExpanded) "Collapse" else "Expand",
+                                    tint = if (isSubtitlesExpanded) AccentSkyBlue else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    // Expand / Collapse Chevron Button
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSubtitlesExpanded) AccentSkyBlue.copy(alpha = 0.18f)
-                                else if (isDark) Color.White.copy(alpha = 0.08f)
-                                else Color.Black.copy(alpha = 0.05f)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        StyledIcon(
-                            imageVector = if (isSubtitlesExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = if (isSubtitlesExpanded) "Collapse" else "Expand",
-                            tint = if (isSubtitlesExpanded) AccentSkyBlue else secondaryText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // Collapsible Content
-                AnimatedVisibility(
-                    visible = isSubtitlesExpanded,
-                    enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    ) {
+                        // Collapsible Content
+                        AnimatedVisibility(
+                            visible = isSubtitlesExpanded,
+                            enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = if (expressive) 16.dp else 0.dp,
+                                        end = if (expressive) 16.dp else 0.dp,
+                                        bottom = if (expressive) 16.dp else 0.dp
+                                    )
+                            ) {
                         HorizontalDivider(color = borderColor)
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -887,141 +910,161 @@ fun SubtitlesTab(
                     }
                 }
             }
-        }
+                }
+            }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 4 Standalone Subtitle Settings outside the expandable card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                PlayerSwitchRow(
-                    title = "Detect subtitles by filename",
-                    description = "Auto-detect external subtitle tracks matching video name",
-                    checked = settings.detectSubtitlesByFilename,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    onChange = { onSettingsChange(settings.copy(detectSubtitlesByFilename = it)) }
-                )
-                HorizontalDivider(color = borderColor)
-                PlayerSwitchRow(
-                    title = "Automatically load subtitles",
-                    description = "Auto-detect and load external subtitle tracks matching video name",
-                    checked = settings.autoLoadExternalSubtitles,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    onChange = { onSettingsChange(settings.copy(autoLoadExternalSubtitles = it)) }
-                )
-                HorizontalDivider(color = borderColor)
-                PlayerSwitchRow(
-                    title = "Override ASS/SSA subtitles",
-                    description = "Apply custom font styling and sizing to ASS/SSA subtitles",
-                    checked = settings.overrideAssSsaSubtitles,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    onChange = { onSettingsChange(settings.copy(overrideAssSsaSubtitles = it)) }
-                )
-                HorizontalDivider(color = borderColor)
-                PlayerSwitchRow(
-                    title = "Advanced ASS/SSA",
-                    description = "Edit each style of the current ASS/SSA subtitle individually (Player → Subtitle Style)",
-                    checked = settings.advancedAssEnabled,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    onChange = { onSettingsChange(settings.copy(advancedAssEnabled = it)) }
-                )
-                HorizontalDivider(color = borderColor)
-                PlayerSwitchRow(
-                    title = "Scale by window",
-                    description = "Scale subtitle font size proportionally with player window",
-                    checked = settings.scaleSubtitlesByWindow,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    onChange = { onSettingsChange(settings.copy(scaleSubtitlesByWindow = it)) }
-                )
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Detect subtitles by filename",
+                        description = "Auto-detect external subtitle tracks matching video name",
+                        checked = settings.detectSubtitlesByFilename,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { onSettingsChange(settings.copy(detectSubtitlesByFilename = it)) }
+                    )
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Automatically load subtitles",
+                        description = "Auto-detect and load external subtitle tracks matching video name",
+                        checked = settings.autoLoadExternalSubtitles,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { onSettingsChange(settings.copy(autoLoadExternalSubtitles = it)) }
+                    )
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Override ASS/SSA subtitles",
+                        description = "Apply custom font styling and sizing to ASS/SSA subtitles",
+                        checked = settings.overrideAssSsaSubtitles,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { onSettingsChange(settings.copy(overrideAssSsaSubtitles = it)) }
+                    )
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Advanced ASS/SSA",
+                        description = "Edit each style of the current ASS/SSA subtitle individually (Player → Subtitle Style)",
+                        checked = settings.advancedAssEnabled,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { onSettingsChange(settings.copy(advancedAssEnabled = it)) }
+                    )
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Scale by window",
+                        description = "Scale subtitle font size proportionally with player window",
+                        checked = settings.scaleSubtitlesByWindow,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { onSettingsChange(settings.copy(scaleSubtitlesByWindow = it)) }
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        PlayerSettingsCategory("Fonts", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Show video-embedded fonts",
-                description = if (settings.showVideoEmbeddedSubtitleFonts) {
-                    "Show fonts extracted from the currently played video in subtitle font pickers"
-                } else {
-                    "Hide video-extracted fonts; only manually uploaded fonts remain selectable"
-                },
-                checked = settings.showVideoEmbeddedSubtitleFonts,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                onChange = { enabled ->
-                    val selectedIsVideoFont = if (!enabled && settings.selectedSubtitleFont.isNotBlank()) {
-                        val selected = SubtitleFontManager.getInstalledFonts(context, includeVideoExtracted = true)
-                            .firstOrNull { file ->
-                                file.name.equals(settings.selectedSubtitleFont, ignoreCase = true) ||
-                                    file.nameWithoutExtension.equals(settings.selectedSubtitleFont, ignoreCase = true)
-                            }
-                        selected?.let { SubtitleFontManager.isVideoExtractedFont(context, it) } == true
-                    } else false
-                    onSettingsChange(
-                        settings.copy(
-                            showVideoEmbeddedSubtitleFonts = enabled,
-                            selectedSubtitleFont = if (selectedIsVideoFont) "" else settings.selectedSubtitleFont
-                        )
+        GroupedGlassColumn(
+            title = "Fonts",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show video-embedded fonts",
+                        description = if (settings.showVideoEmbeddedSubtitleFonts) {
+                            "Show fonts extracted from the currently played video in subtitle font pickers"
+                        } else {
+                            "Hide video-extracted fonts; only manually uploaded fonts remain selectable"
+                        },
+                        checked = settings.showVideoEmbeddedSubtitleFonts,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onChange = { enabled ->
+                            val selectedIsVideoFont = if (!enabled && settings.selectedSubtitleFont.isNotBlank()) {
+                                val selected = SubtitleFontManager.getInstalledFonts(context, includeVideoExtracted = true)
+                                    .firstOrNull { file ->
+                                        file.name.equals(settings.selectedSubtitleFont, ignoreCase = true) ||
+                                            file.nameWithoutExtension.equals(settings.selectedSubtitleFont, ignoreCase = true)
+                                    }
+                                selected?.let { SubtitleFontManager.isVideoExtractedFont(context, it) } == true
+                            } else false
+                            onSettingsChange(
+                                settings.copy(
+                                    showVideoEmbeddedSubtitleFonts = enabled,
+                                    selectedSubtitleFont = if (selectedIsVideoFont) "" else settings.selectedSubtitleFont
+                                )
+                            )
+                        }
                     )
                 }
-            )
+            }
 
-            HorizontalDivider(color = borderColor)
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor, onClick = onChooseFontDirectory) {
+                    PlayerActionRow(
+                        title = "Fonts directory",
+                        subtitle = if (settings.subtitleFontDirectoryUri.isBlank()) "Choose folder containing .ttf or .otf subtitle fonts" else "Custom font folder configured",
+                        actionLabel = if (settings.subtitleFontDirectoryUri.isBlank()) "Choose" else "Change",
+                        icon = R.drawable.viaura_folder_open,
+                        enabled = true,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        onClick = onChooseFontDirectory
+                    )
+                }
+            }
 
-            PlayerActionRow(
-                title = "Fonts directory",
-                subtitle = if (settings.subtitleFontDirectoryUri.isBlank()) "Choose folder containing .ttf or .otf subtitle fonts" else "Custom font folder configured",
-                actionLabel = if (settings.subtitleFontDirectoryUri.isBlank()) "Choose" else "Change",
-                icon = R.drawable.viaura_folder_open,
-                enabled = true,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                onClick = onChooseFontDirectory
-            )
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor, onClick = onPickFontFiles) {
+                    PlayerActionRow(
+                        title = "Import font files",
+                        subtitle = "Select one or more .ttf / .otf files directly",
+                        actionLabel = "Import",
+                        icon = Icons.Outlined.Add,
+                        enabled = true,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        onClick = onPickFontFiles
+                    )
+                }
+            }
 
-            HorizontalDivider(color = borderColor)
-
-            PlayerActionRow(
-                title = "Import font files",
-                subtitle = "Select one or more .ttf / .otf files directly",
-                actionLabel = "Import",
-                icon = Icons.Outlined.Add,
-                enabled = true,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                onClick = onPickFontFiles
-            )
-
-            HorizontalDivider(color = borderColor)
-
-            // Expandable Loaded Fonts Box UI
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { isFontsExpanded = !isFontsExpanded }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    onClick = { isFontsExpanded = !isFontsExpanded }
+                ) {
+                    // Expandable Loaded Fonts Box UI
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1337,20 +1380,32 @@ fun SubtitlesTab(
                     }
                 }
             }
+                }
+            }
 
-            HorizontalDivider(color = borderColor)
-
-            PlayerActionRow(
-                title = "Reload fonts",
-                subtitle = "Rescan font directory and refresh loaded font list",
-                actionLabel = "Reload",
-                icon = Icons.Outlined.Refresh,
-                enabled = settings.subtitleFontDirectoryUri.isNotBlank() || installedFonts.isNotEmpty(),
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                onClick = onReloadFonts
-            )
+            segment { pos ->
+                val reloadEnabled = settings.subtitleFontDirectoryUri.isNotBlank() || installedFonts.isNotEmpty()
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    enabled = reloadEnabled,
+                    onClick = if (reloadEnabled) onReloadFonts else null
+                ) {
+                    PlayerActionRow(
+                        title = "Reload fonts",
+                        subtitle = "Rescan font directory and refresh loaded font list",
+                        actionLabel = "Reload",
+                        icon = Icons.Outlined.Refresh,
+                        enabled = reloadEnabled,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        onClick = onReloadFonts
+                    )
+                }
+            }
         }
     }
 }
@@ -1367,141 +1422,173 @@ internal fun GestureSettingsPanel(
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PlayerSettingsCategory("Swipe & Speed", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Brightness gestures",
-                description = "Swipe vertically on left side to adjust screen brightness",
-                checked = settings.brightnessGestures,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(brightnessGestures = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Volume gestures",
-                description = "Swipe vertically on right side to adjust media volume",
-                checked = settings.volumeGestures,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(volumeGestures = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Swap volume and brightness slider",
-                description = "Swipe left for volume and right for brightness",
-                checked = settings.swapVolumeBrightness,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(swapVolumeBrightness = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Pinch to zoom",
-                description = "Pinch with two fingers to zoom and scale video frame",
-                checked = settings.pinchToZoom,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(pinchToZoom = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Pinch to zoom subtitles",
-                description = "Pinch subtitle text with two fingers to resize",
-                checked = settings.pinchToZoomSubtitles,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(pinchToZoomSubtitles = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Swipe subtitles to seek dialog",
-                description = "Swipe subtitle area to open seek jump dialog",
-                checked = settings.swipeSubtitlesToSeekDialog,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(swipeSubtitlesToSeekDialog = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Horizontal swipe to seek",
-                description = "Swipe horizontally anywhere to seek forward or backward",
-                checked = settings.horizontalSwipeToSeek,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(horizontalSwipeToSeek = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Swipe up in center for playlist",
-                description = "Swipe upward from center of player to display playlist",
-                checked = settings.swipeUpCenterForPlaylist,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(swipeUpCenterForPlaylist = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSliderRow(
-                title = "Horizontal swipe sensitivity",
-                description = "Maximum seek jump percentage when swiping across the entire screen",
-                value = settings.horizontalSwipeSensitivity,
-                min = 1,
-                max = 100,
-                unit = "%",
-                presets = listOf(5, 10, 15, 20, 25, 50, 100),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(horizontalSwipeSensitivity = it)) }
+    Column(verticalArrangement = Arrangement.spacedBy(if (LocalMaterial3Expressive.current) 20.dp else 18.dp)) {
+        GroupedGlassColumn(
+            title = "Swipe & Speed",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Brightness gestures",
+                        description = "Swipe vertically on left side to adjust screen brightness",
+                        checked = settings.brightnessGestures,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(brightnessGestures = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Volume gestures",
+                        description = "Swipe vertically on right side to adjust media volume",
+                        checked = settings.volumeGestures,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(volumeGestures = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Swap volume and brightness slider",
+                        description = "Swipe left for volume and right for brightness",
+                        checked = settings.swapVolumeBrightness,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(swapVolumeBrightness = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Pinch to zoom",
+                        description = "Pinch with two fingers to zoom and scale video frame",
+                        checked = settings.pinchToZoom,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(pinchToZoom = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Pinch to zoom subtitles",
+                        description = "Pinch subtitle text with two fingers to resize",
+                        checked = settings.pinchToZoomSubtitles,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(pinchToZoomSubtitles = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Swipe subtitles to seek dialog",
+                        description = "Swipe subtitle area to open seek jump dialog",
+                        checked = settings.swipeSubtitlesToSeekDialog,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(swipeSubtitlesToSeekDialog = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Horizontal swipe to seek",
+                        description = "Swipe horizontally anywhere to seek forward or backward",
+                        checked = settings.horizontalSwipeToSeek,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(horizontalSwipeToSeek = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Swipe up in center for playlist",
+                        description = "Swipe upward from center of player to display playlist",
+                        checked = settings.swipeUpCenterForPlaylist,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(swipeUpCenterForPlaylist = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSliderRow(
+                        title = "Horizontal swipe sensitivity",
+                        description = "Maximum seek jump percentage when swiping across the entire screen",
+                        value = settings.horizontalSwipeSensitivity,
+                        min = 1,
+                        max = 100,
+                        unit = "%",
+                        presets = listOf(5, 10, 15, 20, 25, 50, 100),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(horizontalSwipeSensitivity = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Hold & Speed", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Hold for multi-x speed",
-                description = "Long-press and hold screen to accelerate playback speed",
-                checked = settings.holdMultiSpeed,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(holdMultiSpeed = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerChoiceRow(
-                title = "Hold speed multiplier",
-                description = "Playback rate applied during long-press hold",
-                value = String.format(java.util.Locale.US, "%.2f", settings.holdSpeedMultiplier),
-                options = listOf(
-                    "1.25" to "1.25x",
-                    "1.50" to "1.50x",
-                    "2.00" to "2.00x",
-                    "2.50" to "2.50x",
-                    "3.00" to "3.00x",
-                    "4.00" to "4.00x"
-                ),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { onSettingsChange(settings.copy(holdSpeedMultiplier = it.toDoubleOrNull() ?: 2.0)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Dynamic Speed Overlay",
-                description = "Display animated speed indicator badge during long-press",
-                checked = settings.dynamicSpeedOverlay,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(dynamicSpeedOverlay = it)) }
+        GroupedGlassColumn(
+            title = "Hold & Speed",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Hold for multi-x speed",
+                        description = "Long-press and hold screen to accelerate playback speed",
+                        checked = settings.holdMultiSpeed,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(holdMultiSpeed = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Hold speed multiplier",
+                        description = "Playback rate applied during long-press hold",
+                        value = String.format(java.util.Locale.US, "%.2f", settings.holdSpeedMultiplier),
+                        options = listOf(
+                            "1.25" to "1.25x",
+                            "1.50" to "1.50x",
+                            "2.00" to "2.00x",
+                            "2.50" to "2.50x",
+                            "3.00" to "3.00x",
+                            "4.00" to "4.00x"
+                        ),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { onSettingsChange(settings.copy(holdSpeedMultiplier = it.toDoubleOrNull() ?: 2.0)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Dynamic Speed Overlay",
+                        description = "Display animated speed indicator badge during long-press",
+                        checked = settings.dynamicSpeedOverlay,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(dynamicSpeedOverlay = it)) }
+                }
+            }
         }
 
         // Mutual exclusion callbacks between Single Tap and Double Tap
@@ -1601,27 +1688,27 @@ internal fun GestureSettingsPanel(
             onSettingsChange(updated)
         }
 
-        PlayerSettingsCategory("Double Tap", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Enable Double Tap",
-                description = "Master toggle for all double tap gestures and shortcut actions",
-                checked = settings.enableDoubleTap,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(enableDoubleTap = it)) }
-
-            AnimatedVisibility(
-                visible = settings.enableDoubleTap,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Spacer(modifier = Modifier.height(0.dp))
-                    HorizontalDivider(color = borderColor)
-
+        GroupedGlassColumn(
+            title = "Double Tap",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Enable Double Tap",
+                        description = "Master toggle for all double tap gestures and shortcut actions",
+                        checked = settings.enableDoubleTap,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(enableDoubleTap = it)) }
+                }
+            }
+            segment(visible = settings.enableDoubleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerSliderRow(
                         title = "Double tap seek duration",
                         description = "Seconds to seek per double-tap gesture (1s, 5s, 10s, etc.)",
@@ -1634,9 +1721,10 @@ internal fun GestureSettingsPanel(
                         primaryText = primaryText,
                         secondaryText = secondaryText
                     ) { onSettingsChange(settings.copy(doubleTapSeekDuration = it)) }
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableDoubleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerSliderRow(
                         title = "Double Tap Seek Area Width",
                         description = "Horizontal width percentage of double-tap trigger zones",
@@ -1648,9 +1736,10 @@ internal fun GestureSettingsPanel(
                         primaryText = primaryText,
                         secondaryText = secondaryText
                     ) { onSettingsChange(settings.copy(doubleTapSeekAreaWidth = it)) }
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableDoubleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Double tap (left)",
                         description = "Action triggered by double tapping left side of screen",
@@ -1663,9 +1752,10 @@ internal fun GestureSettingsPanel(
                         alphaFactor = alphaFactor,
                         onChange = onDoubleTapLeftChange
                     )
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableDoubleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Double tap (center)",
                         description = "Action triggered by double tapping center of screen",
@@ -1678,9 +1768,10 @@ internal fun GestureSettingsPanel(
                         alphaFactor = alphaFactor,
                         onChange = onDoubleTapCenterChange
                     )
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableDoubleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Double tap (right)",
                         description = "Action triggered by double tapping right side of screen",
@@ -1697,36 +1788,36 @@ internal fun GestureSettingsPanel(
             }
         }
 
-        PlayerSettingsCategory("Single Tap", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Enable Single Tap",
-                description = "Master toggle for single tap zone gestures and shortcut actions",
-                checked = settings.enableSingleTap,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { enabled ->
-                onSettingsChange(
-                    settings.copy(
-                        enableSingleTap = enabled,
-                        singleTapLeftAction = "NONE",
-                        singleTapCenterAction = "NONE",
-                        singleTapRightAction = "NONE"
-                    )
-                )
+        GroupedGlassColumn(
+            title = "Single Tap",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Enable Single Tap",
+                        description = "Master toggle for single tap zone gestures and shortcut actions",
+                        checked = settings.enableSingleTap,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { enabled ->
+                        onSettingsChange(
+                            settings.copy(
+                                enableSingleTap = enabled,
+                                singleTapLeftAction = "NONE",
+                                singleTapCenterAction = "NONE",
+                                singleTapRightAction = "NONE"
+                            )
+                        )
+                    }
+                }
             }
-
-            AnimatedVisibility(
-                visible = settings.enableSingleTap,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Spacer(modifier = Modifier.height(0.dp))
-                    HorizontalDivider(color = borderColor)
-
+            segment(visible = settings.enableSingleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerSliderRow(
                         title = "Single tap seek duration",
                         description = "Seconds to seek per single-tap gesture (1s, 5s, 10s, etc.)",
@@ -1739,9 +1830,10 @@ internal fun GestureSettingsPanel(
                         primaryText = primaryText,
                         secondaryText = secondaryText
                     ) { onSettingsChange(settings.copy(singleTapSeekDuration = it)) }
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableSingleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerSliderRow(
                         title = "Single Tap Seek Area Width",
                         description = "Horizontal width percentage of single-tap trigger zones",
@@ -1753,9 +1845,10 @@ internal fun GestureSettingsPanel(
                         primaryText = primaryText,
                         secondaryText = secondaryText
                     ) { onSettingsChange(settings.copy(singleTapSeekAreaWidth = it)) }
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableSingleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Single tap (left)",
                         description = "Action triggered by single tapping left side of screen",
@@ -1768,9 +1861,10 @@ internal fun GestureSettingsPanel(
                         alphaFactor = alphaFactor,
                         onChange = onSingleTapLeftChange
                     )
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableSingleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Single tap (center)",
                         description = "Action triggered by single tapping center of screen",
@@ -1783,9 +1877,10 @@ internal fun GestureSettingsPanel(
                         alphaFactor = alphaFactor,
                         onChange = onSingleTapCenterChange
                     )
-
-                    HorizontalDivider(color = borderColor)
-
+                }
+            }
+            segment(visible = settings.enableSingleTap) { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Single tap (right)",
                         description = "Action triggered by single tapping right side of screen",
@@ -1802,54 +1897,79 @@ internal fun GestureSettingsPanel(
             }
         }
 
-        PlayerSettingsCategory("Subtitle Gestures", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Hold and drag moves subtitles",
-                description = "Long press on subtitle text and drag to reposition on screen",
-                checked = settings.holdDragMovesSubtitles,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(holdDragMovesSubtitles = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Swipe on subtitle jumps between subtitles",
-                description = "Touch the subtitle area and swipe left for the previous subtitle or right for the next one; swiping elsewhere still seeks the video",
-                checked = settings.swipeOnSubtitleSeeksCues,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(swipeOnSubtitleSeeksCues = it)) }
+        GroupedGlassColumn(
+            title = "Subtitle Gestures",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Hold and drag moves subtitles",
+                        description = "Long press on subtitle text and drag to reposition on screen",
+                        checked = settings.holdDragMovesSubtitles,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(holdDragMovesSubtitles = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Swipe on subtitle jumps between subtitles",
+                        description = "Touch the subtitle area and swipe left for the previous subtitle or right for the next one; swiping elsewhere still seeks the video",
+                        checked = settings.swipeOnSubtitleSeeksCues,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(swipeOnSubtitleSeeksCues = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Media controls", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Previous",
-                description = "Enable gesture or media button for previous item",
-                checked = settings.mediaPreviousControl,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(mediaPreviousControl = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Play/Pause",
-                description = "Enable gesture or media button for toggle play/pause",
-                checked = settings.mediaPlayPauseControl,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(mediaPlayPauseControl = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Next",
-                description = "Enable gesture or media button for next item",
-                checked = settings.mediaNextControl,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(mediaNextControl = it)) }
+        GroupedGlassColumn(
+            title = "Media controls",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Previous",
+                        description = "Enable gesture or media button for previous item",
+                        checked = settings.mediaPreviousControl,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(mediaPreviousControl = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Play/Pause",
+                        description = "Enable gesture or media button for toggle play/pause",
+                        checked = settings.mediaPlayPauseControl,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(mediaPlayPauseControl = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Next",
+                        description = "Enable gesture or media button for next item",
+                        checked = settings.mediaNextControl,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(mediaNextControl = it)) }
+                }
+            }
         }
     }
 }
@@ -1866,426 +1986,514 @@ internal fun PlayerSettingsPanel(
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        PlayerSettingsCategory("General", cardBg, borderColor, secondaryText) {
-            PlayerChoiceRow(
-                title = "Orientation",
-                description = "Video playback orientation and screen lock behavior",
-                value = settings.orientation,
-                options = listOf(
-                    "FREE" to "Free",
-                    "VIDEO" to "Video",
-                    "PORTRAIT" to "Portrait",
-                    "REVERSE_PORTRAIT" to "Reverse portrait",
-                    "SENSOR_PORTRAIT" to "Sensor portrait",
-                    "LANDSCAPE" to "Landscape",
-                    "REVERSE_LANDSCAPE" to "Reverse landscape",
-                    "SENSOR_LANDSCAPE" to "Sensor landscape"
-                ),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { v -> onSettingsChange(settings.copy(orientation = v)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Save position on quit",
-                description = "Resume video playback from last known position",
-                checked = settings.savePositionOnQuit,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(savePositionOnQuit = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Close after the end of playback",
-                description = "Automatically exit player when playback finishes",
-                checked = settings.closeAfterEnd,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(closeAfterEnd = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Autoplay next video",
-                description = "Play next video in folder or queue automatically",
-                checked = settings.autoplayNext,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(autoplayNext = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Repeat playlist after last episode",
-                description = "Restart the playlist from the first episode after the last episode finishes",
-                checked = settings.repeatPlaylistAfterLast,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(repeatPlaylistAfterLast = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Enable next/previous navigation",
-                description = "Show previous and next track controls on overlay",
-                checked = settings.enableNextPrevious,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(enableNextPrevious = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Remember display brightness",
-                description = "Restore individual screen brightness level for each session",
-                checked = settings.rememberBrightness,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(rememberBrightness = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Auto Picture-in-Picture",
-                description = "Switch to PiP mode automatically when minimizing player",
-                checked = settings.autoPictureInPicture,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(autoPictureInPicture = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Video mini player",
-                description = "Keep the video playing in a floating mini player (like audio) when you leave the player",
-                checked = settings.videoMiniPlayer,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(videoMiniPlayer = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Autoplay after screen unlock",
-                description = "Resume playback automatically when device is unlocked",
-                checked = settings.autoplayAfterUnlock,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(autoplayAfterUnlock = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show Media Info in chooser",
-                description = "Display audio and video technical codecs in track chooser",
-                checked = settings.showMediaInfoChooser,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showMediaInfoChooser = it)) }
+    Column(verticalArrangement = Arrangement.spacedBy(if (LocalMaterial3Expressive.current) 20.dp else 18.dp)) {
+        GroupedGlassColumn(
+            title = "General",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Orientation",
+                        description = "Video playback orientation and screen lock behavior",
+                        value = settings.orientation,
+                        options = listOf(
+                            "FREE" to "Free",
+                            "VIDEO" to "Video",
+                            "PORTRAIT" to "Portrait",
+                            "REVERSE_PORTRAIT" to "Reverse portrait",
+                            "SENSOR_PORTRAIT" to "Sensor portrait",
+                            "LANDSCAPE" to "Landscape",
+                            "REVERSE_LANDSCAPE" to "Reverse landscape",
+                            "SENSOR_LANDSCAPE" to "Sensor landscape"
+                        ),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { v -> onSettingsChange(settings.copy(orientation = v)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Save position on quit",
+                        description = "Resume video playback from last known position",
+                        checked = settings.savePositionOnQuit,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(savePositionOnQuit = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Close after the end of playback",
+                        description = "Automatically exit player when playback finishes",
+                        checked = settings.closeAfterEnd,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(closeAfterEnd = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Autoplay next video",
+                        description = "Play next video in folder or queue automatically",
+                        checked = settings.autoplayNext,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(autoplayNext = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Repeat playlist after last episode",
+                        description = "Restart the playlist from the first episode after the last episode finishes",
+                        checked = settings.repeatPlaylistAfterLast,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(repeatPlaylistAfterLast = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Enable next/previous navigation",
+                        description = "Show previous and next track controls on overlay",
+                        checked = settings.enableNextPrevious,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(enableNextPrevious = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Remember display brightness",
+                        description = "Restore individual screen brightness level for each session",
+                        checked = settings.rememberBrightness,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(rememberBrightness = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Auto Picture-in-Picture",
+                        description = "Switch to PiP mode automatically when minimizing player",
+                        checked = settings.autoPictureInPicture,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(autoPictureInPicture = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Video mini player",
+                        description = "Keep the video playing in a floating mini player (like audio) when you leave the player",
+                        checked = settings.videoMiniPlayer,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(videoMiniPlayer = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Autoplay after screen unlock",
+                        description = "Resume playback automatically when device is unlocked",
+                        checked = settings.autoplayAfterUnlock,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(autoplayAfterUnlock = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show Media Info in chooser",
+                        description = "Display audio and video technical codecs in track chooser",
+                        checked = settings.showMediaInfoChooser,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showMediaInfoChooser = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Display & Controls", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Pinned video layout",
-                description = "In portrait the video stays pinned at the top while details, related videos and comments scroll below it",
-                checked = settings.portraitChannelPlayer,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(if (it) settings.copy(portraitChannelPlayer = true, videoMiniPlayer = true) else settings.copy(portraitChannelPlayer = false)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show system status bar with controls",
-                description = "Display battery and time status bar when controls are visible",
-                checked = settings.showStatusBar,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showStatusBar = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show navigation bar with controls",
-                description = "Display Android navigation buttons when controls are visible",
-                checked = settings.showNavigationBar,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showNavigationBar = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Safe Area Window",
-                description = "Pad player margins around notches and curved screen edges",
-                checked = settings.safeAreaWindow,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(safeAreaWindow = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Reduce player animation",
-                description = "Minimize motion effects for faster UI performance",
-                checked = settings.reduceAnimation,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(reduceAnimation = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show loading circle",
-                description = "Display circular progress spinner during video loading",
-                checked = settings.showLoadingCircle,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showLoadingCircle = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Seekbar live thumbnail preview",
-                description = "Show a rounded Liquid Glass live frame preview above the seekbar while sliding",
-                checked = settings.thumbFastPreview,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Swap volume and brightness slider",
-                description = "Swipe left for volume and right for brightness",
-                checked = settings.swapVolumeBrightness,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(swapVolumeBrightness = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show slider on opposite side",
-                description = "Swipe on one side and the volume or brightness slider appears on the other side",
-                checked = settings.gestureHudOppositeSide,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(gestureHudOppositeSide = it)) }
+        GroupedGlassColumn(
+            title = "Display & Controls",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Pinned video layout",
+                        description = "In portrait the video stays pinned at the top while details, related videos and comments scroll below it",
+                        checked = settings.portraitChannelPlayer,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(if (it) settings.copy(portraitChannelPlayer = true, videoMiniPlayer = true) else settings.copy(portraitChannelPlayer = false)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show system status bar with controls",
+                        description = "Display battery and time status bar when controls are visible",
+                        checked = settings.showStatusBar,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showStatusBar = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show navigation bar with controls",
+                        description = "Display Android navigation buttons when controls are visible",
+                        checked = settings.showNavigationBar,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showNavigationBar = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Safe Area Window",
+                        description = "Pad player margins around notches and curved screen edges",
+                        checked = settings.safeAreaWindow,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(safeAreaWindow = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Reduce player animation",
+                        description = "Minimize motion effects for faster UI performance",
+                        checked = settings.reduceAnimation,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(reduceAnimation = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show loading circle",
+                        description = "Display circular progress spinner during video loading",
+                        checked = settings.showLoadingCircle,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showLoadingCircle = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Seekbar live thumbnail preview",
+                        description = "Show a rounded Liquid Glass live frame preview above the seekbar while sliding",
+                        checked = settings.thumbFastPreview,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Swap volume and brightness slider",
+                        description = "Swipe left for volume and right for brightness",
+                        checked = settings.swapVolumeBrightness,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(swapVolumeBrightness = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show slider on opposite side",
+                        description = "Swipe on one side and the volume or brightness slider appears on the other side",
+                        checked = settings.gestureHudOppositeSide,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(gestureHudOppositeSide = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Seeking", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Show ripple when double tap seeking",
-                description = "Display animated ripple indicator when double tapping",
-                checked = settings.rippleOnDoubleTap,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(rippleOnDoubleTap = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show seek time",
-                description = "Display relative seek target timestamp during swipe gestures",
-                checked = settings.showSeekTime,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showSeekTime = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Show buffered range on seek bar",
-                description = "Display cached playback buffer range on progress bar",
-                checked = settings.showBufferedRange,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(showBufferedRange = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Use precise seeking",
-                description = "Seek to exact requested frame rather than nearest keyframe",
-                checked = settings.preciseSeeking,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(preciseSeeking = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Use ThumbFast seek preview",
-                description = "Display rapid visual thumbnail preview while seek scrubbing",
-                checked = settings.thumbFastPreview,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
+        GroupedGlassColumn(
+            title = "Seeking",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show ripple when double tap seeking",
+                        description = "Display animated ripple indicator when double tapping",
+                        checked = settings.rippleOnDoubleTap,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(rippleOnDoubleTap = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show seek time",
+                        description = "Display relative seek target timestamp during swipe gestures",
+                        checked = settings.showSeekTime,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showSeekTime = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Show buffered range on seek bar",
+                        description = "Display cached playback buffer range on progress bar",
+                        checked = settings.showBufferedRange,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(showBufferedRange = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Use precise seeking",
+                        description = "Seek to exact requested frame rather than nearest keyframe",
+                        checked = settings.preciseSeeking,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(preciseSeeking = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Use ThumbFast seek preview",
+                        description = "Display rapid visual thumbnail preview while seek scrubbing",
+                        checked = settings.thumbFastPreview,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Skip", cardBg, borderColor, secondaryText) {
-            PlayerSliderRow(
-                title = "Custom skip duration",
-                description = "Duration in seconds to jump when pressing skip buttons",
-                value = settings.customSkipDuration,
-                min = 1,
-                max = 600,
-                unit = "s",
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(customSkipDuration = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Use online skip markers",
-                description = "Query online chapter and intro databases automatically",
-                checked = settings.onlineSkipMarkers,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(onlineSkipMarkers = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerChoiceRow(
-                title = "Online marker provider",
-                description = "Preferred service for fetching intro and outro timestamps",
-                value = settings.markerProvider,
-                options = listOf("INTRODB" to "IntroDB", "TIDB" to "TIDB", "ANISKIP" to "AniSkip"),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { v -> onSettingsChange(settings.copy(markerProvider = v)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Detect intro/outro from chapter titles",
-                description = "Auto-identify openings and endings from embedded chapter titles",
-                checked = settings.detectChapterIntroOutro,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(detectChapterIntroOutro = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerTextRow(
-                title = "Custom keywords for skipping openings",
-                description = "Comma-separated keywords used to detect intro markers",
-                value = settings.customOpeningKeywords,
-                placeholder = "e.g. OP, Opening, Intro",
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { onSettingsChange(settings.copy(customOpeningKeywords = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerTextRow(
-                title = "Custom keywords for skipping endings",
-                description = "Comma-separated keywords used to detect ending markers",
-                value = settings.customEndingKeywords,
-                placeholder = "e.g. ED, Ending, Outro",
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { onSettingsChange(settings.copy(customEndingKeywords = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Auto-skip intro",
-                description = "Automatically jump past detected opening chapter segment",
-                checked = settings.autoSkipIntro,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(autoSkipIntro = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Auto-skip outro",
-                description = "Automatically jump to next episode when ending segment starts",
-                checked = settings.autoSkipOutro,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(autoSkipOutro = it)) }
+        GroupedGlassColumn(
+            title = "Skip",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSliderRow(
+                        title = "Custom skip duration",
+                        description = "Duration in seconds to jump when pressing skip buttons",
+                        value = settings.customSkipDuration,
+                        min = 1,
+                        max = 600,
+                        unit = "s",
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(customSkipDuration = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Use online skip markers",
+                        description = "Query online chapter and intro databases automatically",
+                        checked = settings.onlineSkipMarkers,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(onlineSkipMarkers = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Online marker provider",
+                        description = "Preferred service for fetching intro and outro timestamps",
+                        value = settings.markerProvider,
+                        options = listOf("INTRODB" to "IntroDB", "TIDB" to "TIDB", "ANISKIP" to "AniSkip"),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { v -> onSettingsChange(settings.copy(markerProvider = v)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Detect intro/outro from chapter titles",
+                        description = "Auto-identify openings and endings from embedded chapter titles",
+                        checked = settings.detectChapterIntroOutro,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(detectChapterIntroOutro = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerTextRow(
+                        title = "Custom keywords for skipping openings",
+                        description = "Comma-separated keywords used to detect intro markers",
+                        value = settings.customOpeningKeywords,
+                        placeholder = "e.g. OP, Opening, Intro",
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { onSettingsChange(settings.copy(customOpeningKeywords = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerTextRow(
+                        title = "Custom keywords for skipping endings",
+                        description = "Comma-separated keywords used to detect ending markers",
+                        value = settings.customEndingKeywords,
+                        placeholder = "e.g. ED, Ending, Outro",
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { onSettingsChange(settings.copy(customEndingKeywords = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Auto-skip intro",
+                        description = "Automatically jump past detected opening chapter segment",
+                        checked = settings.autoSkipIntro,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(autoSkipIntro = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Auto-skip outro",
+                        description = "Automatically jump to next episode when ending segment starts",
+                        checked = settings.autoSkipOutro,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(autoSkipOutro = it)) }
+                }
+            }
         }
 
-        PlayerSettingsCategory("Screenshots", cardBg, borderColor, secondaryText) {
-            PlayerChoiceRow(
-                title = "Image format",
-                description = "Image file encoding format for captured frames",
-                value = settings.screenshotFormat,
-                options = listOf("PNG" to "PNG", "JPG" to "JPG", "WEBP" to "WebP"),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { v -> onSettingsChange(settings.copy(screenshotFormat = v)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Include subtitles in screenshots",
-                description = "Burn visible subtitle text directly into captured images",
-                checked = settings.subtitlesInScreenshots,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(subtitlesInScreenshots = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerTextRow(
-                title = "Filename template",
-                description = "Naming template pattern for saved screenshots",
-                value = settings.screenshotFilenameTemplate,
-                placeholder = "e.g. %F_%wH.%wM.%wS",
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) { onSettingsChange(settings.copy(screenshotFilenameTemplate = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSliderRow(
-                title = "JPEG/WebP quality",
-                description = "Compression quality level for lossy captures",
-                value = settings.jpegWebpQuality,
-                min = 1,
-                max = 100,
-                unit = "%",
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(jpegWebpQuality = it)) }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSliderRow(
-                title = "PNG compression",
-                description = "Compression level from 0 (fastest) to 9 (smallest file)",
-                value = settings.pngCompression,
-                min = 0,
-                max = 9,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) { onSettingsChange(settings.copy(pngCompression = it)) }
+        GroupedGlassColumn(
+            title = "Screenshots",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Image format",
+                        description = "Image file encoding format for captured frames",
+                        value = settings.screenshotFormat,
+                        options = listOf("PNG" to "PNG", "JPG" to "JPG", "WEBP" to "WebP"),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { v -> onSettingsChange(settings.copy(screenshotFormat = v)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Include subtitles in screenshots",
+                        description = "Burn visible subtitle text directly into captured images",
+                        checked = settings.subtitlesInScreenshots,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(subtitlesInScreenshots = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerTextRow(
+                        title = "Filename template",
+                        description = "Naming template pattern for saved screenshots",
+                        value = settings.screenshotFilenameTemplate,
+                        placeholder = "e.g. %F_%wH.%wM.%wS",
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { onSettingsChange(settings.copy(screenshotFilenameTemplate = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSliderRow(
+                        title = "JPEG/WebP quality",
+                        description = "Compression quality level for lossy captures",
+                        value = settings.jpegWebpQuality,
+                        min = 1,
+                        max = 100,
+                        unit = "%",
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(jpegWebpQuality = it)) }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSliderRow(
+                        title = "PNG compression",
+                        description = "Compression level from 0 (fastest) to 9 (smallest file)",
+                        value = settings.pngCompression,
+                        min = 0,
+                        max = 9,
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(pngCompression = it)) }
+                }
+            }
         }
     }
 }
@@ -2298,24 +2506,18 @@ internal fun PlayerSettingsCategory(
     secondaryText: Color,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isDark = com.example.ui.theme.isAppInDarkTheme()
+    val expressive = LocalMaterial3Expressive.current
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(
-            text = title.uppercase(),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = secondaryText,
-            letterSpacing = 0.5.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
+        ExpressiveSectionHeader(title = title, isDark = isDark)
+        GlassSectionCard(
+            isDark = isDark,
+            offFill = cardBg,
+            offBorderColor = borderColor,
+            originalCorner = 20.dp,
+            contentPadding = if (expressive) PaddingValues(horizontal = 18.dp, vertical = 16.dp) else PaddingValues(16.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -2981,225 +3183,295 @@ internal fun NetworkSettingsPanel(
         if (com.example.BuildConfig.ENABLE_YTDLP) com.example.ytdlp.YtdlpManager.refreshInstallationInfo(context)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    val expressive = LocalMaterial3Expressive.current
+    Column(verticalArrangement = Arrangement.spacedBy(if (expressive) 20.dp else 18.dp)) {
         if (com.example.BuildConfig.ENABLE_YTDLP) {
-            PlayerSettingsCategory("yt-dlp", cardBg, borderColor, secondaryText) {
-                val info = ytdlInfo
-                val status = when {
-                    info == null -> "Checking…"
-                    !info.isInstalled -> "Not installed"
-                    else -> listOfNotNull(
-                        info.version?.let { "Version $it" },
-                        info.channel.name.lowercase().replaceFirstChar { c -> c.uppercase() },
-                        info.shortCommitHash
-                    ).joinToString(" · ")
-                }
-                PlayerActionRow(
-                    title = "Installation",
-                    subtitle = status,
-                    actionLabel = if (ytdlBusy) "Working…" else if (info?.isInstalled == true) "Update" else "Install",
-                    icon = Icons.Outlined.Refresh,
-                    enabled = !ytdlBusy,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    borderColor = borderColor
-                ) {
-                    ytdlBusy = true
-                    ytdlLog = ""
-                    scope.launch {
-                        val onLog: (String) -> Unit = { line ->
-                            ytdlLog = (ytdlLog + line).takeLast(1500)
-                        }
-                        try {
-                            val installed = info?.isInstalled == true
-                            val ok = when {
-                                !installed -> com.example.ytdlp.YtdlpManager.runInstall(context, onLog)
-                                ytdlChannel == "nightly" -> com.example.ytdlp.YtdlpManager.runUpdateToNightly(context, onLog)
-                                else -> com.example.ytdlp.YtdlpManager.runUpdate(context, onLog)
+            GroupedGlassColumn(
+                title = "yt-dlp",
+                isDark = isDark,
+                originalCorner = 20.dp,
+                originalContentPadding = PaddingValues(16.dp),
+                originalCardBg = cardBg,
+                originalBorderColor = borderColor
+            ) {
+                segment { pos ->
+                    val info = ytdlInfo
+                    val status = when {
+                        info == null -> "Checking…"
+                        !info.isInstalled -> "Not installed"
+                        else -> listOfNotNull(
+                            info.version?.let { "Version $it" },
+                            info.channel.name.lowercase().replaceFirstChar { c -> c.uppercase() },
+                            info.shortCommitHash
+                        ).joinToString(" · ")
+                    }
+                    val onInstallClick: () -> Unit = {
+                        ytdlBusy = true
+                        ytdlLog = ""
+                        scope.launch {
+                            val onLog: (String) -> Unit = { line ->
+                                ytdlLog = (ytdlLog + line).takeLast(1500)
                             }
-                            if (!ok) onLog("Failed. Check your connection and try again.\n")
-                            com.example.ytdlp.YtdlpManager.refreshInstallationInfo(context)
-                        } finally {
-                            ytdlBusy = false
+                            try {
+                                val installed = info?.isInstalled == true
+                                val ok = when {
+                                    !installed -> com.example.ytdlp.YtdlpManager.runInstall(context, onLog)
+                                    ytdlChannel == "nightly" -> com.example.ytdlp.YtdlpManager.runUpdateToNightly(context, onLog)
+                                    else -> com.example.ytdlp.YtdlpManager.runUpdate(context, onLog)
+                                }
+                                if (!ok) onLog("Failed. Check your connection and try again.\n")
+                                com.example.ytdlp.YtdlpManager.refreshInstallationInfo(context)
+                            } finally {
+                                ytdlBusy = false
+                            }
+                        }
+                    }
+                    GlassSegment(
+                        position = pos,
+                        isDark = isDark,
+                        offFill = cardBg,
+                        offBorderColor = borderColor,
+                        enabled = !ytdlBusy,
+                        onClick = if (expressive && !ytdlBusy) onInstallClick else null
+                    ) {
+                        PlayerActionRow(
+                            title = "Installation",
+                            subtitle = status,
+                            actionLabel = if (ytdlBusy) "Working…" else if (info?.isInstalled == true) "Update" else "Install",
+                            icon = Icons.Outlined.Refresh,
+                            enabled = !ytdlBusy,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            borderColor = borderColor,
+                            onClick = onInstallClick
+                        )
+                    }
+                }
+                segment { pos ->
+                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                        PlayerChoiceRow(
+                            title = "Release channel",
+                            description = "Stable is the tested release; Nightly gets site fixes first. Applies to the next update.",
+                            value = ytdlChannel,
+                            options = listOf("stable" to "Stable", "nightly" to "Nightly"),
+                            isDark = isDark,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            borderColor = borderColor,
+                            alphaFactor = alphaFactor
+                        ) {
+                            ytdlChannel = it
+                            ytdlPrefs.updateChannel.set(it)
                         }
                     }
                 }
-
-                HorizontalDivider(color = borderColor)
-
-                PlayerChoiceRow(
-                    title = "Release channel",
-                    description = "Stable is the tested release; Nightly gets site fixes first. Applies to the next update.",
-                    value = ytdlChannel,
-                    options = listOf("stable" to "Stable", "nightly" to "Nightly"),
-                    isDark = isDark,
-                    primaryText = primaryText,
-                    secondaryText = secondaryText,
-                    borderColor = borderColor,
-                    alphaFactor = alphaFactor
-                ) {
-                    ytdlChannel = it
-                    ytdlPrefs.updateChannel.set(it)
-                }
-
-                if (ytdlBusy || ytdlLog.isNotBlank()) {
-                    HorizontalDivider(color = borderColor)
-                    if (ytdlBusy) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = AccentSkyBlue
+                segment(visible = ytdlBusy || ytdlLog.isNotBlank()) { pos ->
+                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                        if (ytdlBusy) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = AccentSkyBlue
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        Text(
+                            text = ytdlLog.trim(),
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            color = secondaryText
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
-                    Text(
-                        text = ytdlLog.trim(),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        color = secondaryText
-                    )
                 }
             }
         }
 
-        PlayerSettingsCategory("Media settings", cardBg, borderColor, secondaryText) {
-            PlayerChoiceRow(
-                title = "Language",
-                description = "Plays the server, audio and subtitle of this language.",
-                value = mediaLanguage,
-                options = languageOptions,
-                isDark = isDark,
-                searchable = true,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) {
-                mediaLanguage = it
-                com.example.util.NetworkSettings.setMediaLanguage(context, it)
-                // a new language must apply again: the server remembered from earlier episodes is forgotten
-                com.example.util.media.ServerReputationStore.clearChoices(context)
+        GroupedGlassColumn(
+            title = "Media settings",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Language",
+                        description = "Plays the server, audio and subtitle of this language.",
+                        value = mediaLanguage,
+                        options = languageOptions,
+                        isDark = isDark,
+                        searchable = true,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) {
+                        mediaLanguage = it
+                        com.example.util.NetworkSettings.setMediaLanguage(context, it)
+                        // a new language must apply again: the server remembered from earlier episodes is forgotten
+                        com.example.util.media.ServerReputationStore.clearChoices(context)
+                    }
+                }
             }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Auto-select subtitle",
-                description = "Select the subtitle of this language too.",
-                checked = mediaAutoSubtitle,
-                enabled = mediaLanguage.isNotBlank(),
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) {
-                mediaAutoSubtitle = it
-                com.example.util.NetworkSettings.setMediaAutoSubtitle(context, it)
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Auto-select subtitle",
+                        description = "Select the subtitle of this language too.",
+                        checked = mediaAutoSubtitle,
+                        enabled = mediaLanguage.isNotBlank(),
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) {
+                        mediaAutoSubtitle = it
+                        com.example.util.NetworkSettings.setMediaAutoSubtitle(context, it)
+                    }
+                }
             }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerChoiceRow(
-                title = "Video quality",
-                description = "Plays this quality; the closest one if it is missing.",
-                value = mediaPlayQuality.toString(),
-                options = listOf("0" to "Auto (best for my connection)") + heightOptions,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) {
-                val q = it.toIntOrNull() ?: 0
-                mediaPlayQuality = q
-                com.example.util.NetworkSettings.setMediaPlayQuality(context, q)
-                com.example.util.media.ServerReputationStore.clearChoices(context)
-                // the player's own quality memory follows, so HLS streams start at this quality too
-                context.getSharedPreferences("viaura_plugin_video", android.content.Context.MODE_PRIVATE)
-                    .edit().putString("hls_pref", if (q > 0) q.toString() else "auto").apply()
-            }
-        }
-
-        PlayerSettingsCategory("Download", cardBg, borderColor, secondaryText) {
-            PlayerChoiceRow(
-                title = "Download quality",
-                description = "Pre-selected in the download sheet.",
-                value = mediaDownloadQuality.toString(),
-                options = listOf(
-                    com.example.util.NetworkSettings.QUALITY_SAME_AS_PLAY.toString() to "Same as video quality",
-                    com.example.util.NetworkSettings.QUALITY_AUTO.toString() to "Best available"
-                ) + heightOptions,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) {
-                val q = it.toIntOrNull() ?: com.example.util.NetworkSettings.QUALITY_SAME_AS_PLAY
-                mediaDownloadQuality = q
-                com.example.util.NetworkSettings.setMediaDownloadQuality(context, q)
-                com.example.util.media.ServerReputationStore.clearChoices(context)
-            }
-
-            HorizontalDivider(color = borderColor)
-
-            PlayerChoiceRow(
-                title = "Download quality variant",
-                description = "When a title has several files of the same quality (for example 1080p x264, 1080p HEVC, 1080p 10Bit HEVC), this variant is selected first. You can still change every episode in the download sheet.",
-                value = mediaDownloadVariant,
-                options = listOf(
-                    "" to "Any (no preference)",
-                    "x264" to "x264",
-                    "HEVC" to "HEVC (x265)",
-                    "10Bit" to "10Bit",
-                    "10Bit HEVC" to "10Bit HEVC"
-                ),
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                borderColor = borderColor,
-                alphaFactor = alphaFactor
-            ) {
-                mediaDownloadVariant = it
-                com.example.util.NetworkSettings.setMediaDownloadVariant(context, it)
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Video quality",
+                        description = "Plays this quality; the closest one if it is missing.",
+                        value = mediaPlayQuality.toString(),
+                        options = listOf("0" to "Auto (best for my connection)") + heightOptions,
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) {
+                        val q = it.toIntOrNull() ?: 0
+                        mediaPlayQuality = q
+                        com.example.util.NetworkSettings.setMediaPlayQuality(context, q)
+                        com.example.util.media.ServerReputationStore.clearChoices(context)
+                        // the player's own quality memory follows, so HLS streams start at this quality too
+                        context.getSharedPreferences("viaura_plugin_video", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("hls_pref", if (q > 0) q.toString() else "auto").apply()
+                    }
+                }
             }
         }
 
-        PlayerSettingsCategory("Streaming", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Enable HLS streaming proxy",
-                description = "Normalize adaptive HLS manifests and handle split audio/video streams",
-                checked = hls,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) {
-                hls = it
-                com.example.util.NetworkSettings.setHlsHandlingEnabled(context, it)
+        GroupedGlassColumn(
+            title = "Download",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Download quality",
+                        description = "Pre-selected in the download sheet.",
+                        value = mediaDownloadQuality.toString(),
+                        options = listOf(
+                            com.example.util.NetworkSettings.QUALITY_SAME_AS_PLAY.toString() to "Same as video quality",
+                            com.example.util.NetworkSettings.QUALITY_AUTO.toString() to "Best available"
+                        ) + heightOptions,
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) {
+                        val q = it.toIntOrNull() ?: com.example.util.NetworkSettings.QUALITY_SAME_AS_PLAY
+                        mediaDownloadQuality = q
+                        com.example.util.NetworkSettings.setMediaDownloadQuality(context, q)
+                        com.example.util.media.ServerReputationStore.clearChoices(context)
+                    }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = "Download quality variant",
+                        description = "When a title has several files of the same quality (for example 1080p x264, 1080p HEVC, 1080p 10Bit HEVC), this variant is selected first. You can still change every episode in the download sheet.",
+                        value = mediaDownloadVariant,
+                        options = listOf(
+                            "" to "Any (no preference)",
+                            "x264" to "x264",
+                            "HEVC" to "HEVC (x265)",
+                            "10Bit" to "10Bit",
+                            "10Bit HEVC" to "10Bit HEVC"
+                        ),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) {
+                        mediaDownloadVariant = it
+                        com.example.util.NetworkSettings.setMediaDownloadVariant(context, it)
+                    }
+                }
             }
         }
 
-        PlayerSettingsCategory("Subtitles & Language", cardBg, borderColor, secondaryText) {
-            PlayerSwitchRow(
-                title = "Download Media Subtitles",
-                description = "Automatically extract and load physical subtitle tracks from supported URLs.",
-                checked = subs,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) {
-                subs = it
-                com.example.util.NetworkSettings.setDownloadSubtitles(context, it)
+        GroupedGlassColumn(
+            title = "Streaming",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Enable HLS streaming proxy",
+                        description = "Normalize adaptive HLS manifests and handle split audio/video streams",
+                        checked = hls,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) {
+                        hls = it
+                        com.example.util.NetworkSettings.setHlsHandlingEnabled(context, it)
+                    }
+                }
             }
+        }
 
-            HorizontalDivider(color = borderColor)
-
-            PlayerSwitchRow(
-                title = "Include Auto-Generated Subtitles",
-                description = "Fetch auto-caption tracks (e.g. YouTube Speech-to-Text) when regular subs are absent.",
-                checked = autoSubs,
-                enabled = subs,
-                primaryText = primaryText,
-                secondaryText = secondaryText
-            ) {
-                autoSubs = it
-                com.example.util.NetworkSettings.setAutoSubtitles(context, it)
+        GroupedGlassColumn(
+            title = "Subtitles & Language",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Download Media Subtitles",
+                        description = "Automatically extract and load physical subtitle tracks from supported URLs.",
+                        checked = subs,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) {
+                        subs = it
+                        com.example.util.NetworkSettings.setDownloadSubtitles(context, it)
+                    }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Include Auto-Generated Subtitles",
+                        description = "Fetch auto-caption tracks (e.g. YouTube Speech-to-Text) when regular subs are absent.",
+                        checked = autoSubs,
+                        enabled = subs,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) {
+                        autoSubs = it
+                        com.example.util.NetworkSettings.setAutoSubtitles(context, it)
+                    }
+                }
             }
         }
     }
@@ -3504,7 +3776,7 @@ internal fun SettingsSearchOverlay(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(expressiveListSpacing(original = 6.dp))
                 ) {
                     itemsIndexed(results, key = { _, e -> e.category.name + "|" + e.title }) { index, entry ->
                         SettingsSearchResultRow(
@@ -3512,6 +3784,7 @@ internal fun SettingsSearchOverlay(
                             lang = lang,
                             tokens = tokens,
                             index = index,
+                            totalCount = results.size,
                             cardBg = cardBg,
                             borderColor = borderColor,
                             primaryText = primaryText,
@@ -3547,6 +3820,7 @@ private fun SettingsSearchResultRow(
     lang: AppLanguage,
     tokens: List<String>,
     index: Int,
+    totalCount: Int,
     cardBg: Color,
     borderColor: Color,
     primaryText: Color,
@@ -3554,7 +3828,8 @@ private fun SettingsSearchResultRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val position = com.example.ui.components.segmentPositionFor(index, totalCount)
+    val shape = com.example.ui.components.rememberSegmentShape(position, originalCorner = 20.dp)
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay((index * 25L).coerceAtMost(250L))
@@ -3578,7 +3853,7 @@ private fun SettingsSearchResultRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(CircleShape)
+                .clip(expressiveIconShape(CircleShape))
                 .background(AccentSkyBlue.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
@@ -3586,7 +3861,7 @@ private fun SettingsSearchResultRow(
                 drawableRes = entry.category.viauraIconRes,
                 contentDescription = null,
                 tint = primaryText,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
         Spacer(modifier = Modifier.width(14.dp))
@@ -3637,6 +3912,7 @@ internal data class SettingsSearchEntry(val category: SettingsCategoryTab, val t
 internal val SettingsSearchIndex: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "App Theme", ""),
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "Interface Appearance", ""),
+    SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "UI Style (Original / Material 3)", "Switch between classic Original UI and Material 3 Expressive UI"),
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "Display & Feel", ""),
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "AMOLED Black Mode", "Pure pitch-black (#000000) background for OLED power saving"),
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "Use System Font", "Use device native typography across the interface"),
@@ -3958,7 +4234,7 @@ internal fun SettingsSheetHeader(
     }
 }
 
-/** Horizontally scrollable tab pills (one per settings section) with a divider underneath. */
+/** Horizontally scrollable settings section tabs: classic pill strip in Original, connected strip in Material 3. */
 @Composable
 internal fun SettingsTabRow(
     selected: SettingsCategoryTab,
@@ -3970,67 +4246,88 @@ internal fun SettingsTabRow(
     onSelect: (SettingsCategoryTab) -> Unit
 ) {
     val tabs = SettingsCategoryTab.entries.filter { it != SettingsCategoryTab.LIQUID_GLASS }
-    val listState = rememberLazyListState()
-    // keep the selected pill fully visible
-    LaunchedEffect(selected) {
-        val index = tabs.indexOf(selected)
-        val info = listState.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-        val fullyVisible = item != null &&
-            item.offset >= info.viewportStartOffset &&
-            item.offset + item.size <= info.viewportEndOffset
-        if (!fullyVisible) listState.animateScrollToItem((index - 1).coerceAtLeast(0))
-    }
-    val idleBg = if (isDark) Color(0x26FFFFFF) else Color(0x14000000)
-    LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        items(tabs, key = { it.name }) { tab ->
-            val isSelected = tab == selected
-            val shape = RoundedCornerShape(50)
-            Row(
-                modifier = Modifier
-                    .testTag("settings_tab_${tab.name}")
-                    .then(
-                        if (isSelected) {
-                            Modifier
-                                .clip(shape)
-                                .background(AccentGradient)
-                                .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
-                                .liquidGlassEdge(shape, isDark)
-                        } else {
-                            // frosted glass pill (Liquid Glass ON); plain tinted pill when OFF
-                            Modifier.liquidGlassOr(shape, isDark, elevation = 0.dp, backdropBlur = false) {
-                                clip(shape).background(idleBg).border(1.dp, borderColor, shape)
-                            }
-                        }
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onSelect(tab) }
-                    )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    if (LocalMaterial3Expressive.current) {
+        ExpressiveConnectedScrollableTabRow(
+            items = tabs,
+            selectedItem = selected,
+            itemKey = { it.name },
+            label = { it.getTitle(lang) },
+            isDark = isDark,
+            borderColor = borderColor,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            itemSpacing = 4.dp,
+            icon = { tab, isSelected ->
                 StyledIcon(
                     drawableRes = tab.viauraIconRes,
                     contentDescription = null,
                     tint = if (isSelected) Color.White else secondaryText,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = tab.getTitle(lang),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isSelected) Color.White else primaryText,
-                    maxLines = 1
-                )
+            },
+            itemTestTag = { "settings_tab_${it.name}" },
+            onSelect = onSelect
+        )
+    } else {
+        val listState = rememberLazyListState()
+        LaunchedEffect(selected) {
+            val index = tabs.indexOf(selected)
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+            val fullyVisible = item != null &&
+                item.offset >= info.viewportStartOffset &&
+                item.offset + item.size <= info.viewportEndOffset
+            if (!fullyVisible) listState.animateScrollToItem((index - 1).coerceAtLeast(0))
+        }
+        val idleBg = if (isDark) Color(0x26FFFFFF) else Color(0x14000000)
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(tabs, key = { it.name }) { tab ->
+                val isSelected = tab == selected
+                val shape = RoundedCornerShape(50)
+                Row(
+                    modifier = Modifier
+                        .testTag("settings_tab_${tab.name}")
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .clip(shape)
+                                    .background(AccentGradient)
+                                    .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
+                                    .liquidGlassEdge(shape, isDark)
+                            } else {
+                                Modifier.liquidGlassOr(shape, isDark, elevation = 0.dp, backdropBlur = false) {
+                                    clip(shape).background(idleBg).border(1.dp, borderColor, shape)
+                                }
+                            }
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onSelect(tab) }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StyledIcon(
+                        drawableRes = tab.viauraIconRes,
+                        contentDescription = null,
+                        tint = if (isSelected) Color.White else secondaryText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = tab.getTitle(lang),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) Color.White else primaryText,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -4045,11 +4342,11 @@ internal fun SettingsTabRow(
 }
 
 
-/** Gradient title panel at the top of every settings tab (rounded corners, tab icon in a glass circle). */
+/** Gradient title panel at the top of every settings tab (rounded corners, tab icon in a glass badge). */
 @Composable
 internal fun SettingsPageTitlePanel(tab: SettingsCategoryTab, lang: AppLanguage, isDark: Boolean) {
-    // same corner roundness as the settings search text field: used at the top of every settings tab
-    val shape = RoundedCornerShape(18.dp)
+    val expressive = LocalMaterial3Expressive.current
+    val shape = RoundedCornerShape(if (expressive) 24.dp else 18.dp)
     val title = if (tab == SettingsCategoryTab.APPEARANCE) {
         if (lang == AppLanguage.HINDI) "दिखावट और थीम" else "Appearance & Themes"
     } else {
@@ -4062,15 +4359,22 @@ internal fun SettingsPageTitlePanel(tab: SettingsCategoryTab, lang: AppLanguage,
             .background(AccentGradient)
             .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
             .liquidGlassEdge(shape, isDark)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = if (expressive) 11.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.22f))
-                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+            modifier = if (expressive) {
+                Modifier
+                    .size(34.dp)
+                    .clip(expressiveIconShape(CircleShape))
+                    .background(Color.White.copy(alpha = 0.24f))
+            } else {
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+                    .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+            },
             contentAlignment = Alignment.Center
         ) {
             StyledIcon(

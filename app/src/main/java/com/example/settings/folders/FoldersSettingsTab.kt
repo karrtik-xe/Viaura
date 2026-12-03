@@ -448,23 +448,33 @@ fun FoldersSettingsTabContent(
                 }
             }
 
+            val expressiveFolders = com.example.ui.components.LocalMaterial3Expressive.current
             // ================= SECTION 1: VIDEO FOLDERS ================= //
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 10.dp)
-            ) {
-                StyledIcon(imageVector = Icons.Outlined.Videocam,
-                    contentDescription = null,
-                    tint = AccentSkyBlue,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "VIDEO FOLDERS (${videoFolders.size})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = secondaryText,
-                    letterSpacing = 0.5.sp
+            if (!expressiveFolders) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                ) {
+                    StyledIcon(imageVector = Icons.Outlined.Videocam,
+                        contentDescription = null,
+                        tint = AccentSkyBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "VIDEO FOLDERS (${videoFolders.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = secondaryText,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+            } else {
+                ExpressiveSectionHeader(
+                    title = "VIDEO FOLDERS (${videoFolders.size})",
+                    isDark = isDark,
+                    titleColor = secondaryText,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
 
@@ -473,9 +483,14 @@ fun FoldersSettingsTabContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(90.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp)),
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 18.dp),
+                            fallbackBg = cardBg,
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                            borderColor = borderColor,
+                            isDark = isDark
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -488,9 +503,14 @@ fun FoldersSettingsTabContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 18.dp),
+                            fallbackBg = cardBg,
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                            borderColor = borderColor,
+                            isDark = isDark
+                        )
                         .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -502,10 +522,11 @@ fun FoldersSettingsTabContent(
                 }
             } else {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    videoFolders.forEach { folder ->
+                    videoFolders.forEachIndexed { index, folder ->
+                        val segShape = rememberSegmentShape(segmentPositionFor(index, videoFolders.size), originalCorner = 18.dp)
                         key(folder.id) {
                             val isBlocked = blockedVideoIds.contains(folder.id)
                             val isPrivate = PrivateVaultManager.isFolderPrivate(folder.id) || PrivateVaultManager.isFolderPrivate(folder.path)
@@ -533,6 +554,7 @@ fun FoldersSettingsTabContent(
                                 isSelected = isChecked,
                                 isSelectable = isSelectable,
                                 selectionTint = if (selectionMode == FolderSettingsSelectionMode.BLOCK_LIST) Color(0xFFEF4444) else AccentSkyBlue,
+                                shape = segShape,
                                 onCardClick = {
                                     if (selectionMode == FolderSettingsSelectionMode.BLOCK_LIST) {
                                         if (selectedBlockVideos.contains(folder.id)) {
@@ -561,22 +583,31 @@ fun FoldersSettingsTabContent(
             Spacer(modifier = Modifier.height(24.dp))
 
             // ================= SECTION 2: AUDIO FOLDERS ================= //
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 10.dp)
-            ) {
-                StyledIcon(imageVector = Icons.Outlined.MusicNote,
-                    contentDescription = null,
-                    tint = AccentPink,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "AUDIO FOLDERS (${audioFolders.size})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = secondaryText,
-                    letterSpacing = 0.5.sp
+            if (!expressiveFolders) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                ) {
+                    StyledIcon(imageVector = Icons.Outlined.MusicNote,
+                        contentDescription = null,
+                        tint = AccentPink,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "AUDIO FOLDERS (${audioFolders.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = secondaryText,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+            } else {
+                ExpressiveSectionHeader(
+                    title = "AUDIO FOLDERS (${audioFolders.size})",
+                    isDark = isDark,
+                    titleColor = secondaryText,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
 
@@ -585,9 +616,14 @@ fun FoldersSettingsTabContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(90.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp)),
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 18.dp),
+                            fallbackBg = cardBg,
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                            borderColor = borderColor,
+                            isDark = isDark
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -600,9 +636,14 @@ fun FoldersSettingsTabContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 18.dp),
+                            fallbackBg = cardBg,
+                            fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                            borderColor = borderColor,
+                            isDark = isDark
+                        )
                         .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -614,10 +655,11 @@ fun FoldersSettingsTabContent(
                 }
             } else {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    audioFolders.forEach { folder ->
+                    audioFolders.forEachIndexed { index, folder ->
+                        val segShape = rememberSegmentShape(segmentPositionFor(index, audioFolders.size), originalCorner = 18.dp)
                         key(folder.path) {
                             val isBlocked = blockedAudioPaths.contains(folder.path)
                             val isPrivate = PrivateVaultManager.isFolderPrivate(folder.path)
@@ -645,6 +687,7 @@ fun FoldersSettingsTabContent(
                                 isSelected = isChecked,
                                 isSelectable = isSelectable,
                                 selectionTint = if (selectionMode == FolderSettingsSelectionMode.BLOCK_LIST) Color(0xFFEF4444) else AccentPink,
+                                shape = segShape,
                                 onCardClick = {
                                     if (selectionMode == FolderSettingsSelectionMode.BLOCK_LIST) {
                                         if (selectedBlockAudios.contains(folder.path)) {
@@ -672,13 +715,18 @@ fun FoldersSettingsTabContent(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // ================= SECTION 3: BLOCK LIST CARD (WITH GENEROUS TOUCH AREA) ================= //
+            // ================= SECTION 3: BLOCK LIST CARD (M3E GLASS) ================= //
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cardBg)
-                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 22.dp),
+                        fallbackBg = cardBg,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
+                    )
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Header with min 56dp height and 48dp+ interactive area
@@ -697,14 +745,14 @@ fun FoldersSettingsTabContent(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.15f)),
+                                    .clip(com.example.ui.components.expressiveIconShape(CircleShape))
+                                    .background(Color(0xFFEF4444).copy(alpha = if (expressiveFolders) 0.16f else 0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 StyledIcon(imageVector = Icons.Outlined.Block,
                                     contentDescription = null,
                                     tint = Color(0xFFEF4444),
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(if (expressiveFolders) 21.dp else 22.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))
@@ -882,13 +930,18 @@ fun FoldersSettingsTabContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // ================= SECTION 4: PRIVATE VAULT CARD (WITH GENEROUS TOUCH AREA) ================= //
+            // ================= SECTION 4: PRIVATE VAULT CARD (M3E GLASS) ================= //
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cardBg)
-                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 22.dp),
+                        fallbackBg = cardBg,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
+                    )
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Header with min 56dp height and 48dp+ interactive area
@@ -907,12 +960,12 @@ fun FoldersSettingsTabContent(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(CircleShape)
+                                    .clip(com.example.ui.components.expressiveIconShape(CircleShape))
                                     .background(
                                         if (PrivateVaultManager.isSetup(context)) {
-                                            if (isVaultAuthenticated) AccentSkyBlue.copy(alpha = 0.15f)
-                                            else AccentMid.copy(alpha = 0.15f)
-                                        } else Neutral.S94A3B8.copy(alpha = 0.15f)
+                                            if (isVaultAuthenticated) AccentSkyBlue.copy(alpha = if (expressiveFolders) 0.16f else 0.15f)
+                                            else AccentMid.copy(alpha = if (expressiveFolders) 0.16f else 0.15f)
+                                        } else Neutral.S94A3B8.copy(alpha = if (expressiveFolders) 0.16f else 0.15f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {

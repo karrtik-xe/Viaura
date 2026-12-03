@@ -152,10 +152,11 @@ internal fun MediaInfoContent(
     val scope = rememberCoroutineScope()
     val q = searchQuery.trim().lowercase(Locale.ROOT)
 
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = if (expressive) PaddingValues(top = 4.dp, bottom = 20.dp) else PaddingValues(bottom = 92.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expressive) 12.dp else 10.dp)
     ) {
         when (section) {
             MediaInfoSection.OVERVIEW -> {
@@ -203,6 +204,9 @@ internal fun MediaInfoContent(
                         track = track, type = MkvTrackType.VIDEO, thumbnail = mediaThumbnail, isDark = isDark, primary = primary,
                         secondary = secondary, surface = surface, border = border,
                         fileSizeBytes = data.metadata.fileSizeBytes,
+                        onCopy = {
+                            onCopy("Video Track #${track.trackNumber}: ${track.displayCodec} | ${track.displayResolution} | ${if (track.frameRate > 0) "%.3f FPS".format(Locale.US, track.frameRate) else ""} | ${trackLanguageLabel(track.language)}".trim())
+                        },
                         onExtract = {
                             val ext = videoExtension(track)
                             val baseVideoName = sanitizeFileComponent(video.displayName.substringBeforeLast('.', video.displayName))
@@ -254,6 +258,9 @@ internal fun MediaInfoContent(
                         track = track, type = MkvTrackType.AUDIO, isDark = isDark, primary = primary,
                         secondary = secondary, surface = surface, border = border,
                         fileSizeBytes = data.metadata.fileSizeBytes,
+                        onCopy = {
+                            onCopy("Audio Track #${track.trackNumber}: ${track.displayCodec} | ${channelLabel(track.channels)} | ${if (track.sampleRate > 0) "${track.sampleRate} Hz" else ""} | ${trackLanguageLabel(track.language)}".trim())
+                        },
                         onExtract = {
                             val ext = audioExtension(track)
                             val outFileName = buildTrackOutputFileName(

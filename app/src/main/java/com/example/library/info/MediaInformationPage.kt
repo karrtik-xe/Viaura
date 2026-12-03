@@ -90,9 +90,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.DirectoryPickerAction
+import com.example.ui.components.ExpressiveConnectedScrollableTabRow
 import com.example.ui.components.FloatingDirectoryPickerSheet
 import com.example.ui.components.isRestrictedDirectory
 import com.example.ui.components.HeaderBar
+import com.example.ui.components.LocalMaterial3Expressive
 import com.example.ui.components.StyledIcon
 import com.example.ui.components.bounceClick
 import com.example.ui.components.loadVideoThumbnail
@@ -414,6 +416,10 @@ fun MediaInformationScreen(
         else -> 36.dp
     }
 
+    val infoShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalExpressiveShapeEpoch provides infoShapeEpoch
+    ) {
     Box(Modifier.fillMaxSize().background(background)) {
         // Settings > Appearance > Background: same page animation as Home plays behind this page too
         com.example.background.PageBackdrop(uiState.themeMode)
@@ -515,98 +521,141 @@ fun MediaInformationScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Navigation Tabs with Custom Icons & Gradient Active Indicators
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp)
-            ) {
-                items(MediaInfoSection.entries) { section ->
-                    val selected = active == section
-                    val icon = when (section) {
-                        MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
-                        MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
-                        MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
-                        MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
-                        MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
-                        MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
-                    }
-                    val tabModifier = if (selected) {
-                        Modifier.background(AccentGradient)
-                    } else {
-                        Modifier.background(if (isDark) Neutral.D1E293B.copy(alpha = .72f) else Neutral.F1F5F9)
-                    }
-                    Box(
-                        Modifier
-                            .height(38.dp)
-                            .clip(RoundedCornerShape(19.dp))
-                            .then(tabModifier)
-                            .border(1.dp, if (selected) Color.Transparent else border, RoundedCornerShape(19.dp))
-                            .bounceClick { active = section }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            val expressiveUi = LocalMaterial3Expressive.current
+            if (!expressiveUi) {
+                // Original UI: Top pill tabs
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp)
+                ) {
+                    items(MediaInfoSection.entries) { section ->
+                        val selected = active == section
+                        val icon = when (section) {
+                            MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
+                            MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
+                            MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
+                            MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
+                            MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
+                            MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
+                        }
+                        val tabModifier = if (selected) {
+                            Modifier.background(AccentGradient)
+                        } else {
+                            Modifier.background(if (isDark) Neutral.D1E293B.copy(alpha = .72f) else Neutral.F1F5F9)
+                        }
+                        Box(
+                            Modifier
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(19.dp))
+                                .then(tabModifier)
+                                .border(1.dp, if (selected) Color.Transparent else border, RoundedCornerShape(19.dp))
+                                .bounceClick { active = section }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (selected) Color.White else primary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = section.title,
-                                color = if (selected) Color.White else primary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (selected) Color.White else primary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    text = section.title,
+                                    color = if (selected) Color.White else primary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            if (body == null && error == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AccentSkyBlue)
-                }
-            } else if (error != null) {
-                InfoCard(title = "Unable to scan media", isDark = isDark, border = border, surface = surface) {
-                    Text(error!!, color = secondary, fontSize = 14.sp)
-                }
-            } else {
-                MediaInfoContent(
-                    section = active,
-                    data = body!!,
-                    video = video,
-                    searchQuery = searchQuery,
-                    mediaThumbnail = mediaThumbnail,
-                    isDark = isDark,
-                    primary = primary,
-                    secondary = secondary,
-                    surface = surface,
-                    border = border,
-                    chapterFormat = chapterFormat,
-                    onChapterFormatChange = { chapterFormat = it },
-                    expandedAttachments = expandedAttachments,
-                    onExpandedAttachmentsChange = { expandedAttachments = it },
-                    onExtractAllFonts = { showFontDirectoryPicker = true },
-                    onExtract = { outName, work ->
-                        // opens the folder picker; the extraction runs when the folder is confirmed
-                        pendingOutputName = outName
-                        pendingExtract = work
-                        showPicker = true
-                    },
-                    onCopy = ::copyText,
-                    onShare = ::shareText,
-                    onProgress = { f, msg, name ->
-                        progress = f
-                        progressMessage = msg
-                        progressName = name
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (body == null && error == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = AccentSkyBlue)
                     }
+                } else if (error != null) {
+                    InfoCard(title = "Unable to scan media", isDark = isDark, border = border, surface = surface) {
+                        Text(error!!, color = secondary, fontSize = 14.sp)
+                    }
+                } else {
+                    MediaInfoContent(
+                        section = active,
+                        data = body!!,
+                        video = video,
+                        searchQuery = searchQuery,
+                        mediaThumbnail = mediaThumbnail,
+                        isDark = isDark,
+                        primary = primary,
+                        secondary = secondary,
+                        surface = surface,
+                        border = border,
+                        chapterFormat = chapterFormat,
+                        onChapterFormatChange = { chapterFormat = it },
+                        expandedAttachments = expandedAttachments,
+                        onExpandedAttachmentsChange = { expandedAttachments = it },
+                        onExtractAllFonts = { showFontDirectoryPicker = true },
+                        onExtract = { outName, work ->
+                            // opens the folder picker; the extraction runs when the folder is confirmed
+                            pendingOutputName = outName
+                            pendingExtract = work
+                            showPicker = true
+                        },
+                        onCopy = ::copyText,
+                        onShare = ::shareText,
+                        onProgress = { f, msg, name ->
+                            progress = f
+                            progressMessage = msg
+                            progressName = name
+                        }
+                    )
+                }
+            }
+
+            if (expressiveUi) {
+                // Bottom Material 3 Expressive Connected Tab Strip
+                ExpressiveConnectedScrollableTabRow(
+                    items = MediaInfoSection.entries,
+                    selectedItem = active,
+                    itemKey = { it.name },
+                    label = { it.title },
+                    isDark = isDark,
+                    borderColor = border,
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                    itemSpacing = 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 10.dp)
+                        .navigationBarsPadding(),
+                    icon = { section, selected ->
+                        val icon = when (section) {
+                            MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
+                            MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
+                            MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
+                            MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
+                            MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
+                            MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
+                        }
+                        StyledIcon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) Color.White else primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    },
+                    onSelect = { active = it }
                 )
             }
         }
@@ -629,6 +678,7 @@ fun MediaInformationScreen(
                 totalCount = 1
             )
         }
+    }
     }
 }
 

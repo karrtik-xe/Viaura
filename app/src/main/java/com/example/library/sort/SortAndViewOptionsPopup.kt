@@ -212,21 +212,25 @@ fun SortAndViewOptionsPopup(
                         thickness = 1.dp
                     )
 
+                    val expressive = LocalMaterial3Expressive.current
                     // 1. SECTION: SORT BY
-                    Text(
-                        text = "Sort by",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryText
-                    )
+                    if (!expressive) {
+                        Text(
+                            text = "Sort by",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryText
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    } else {
+                        ExpressiveSectionHeader(
+                            title = "Sort by",
+                            isDark = isDark,
+                            titleColor = primaryText,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Sort cards adapt to the current level:
-                    // - Online Audio Folder: ONLY Date and Title (Duration and Size removed)
-                    // - Count: Folder views only (Home Video root, Home Audio root, Online Audio root)
-                    // - Duration: Media items inside folders & playlists (positioned directly after Title)
-                    // - Size: Available in all views except Online Playlists (Sections 11 & 12)
                     val isOnlineMediaFolder = isOnlineAudioFolder || isOnlineVideoFolder
                     val showCountSort = !isInsideFolder && !isPlaylistMode && !isRecentsMode && !isOnlineMediaFolder
                     val showDurationSort = (isInsideFolder || isPlaylistMode) && !isOnlineMediaFolder
@@ -250,73 +254,51 @@ fun SortAndViewOptionsPopup(
                         }
                     }
 
-                    if (isOnlineMediaFolder) {
-                        // Online Audio folder: Keep ONLY 2 options: "Date" and "Title"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SortTypeCard(
-                                label = "Date", icon = R.drawable.viaura_calendar,
-                                isSelected = sortField == SortField.DATE, primaryText = primaryText,
-                                secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                isDark = isDark, modifier = Modifier.weight(1f),
-                                onClick = { onSortFieldChange(SortField.DATE) }
-                            )
-                            SortTypeCard(
-                                label = "Title", icon = R.drawable.viaura_text,
-                                isSelected = sortField == SortField.TITLE, primaryText = primaryText,
-                                secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                isDark = isDark, modifier = Modifier.weight(1f),
-                                onClick = { onSortFieldChange(SortField.TITLE) }
-                            )
+                    val sortCards = remember(isOnlineMediaFolder, showDurationSort, showSizeSort, showCountSort) {
+                        buildList {
+                            if (isOnlineMediaFolder) {
+                                add(Triple(SortField.DATE, "Date", R.drawable.viaura_calendar))
+                                add(Triple(SortField.TITLE, "Title", R.drawable.viaura_text))
+                            } else {
+                                add(Triple(SortField.TITLE, "Title", R.drawable.viaura_text))
+                                if (showDurationSort) add(Triple(SortField.DURATION, "Duration", R.drawable.viaura_clock_circle))
+                                add(Triple(SortField.DATE, "Date", R.drawable.viaura_calendar))
+                                if (showSizeSort) add(Triple(SortField.SIZE, "Size", R.drawable.viaura_size))
+                                if (showCountSort) add(Triple(SortField.COUNT, "Count", R.drawable.viaura_count))
+                            }
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SortTypeCard(
-                                label = "Title", icon = R.drawable.viaura_text,
-                                isSelected = sortField == SortField.TITLE, primaryText = primaryText,
-                                secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                isDark = isDark, modifier = Modifier.weight(1f),
-                                onClick = { onSortFieldChange(SortField.TITLE) }
-                            )
-                            if (showDurationSort) {
-                                SortTypeCard(
-                                    label = "Duration", icon = R.drawable.viaura_clock_circle,
-                                    isSelected = sortField == SortField.DURATION, primaryText = primaryText,
-                                    secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                    isDark = isDark, modifier = Modifier.weight(1f),
-                                    onClick = { onSortFieldChange(SortField.DURATION) }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (expressive) 4.dp else 8.dp)
+                    ) {
+                        sortCards.forEachIndexed { idx, (field, label, icon) ->
+                            val isSelected = sortField == field
+                            val cardShape = if (expressive) {
+                                rememberAnimatedConnectedTabShape(
+                                    index = idx,
+                                    count = sortCards.size,
+                                    isSelected = isSelected,
+                                    outer = 20.dp,
+                                    unselectedInner = 6.dp,
+                                    selectedInner = 12.dp
                                 )
+                            } else {
+                                RoundedCornerShape(16.dp)
                             }
                             SortTypeCard(
-                                label = "Date", icon = R.drawable.viaura_calendar,
-                                isSelected = sortField == SortField.DATE, primaryText = primaryText,
-                                secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                isDark = isDark, modifier = Modifier.weight(1f),
-                                onClick = { onSortFieldChange(SortField.DATE) }
+                                label = label,
+                                icon = icon,
+                                isSelected = isSelected,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                accentBlue = accentBlue,
+                                activeBg = activeTintBg,
+                                isDark = isDark,
+                                shape = cardShape,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onSortFieldChange(field) }
                             )
-                            if (showSizeSort) {
-                                SortTypeCard(
-                                    label = "Size", icon = R.drawable.viaura_size,
-                                    isSelected = sortField == SortField.SIZE, primaryText = primaryText,
-                                    secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                    isDark = isDark, modifier = Modifier.weight(1f),
-                                    onClick = { onSortFieldChange(SortField.SIZE) }
-                                )
-                            }
-                            if (showCountSort) {
-                                SortTypeCard(
-                                    label = "Count", icon = R.drawable.viaura_count,
-                                    isSelected = sortField == SortField.COUNT, primaryText = primaryText,
-                                    secondaryText = secondaryText, accentBlue = accentBlue, activeBg = activeTintBg,
-                                    isDark = isDark, modifier = Modifier.weight(1f),
-                                    onClick = { onSortFieldChange(SortField.COUNT) }
-                                )
-                            }
                         }
                     }
 
@@ -367,14 +349,22 @@ fun SortAndViewOptionsPopup(
                         )
 
                         // 2. SECTION: VIEW MODE
-                        Text(
-                            text = "View Mode",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
+                        if (!expressive) {
+                            Text(
+                                text = "View Mode",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        } else {
+                            ExpressiveSectionHeader(
+                                title = "View Mode",
+                                isDark = isDark,
+                                titleColor = primaryText,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
 
                         ViewModePillToggle(
                             selectedMode = viewMode,
@@ -394,15 +384,23 @@ fun SortAndViewOptionsPopup(
 
                     // 3. SECTION: LAYOUT (Online audio has its own home / list: no List / Grid choice there)
                     if (!isOnlineAudioFolder) {
-                    Text(
-                            text = "Layout",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText
-                        )
-    
-                        Spacer(modifier = Modifier.height(10.dp))
-    
+                        if (!expressive) {
+                            Text(
+                                text = "Layout",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        } else {
+                            ExpressiveSectionHeader(
+                                title = "Layout",
+                                isDark = isDark,
+                                titleColor = primaryText,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+
                         LayoutPillToggle(
                             selectedLayout = layoutMode,
                             accentBlue = accentBlue,
@@ -424,20 +422,29 @@ fun SortAndViewOptionsPopup(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { isFieldsExpanded = !isFieldsExpanded }
                             .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Fields",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText
-                        )
+                        if (!expressive) {
+                            Text(
+                                text = "Fields",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                        } else {
+                            ExpressiveSectionHeader(
+                                title = "Fields",
+                                isDark = isDark,
+                                titleColor = primaryText,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         StyledIcon(
-                                imageVector = if (isFieldsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            imageVector = if (isFieldsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                             contentDescription = if (isFieldsExpanded) "Collapse Fields" else "Expand Fields",
                             tint = primaryText,
                             modifier = Modifier.size(20.dp)
