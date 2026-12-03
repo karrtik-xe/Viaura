@@ -17,6 +17,7 @@ import com.example.ui.components.glassOuterShadow
 import com.example.ui.components.liquidGlassBorder
 import com.example.ui.components.videoGlassBackdrop
 import com.example.ui.components.ViauraSurfaceStyle
+import com.example.ui.components.expressiveToggleFill
 import com.example.ui.components.liquidGlassBorderBrush
 import com.example.ui.components.liquidGlassPlayerFill
 import com.example.ui.components.liquidGlassSheenBrush
@@ -1937,6 +1938,7 @@ fun VideoPlayerOverlay(
                     FloatingCircleButton(
                         drawableRes = R.drawable.viaura_subtitles,
                         contentDescription = "Subtitles",
+                        isActive = selectedSubtitleTrackId != 0 && isSubtitleVisible,
                         enabled = !hideTrackButtons,
                         modifier = Modifier.graphicsLayer { alpha = if (hideTrackButtons) 0f else 1f },
                         onClick = {
@@ -3329,12 +3331,16 @@ fun FloatingCircleButton(
     val effectiveBg = getEffectiveGlassBg(glassBg)
     val effectiveBorder = getEffectiveGlassBorder(glassBorder)
     val iconModifier = Modifier.size(iconSize).activeGradientIcon(isActive)
+    // Material 3 UI style: an ON control (e.g. subtitle selected) morphs from a circle into a rounded square.
+    // Original UI style keeps the plain circle.
+    val buttonShape = com.example.ui.components.rememberExpressiveToggleShape(isActive, size)
 
     Box(
         modifier = modifier
             .size(size)
             .bounceClick(enabled = enabled, scaleDown = 0.86f, onClick = onClick)
-            .playerGlassSurface(effectiveBg, effectiveBorder, CircleShape),
+            .playerGlassSurface(effectiveBg, effectiveBorder, buttonShape)
+            .expressiveToggleFill(isActive, buttonShape),
         contentAlignment = Alignment.Center
     ) {
         if (customContent != null) {

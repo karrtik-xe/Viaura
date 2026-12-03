@@ -93,6 +93,7 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 | Settings export/import XML | `settings/SettingsXmlBackupManager.kt` |
 | Colours, theme, fonts, wallpaper "System" tone | `theme/` |
 | Liquid glass modifiers, sliders, switches, pull-to-refresh | `glass/` |
+| Round control buttons that turn into a squircle when ON in Material 3 UI style (circle in Original) | `glass/ExpressiveToggleShape.kt` (used by `FloatingCircleButton` and the audio player islands) |
 | Small reusable widgets (bounce click, header bar, icons) | `widgets/` (in zip) |
 | Icons (vector XML) | zip `app/src/viaura-icons.zip`, see section 6 |
 | CloudStream engine / extractors | zip `app/src/cloudstream-lib.zip` (see rule R4) |
@@ -208,6 +209,7 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 | Settings export/import XML | `settings/SettingsXmlBackupManager.kt` |
 | Colours, theme, fonts, wallpaper "System" tone | `theme/` |
 | Liquid glass modifiers, sliders, switches, pull-to-refresh | `glass/` |
+| Round control buttons that turn into a squircle when ON in Material 3 UI style (circle in Original) | `glass/ExpressiveToggleShape.kt` (used by `FloatingCircleButton` and the audio player islands) |
 | Small reusable widgets (bounce click, header bar, icons) | `widgets/` (in zip) |
 | Icons (vector XML) | zip `app/src/viaura-icons.zip`, see section 6 |
 | CloudStream engine / extractors | zip `app/src/cloudstream-lib.zip` (see rule R4) |
@@ -323,6 +325,7 @@ Paths are relative to `app/src/main/java/com/example/` unless they start with `a
 | Settings export/import XML | `settings/SettingsXmlBackupManager.kt` |
 | Colours, theme, fonts, wallpaper "System" tone | `theme/` |
 | Liquid glass modifiers, sliders, switches, pull-to-refresh | `glass/` |
+| Round control buttons that turn into a squircle when ON in Material 3 UI style (circle in Original) | `glass/ExpressiveToggleShape.kt` (used by `FloatingCircleButton` and the audio player islands) |
 | Small reusable widgets (bounce click, header bar, icons) | `widgets/` (in zip) |
 | Icons (vector XML) | zip `app/src/viaura-icons.zip`, see section 6 |
 | CloudStream engine / extractors | zip `app/src/cloudstream-lib.zip` (see rule R4) |

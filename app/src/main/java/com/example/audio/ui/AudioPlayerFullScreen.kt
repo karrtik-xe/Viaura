@@ -203,6 +203,8 @@ import com.example.ui.components.AudioLyricsContent
 import com.example.ui.components.LyricsProviderPickerDialog
 import com.example.ui.components.LyricsPlaceholderLines
 import com.example.ui.components.AudioEqualizerPanel
+import com.example.ui.components.expressiveToggleFill
+import com.example.ui.components.rememberExpressiveToggleShape
 import com.example.ui.components.AudioTrackThumbnail
 import com.example.ui.components.SleepTimerPanel
 import com.example.ui.components.InteractiveAudioScrubber
@@ -1652,16 +1654,19 @@ fun AudioPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Island 1 (Left): Equalizer Button in a 52dp circular container
+                // (Material 3 UI style: ON = rounded square, Original UI style: always a circle)
+                val eqShape = rememberExpressiveToggleShape(equalizerEnabled, 52.dp, 18.dp)
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_eq_button")
                         .size(52.dp)
-                        .liquidGlassOr(CircleShape, isDark, elevation = 8.dp) {
+                        .liquidGlassOr(eqShape, isDark, elevation = 8.dp) {
                             this
-                                .clip(CircleShape)
+                                .clip(eqShape)
                                 .background(islandBg)
-                                .border(1.dp, islandBorder, CircleShape)
+                                .border(1.dp, islandBorder, eqShape)
                         }
+                        .expressiveToggleFill(equalizerEnabled, eqShape)
                         .clickable { showEqualizerSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -1689,11 +1694,13 @@ fun AudioPlayerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Shuffle Button
+                        val shuffleShape = rememberExpressiveToggleShape(isShuffle, 36.dp, 12.dp)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_shuffle_button")
                                 .size(36.dp)
-                                .clip(CircleShape)
+                                .clip(shuffleShape)
+                                .expressiveToggleFill(isShuffle, shuffleShape)
                                 .clickable { AudioPlaybackManager.toggleShuffle() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1706,11 +1713,13 @@ fun AudioPlayerScreen(
                         }
 
                         // Repeat Mode Button
+                        val repeatShape = rememberExpressiveToggleShape(repeatMode != AudioRepeatMode.OFF, 36.dp, 12.dp)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_repeat_button")
                                 .size(36.dp)
-                                .clip(CircleShape)
+                                .clip(repeatShape)
+                                .expressiveToggleFill(repeatMode != AudioRepeatMode.OFF, repeatShape)
                                 .clickable { AudioPlaybackManager.toggleRepeat() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1723,11 +1732,13 @@ fun AudioPlayerScreen(
                         }
 
                         // A-B Loop Control Button (Vector ic_ab_loop)
+                        val abLoopShape = rememberExpressiveToggleShape(isABLoopActive || loopPointA != null, 36.dp, 12.dp)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_ab_loop_button")
                                 .size(36.dp)
-                                .clip(CircleShape)
+                                .clip(abLoopShape)
+                                .expressiveToggleFill(isABLoopActive || loopPointA != null, abLoopShape)
                                 .clickable {
                                     AudioPlaybackManager.toggleABLoop(effectivePosition)
                                     showABControlsBar = true
@@ -1743,11 +1754,13 @@ fun AudioPlayerScreen(
                         }
 
                         // Lyrics Viewer Button
+                        val lyricsShape = rememberExpressiveToggleShape(isLyricsViewExpanded || track.hasLyrics, 36.dp, 12.dp)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_lyrics_button")
                                 .size(36.dp)
-                                .clip(CircleShape)
+                                .clip(lyricsShape)
+                                .expressiveToggleFill(isLyricsViewExpanded || track.hasLyrics, lyricsShape)
                                 .clickable {
                                     isLyricsViewExpanded = !isLyricsViewExpanded
                                 },
@@ -1762,11 +1775,13 @@ fun AudioPlayerScreen(
                         }
 
                         // Headphone Spatial Button
+                        val headphoneShape = rememberExpressiveToggleShape(isHeadphoneSurroundActive, 36.dp, 12.dp)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_headphone_button")
                                 .size(36.dp)
-                                .clip(CircleShape)
+                                .clip(headphoneShape)
+                                .expressiveToggleFill(isHeadphoneSurroundActive, headphoneShape)
                                 .clickable {
                                     isHeadphoneSurroundActive = !isHeadphoneSurroundActive
                                     statusToastMessage = if (isHeadphoneSurroundActive) "Headphone Spatial Mode Enabled" else "Headphone Spatial Mode Disabled"
