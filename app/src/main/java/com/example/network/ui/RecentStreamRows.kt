@@ -62,8 +62,12 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.player.AudioPlaybackManager
 import com.example.ui.components.LinkThumbnail
+import com.example.ui.components.LocalLiquidGlass
 import com.example.ui.components.PlaylistFilterTabs
+import com.example.ui.components.SegmentPosition
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.DarkGlassBorder
@@ -90,20 +94,30 @@ internal fun RecentStreamRow(
     secondaryText: Color,
     surfaceColor: Color,
     borderColor: Color,
+    segmentPosition: SegmentPosition? = null,
     onClick: () -> Unit,
     onRemove: () -> Unit,
     onDownload: () -> Unit
 ) {
     val subtitle = entry.subtitle
         ?: entry.url.substringAfter("://").substringBefore('/')
+    val rowShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 20.dp)
+    } else {
+        RoundedCornerShape(20.dp)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .cardSurface(shape = RoundedCornerShape(20.dp)) {
+            .cardSurface(shape = rowShape) {
                 this
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = rowShape,
+                        fallbackBg = com.example.ui.components.cardTone(surfaceColor),
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor
+                    )
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

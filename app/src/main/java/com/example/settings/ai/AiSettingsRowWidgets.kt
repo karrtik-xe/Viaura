@@ -61,22 +61,18 @@ import androidx.compose.runtime.setValue
 
 @Composable
 internal fun SectionHeader(text: String, color: Color) {
-    Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = color, letterSpacing = 0.5.sp)
-    Spacer(Modifier.height(8.dp))
+    ExpressiveSectionHeader(title = text, titleColor = color)
 }
 
 @Composable
 internal fun GlassCard(cardBg: Color, borderColor: Color, content: @Composable ColumnScope.() -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(cardBg)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-            .padding(16.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), content = content)
-    }
+    GlassSectionCard(
+        offFill = cardBg,
+        offBorderColor = borderColor,
+        originalCorner = 20.dp,
+        contentPadding = PaddingValues(16.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -100,15 +96,28 @@ internal fun ToggleRow(
     drawableRes: Int? = null,
     enabled: Boolean = true
 ) {
+    val expressive = LocalMaterial3Expressive.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = if (expressive) 4.dp else 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        if (expressive && (icon != null || drawableRes != null)) {
+            ExpressiveIconBadge(
+                icon = icon,
+                drawableRes = drawableRes,
+                isDark = isDark,
+                size = 38.dp,
+                iconSize = 19.dp,
+                selected = checked && enabled,
+                tint = if (checked && enabled) Color.White else AccentSkyBlue
+            )
+            Spacer(Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,

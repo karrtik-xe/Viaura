@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -99,6 +100,8 @@ import com.example.player.AudioMetadataExtractor
 import com.example.player.AudioPlaybackManager
 import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.BottomMoveCopyProgressBar
+import com.example.ui.components.ExpressiveSectionHeader
+import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.playedProgressFill
 import com.example.ui.components.DirectoryPickerAction
 import com.example.ui.components.FloatingDirectoryPickerSheet
@@ -643,13 +646,14 @@ fun AudioMusicTabContent(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
                         ) {
                             item(contentType = "online_folder") {
                                 OnlineFolderCard(
                                     isDark = isDark,
                                     onClick = { onSelectFolder(ONLINE_FOLDER_ITEM) }
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
                             }
                             if (sortedFolders.isEmpty() && !isScanning) {
                                 item(contentType = "empty_folders") {
@@ -659,7 +663,7 @@ fun AudioMusicTabContent(
                                     )
                                 }
                             } else {
-                                items(sortedFolders, key = { it.path }) { folder ->
+                                itemsIndexed(sortedFolders, key = { _, it -> it.path }) { idx, folder ->
                                     val isSelected = selectedFolderPaths.contains(folder.path)
                                     val isRenaming = renamingFolderPath == folder.path
                                     AudioFolderListCard(
@@ -670,6 +674,7 @@ fun AudioMusicTabContent(
                                         isRenaming = isRenaming,
                                         onConfirmRename = { newName -> handleFolderRename(folder, newName) },
                                         onCancelRename = { renamingFolderPath = null },
+                                        segmentPosition = segmentPositionFor(idx, sortedFolders.size),
                                         onClick = {
                                             if (isSelectionMode) {
                                                 if (isSelected) selectedFolderPaths.remove(folder.path) else selectedFolderPaths.add(folder.path)
@@ -710,29 +715,35 @@ fun AudioMusicTabContent(
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 150.dp),
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
+                                contentPadding = PaddingValues(top = if (activeTrackList.isNotEmpty()) 10.dp else LIST_TOP_GAP, bottom = 120.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (activeTrackList.isNotEmpty()) {
                                     item(span = { GridItemSpan(maxLineSpan) }, contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
-                                        ) {
-                                            StyledIcon(
-                                                imageVector = Icons.Outlined.Audiotrack,
-                                                contentDescription = null,
-                                                tint = AccentSkyBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "AUDIOS (${activeTrackList.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Audiotrack,
+                                                    contentDescription = null,
+                                                    tint = AccentSkyBlue,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "AUDIOS (${activeTrackList.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "AUDIOS (${activeTrackList.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 0.dp
                                             )
                                         }
                                     }
@@ -773,33 +784,39 @@ fun AudioMusicTabContent(
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                contentPadding = PaddingValues(top = if (activeTrackList.isNotEmpty()) 10.dp else LIST_TOP_GAP, bottom = 120.dp),
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
                             ) {
                                 if (activeTrackList.isNotEmpty()) {
                                     item(contentType = "section_header") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                                        ) {
-                                            StyledIcon(
-                                                imageVector = Icons.Outlined.Audiotrack,
-                                                contentDescription = null,
-                                                tint = AccentSkyBlue,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "AUDIOS (${activeTrackList.size})",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = primaryText,
-                                                letterSpacing = 0.8.sp
+                                        if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                StyledIcon(
+                                                    imageVector = Icons.Outlined.Audiotrack,
+                                                    contentDescription = null,
+                                                    tint = AccentSkyBlue,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "AUDIOS (${activeTrackList.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = primaryText,
+                                                    letterSpacing = 0.8.sp
+                                                )
+                                            }
+                                        } else {
+                                            ExpressiveSectionHeader(
+                                                title = "AUDIOS (${activeTrackList.size})",
+                                                isDark = isDark,
+                                                titleColor = primaryText,
+                                                bottomPadding = 8.dp
                                             )
                                         }
                                     }
                                 }
-                                items(activeTrackList, key = { it.id }) { track ->
+                                itemsIndexed(activeTrackList, key = { _, it -> it.id }) { idx, track ->
                                     val isCurrent = currentPlayingTrack?.uri?.toString() == track.uri.toString()
                                     val isSelected = selectedTrackPaths.contains(track.path)
                                     val isRenaming = renamingTrackPath == track.path
@@ -813,6 +830,7 @@ fun AudioMusicTabContent(
                                         isRenaming = isRenaming,
                                         onConfirmRename = { newTitle -> handleTrackRename(track, newTitle) },
                                         onCancelRename = { renamingTrackPath = null },
+                                        segmentPosition = segmentPositionFor(idx, activeTrackList.size),
                                         onClick = {
                                             if (isSelectionMode) {
                                                 if (isSelected) selectedTrackPaths.remove(track.path) else selectedTrackPaths.add(track.path)

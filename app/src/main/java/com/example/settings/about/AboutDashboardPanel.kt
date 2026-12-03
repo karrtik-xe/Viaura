@@ -28,6 +28,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -216,20 +217,32 @@ fun AboutSettingsPanel(
         Spacer(modifier = Modifier.height(18.dp))
 
         // ==========================================
-        // 2. SOCIAL BUTTONS: TELEGRAM & GITHUB
+        // 2. SOCIAL BUTTONS: TELEGRAM & GITHUB (Connected M3E Pills)
         // ==========================================
+        val expressive = LocalMaterial3Expressive.current
+        val telegramShape = if (expressive) connectedTabShape(0, 2, isSelected = false, outer = 22.dp, unselectedInner = 6.dp) else RoundedCornerShape(18.dp)
+        val githubShape = if (expressive) connectedTabShape(1, 2, isSelected = false, outer = 22.dp, unselectedInner = 6.dp) else RoundedCornerShape(18.dp)
+        val bugShape = RoundedCornerShape(if (expressive) 22.dp else 18.dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (expressive) 4.dp else 12.dp)
         ) {
             // Telegram Button
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("about_telegram_button")
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (isDark) AccentSkyBlue.copy(alpha = 0.13f) else AccentSkyBlueStrong.copy(alpha = 0.08f))
-                    .border(1.dp, if (isDark) AccentSkyBlue.copy(alpha = 0.31f) else AccentSkyBlueStrong.copy(alpha = 0.19f), RoundedCornerShape(18.dp))
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = telegramShape,
+                        fallbackBg = if (isDark) AccentSkyBlue.copy(alpha = 0.14f) else AccentSkyBlueStrong.copy(alpha = 0.09f),
+                        fallbackBorder = BorderStroke(
+                            1.dp,
+                            if (isDark) AccentSkyBlue.copy(alpha = 0.34f) else AccentSkyBlueStrong.copy(alpha = 0.22f)
+                        ),
+                        borderColor = if (isDark) AccentSkyBlue.copy(alpha = 0.40f) else AccentSkyBlueStrong.copy(alpha = 0.26f),
+                        isDark = isDark
+                    )
                     .clickable { openTelegramApp(context) }
                     .padding(vertical = 12.dp, horizontal = 14.dp),
                 contentAlignment = Alignment.Center
@@ -256,9 +269,14 @@ fun AboutSettingsPanel(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("about_github_button")
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(cardBg)
-                    .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = githubShape,
+                        fallbackBg = cardBg,
+                        fallbackBorder = BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
+                    )
                     .clickable {
                         try {
                             val gitIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/karrtik-xe"))
@@ -289,16 +307,21 @@ fun AboutSettingsPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 12.dp))
 
         // Report a bug: opens the GitHub Issues page of the project
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("about_report_bug_button")
-                .clip(RoundedCornerShape(18.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                .liquidGlassOr(
+                    enabled = LocalLiquidGlass.current,
+                    shape = bugShape,
+                    fallbackBg = cardBg,
+                    fallbackBorder = BorderStroke(1.dp, borderColor),
+                    borderColor = borderColor,
+                    isDark = isDark
+                )
                 .clickable { openWebLink(context, BUG_REPORT_URL) }
                 .padding(vertical = 12.dp, horizontal = 14.dp),
             contentAlignment = Alignment.Center
@@ -325,16 +348,17 @@ fun AboutSettingsPanel(
         // ==========================================
         // 3. SUPPORT / DONATION SECTION (UPI)
         // ==========================================
-        AlignLeftHeader(title = "SUPPORT & CONTRIBUTION", color = secondaryTextColor)
-        Spacer(modifier = Modifier.height(8.dp))
+        AlignLeftHeader(
+            title = "SUPPORT & CONTRIBUTION",
+            color = if (expressive) primaryTextColor else secondaryTextColor
+        )
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
+        GlassSectionCard(
+            isDark = isDark,
+            offFill = cardBg,
+            offBorderColor = borderColor,
+            originalCorner = 20.dp,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
         ) {
             Column {
                 Row(
@@ -344,7 +368,7 @@ fun AboutSettingsPanel(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(CircleShape)
+                            .clip(com.example.ui.components.expressiveIconShape(CircleShape))
                             .background(if (isDark) AccentSkyBlue.copy(alpha = 0.19f) else AccentSkyBlueStrong.copy(alpha = 0.09f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -579,164 +603,91 @@ fun AboutSettingsPanel(
         // ==========================================
         // 4. DEVICE & HARDWARE SPECIFICATIONS
         // ==========================================
-        AlignLeftHeader(title = "DEVICE & SYSTEM SPECIFICATIONS", color = secondaryTextColor)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AboutInfoRow("Device Model", hwInfo.deviceName, primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("Android Version", hwInfo.androidVersion, primaryTextColor, secondaryTextColor)
-                hwInfo.securityPatch?.let {
-                    HorizontalDivider(color = borderColor)
-                    AboutInfoRow("Security Patch", it, primaryTextColor, secondaryTextColor)
-                }
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("SoC / Processor", hwInfo.processor, primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("CPU Architecture", hwInfo.cpuArch, primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("CPU Cores", hwInfo.cpuCores, primaryTextColor, secondaryTextColor)
-                if (hwInfo.ramInfo != null) {
-                    HorizontalDivider(color = borderColor)
-                    AboutInfoRow("RAM Memory", hwInfo.ramInfo, primaryTextColor, secondaryTextColor)
-                }
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("Build ID", hwInfo.securityOrBuild, primaryTextColor, secondaryTextColor)
-            }
-        }
+        AboutGroupedSpecs(
+            title = "DEVICE & SYSTEM SPECIFICATIONS",
+            rows = listOfNotNull(
+                "Device Model" to hwInfo.deviceName,
+                "Android Version" to hwInfo.androidVersion,
+                hwInfo.securityPatch?.let { "Security Patch" to it },
+                "SoC / Processor" to hwInfo.processor,
+                "CPU Architecture" to hwInfo.cpuArch,
+                "CPU Cores" to hwInfo.cpuCores,
+                hwInfo.ramInfo?.let { "RAM Memory" to it },
+                "Build ID" to hwInfo.securityOrBuild
+            ),
+            isDark = isDark,
+            cardBg = cardBg,
+            borderColor = borderColor,
+            primaryColor = primaryTextColor,
+            secondaryColor = secondaryTextColor
+        )
 
         Spacer(modifier = Modifier.height(22.dp))
 
         // ==========================================
         // 5. DISPLAY SPECIFICATIONS
         // ==========================================
-        AlignLeftHeader(title = "DISPLAY SPECIFICATIONS", color = secondaryTextColor)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                displayInfo.screenSize?.let {
-                    AboutInfoRow("Screen Size", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                displayInfo.resolution?.let {
-                    AboutInfoRow("Physical Resolution", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                displayInfo.density?.let {
-                    AboutInfoRow("Pixel Density", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                displayInfo.aspectRatio?.let {
-                    AboutInfoRow("Aspect Ratio", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                displayInfo.refreshRate?.let {
-                    AboutInfoRow("Refresh Rate", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                displayInfo.hdrFormats?.let {
-                    AboutInfoRow("HDR Capabilities", it, primaryTextColor, secondaryTextColor)
-                }
-                displayInfo.wideColorGamut?.let {
-                    HorizontalDivider(color = borderColor)
-                    AboutInfoRow("Color Gamut", it, primaryTextColor, secondaryTextColor)
-                }
-                displayInfo.peakBrightness?.let {
-                    HorizontalDivider(color = borderColor)
-                    AboutInfoRow("Peak Luminance", it, primaryTextColor, secondaryTextColor)
-                }
-            }
-        }
+        AboutGroupedSpecs(
+            title = "DISPLAY SPECIFICATIONS",
+            rows = listOfNotNull(
+                displayInfo.screenSize?.let { "Screen Size" to it },
+                displayInfo.resolution?.let { "Physical Resolution" to it },
+                displayInfo.density?.let { "Pixel Density" to it },
+                displayInfo.aspectRatio?.let { "Aspect Ratio" to it },
+                displayInfo.refreshRate?.let { "Refresh Rate" to it },
+                displayInfo.hdrFormats?.let { "HDR Capabilities" to it },
+                displayInfo.wideColorGamut?.let { "Color Gamut" to it },
+                displayInfo.peakBrightness?.let { "Peak Luminance" to it }
+            ),
+            isDark = isDark,
+            cardBg = cardBg,
+            borderColor = borderColor,
+            primaryColor = primaryTextColor,
+            secondaryColor = secondaryTextColor
+        )
 
         Spacer(modifier = Modifier.height(22.dp))
 
         // ==========================================
         // 6. AUDIO HARDWARE & CODECS
         // ==========================================
-        AlignLeftHeader(title = "AUDIO HARDWARE & CODECS", color = secondaryTextColor)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                audioInfo.speakerConfig?.let {
-                    AboutInfoRow("Speaker Output", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.dolbyAtmos?.let {
-                    AboutInfoRow("Dolby Atmos", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.dolbyAudio?.let {
-                    AboutInfoRow("Dolby Digital (AC-3/E-AC-3)", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.dts?.let {
-                    AboutInfoRow("DTS-HD / DTS Audio", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.hiResAudio?.let {
-                    AboutInfoRow("Hi-Res Audio Decoding", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.spatialAudio?.let {
-                    AboutInfoRow("Spatial Audio Engine", it, primaryTextColor, secondaryTextColor)
-                    HorizontalDivider(color = borderColor)
-                }
-                audioInfo.bluetoothCodecs?.let {
-                    AboutInfoRow("Bluetooth Codecs", it, primaryTextColor, secondaryTextColor)
-                }
-            }
-        }
+        AboutGroupedSpecs(
+            title = "AUDIO HARDWARE & CODECS",
+            rows = listOfNotNull(
+                audioInfo.speakerConfig?.let { "Speaker Output" to it },
+                audioInfo.dolbyAtmos?.let { "Dolby Atmos" to it },
+                audioInfo.dolbyAudio?.let { "Dolby Digital (AC-3/E-AC-3)" to it },
+                audioInfo.dts?.let { "DTS-HD / DTS Audio" to it },
+                audioInfo.hiResAudio?.let { "Hi-Res Audio Decoding" to it },
+                audioInfo.spatialAudio?.let { "Spatial Audio Engine" to it },
+                audioInfo.bluetoothCodecs?.let { "Bluetooth Codecs" to it }
+            ),
+            isDark = isDark,
+            cardBg = cardBg,
+            borderColor = borderColor,
+            primaryColor = primaryTextColor,
+            secondaryColor = secondaryTextColor
+        )
 
         Spacer(modifier = Modifier.height(22.dp))
 
         // ==========================================
         // 7. MEDIA ENGINE & CORE LIBRARIES
         // ==========================================
-        AlignLeftHeader(title = "MEDIA PLAYER CORE ENGINES", color = secondaryTextColor)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AboutInfoRow("MPV Engine", "0.41.0-dev (Custom Build)", primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("FFmpeg Library", "v9.0 (Hardware Codecs)", primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("libplacebo", "v7.371.0 (Vulkan / OpenGL)", primaryTextColor, secondaryTextColor)
-                HorizontalDivider(color = borderColor)
-                AboutInfoRow("libass", "v0.17.3 (Styled SSA/ASS Subtitles)", primaryTextColor, secondaryTextColor)
-            }
-        }
+        AboutGroupedSpecs(
+            title = "MEDIA PLAYER CORE ENGINES",
+            rows = listOf(
+                "MPV Engine" to "0.41.0-dev (Custom Build)",
+                "FFmpeg Library" to "v9.0 (Hardware Codecs)",
+                "libplacebo" to "v7.371.0 (Vulkan / OpenGL)",
+                "libass" to "v0.17.3 (Styled SSA/ASS Subtitles)"
+            ),
+            isDark = isDark,
+            cardBg = cardBg,
+            borderColor = borderColor,
+            primaryColor = primaryTextColor,
+            secondaryColor = secondaryTextColor
+        )
 
         Spacer(modifier = Modifier.height(28.dp))
     }
@@ -784,14 +735,41 @@ private fun openTelegramApp(context: Context) {
 
 @Composable
 private fun AlignLeftHeader(title: String, color: Color) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            letterSpacing = 0.5.sp
-        )
+    ExpressiveSectionHeader(title = title, titleColor = color)
+}
+
+@Composable
+private fun AboutGroupedSpecs(
+    title: String,
+    rows: List<Pair<String, String>>,
+    isDark: Boolean,
+    cardBg: Color,
+    borderColor: Color,
+    primaryColor: Color,
+    secondaryColor: Color
+) {
+    if (rows.isEmpty()) return
+    GroupedGlassColumn(
+        title = title,
+        isDark = isDark,
+        originalCorner = 20.dp,
+        originalContentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        originalCardBg = cardBg,
+        originalBorderColor = borderColor
+    ) {
+        rows.forEach { (label, value) ->
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    offFill = cardBg,
+                    offBorderColor = borderColor,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    AboutInfoRow(label, value, primaryColor, secondaryColor)
+                }
+            }
+        }
     }
 }
 

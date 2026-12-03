@@ -721,7 +721,7 @@ fun ChannelDetailScreen(
                                         ) {
                                             items(items = sortedTracks, key = { "channel_track_feed_${it.videoUrl}" }) { track ->
                                                 val vItem = remember(track) { track.toOnlineVideoItem() }
-                                                Box(Modifier.swipeLeftForActions(selected = actionState.contains(track)) { actionTarget = track }) {
+                                                Box(Modifier.swipeLeftForActions(selected = actionState.contains(track), verticalInset = 4.dp, cornerRadius = 16.dp) { actionTarget = track }) {
                                                     com.example.ui.components.OnlineYouTubeVideoCard(
                                                         video = track,
                                                         isDark = isDark,
@@ -757,10 +757,11 @@ fun ChannelDetailScreen(
                                             ) { track ->
                                                 if (!isAudioMode && onPlayVideo != null) {
                                                     val vItem = remember(track) { track.toOnlineVideoItem() }
-                                                    Box(Modifier.swipeLeftForActions(selected = actionState.contains(track)) { actionTarget = track }) {
+                                                    Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = track }) {
                                                     com.example.ui.components.VideoItemGridCard(
                                                         video = vItem,
                                                         isDark = isDark,
+                                                        isSelected = actionState.contains(track),
                                                         visibleFields = visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false),
                                                         onClick = {
                                                             actionTarget = null
@@ -811,10 +812,11 @@ fun ChannelDetailScreen(
                                             ) { track ->
                                                 if (!isAudioMode && onPlayVideo != null) {
                                                     val vItem = remember(track) { track.toOnlineVideoItem() }
-                                                    Box(Modifier.swipeLeftForActions(selected = actionState.contains(track)) { actionTarget = track }) {
+                                                    Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = track }) {
                                                     com.example.ui.components.VideoItemCard(
                                                         video = vItem,
                                                         isDark = isDark,
+                                                        isSelected = actionState.contains(track),
                                                         visibleFields = visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false),
                                                         onClick = {
                                                             actionTarget = null
@@ -1221,6 +1223,7 @@ internal fun ChannelTabsRow(
     onSelect: (String) -> Unit,
     isDark: Boolean
 ) {
+    if (tabs.isEmpty()) return
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder

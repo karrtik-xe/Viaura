@@ -137,74 +137,105 @@ fun ControlLayoutEditor(
             .fillMaxWidth()
             .wrapContentHeight()
     ) {
+        val expressive = com.example.ui.components.LocalMaterial3Expressive.current
         // =====================================================================
-        // 1. TOP SEGMENTED SWITCHER: [ 📱 Portrait Mode ] vs [ 🖥️ Landscape Mode ]
+        // 1. TOP SEGMENTED SWITCHER: Portrait Mode vs Landscape Mode
         // =====================================================================
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (isDark) Neutral.D0F172A.copy(alpha = 0.8f) else Neutral.E2E8F0.copy(alpha = alphaRatio.coerceIn(0.40f, 1f)))
-                .padding(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        if (!expressive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isDark) Neutral.D0F172A.copy(alpha = 0.8f) else Neutral.E2E8F0.copy(alpha = alphaRatio.coerceIn(0.40f, 1f)))
+                    .padding(4.dp)
             ) {
-                LayoutOrientationMode.values().forEach { mode ->
-                    val isSelected = selectedOrientation == mode
-                    val totalControlsCount = when (mode) {
-                        LayoutOrientationMode.PORTRAIT -> config.portraitTopControls.size + config.portraitBottomControls.size
-                        LayoutOrientationMode.LANDSCAPE -> config.topRightControls.size + config.bottomLeftControls.size + config.bottomRightControls.size
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (isSelected) AccentGradient
-                                else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-                            )
-                            .clickable {
-                                selectedOrientation = mode
-                                selectedArea = when (mode) {
-                                    LayoutOrientationMode.PORTRAIT -> ControlArea.PORTRAIT_BOTTOM
-                                    LayoutOrientationMode.LANDSCAPE -> ControlArea.TOP_RIGHT
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    LayoutOrientationMode.values().forEach { mode ->
+                        val isSelected = selectedOrientation == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelected) AccentGradient
+                                    else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                                )
+                                .clickable {
+                                    selectedOrientation = mode
+                                    selectedArea = when (mode) {
+                                        LayoutOrientationMode.PORTRAIT -> ControlArea.PORTRAIT_BOTTOM
+                                        LayoutOrientationMode.LANDSCAPE -> ControlArea.TOP_RIGHT
+                                    }
                                 }
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (mode == LayoutOrientationMode.LANDSCAPE) {
-                                StyledIcon(
-                                    drawableRes = com.example.R.drawable.viaura_tablet,
-                                    contentDescription = null,
-                                    tint = if (isSelected) Color.White else secondaryTextColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                StyledIcon(
-                                    imageVector = mode.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) Color.White else secondaryTextColor,
-                                    modifier = Modifier.size(16.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (mode == LayoutOrientationMode.LANDSCAPE) {
+                                    StyledIcon(
+                                        drawableRes = com.example.R.drawable.viaura_tablet,
+                                        contentDescription = null,
+                                        tint = if (isSelected) Color.White else secondaryTextColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    StyledIcon(
+                                        imageVector = mode.icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) Color.White else secondaryTextColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = mode.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else primaryTextColor
                                 )
                             }
-                            Text(
-                                text = mode.title,
-                                fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) Color.White else primaryTextColor
-                            )
                         }
                     }
                 }
             }
+        } else {
+            ExpressiveConnectedTabBar(
+                items = LayoutOrientationMode.values().toList(),
+                selectedItem = selectedOrientation,
+                label = { it.title },
+                isDark = isDark,
+                borderColor = cardBorder,
+                idleBg = if (isDark) Neutral.D0F172A.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = alphaRatio.coerceIn(0.40f, 1f)),
+                icon = { mode, isSelected ->
+                    if (mode == LayoutOrientationMode.LANDSCAPE) {
+                        StyledIcon(
+                            drawableRes = com.example.R.drawable.viaura_tablet,
+                            contentDescription = null,
+                            tint = if (isSelected) Color.White else secondaryTextColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        StyledIcon(
+                            imageVector = mode.icon,
+                            contentDescription = null,
+                            tint = if (isSelected) Color.White else secondaryTextColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                },
+                onSelect = { mode ->
+                    selectedOrientation = mode
+                    selectedArea = when (mode) {
+                        LayoutOrientationMode.PORTRAIT -> ControlArea.PORTRAIT_BOTTOM
+                        LayoutOrientationMode.LANDSCAPE -> ControlArea.TOP_RIGHT
+                    }
+                }
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -218,11 +249,23 @@ fun ControlLayoutEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (expressive) 4.dp else 8.dp)
         ) {
-            availableAreasForMode.forEach { area ->
+            availableAreasForMode.forEachIndexed { idx, area ->
                 val isSelected = selectedArea == area
                 val isEnabled = config.isAreaEnabled(area)
+                val areaShape = if (expressive) {
+                    rememberAnimatedConnectedTabShape(
+                        index = idx,
+                        count = availableAreasForMode.size,
+                        isSelected = isSelected,
+                        outer = 22.dp,
+                        unselectedInner = 6.dp,
+                        selectedInner = 12.dp
+                    )
+                } else {
+                    RoundedCornerShape(14.dp)
+                }
 
                 val bgGradient = if (isSelected) {
                     AccentGradient
@@ -237,7 +280,7 @@ fun ControlLayoutEditor(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(areaShape)
                         .background(bgGradient)
                         .clickable { selectedArea = area }
                         .padding(horizontal = 14.dp, vertical = 9.dp)
@@ -277,10 +320,26 @@ fun ControlLayoutEditor(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(cardBackground)
-                .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .then(
+                    if (!expressive) {
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cardBackground)
+                            .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    } else {
+                        Modifier
+                            .liquidGlassOr(
+                                enabled = LocalLiquidGlass.current,
+                                shape = RoundedCornerShape(22.dp),
+                                fallbackBg = cardBackground,
+                                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
+                                borderColor = cardBorder,
+                                isDark = isDark
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -294,8 +353,8 @@ fun ControlLayoutEditor(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
+                            .size(if (expressive) 38.dp else 36.dp)
+                            .clip(com.example.ui.components.expressiveIconShape(CircleShape))
                             .background(
                                 if (isCurrentAreaEnabled) AccentSkyBlue.copy(alpha = 0.18f)
                                 else Neutral.S64748B.copy(alpha = 0.15f)

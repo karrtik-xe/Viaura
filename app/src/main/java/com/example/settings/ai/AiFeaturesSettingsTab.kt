@@ -113,91 +113,107 @@ fun AiFeaturesSettingsPanel(
     Column(modifier = Modifier.fillMaxWidth()) {
 
         // ================= SECTION: AI FEATURES =================
+        val expressive = com.example.ui.components.LocalMaterial3Expressive.current
         SectionHeader("AI FEATURES", secondaryText)
-        GlassCard(cardBg, borderColor) {
+        GroupedGlassColumn(
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
             // 1. Enable AI Features Toggle
-            ToggleRow(
-                icon = Icons.Outlined.Memory,
-                title = "Enable AI Features",
-                subtitle = if (settings.aiFeaturesEnabled) "AI features are active" else "Turn on to configure a provider",
-                checked = settings.aiFeaturesEnabled,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                onCheckedChange = { checked -> update { it.copy(aiFeaturesEnabled = checked) } }
-            )
-
-            // Smooth expand/collapse animation matching subtitle & audio language settings
-            AnimatedVisibility(
-                visible = settings.aiFeaturesEnabled,
-                enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                        expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                        shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsDivider(borderColor)
-
-                    // 2. Provider Row (using Orientation-style PopupMenu instead of bottom sheet)
-                    PlayerChoiceRow(
-                        title = "Provider",
-                        description = "AI provider used for verification and translation",
-                        value = settings.providerId,
-                        options = AiProvider.entries.map { it.id to it.displayName },
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    ToggleRow(
+                        icon = Icons.Outlined.Memory,
+                        title = "Enable AI Features",
+                        subtitle = if (settings.aiFeaturesEnabled) "AI features are active" else "Turn on to configure a provider",
+                        checked = settings.aiFeaturesEnabled,
                         isDark = isDark,
                         primaryText = primaryText,
                         secondaryText = secondaryText,
-                        borderColor = borderColor,
-                        onChange = { key ->
-                            update { it.copy(providerId = key, selectedModelId = "", discoveredModelIds = emptyList()) }
-                            verifyState = ApiKeyVerificationState.Idle
-                            balanceInfo = null
-                            balanceErrorMessage = null
-                        }
+                        onCheckedChange = { checked -> update { it.copy(aiFeaturesEnabled = checked) } }
                     )
+                }
+            }
 
-                    SettingsDivider(borderColor)
-
-                    // 4. API Configuration (expandable with smooth animation)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { apiConfigExpanded = !apiConfigExpanded }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("API Configuration", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                when (val s = verifyState) {
-                                    is ApiKeyVerificationState.Verified -> "Verified"
-                                    else -> if (settings.hasApiKey) "Tap to configure" else "Tap to configure"
-                                },
-                                fontSize = 12.sp,
-                                color = if (verifyState is ApiKeyVerificationState.Verified) Color(0xFF10B981) else secondaryText
-                            )
-                        }
-                        StyledIcon(
-                            imageVector = if (apiConfigExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = secondaryText,
-                            modifier = Modifier.size(20.dp)
+            if (settings.aiFeaturesEnabled) {
+                // 2. Provider Row
+                segment { pos ->
+                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                        PlayerChoiceRow(
+                            title = "Provider",
+                            description = "AI provider used for verification and translation",
+                            value = settings.providerId,
+                            options = AiProvider.entries.map { it.id to it.displayName },
+                            isDark = isDark,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            borderColor = borderColor,
+                            onChange = { key ->
+                                update { it.copy(providerId = key, selectedModelId = "", discoveredModelIds = emptyList()) }
+                                verifyState = ApiKeyVerificationState.Idle
+                                balanceInfo = null
+                                balanceErrorMessage = null
+                            }
                         )
                     }
+                }
 
-                    AnimatedVisibility(
-                        visible = apiConfigExpanded,
-                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                                expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                        exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                                shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Spacer(Modifier.height(8.dp))
-                            Box(
-                                modifier = Modifier
+                // 4. API Configuration (expandable with smooth animation)
+                segment { pos ->
+                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { apiConfigExpanded = !apiConfigExpanded }
+                                .padding(horizontal = if (expressive) 4.dp else 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (expressive) {
+                                ExpressiveIconBadge(
+                                    icon = Icons.Outlined.Key,
+                                    isDark = isDark,
+                                    size = 38.dp,
+                                    iconSize = 19.dp,
+                                    selected = verifyState is ApiKeyVerificationState.Verified,
+                                    tint = if (verifyState is ApiKeyVerificationState.Verified) Color.White else AccentSkyBlue
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("API Configuration", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    when (verifyState) {
+                                        is ApiKeyVerificationState.Verified -> "Verified"
+                                        else -> "Tap to configure"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = if (verifyState is ApiKeyVerificationState.Verified) Color(0xFF10B981) else secondaryText
+                                )
+                            }
+                            StyledIcon(
+                                imageVector = if (apiConfigExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = secondaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = apiConfigExpanded,
+                            enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                    expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
+                                    shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.height(8.dp))
+                                Box(
+                                    modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(if (isDark) Color(0x14FFFFFF) else Color(0x0A000000))
@@ -533,31 +549,28 @@ fun AiFeaturesSettingsPanel(
                             Spacer(Modifier.height(4.dp))
                         }
                     }
+                    }
+                }
 
-                    SettingsDivider(borderColor)
+                // 5. AI Features sub-toggle
+                segment { pos ->
+                    GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                        ToggleRow(
+                            icon = Icons.Outlined.Tune,
+                            title = "AI Features",
+                            subtitle = "Enable individual AI features",
+                            checked = settings.subFeaturesEnabled,
+                            isDark = isDark,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            onCheckedChange = { checked -> update { it.copy(subFeaturesEnabled = checked) } }
+                        )
+                    }
+                }
 
-                    // 5. AI Features sub-toggle
-                    ToggleRow(
-                        icon = Icons.Outlined.Tune,
-                        title = "AI Features",
-                        subtitle = "Enable individual AI features",
-                        checked = settings.subFeaturesEnabled,
-                        isDark = isDark,
-                        primaryText = primaryText,
-                        secondaryText = secondaryText,
-                        onCheckedChange = { checked -> update { it.copy(subFeaturesEnabled = checked) } }
-                    )
-
-                    AnimatedVisibility(
-                        visible = settings.subFeaturesEnabled,
-                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                                expandVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                        exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                                shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            SettingsDivider(borderColor)
-
+                if (settings.subFeaturesEnabled) {
+                    segment { pos ->
+                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             ToggleRow(
                                 drawableRes = R.drawable.viaura_aitranslate,
                                 title = "AI Subtitle Translate",
@@ -569,20 +582,6 @@ fun AiFeaturesSettingsPanel(
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
                                 onCheckedChange = { checked -> update { it.copy(subtitleTranslateEnabled = checked) } }
-                            )
-
-                            SettingsDivider(borderColor)
-
-                            ToggleRow(
-                                icon = Icons.Outlined.DriveFileRenameOutline,
-                                title = "Bulk Rename",
-                                subtitle = "AI-assisted bulk rename (future feature)",
-                                checked = settings.bulkRenameEnabled,
-                                enabled = false,
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
-                                onCheckedChange = { checked -> update { it.copy(bulkRenameEnabled = checked) } }
                             )
 
                             AnimatedVisibility(
@@ -634,7 +633,7 @@ fun AiFeaturesSettingsPanel(
                                                     Box(
                                                         modifier = Modifier
                                                             .size(36.dp)
-                                                            .clip(CircleShape)
+                                                            .clip(com.example.ui.components.expressiveIconShape(CircleShape))
                                                             .background(AccentSkyBlue.copy(alpha = 0.18f)),
                                                         contentAlignment = Alignment.Center
                                                     ) {
@@ -966,6 +965,22 @@ fun AiFeaturesSettingsPanel(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    segment { pos ->
+                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                            ToggleRow(
+                                icon = Icons.Outlined.DriveFileRenameOutline,
+                                title = "Bulk Rename",
+                                subtitle = "AI-assisted bulk rename (future feature)",
+                                checked = settings.bulkRenameEnabled,
+                                enabled = false,
+                                isDark = isDark,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                onCheckedChange = { checked -> update { it.copy(bulkRenameEnabled = checked) } }
+                            )
                         }
                     }
                 }

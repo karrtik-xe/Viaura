@@ -715,10 +715,11 @@ fun MediaDetailScreen(
                                 channelName = listOf(v.meta, v.qualityLabel, plugin.name).filter { it.isNotBlank() }.joinToString(" · ")
                             )
                         }
-                        Box(modifier = Modifier.swipeLeftForActions(selected = actionState.contains(v)) { actionTarget = v }) {
+                        Box(modifier = Modifier.swipeLeftForActions(selected = false) { actionTarget = v }) {
                             VideoItemCard(
                                 video = card,
                                 isDark = isDark,
+                                isSelected = actionState.contains(v),
                                 visibleFields = VisibleFields(
                                     showExtension = false,
                                     showSize = false,

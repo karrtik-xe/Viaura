@@ -144,54 +144,67 @@ fun PlaylistOptionsSheet(
     onAddArchive: () -> Unit
 ) {
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
+    val expressive = LocalMaterial3Expressive.current
     PlaylistBottomSheet(isDark, glassBlurTransparency, onDismiss) {
-        Text(
-            text = "Playlist Options",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Medium,
-            color = primaryText,
-            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp)
-        )
+        if (!expressive) {
+            Text(
+                text = "Playlist Options",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Medium,
+                color = primaryText,
+                modifier = Modifier.padding(top = 6.dp, bottom = 16.dp)
+            )
+        } else {
+            ExpressiveSectionHeader(
+                title = "Playlist Options",
+                isDark = isDark,
+                titleColor = primaryText,
+                modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)
+            )
+        }
         PlaylistOptionRow(
             isDark = isDark,
             title = "Create empty playlist",
             subtitle = "Create a new blank playlist",
+            segmentPosition = SegmentPosition.First,
             icon = { tint ->
                 StyledIcon(
                     imageVector = Icons.AutoMirrored.Outlined.PlaylistAdd,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(if (expressive) 20.dp else 24.dp)
                 )
             },
             onClick = onCreateEmpty
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (expressive) 2.dp else 10.dp))
         PlaylistOptionRow(
             isDark = isDark,
             title = "Add Playlist from URL",
             subtitle = "Import a playlist from a web URL",
+            segmentPosition = SegmentPosition.Middle,
             icon = { tint ->
                 StyledIcon(
                     imageVector = Icons.Outlined.Link,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(if (expressive) 20.dp else 24.dp)
                 )
             },
             onClick = onAddFromUrl
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (expressive) 2.dp else 10.dp))
         PlaylistOptionRow(
             isDark = isDark,
             title = "Add ZIP archive",
             subtitle = "Play the videos inside a ZIP / TAR file or link",
+            segmentPosition = SegmentPosition.Last,
             icon = { tint ->
                 StyledIcon(
                     drawableRes = R.drawable.viaura_winrar,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(if (expressive) 20.dp else 24.dp)
                 )
             },
             onClick = onAddArchive
@@ -205,27 +218,63 @@ private fun PlaylistOptionRow(
     isDark: Boolean,
     title: String,
     subtitle: String,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     icon: @Composable (Color) -> Unit,
     onClick: () -> Unit
 ) {
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val rowBg = if (isDark) Color.White.copy(alpha = 0.07f) else Neutral.D0F172A.copy(alpha = 0.06f)
+    val expressive = LocalMaterial3Expressive.current
+    val rowBg = if (isDark) Color.White.copy(alpha = if (expressive) 0.08f else 0.07f) else Neutral.D0F172A.copy(alpha = 0.06f)
+    val segShape = rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 20.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(rowBg)
+            .then(
+                if (!expressive) {
+                    Modifier.clip(RoundedCornerShape(20.dp)).background(rowBg)
+                } else {
+                    Modifier.liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = segShape,
+                        fallbackBg = rowBg,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (isDark) Color.White.copy(alpha = 0.12f) else Neutral.CBD5E1.copy(alpha = 0.5f)
+                        ),
+                        borderColor = if (isDark) Color.White.copy(alpha = 0.14f) else Neutral.CBD5E1.copy(alpha = 0.5f),
+                        isDark = isDark
+                    )
+                }
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = if (expressive) 16.dp else 18.dp, vertical = if (expressive) 14.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        icon(AccentSkyBlue)
-        Spacer(modifier = Modifier.width(18.dp))
-        Column {
-            Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = primaryText)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, fontSize = 13.sp, color = secondaryText)
+        if (!expressive) {
+            icon(AccentSkyBlue)
+            Spacer(modifier = Modifier.width(18.dp))
+            Column {
+                Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = primaryText)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = subtitle, fontSize = 13.sp, color = secondaryText)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(com.example.ui.components.expressiveIconShape())
+                    .background(AccentSkyBlue.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                icon(AccentSkyBlue)
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column {
+                Text(text = title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = subtitle, fontSize = 12.5.sp, color = secondaryText)
+            }
         }
     }
 }

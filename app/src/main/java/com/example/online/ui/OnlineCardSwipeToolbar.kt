@@ -65,13 +65,20 @@ import kotlinx.coroutines.launch
  * and [onTriggered] fires once when the swipe is long enough so the screen can show [OnlineQuickActionBar].
  * Vertical scrolling and taps keep working because only horizontal drags are claimed.
  */
-fun Modifier.swipeLeftForActions(enabled: Boolean = true, selected: Boolean = false, onTriggered: () -> Unit): Modifier = composed {
+fun Modifier.swipeLeftForActions(
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    verticalInset: androidx.compose.ui.unit.Dp = 0.dp,
+    cornerRadius: androidx.compose.ui.unit.Dp? = null,
+    onTriggered: () -> Unit
+): Modifier = composed {
     val density = LocalDensity.current
     val thresholdPx = with(density) { 56.dp.toPx() }
     val maxPx = with(density) { 48.dp.toPx() }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val trigger by rememberUpdatedState(onTriggered)
+    val expressive = LocalMaterial3Expressive.current
 
     this
         .pointerInput(enabled) {
@@ -100,15 +107,25 @@ fun Modifier.swipeLeftForActions(enabled: Boolean = true, selected: Boolean = fa
         .graphicsLayer { translationX = offset.value }
         .drawWithContent {
             drawContent()
-            // A card that is part of the swipe selection gets the same gradient line around all four sides as a
-            // selected folder in the library
+            // A card that is part of the swipe selection gets an unclipped gradient wash + border around all sides
             if (selected) {
-                val r = 16.dp.toPx()
-                val w = 3.dp.toPx()
+                val insetY = verticalInset.toPx()
+                val resolvedCorner = cornerRadius ?: if (expressive && verticalInset == 0.dp) 20.dp else 16.dp
+                val r = resolvedCorner.toPx()
+                val w = 2.5.dp.toPx()
+                val top = insetY + w / 2f
+                val h = (size.height - insetY * 2f - w).coerceAtLeast(1f)
                 drawRoundRect(
                     brush = AccentGradient,
-                    topLeft = Offset(w / 2f, w / 2f),
-                    size = Size(size.width - w, size.height - w),
+                    topLeft = Offset(0f, insetY),
+                    size = Size(size.width, (size.height - insetY * 2f).coerceAtLeast(1f)),
+                    cornerRadius = CornerRadius(r, r),
+                    alpha = 0.12f
+                )
+                drawRoundRect(
+                    brush = AccentGradient,
+                    topLeft = Offset(w / 2f, top),
+                    size = Size(size.width - w, h),
                     cornerRadius = CornerRadius(r, r),
                     style = Stroke(width = w)
                 )

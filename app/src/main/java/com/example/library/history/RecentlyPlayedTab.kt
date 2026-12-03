@@ -432,74 +432,93 @@ fun RecentlyPlayedTabContent(
                 // MAIN RECENTLY PLAYED VIEW (LIBRARY OR FOLDER)
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Media Type Tabs: "Video" (FIRST) | "Audio" (SECOND) (Pill style matching Playlists & Settings)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f))
-                        .border(1.dp, borderColor, CircleShape)
-                        .padding(4.dp)
-                ) {
-                    // 1. Video Tab (FIRST)
-                    val isVideoTab = selectedMediaTab == "VIDEO"
-                    Box(
+                if (!com.example.ui.components.LocalMaterial3Expressive.current) {
+                    // Media Type Tabs: "Video" (FIRST) | "Audio" (SECOND) (Pill style matching Playlists & Settings)
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
+                            .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(if (isVideoTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                            .clickable { selectedMediaTab = "VIDEO" },
-                        contentAlignment = Alignment.Center
+                            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f))
+                            .border(1.dp, borderColor, CircleShape)
+                            .padding(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        val isVideoTab = selectedMediaTab == "VIDEO"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(CircleShape)
+                                .background(if (isVideoTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .clickable { selectedMediaTab = "VIDEO" },
+                            contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.Movie,
-                                contentDescription = null,
-                                tint = if (isVideoTab) Color.White else secondaryText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Video",
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isVideoTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isVideoTab) Color.White else secondaryText
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.Movie,
+                                    contentDescription = null,
+                                    tint = if (isVideoTab) Color.White else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Video",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isVideoTab) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isVideoTab) Color.White else secondaryText
+                                )
+                            }
                         }
-                    }
 
-                    // 2. Audio Tab (SECOND)
-                    val isAudioTab = selectedMediaTab == "AUDIO"
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(CircleShape)
-                            .background(if (isAudioTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                            .clickable { selectedMediaTab = "AUDIO" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        val isAudioTab = selectedMediaTab == "AUDIO"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(CircleShape)
+                                .background(if (isAudioTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .clickable { selectedMediaTab = "AUDIO" },
+                            contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                imageVector = Icons.Filled.MusicNote,
-                                contentDescription = null,
-                                tint = if (isAudioTab) Color.White else secondaryText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Audio",
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isAudioTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isAudioTab) Color.White else secondaryText
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Filled.MusicNote,
+                                    contentDescription = null,
+                                    tint = if (isAudioTab) Color.White else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Audio",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isAudioTab) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isAudioTab) Color.White else secondaryText
+                                )
+                            }
                         }
                     }
+                } else {
+                    // Connected M3 Expressive Media Type Tabs: "Video" | "Audio"
+                    com.example.ui.components.ExpressiveConnectedTabBar(
+                        items = listOf("VIDEO", "AUDIO"),
+                        selectedItem = selectedMediaTab,
+                        label = { if (it == "VIDEO") "Video" else "Audio" },
+                        isDark = isDark,
+                        borderColor = borderColor,
+                        idleBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f),
+                        icon = { tab, isSelected ->
+                            StyledIcon(
+                                imageVector = if (tab == "VIDEO") Icons.Outlined.Movie else Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else secondaryText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onSelect = { selectedMediaTab = it }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

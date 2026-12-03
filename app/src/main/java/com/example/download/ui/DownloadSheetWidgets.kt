@@ -196,13 +196,32 @@ fun SelectorRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     trailing: SheetTrailing = SheetTrailing.None,
-    leadingIconRes: Int? = null
+    leadingIconRes: Int? = null,
+    segmentPosition: SegmentPosition = SegmentPosition.Single
 ) {
+    val expressive = LocalMaterial3Expressive.current
+    val rowShape = rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 20.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) AccentSkyBlue.copy(alpha = 0.16f) else primary.copy(alpha = 0.07f))
+            .then(
+                if (expressive) {
+                    Modifier.liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = rowShape,
+                        fallbackBg = if (selected) AccentSkyBlue.copy(alpha = 0.16f) else primary.copy(alpha = 0.07f),
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) AccentSkyBlue else secondary.copy(alpha = 0.18f)
+                        ),
+                        borderColor = if (selected) AccentSkyBlue else secondary.copy(alpha = 0.18f)
+                    )
+                } else {
+                    Modifier
+                        .clip(rowShape)
+                        .background(if (selected) AccentSkyBlue.copy(alpha = 0.16f) else primary.copy(alpha = 0.07f))
+                }
+            )
             .then(
                 if (onClick != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
                 else Modifier
@@ -210,11 +229,13 @@ fun SelectorRow(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val badgeCorner = if (expressive && leadingIconRes != null) com.example.ui.components.expressiveIconShape(RoundedCornerShape(14.dp))
+        else if (expressive) RoundedCornerShape(16.dp) else RoundedCornerShape(14.dp)
         Box(
             modifier = Modifier
-                .size(width = 58.dp, height = 46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(AccentSkyBlue.copy(alpha = 0.22f)),
+                .size(width = if (expressive && leadingIconRes != null) 46.dp else 58.dp, height = 46.dp)
+                .clip(badgeCorner)
+                .background(AccentSkyBlue.copy(alpha = if (expressive) 0.20f else 0.22f)),
             contentAlignment = Alignment.Center
         ) {
             if (leadingIconRes != null) {

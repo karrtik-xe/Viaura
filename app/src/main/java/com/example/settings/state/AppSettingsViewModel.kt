@@ -222,6 +222,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
+    fun setUiStyle(style: AppUiStyle) {
+        com.example.ui.components.ViauraSurfaceStyle.material3Expressive = (style == AppUiStyle.MATERIAL_3)
+        val newState = _uiState.value.copy(uiStyle = style)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
     fun setLiquidGlassMode(enabled: Boolean) {
         val newState = _uiState.value.copy(liquidGlassMode = enabled)
         _uiState.value = newState

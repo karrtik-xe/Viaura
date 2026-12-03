@@ -48,6 +48,7 @@ data class UiState(
     val playerSettings: PlayerSettings = PlayerSettings(),
 
     // Appearance
+    val uiStyle: AppUiStyle = AppUiStyle.MATERIAL_3,
     val appTheme: AppThemeVariant = AppThemeVariant.DYNAMIC,
     // User edited gradients (theme id -> 3 colours). DYNAMIC is never editable.
     val customThemeGradients: Map<String, List<Long>> = emptyMap(),

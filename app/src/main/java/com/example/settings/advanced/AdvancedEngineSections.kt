@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
@@ -85,50 +84,66 @@ fun AdvancedEngineSections(
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
     val nextVideo = tr(lang, "Takes effect from the next video you open.", "Agli video khologe tab se lagu hoga.", "अगला वीडियो खोलने पर लागू होगा।")
 
+    val transparency = LocalPanelTransparency.current
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // ---------------- AUTO BACKUP ----------------
         Spacer(Modifier.height(20.dp))
-        EngineSectionHeader(tr(lang, "AUTOMATIC BACKUP", "AUTOMATIC BACKUP", "स्वचालित बैकअप"), secondaryText)
-        EngineCard(cardBg, borderColor) {
-            EngineSwitchRow(
-                icon = Icons.Outlined.Backup,
-                title = tr(lang, "Auto backup", "Auto backup", "ऑटो बैकअप"),
-                subtitle = when {
-                    backupDir.isBlank() -> tr(lang, "Choose a backup folder first", "Pehle backup folder chuno", "पहले बैकअप फ़ोल्डर चुनें")
-                    lastBackup > 0L -> tr(lang, "Last backup: ", "Last backup: ", "आख़िरी बैकअप: ") +
-                        android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup)
-                    else -> tr(lang, "Settings are saved to the folder after every change", "Har change ke baad settings folder mein save hoti hain", "हर बदलाव के बाद सेटिंग्स फ़ोल्डर में सुरक्षित होती हैं")
-                },
-                checked = autoBackup,
-                enabled = backupDir.isNotBlank(),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onChange = { on ->
-                    autoBackup = on
-                    AdvancedEngineSettings.setAutoBackupEnabled(context, on)
-                    if (on) scope.launch {
-                        val r = withContext(Dispatchers.IO) { AdvancedEngineSettings.runAutoBackup(context, uiState) }
-                        lastBackup = AdvancedEngineSettings.lastAutoBackupTime(context)
-                        r.onFailure { toast(it.localizedMessage ?: "Backup failed") }
+        GroupedGlassColumn(
+            title = tr(lang, "AUTOMATIC BACKUP", "AUTOMATIC BACKUP", "स्वचालित बैकअप"),
+            isDark = isDark,
+            originalCorner = 28.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                EngineSwitchRow(
+                    position = pos,
+                    icon = Icons.Outlined.Backup,
+                    title = tr(lang, "Auto backup", "Auto backup", "ऑटो बैकअप"),
+                    subtitle = when {
+                        backupDir.isBlank() -> tr(lang, "Choose a backup folder first", "Pehle backup folder chuno", "पहले बैकअप फ़ोल्डर चुनें")
+                        lastBackup > 0L -> tr(lang, "Last backup: ", "Last backup: ", "आख़िरी बैकअप: ") +
+                            android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup)
+                        else -> tr(lang, "Settings are saved to the folder after every change", "Har change ke baad settings folder mein save hoti hain", "हर बदलाव के बाद सेटिंग्स फ़ोल्डर में सुरक्षित होती हैं")
+                    },
+                    checked = autoBackup,
+                    enabled = backupDir.isNotBlank(),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onChange = { on ->
+                        autoBackup = on
+                        AdvancedEngineSettings.setAutoBackupEnabled(context, on)
+                        if (on) scope.launch {
+                            val r = withContext(Dispatchers.IO) { AdvancedEngineSettings.runAutoBackup(context, uiState) }
+                            lastBackup = AdvancedEngineSettings.lastAutoBackupTime(context)
+                            r.onFailure { toast(it.localizedMessage ?: "Backup failed") }
+                        }
                     }
-                }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.FolderOpen,
-                title = tr(lang, "Backup folder", "Backup folder", "बैकअप फ़ोल्डर"),
-                subtitle = backupDir.ifBlank { tr(lang, "Not chosen", "Chuna nahi hai", "चुना नहीं गया") },
-                actionLabel = tr(lang, "Choose", "Chuno", "चुनें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = { showBackupPicker = true }
-            )
-            if (backupDir.isNotBlank()) {
-                HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
+                )
+            }
+            segment { pos ->
                 EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.FolderOpen,
+                    title = tr(lang, "Backup folder", "Backup folder", "बैकअप फ़ोल्डर"),
+                    subtitle = backupDir.ifBlank { tr(lang, "Not chosen", "Chuna nahi hai", "चुना नहीं गया") },
+                    actionLabel = tr(lang, "Choose", "Chuno", "चुनें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = { showBackupPicker = true }
+                )
+            }
+            segment(visible = backupDir.isNotBlank()) { pos ->
+                EngineActionRow(
+                    position = pos,
                     icon = Icons.Outlined.Delete,
                     title = tr(lang, "Clear backup folder", "Backup folder hatao", "बैकअप फ़ोल्डर हटाएँ"),
                     subtitle = tr(lang, "Auto backup stops until a folder is chosen again", "Folder dobara chunne tak auto backup band", "फ़ोल्डर दोबारा चुनने तक ऑटो बैकअप बंद"),
                     actionLabel = tr(lang, "Clear", "Hatao", "हटाएँ"),
-                    isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
                     onClick = {
                         AdvancedEngineSettings.setAutoBackupDir(context, "")
                         AdvancedEngineSettings.setAutoBackupEnabled(context, false)
@@ -140,158 +155,226 @@ fun AdvancedEngineSections(
 
         // ---------------- MPV CONFIGURATION ----------------
         Spacer(Modifier.height(20.dp))
-        EngineSectionHeader(tr(lang, "MPV CONFIGURATION", "MPV CONFIGURATION", "MPV कॉन्फ़िगरेशन"), secondaryText)
-        EngineCard(cardBg, borderColor) {
-            EngineActionRow(
-                icon = Icons.Outlined.Description,
-                title = "mpv.conf",
-                subtitle = tr(lang, "Edit the mpv configuration file", "mpv configuration file edit karo", "mpv कॉन्फ़िगरेशन फ़ाइल संपादित करें"),
-                actionLabel = tr(lang, "Edit", "Edit", "संपादित"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = { editor = "mpv" }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineSwitchRow(
-                icon = Icons.Outlined.Tune,
-                title = tr(lang, "mpv.conf has priority", "mpv.conf ko priority", "mpv.conf को प्राथमिकता"),
-                subtitle = tr(lang, "Its options win over the app's own start-up options", "Iske options app ke apne start-up options se upar chalte hain", "इसके विकल्प ऐप के अपने शुरुआती विकल्पों पर भारी पड़ते हैं"),
-                checked = confPriority,
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onChange = { confPriority = it; AdvancedEngineSettings.setConfPriority(context, it); toast(nextVideo) }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.Keyboard,
-                title = "input.conf",
-                subtitle = tr(lang, "Key bindings (keyboard / remote)", "Key bindings (keyboard / remote)", "की बाइंडिंग (कीबोर्ड / रिमोट)"),
-                actionLabel = tr(lang, "Edit", "Edit", "संपादित"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = { editor = "input" }
-            )
+        GroupedGlassColumn(
+            title = tr(lang, "MPV CONFIGURATION", "MPV CONFIGURATION", "MPV कॉन्फ़िगरेशन"),
+            isDark = isDark,
+            originalCorner = 28.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.Description,
+                    title = "mpv.conf",
+                    subtitle = tr(lang, "Edit the mpv configuration file", "mpv configuration file edit karo", "mpv कॉन्फ़िगरेशन फ़ाइल संपादित करें"),
+                    actionLabel = tr(lang, "Edit", "Edit", "संपादित"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = { editor = "mpv" }
+                )
+            }
+            segment { pos ->
+                EngineSwitchRow(
+                    position = pos,
+                    icon = Icons.Outlined.Tune,
+                    title = tr(lang, "mpv.conf has priority", "mpv.conf ko priority", "mpv.conf को प्राथमिकता"),
+                    subtitle = tr(lang, "Its options win over the app's own start-up options", "Iske options app ke apne start-up options se upar chalte hain", "इसके विकल्प ऐप के अपने शुरुआती विकल्पों पर भारी पड़ते हैं"),
+                    checked = confPriority,
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onChange = { confPriority = it; AdvancedEngineSettings.setConfPriority(context, it); toast(nextVideo) }
+                )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.Keyboard,
+                    title = "input.conf",
+                    subtitle = tr(lang, "Key bindings (keyboard / remote)", "Key bindings (keyboard / remote)", "की बाइंडिंग (कीबोर्ड / रिमोट)"),
+                    actionLabel = tr(lang, "Edit", "Edit", "संपादित"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = { editor = "input" }
+                )
+            }
         }
 
         // ---------------- SCRIPTS ----------------
         Spacer(Modifier.height(20.dp))
-        EngineSectionHeader(tr(lang, "SCRIPTS", "SCRIPTS", "स्क्रिप्ट्स"), secondaryText)
-        EngineCard(cardBg, borderColor) {
-            EngineSwitchRow(
-                icon = Icons.Outlined.Code,
-                title = tr(lang, "Enable Lua / JS scripts", "Lua / JS scripts chalu karo", "Lua / JS स्क्रिप्ट्स चालू करें"),
-                subtitle = tr(lang, "Ticked scripts are loaded by mpv", "Tick kiye hue scripts mpv load karta hai", "टिक की गई स्क्रिप्ट्स mpv लोड करता है"),
-                checked = luaEnabled,
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onChange = {
-                    luaEnabled = it
-                    AdvancedEngineSettings.setLuaEnabled(context, it)
-                    AdvancedEngineSettings.syncScripts(context)
-                    toast(nextVideo)
-                }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.Extension,
-                title = tr(lang, "Manage scripts", "Scripts manage karo", "स्क्रिप्ट्स प्रबंधित करें"),
-                subtitle = tr(lang, "Add, select, edit or delete scripts", "Scripts add, select, edit ya delete karo", "स्क्रिप्ट्स जोड़ें, चुनें, संपादित करें या हटाएँ"),
-                actionLabel = tr(lang, "Open", "Kholo", "खोलें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = { showScripts = true }
-            )
+        GroupedGlassColumn(
+            title = tr(lang, "SCRIPTS", "SCRIPTS", "स्क्रिप्ट्स"),
+            isDark = isDark,
+            originalCorner = 28.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                EngineSwitchRow(
+                    position = pos,
+                    icon = Icons.Outlined.Code,
+                    title = tr(lang, "Enable Lua / JS scripts", "Lua / JS scripts chalu karo", "Lua / JS स्क्रिप्ट्स चालू करें"),
+                    subtitle = tr(lang, "Ticked scripts are loaded by mpv", "Tick kiye hue scripts mpv load karta hai", "टिक की गई स्क्रिप्ट्स mpv लोड करता है"),
+                    checked = luaEnabled,
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onChange = {
+                        luaEnabled = it
+                        AdvancedEngineSettings.setLuaEnabled(context, it)
+                        AdvancedEngineSettings.syncScripts(context)
+                        toast(nextVideo)
+                    }
+                )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.Extension,
+                    title = tr(lang, "Manage scripts", "Scripts manage karo", "स्क्रिप्ट्स प्रबंधित करें"),
+                    subtitle = tr(lang, "Add, select, edit or delete scripts", "Scripts add, select, edit ya delete karo", "स्क्रिप्ट्स जोड़ें, चुनें, संपादित करें या हटाएँ"),
+                    actionLabel = tr(lang, "Open", "Kholo", "खोलें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = { showScripts = true }
+                )
+            }
         }
 
         // ---------------- DATA & CACHE ----------------
         Spacer(Modifier.height(20.dp))
-        EngineSectionHeader(tr(lang, "DATA & CACHE", "DATA & CACHE", "डेटा और कैश"), secondaryText)
-        EngineCard(cardBg, borderColor) {
-            EngineSwitchRow(
-                icon = Icons.Outlined.History,
-                title = tr(lang, "Recently played", "Recently played", "हाल ही में चलाए गए"),
-                subtitle = tr(lang, "When OFF no history and no resume position is saved", "OFF ho to history aur resume position save nahi hoti", "बंद होने पर हिस्ट्री और रिज़्यूम पोज़िशन सहेजी नहीं जाती"),
-                checked = recent,
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onChange = { recent = it; AdvancedEngineSettings.setRecentlyPlayedEnabled(context, it) }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.DeleteSweep,
-                title = tr(lang, "Clear playback history", "Playback history clear karo", "प्लेबैक हिस्ट्री साफ़ करें"),
-                subtitle = tr(lang, "Removes recents and all resume positions", "Recents aur saari resume positions hat jaati hain", "रीसेंट्स और सभी रिज़्यूम पोज़िशन हट जाती हैं"),
-                actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = { confirmClearHistory = true }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.Image,
-                title = tr(lang, "Clear thumbnail cache", "Thumbnail cache clear karo", "थंबनेल कैश साफ़ करें"),
-                subtitle = tr(lang, "Thumbnails are made again when needed", "Thumbnails zarurat par dobara ban jaate hain", "थंबनेल ज़रूरत पड़ने पर फिर बन जाते हैं"),
-                actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = {
-                    scope.launch {
-                        val freed = withContext(Dispatchers.IO) { AdvancedEngineSettings.clearThumbnailCache(context) }
-                        toast(tr(lang, "Thumbnail cache cleared (${megabytes(freed)})", "Thumbnail cache clear ho gaya (${megabytes(freed)})", "थंबनेल कैश साफ़ हुआ (${megabytes(freed)})"))
+        GroupedGlassColumn(
+            title = tr(lang, "DATA & CACHE", "DATA & CACHE", "डेटा और कैश"),
+            isDark = isDark,
+            originalCorner = 28.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                EngineSwitchRow(
+                    position = pos,
+                    icon = Icons.Outlined.History,
+                    title = tr(lang, "Recently played", "Recently played", "हाल ही में चलाए गए"),
+                    subtitle = tr(lang, "When OFF no history and no resume position is saved", "OFF ho to history aur resume position save nahi hoti", "बंद होने पर हिस्ट्री और रिज़्यूम पोज़िशन सहेजी नहीं जाती"),
+                    checked = recent,
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onChange = { recent = it; AdvancedEngineSettings.setRecentlyPlayedEnabled(context, it) }
+                )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.DeleteSweep,
+                    title = tr(lang, "Clear playback history", "Playback history clear karo", "प्लेबैक हिस्ट्री साफ़ करें"),
+                    subtitle = tr(lang, "Removes recents and all resume positions", "Recents aur saari resume positions hat jaati hain", "रीसेंट्स और सभी रिज़्यूम पोज़िशन हट जाती हैं"),
+                    actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = { confirmClearHistory = true }
+                )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.Image,
+                    title = tr(lang, "Clear thumbnail cache", "Thumbnail cache clear karo", "थंबनेल कैश साफ़ करें"),
+                    subtitle = tr(lang, "Thumbnails are made again when needed", "Thumbnails zarurat par dobara ban jaate hain", "थंबनेल ज़रूरत पड़ने पर फिर बन जाते हैं"),
+                    actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = {
+                        scope.launch {
+                            val freed = withContext(Dispatchers.IO) { AdvancedEngineSettings.clearThumbnailCache(context) }
+                            toast(tr(lang, "Thumbnail cache cleared (${megabytes(freed)})", "Thumbnail cache clear ho gaya (${megabytes(freed)})", "थंबनेल कैश साफ़ हुआ (${megabytes(freed)})"))
+                        }
                     }
-                }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.TextFields,
-                title = tr(lang, "Clear fonts cache", "Fonts cache clear karo", "फ़ॉन्ट कैश साफ़ करें"),
-                subtitle = tr(lang, "Your own fonts are kept; the font index is rebuilt", "Aapke apne fonts bache rehte hain; font index dobara banta hai", "आपके अपने फ़ॉन्ट्स बने रहते हैं; फ़ॉन्ट इंडेक्स दोबारा बनता है"),
-                actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = {
-                    scope.launch {
-                        val freed = withContext(Dispatchers.IO) { AdvancedEngineSettings.clearFontsCache(context) }
-                        toast(tr(lang, "Fonts cache cleared (${megabytes(freed)})", "Fonts cache clear ho gaya (${megabytes(freed)})", "फ़ॉन्ट कैश साफ़ हुआ (${megabytes(freed)})"))
+                )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.TextFields,
+                    title = tr(lang, "Clear fonts cache", "Fonts cache clear karo", "फ़ॉन्ट कैश साफ़ करें"),
+                    subtitle = tr(lang, "Your own fonts are kept; the font index is rebuilt", "Aapke apne fonts bache rehte hain; font index dobara banta hai", "आपके अपने फ़ॉन्ट्स बने रहते हैं; फ़ॉन्ट इंडेक्स दोबारा बनता है"),
+                    actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = {
+                        scope.launch {
+                            val freed = withContext(Dispatchers.IO) { AdvancedEngineSettings.clearFontsCache(context) }
+                            toast(tr(lang, "Fonts cache cleared (${megabytes(freed)})", "Fonts cache clear ho gaya (${megabytes(freed)})", "फ़ॉन्ट कैश साफ़ हुआ (${megabytes(freed)})"))
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         // ---------------- LOGGING ----------------
         Spacer(Modifier.height(20.dp))
-        EngineSectionHeader(tr(lang, "LOGGING", "LOGGING", "लॉगिंग"), secondaryText)
-        EngineCard(cardBg, borderColor) {
-            EngineSwitchRow(
-                icon = Icons.Outlined.BugReport,
-                title = tr(lang, "Verbose logging", "Verbose logging", "विस्तृत लॉगिंग"),
-                subtitle = tr(lang, "mpv writes much more detail into the log", "mpv log mein bahut zyada detail likhta hai", "mpv लॉग में बहुत अधिक विवरण लिखता है"),
-                checked = verbose,
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onChange = { verbose = it; AdvancedEngineSettings.setVerboseLogging(context, it); toast(nextVideo) }
-            )
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text(
-                    text = tr(lang, "Debug log size: ", "Debug log size: ", "डिबग लॉग आकार: ") + "${logMb.toInt()} MB",
-                    fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText
-                )
-                ViauraSlider(
-                    value = logMb,
-                    onValueChange = { logMb = it },
-                    valueRange = 1f..20f,
-                    steps = 18,
-                    onValueChangeFinished = { AdvancedEngineSettings.setLogSizeMb(context, logMb.toInt()) }
+        GroupedGlassColumn(
+            title = tr(lang, "LOGGING", "LOGGING", "लॉगिंग"),
+            isDark = isDark,
+            originalCorner = 28.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
+            segment { pos ->
+                EngineSwitchRow(
+                    position = pos,
+                    icon = Icons.Outlined.BugReport,
+                    title = tr(lang, "Verbose logging", "Verbose logging", "विस्तृत लॉगिंग"),
+                    subtitle = tr(lang, "mpv writes much more detail into the log", "mpv log mein bahut zyada detail likhta hai", "mpv लॉग में बहुत अधिक विवरण लिखता है"),
+                    checked = verbose,
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onChange = { verbose = it; AdvancedEngineSettings.setVerboseLogging(context, it); toast(nextVideo) }
                 )
             }
-            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-            EngineActionRow(
-                icon = Icons.Outlined.FileDownload,
-                title = tr(lang, "Dump logs", "Logs save karo", "लॉग सहेजें"),
-                subtitle = tr(lang, "Saves the latest log to Downloads/Viaura", "Latest log Downloads/Viaura mein save hota hai", "ताज़ा लॉग Downloads/Viaura में सहेजा जाता है"),
-                actionLabel = tr(lang, "Save", "Save", "सहेजें"),
-                isDark = isDark, primaryText = primaryText, secondaryText = secondaryText,
-                onClick = {
-                    scope.launch {
-                        val name = withContext(Dispatchers.IO) { AdvancedEngineSettings.dumpLogs(context) }
-                        toast(
-                            if (name != null) tr(lang, "Saved: Downloads/Viaura/$name", "Save hua: Downloads/Viaura/$name", "सहेजा गया: Downloads/Viaura/$name")
-                            else tr(lang, "Could not save the log", "Log save nahi ho paya", "लॉग सहेजा नहीं जा सका")
-                        )
-                    }
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    transparency = transparency,
+                    offFill = cardBg,
+                    offBorderColor = borderColor
+                ) {
+                    Text(
+                        text = tr(lang, "Debug log size: ", "Debug log size: ", "डिबग लॉग आकार: ") + "${logMb.toInt()} MB",
+                        fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText
+                    )
+                    ViauraSlider(
+                        value = logMb,
+                        onValueChange = { logMb = it },
+                        valueRange = 1f..20f,
+                        steps = 18,
+                        onValueChangeFinished = { AdvancedEngineSettings.setLogSizeMb(context, logMb.toInt()) }
+                    )
                 }
-            )
+            }
+            segment { pos ->
+                EngineActionRow(
+                    position = pos,
+                    icon = Icons.Outlined.FileDownload,
+                    title = tr(lang, "Dump logs", "Logs save karo", "लॉग सहेजें"),
+                    subtitle = tr(lang, "Saves the latest log to Downloads/Viaura", "Latest log Downloads/Viaura mein save hota hai", "ताज़ा लॉग Downloads/Viaura में सहेजा जाता है"),
+                    actionLabel = tr(lang, "Save", "Save", "सहेजें"),
+                    isDark = isDark, transparency = transparency, cardBg = cardBg, borderColor = borderColor,
+                    primaryText = primaryText, secondaryText = secondaryText,
+                    onClick = {
+                        scope.launch {
+                            val name = withContext(Dispatchers.IO) { AdvancedEngineSettings.dumpLogs(context) }
+                            toast(
+                                if (name != null) tr(lang, "Saved: Downloads/Viaura/$name", "Save hua: Downloads/Viaura/$name", "सहेजा गया: Downloads/Viaura/$name")
+                                else tr(lang, "Could not save the log", "Log save nahi ho paya", "लॉग सहेजा नहीं जा सका")
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -566,31 +649,11 @@ private fun ScriptsManagerDialog(
 // ============================================================================================================
 
 @Composable
-private fun EngineSectionHeader(text: String, secondaryText: Color) {
-    Text(text = text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = secondaryText, letterSpacing = 0.5.sp)
-    Spacer(Modifier.height(8.dp))
-}
-
-@Composable
-private fun EngineCard(cardBg: Color, borderColor: Color, content: @Composable ColumnScope.() -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(cardBg)
-            .border(1.dp, borderColor, RoundedCornerShape(28.dp))
-            .padding(16.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-    }
-}
-
-@Composable
 private fun EngineIcon(icon: ImageVector, isDark: Boolean) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .clip(expressiveIconShape(androidx.compose.foundation.shape.CircleShape))
             .background(if (isDark) AccentSkyBlue.copy(alpha = 0.19f) else AccentSkyBlueStrong.copy(alpha = 0.09f)),
         contentAlignment = Alignment.Center
     ) {
@@ -614,55 +677,87 @@ private fun EngineTexts(title: String, subtitle: String, primaryText: Color, sec
 
 @Composable
 private fun EngineSwitchRow(
-    icon: ImageVector, title: String, subtitle: String, checked: Boolean, isDark: Boolean,
-    primaryText: Color, secondaryText: Color, enabled: Boolean = true, onChange: (Boolean) -> Unit
+    position: SegmentPosition,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    isDark: Boolean,
+    transparency: Float,
+    cardBg: Color,
+    borderColor: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    GlassSegment(
+        position = position,
+        isDark = isDark,
+        transparency = transparency,
+        onClick = { onChange(!checked) },
+        enabled = enabled,
+        offFill = cardBg,
+        offBorderColor = borderColor
     ) {
-        EngineIcon(icon, isDark)
-        Spacer(Modifier.width(14.dp))
-        EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
-        ViauraSwitch(checked = checked, onCheckedChange = if (enabled) onChange else null, enabled = enabled)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EngineIcon(icon, isDark)
+            Spacer(Modifier.width(14.dp))
+            EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            ViauraSwitch(checked = checked, onCheckedChange = if (enabled) onChange else null, enabled = enabled)
+        }
     }
 }
 
 @Composable
 private fun EngineActionRow(
-    icon: ImageVector, title: String, subtitle: String, actionLabel: String, isDark: Boolean,
-    primaryText: Color, secondaryText: Color, onClick: () -> Unit
+    position: SegmentPosition,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    isDark: Boolean,
+    transparency: Float,
+    cardBg: Color,
+    borderColor: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    GlassSegment(
+        position = position,
+        isDark = isDark,
+        transparency = transparency,
+        onClick = onClick,
+        offFill = cardBg,
+        offBorderColor = borderColor
     ) {
-        EngineIcon(icon, isDark)
-        Spacer(Modifier.width(14.dp))
-        EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = AccentSkyBlue.copy(alpha = 0.15f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, AccentSkyBlue.copy(alpha = 0.35f)),
-            onClick = onClick
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = actionLabel,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = AccentSkyBlue,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-            )
+            EngineIcon(icon, isDark)
+            Spacer(Modifier.width(14.dp))
+            EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = AccentSkyBlue.copy(alpha = 0.15f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AccentSkyBlue.copy(alpha = 0.35f)),
+                onClick = onClick
+            ) {
+                Text(
+                    text = actionLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AccentSkyBlue,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
         }
     }
 }

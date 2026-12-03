@@ -69,14 +69,29 @@ fun NetworkBypassCard(isDark: Boolean, modifier: Modifier = Modifier) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NetworkBypass.refresh(context) }
     }
 
-    val shape = RoundedCornerShape(20.dp)
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val shape = RoundedCornerShape(if (expressive) 24.dp else 20.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(surfaceColor)
-            .border(1.dp, borderColor, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .then(
+                if (expressive) {
+                    Modifier.liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = shape,
+                        fallbackBg = surfaceColor,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(surfaceColor)
+                        .border(1.dp, borderColor, shape)
+                }
+            )
+            .padding(horizontal = 16.dp, vertical = if (expressive) 14.dp else 12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -84,12 +99,29 @@ fun NetworkBypassCard(isDark: Boolean, modifier: Modifier = Modifier) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StyledIcon(
-                drawableRes = R.drawable.viaura_shield_check,
-                contentDescription = null,
-                tint = secondaryText,
-                modifier = Modifier.size(22.dp)
-            )
+            if (expressive) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(com.example.ui.components.expressiveIconShape())
+                        .background(AccentSkyBlue.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StyledIcon(
+                        drawableRes = R.drawable.viaura_shield_check,
+                        contentDescription = null,
+                        tint = if (antiDpi || doh) AccentSkyBlue else secondaryText,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else {
+                StyledIcon(
+                    drawableRes = R.drawable.viaura_shield_check,
+                    contentDescription = null,
+                    tint = if (antiDpi || doh) AccentSkyBlue else secondaryText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = "Network", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
@@ -120,15 +152,29 @@ fun NetworkBypassCard(isDark: Boolean, modifier: Modifier = Modifier) {
             if (antiDpi) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = "Method", fontSize = 12.5.sp, color = secondaryText, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip("TLS + TCP split", method == NetworkBypass.METHOD_TLS_AND_TCP, primaryText, borderColor) {
-                        method = NetworkBypass.METHOD_TLS_AND_TCP
-                        NetworkBypass.setMethod(context, method)
+                if (!expressive) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChoiceChip("TLS + TCP split", method == NetworkBypass.METHOD_TLS_AND_TCP, primaryText, borderColor) {
+                            method = NetworkBypass.METHOD_TLS_AND_TCP
+                            NetworkBypass.setMethod(context, method)
+                        }
+                        ChoiceChip("TCP split", method == NetworkBypass.METHOD_TCP_ONLY, primaryText, borderColor) {
+                            method = NetworkBypass.METHOD_TCP_ONLY
+                            NetworkBypass.setMethod(context, method)
+                        }
                     }
-                    ChoiceChip("TCP split", method == NetworkBypass.METHOD_TCP_ONLY, primaryText, borderColor) {
-                        method = NetworkBypass.METHOD_TCP_ONLY
-                        NetworkBypass.setMethod(context, method)
-                    }
+                } else {
+                    ExpressiveConnectedTabBar(
+                        items = listOf(NetworkBypass.METHOD_TLS_AND_TCP, NetworkBypass.METHOD_TCP_ONLY),
+                        selectedItem = method,
+                        label = { m -> if (m == NetworkBypass.METHOD_TLS_AND_TCP) "TLS + TCP split" else "TCP split" },
+                        isDark = isDark,
+                        borderColor = borderColor,
+                        onSelect = { m ->
+                            method = m
+                            NetworkBypass.setMethod(context, m)
+                        }
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -144,13 +190,28 @@ fun NetworkBypassCard(isDark: Boolean, modifier: Modifier = Modifier) {
             }
             if (doh) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NetworkBypass.dohProviders.forEachIndexed { i, p ->
-                        ChoiceChip(p.label, dohProvider == i, primaryText, borderColor) {
+                if (!expressive) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NetworkBypass.dohProviders.forEachIndexed { i, p ->
+                            ChoiceChip(p.label, dohProvider == i, primaryText, borderColor) {
+                                dohProvider = i
+                                NetworkBypass.setDohProvider(context, i)
+                            }
+                        }
+                    }
+                } else {
+                    val dohList = remember { NetworkBypass.dohProviders.indices.toList() }
+                    ExpressiveConnectedTabBar(
+                        items = dohList,
+                        selectedItem = dohProvider.coerceIn(0, (NetworkBypass.dohProviders.size - 1).coerceAtLeast(0)),
+                        label = { idx -> NetworkBypass.dohProviders[idx].label },
+                        isDark = isDark,
+                        borderColor = borderColor,
+                        onSelect = { i ->
                             dohProvider = i
                             NetworkBypass.setDohProvider(context, i)
                         }
-                    }
+                    )
                 }
             }
         }

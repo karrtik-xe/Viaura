@@ -130,18 +130,23 @@ fun FolderMetadataCard(
     borderColor: Color,
     primaryText: Color,
     secondaryText: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp)
 ) {
     // Generous touch target with 48dp+ interactive area across whole card
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(cardBg)
-            .border(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) selectionTint else borderColor,
-                shape = RoundedCornerShape(18.dp)
+            .liquidGlassOr(
+                enabled = LocalLiquidGlass.current,
+                shape = shape,
+                fallbackBg = cardBg,
+                fallbackBorder = androidx.compose.foundation.BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) selectionTint else borderColor
+                ),
+                borderColor = if (isSelected) selectionTint else borderColor,
+                isDark = isDark
             )
             .clickable(
                 enabled = onCardClick != null && isSelectable,

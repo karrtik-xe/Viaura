@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -278,14 +279,25 @@ private fun TorrentPickerSheet(
                     modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
                 )
                 Box(modifier = Modifier.heightIn(max = 420.dp)) {
-                    LazyColumn {
-                        items(s.catalog.files, key = { it.index }) { file ->
+                    LazyColumn(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 8.dp))) {
+                        itemsIndexed(s.catalog.files, key = { _, it -> it.index }) { idx, file ->
+                            val segShape = rememberSegmentShape(
+                                segmentPositionFor(idx, s.catalog.files.size),
+                                outer = 22.dp,
+                                inner = 6.dp,
+                                originalCorner = 18.dp
+                            )
                             Row(
                                 modifier = Modifier
-                                    .padding(bottom = 8.dp)
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(fieldBg)
+                                    .liquidGlassOr(
+                                        enabled = LocalLiquidGlass.current,
+                                        shape = segShape,
+                                        fallbackBg = fieldBg,
+                                        fallbackBorder = null,
+                                        borderColor = Color.White.copy(alpha = 0.16f),
+                                        isDark = isDark
+                                    )
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,

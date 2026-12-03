@@ -85,144 +85,272 @@ fun UpdatesSettingsSection(
     val available = AppUpdater.available
 
     Column(modifier = Modifier.fillMaxWidth().testTag("about_updates_section")) {
-        // header in the same plain style as the other About section headers (no accent bar)
-        Text(
-            text = "UPDATES",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = secondaryTextColor,
-            letterSpacing = 0.5.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+        if (!LocalMaterial3Expressive.current) {
+            Text(
+                text = "UPDATES",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = secondaryTextColor,
+                letterSpacing = 0.5.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                .padding(16.dp)
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Auto Check for Updates",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryTextColor
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = "Check on startup", fontSize = 12.5.sp, color = secondaryTextColor)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    ViauraSwitch(
-                        checked = autoCheck,
-                        onCheckedChange = { AppUpdater.setAutoCheck(context, it) },
-                        modifier = Modifier.testTag("update_auto_check_switch")
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-                Text(
-                    text = "Update Channel",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primaryTextColor
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Preview builds are signed test versions published from the latest GitHub Actions builds and may be unstable.",
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    color = secondaryTextColor
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val segShape = RoundedCornerShape(22.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(segShape)
-                        .border(1.dp, borderColor, segShape)
-                ) {
-                    UpdateChannelSegment(
-                        label = "Stable",
-                        selected = channel == UpdateChannel.STABLE,
-                        accent = accent,
-                        textColor = primaryTextColor,
-                        modifier = Modifier.weight(1f).testTag("update_channel_stable")
-                    ) { AppUpdater.setChannel(context, UpdateChannel.STABLE) }
-                    UpdateChannelSegment(
-                        label = "Preview (Nightly)",
-                        selected = channel == UpdateChannel.PREVIEW,
-                        accent = accent,
-                        textColor = primaryTextColor,
-                        modifier = Modifier.weight(1f).testTag("update_channel_preview")
-                    ) { AppUpdater.setChannel(context, UpdateChannel.PREVIEW) }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // "Check for Updates Now"
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("update_check_now_button")
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(AccentGradient)
-                        .clickable(enabled = !checking) { AppUpdater.checkNow(context) }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                    .padding(16.dp)
+            ) {
+                Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (checking) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = Color.White
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto Check for Updates",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryTextColor
                             )
-                        } else {
-                            StyledIcon(
-                                drawableRes = R.drawable.viaura_updates,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(19.dp)
-                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = "Check on startup", fontSize = 12.5.sp, color = secondaryTextColor)
                         }
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Text(
-                            text = if (checking) "Checking for updates..." else "Check for Updates Now",
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                        Spacer(modifier = Modifier.width(12.dp))
+                        ViauraSwitch(
+                            checked = autoCheck,
+                            onCheckedChange = { AppUpdater.setAutoCheck(context, it) },
+                            modifier = Modifier.testTag("update_auto_check_switch")
                         )
                     }
-                }
 
-                if (available != null && !AppUpdater.sheetVisible) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(
+                        text = "Update Channel",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Preview builds are signed test versions published from the latest GitHub Actions builds and may be unstable.",
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = secondaryTextColor
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val segShape = RoundedCornerShape(22.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(segShape)
+                            .border(1.dp, borderColor, segShape)
+                    ) {
+                        UpdateChannelSegment(
+                            label = "Stable",
+                            selected = channel == UpdateChannel.STABLE,
+                            accent = accent,
+                            textColor = primaryTextColor,
+                            modifier = Modifier.weight(1f).testTag("update_channel_stable")
+                        ) { AppUpdater.setChannel(context, UpdateChannel.STABLE) }
+                        UpdateChannelSegment(
+                            label = "Preview (Nightly)",
+                            selected = channel == UpdateChannel.PREVIEW,
+                            accent = accent,
+                            textColor = primaryTextColor,
+                            modifier = Modifier.weight(1f).testTag("update_channel_preview")
+                        ) { AppUpdater.setChannel(context, UpdateChannel.PREVIEW) }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // "Check for Updates Now"
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(accent.copy(alpha = 0.14f))
-                            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                            .clickable { AppUpdater.openSheet() }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("update_check_now_button")
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccentGradient)
+                            .clickable(enabled = !checking) { AppUpdater.checkNow(context) }
+                            .padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Update ${available.versionName} is available - tap to view",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accent
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White
+                                )
+                            } else {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_updates,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Text(
+                                text = if (checking) "Checking for updates..." else "Check for Updates Now",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
-                } else if (!status.isNullOrBlank() && !checking) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(text = status, fontSize = 12.5.sp, color = secondaryTextColor)
+
+                    if (available != null && !AppUpdater.sheetVisible) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accent.copy(alpha = 0.14f))
+                                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .clickable { AppUpdater.openSheet() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Update ${available.versionName} is available - tap to view",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accent
+                            )
+                        }
+                    } else if (!status.isNullOrBlank() && !checking) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(text = status, fontSize = 12.5.sp, color = secondaryTextColor)
+                    }
                 }
             }
+        } else {
+            GroupedGlassColumn(title = "UPDATES", isDark = isDark) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto Check for Updates",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryTextColor
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = "Check on startup", fontSize = 12.5.sp, color = secondaryTextColor)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        ViauraSwitch(
+                            checked = autoCheck,
+                            onCheckedChange = { AppUpdater.setAutoCheck(context, it) },
+                            modifier = Modifier.testTag("update_auto_check_switch")
+                        )
+                    }
+                }
+            }
+
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    Text(
+                        text = "Update Channel",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Preview builds are signed test versions published from the latest GitHub Actions builds and may be unstable.",
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = secondaryTextColor
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    ExpressiveConnectedTabBar(
+                        items = listOf(UpdateChannel.STABLE, UpdateChannel.PREVIEW),
+                        selectedItem = channel,
+                        label = { if (it == UpdateChannel.STABLE) "Stable" else "Preview (Nightly)" },
+                        isDark = isDark,
+                        borderColor = borderColor,
+                        itemTestTag = { if (it == UpdateChannel.STABLE) "update_channel_stable" else "update_channel_preview" },
+                        icon = { ch, selected ->
+                            if (selected) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        },
+                        onSelect = { AppUpdater.setChannel(context, it) }
+                    )
+                }
+            }
+
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    // "Check for Updates Now"
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_check_now_button")
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccentGradient)
+                            .clickable(enabled = !checking) { AppUpdater.checkNow(context) }
+                            .padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color.White
+                                )
+                            } else {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_updates,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Text(
+                                text = if (checking) "Checking for updates..." else "Check for Updates Now",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    if (available != null && !AppUpdater.sheetVisible) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accent.copy(alpha = 0.14f))
+                                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .clickable { AppUpdater.openSheet() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Update ${available.versionName} is available - tap to view",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accent
+                            )
+                        }
+                    } else if (!status.isNullOrBlank() && !checking) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(text = status, fontSize = 12.5.sp, color = secondaryTextColor)
+                    }
+                }
+            }
+        }
         }
     }
 }

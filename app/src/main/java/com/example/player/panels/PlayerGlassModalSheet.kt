@@ -260,6 +260,8 @@ fun PlayerGlassModalSheet(
     headerCustomRow: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val sheetShapeEpoch = remember { ExpressiveShapeClock.next() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalExpressiveShapeEpoch provides sheetShapeEpoch) {
     if (appPanelGlass || LocalForcePanelDialog.current) {
         Dialog(
             onDismissRequest = onDismissRequest,
@@ -282,6 +284,7 @@ fun PlayerGlassModalSheet(
             panelKey, title, icon, badgeText, isLandscape, openOnRightSide, fullWidth, heightFraction,
             glassBlurTransparency, false, onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
         )
+    }
     }
 }
 

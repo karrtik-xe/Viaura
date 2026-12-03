@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -138,7 +139,8 @@ fun VideoItemCard(
     modifier: Modifier = Modifier,
     reorderMode: Boolean = false,
     /** Provider cards request a higher-resolution remote image while keeping the standard landscape size. */
-    largeThumbnail: Boolean = false
+    largeThumbnail: Boolean = false,
+    segmentPosition: SegmentPosition? = null
 ) {
     val surfaceColor = if (isDark) {
         DarkGlassSurface
@@ -147,6 +149,11 @@ fun VideoItemCard(
     }
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
+    } else {
+        RoundedCornerShape(if (LocalMaterial3Expressive.current) 20.dp else 16.dp)
+    }
     val badgeBg = com.example.ui.components.chipTone(if (isDark) Neutral.D1E293B.copy(alpha = 0.85f) else AccentContainerLight)
     val badgeText = if (isDark) Neutral.S94A3B8 else Color(0xFF0369A1)
     val subBadgeBg = if (isDark) Color(0xFF134E4A) else Color(0xFFCCFBF1)
@@ -178,25 +185,26 @@ fun VideoItemCard(
         modifier = modifier
             .fillMaxWidth()
             // Remove Card UI (Settings > Appearance > Display & Feel): no card at all, only thumbnail + text on the page
-            .cardSurface {
+            .cardSurface(shape = cardShape) {
                 this
                     // Liquid Glass: frosted rounded card with specular border; OFF = the original card
-                    .liquidGlassOr(RoundedCornerShape(16.dp), isDark, LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
+                    .liquidGlassOr(cardShape, isDark, LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
                         this
                             .shadow(
                                 elevation = 0.dp,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = cardShape,
                                 ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
                                 spotColor = AccentPink.copy(alpha = 0.45f)
                             )
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(cardShape)
                             .background(com.example.ui.components.cardTone(surfaceColor))
-                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .border(1.dp, borderColor, cardShape)
                     }
                     // watched progress: the card itself fills from the left up to the played part (no thin line on the thumbnail)
-                    .playedProgressFill(if (visibleFields.showProgressBar) effectiveProgress else 0f, isDark, RoundedCornerShape(16.dp))
+                    .playedProgressFill(if (visibleFields.showProgressBar) effectiveProgress else 0f, isDark, cardShape)
             }
-            .then(if (isSelected) Modifier.border(3.dp, AccentGradient, RoundedCornerShape(16.dp)) else Modifier)
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming && !reorderMode && !(visibleFields.showThumbnails && onThumbnailClick != null)) {
                     Modifier.combinedClickable(
@@ -220,30 +228,40 @@ fun VideoItemCard(
         ) {
             // 1. Thumbnail or Compact Video Icon
             if (visibleFields.showThumbnails) {
-                VideoThumbnailCard(
-                    videoId = video.id,
-                    videoUri = video.uri,
-                    videoPath = video.path,
-                    durationText = durationString,
-                    isNew = video.isNew && visibleFields.showNewBadge,
-                    isDark = isDark,
-                    customGradientSeed = video.displayName.hashCode(),
-                    showDuration = visibleFields.showDuration,
-                    showProgressBar = visibleFields.showProgressBar,
-                    watchedProgress = effectiveProgress,
-                    isSelected = false,
-                    isLastPlayed = isLastPlayed,
-                    thumbnailStrategy = thumbnailStrategy,
-                    thumbnailQuality = thumbnailQuality,
-                    thumbnailFallbackSecond = thumbnailFallbackSecond,
-                    showNetworkThumbnails = showNetworkThumbnails,
-                    remoteThumbnailUrl = video.thumbnailUrl,
-                    onThumbnailClick = onThumbnailClick,
-                    showWholeImage = largeThumbnail,
+                Box(
                     modifier = Modifier
                         .width(136.dp)
                         .height(80.dp)
-                )
+                ) {
+                    VideoThumbnailCard(
+                        videoId = video.id,
+                        videoUri = video.uri,
+                        videoPath = video.path,
+                        durationText = durationString,
+                        isNew = video.isNew && visibleFields.showNewBadge,
+                        isDark = isDark,
+                        customGradientSeed = video.displayName.hashCode(),
+                        showDuration = visibleFields.showDuration,
+                        showProgressBar = visibleFields.showProgressBar,
+                        watchedProgress = effectiveProgress,
+                        isSelected = false,
+                        isLastPlayed = isLastPlayed,
+                        thumbnailStrategy = thumbnailStrategy,
+                        thumbnailQuality = thumbnailQuality,
+                        thumbnailFallbackSecond = thumbnailFallbackSecond,
+                        showNetworkThumbnails = showNetworkThumbnails,
+                        remoteThumbnailUrl = video.thumbnailUrl,
+                        onThumbnailClick = onThumbnailClick,
+                        showWholeImage = largeThumbnail,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    com.example.ui.components.SelectionCheckBadge(
+                        visible = isSelected,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                    )
+                }
             } else {
                 // Compact icon when thumbnails are hidden
                 Box(
@@ -265,6 +283,13 @@ fun VideoItemCard(
                         contentDescription = null,
                         tint = if (isLastPlayed) AccentSkyBlue else if (isDark) AccentSkyBlue else AccentSkyBlueStrong,
                         modifier = Modifier.size(26.dp)
+                    )
+                    com.example.ui.components.SelectionCheckBadge(
+                        visible = isSelected,
+                        size = 18.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(3.dp)
                     )
                 }
             }

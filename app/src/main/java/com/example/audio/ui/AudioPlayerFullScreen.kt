@@ -1879,22 +1879,37 @@ fun AudioPlayerScreen(
                 isDark = isDark,
                 onDismiss = { showLyricsLanguagePicker = false }
             ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf(false to "Dual line", true to "Replace original").forEach { (replaceMode, label) ->
-                            Box(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .background(if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue.copy(alpha = 0.18f) else Color.Transparent)
-                                    .border(1.dp, if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue else borderColor, RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        lyricsTranslationReplaceMode = replaceMode
-                                        lyricsTranslatePrefs.edit().putBoolean("replace_translation", replaceMode).apply()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(label, color = if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue else primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    val expressiveLyrics = com.example.ui.components.LocalMaterial3Expressive.current
+                    if (!expressiveLyrics) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf(false to "Dual line", true to "Replace original").forEach { (replaceMode, label) ->
+                                Box(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                        .background(if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue.copy(alpha = 0.18f) else Color.Transparent)
+                                        .border(1.dp, if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue else borderColor, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            lyricsTranslationReplaceMode = replaceMode
+                                            lyricsTranslatePrefs.edit().putBoolean("replace_translation", replaceMode).apply()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(label, color = if (lyricsTranslationReplaceMode == replaceMode) AccentSkyBlue else primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
+                    } else {
+                        com.example.ui.components.ExpressiveConnectedTabBar(
+                            items = listOf(false, true),
+                            selectedItem = lyricsTranslationReplaceMode,
+                            label = { if (!it) "Dual line" else "Replace original" },
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            onSelect = { replaceMode ->
+                                lyricsTranslationReplaceMode = replaceMode
+                                lyricsTranslatePrefs.edit().putBoolean("replace_translation", replaceMode).apply()
+                            }
+                        )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     BasicTextField(
@@ -1928,13 +1943,27 @@ fun AudioPlayerScreen(
                             code.contains(lyricsLanguageSearch, ignoreCase = true) || label.contains(lyricsLanguageSearch, ignoreCase = true)
                         }
                     }
-                    LazyColumn(modifier = Modifier.weight(1f)) {
-                        itemsIndexed(filteredLyricsLanguages, key = { _, item -> item.first }) { _, language ->
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 0.dp))
+                    ) {
+                        itemsIndexed(filteredLyricsLanguages, key = { _, item -> item.first }) { idx, language ->
+                            val rowShape = com.example.ui.components.rememberSegmentShape(
+                                com.example.ui.components.segmentPositionFor(idx, filteredLyricsLanguages.size),
+                                outer = 20.dp,
+                                inner = 6.dp,
+                                originalCorner = 12.dp
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(if (targetLyricsLanguage == language.first && showTranslatedLyrics) AccentSkyBlue.copy(alpha = 0.13f) else Color.Transparent)
+                                modifier = Modifier.fillMaxWidth().clip(rowShape)
+                                    .background(
+                                        if (targetLyricsLanguage == language.first && showTranslatedLyrics) AccentSkyBlue.copy(alpha = if (expressiveLyrics) 0.16f else 0.13f)
+                                        else if (expressiveLyrics) {
+                                            if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.03f)
+                                        } else Color.Transparent
+                                    )
                                     .clickable { translateLyricsTo(language.first) }
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .padding(horizontal = if (expressiveLyrics) 14.dp else 12.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(language.second, color = primaryText, fontWeight = if (targetLyricsLanguage == language.first) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -2186,7 +2215,7 @@ fun AudioPlayerScreen(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                 bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 8.dp))
                         ) {
                         itemsIndexed(queue, key = { _, item -> item.id }) { idx, item ->
                             val isCurrent = (idx == currentIndex)
@@ -2231,7 +2260,12 @@ fun AudioPlayerScreen(
                             val normalCardBg = if (isDark) Color(0x10FFFFFF) else Color(0x0A000000)
                             val normalBorderColor = if (isDark) Color(0x1AFFFFFF) else Color(0x14000000)
                             val draggedBorderGradient = Brush.linearGradient(listOf(AccentSkyBlue, com.example.ui.theme.AccentMid))
-                            val shape = RoundedCornerShape(16.dp)
+                            val shape = com.example.ui.components.rememberSegmentShape(
+                                com.example.ui.components.segmentPositionFor(idx, queue.size),
+                                outer = 22.dp,
+                                inner = 6.dp,
+                                originalCorner = 16.dp
+                            )
 
                             val dragBorderModifier = if (isBeingDragged) {
                                 Modifier.border(2.dp, draggedBorderGradient, shape)

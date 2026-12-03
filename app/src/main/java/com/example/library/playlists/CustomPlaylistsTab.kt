@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.cardSurface
+import com.example.ui.components.selectionFrame
 import com.example.ui.theme.Neutral
 
 import com.example.ui.theme.AccentMid
@@ -108,7 +109,18 @@ import com.example.ui.components.liquidGlassToolbarOr
 import com.example.ui.components.toOnlineVideoItem
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.CreateEmptyPlaylistSheet
+import com.example.ui.components.ExpressiveConnectedTabBar
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.LocalMaterial3Expressive
 import com.example.ui.components.PlaylistOptionsSheet
+import com.example.ui.components.SegmentPosition
+import com.example.ui.components.bounceClick
+import com.example.ui.components.expressiveListSpacing
+import com.example.ui.components.liquidGlassEdge
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
+import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.FolderGlyphType
 import com.example.ui.components.InlineRenameField
 import com.example.ui.components.LayoutMode
@@ -917,7 +929,7 @@ fun CustomPlaylistsTabContent(
                                 listViewportHeightPx = coordinates.size.height.toFloat()
                             },
                         contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = if (isVideoSelection) 120.dp else 140.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                     ) {
                         if ((if (isAudioPlaylist) shownAudioTracks.isEmpty() else shownVideos.isEmpty())) {
                             item(key = "pl_filter_empty") {
@@ -1100,7 +1112,8 @@ fun CustomPlaylistsTabContent(
                                                 )
                                             }
                                         },
-                                    reorderMode = isReorderMode
+                                    reorderMode = isReorderMode,
+                                    segmentPosition = segmentPositionFor(listIndex, shownAudioTracks.size)
                                 )
                                 }
                             }
@@ -1267,7 +1280,8 @@ fun CustomPlaylistsTabContent(
                                     thumbnailQuality = uiState.thumbnailQuality,
                                     thumbnailFallbackSecond = uiState.thumbnailFallbackSecond,
                                     showNetworkThumbnails = uiState.showNetworkThumbnails,
-                                    onThumbnailClick = null
+                                    onThumbnailClick = null,
+                                    segmentPosition = segmentPositionFor(listIndex, shownVideos.size)
                                 )
                                 }
                             }
@@ -1284,74 +1298,92 @@ fun CustomPlaylistsTabContent(
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Media Type Tabs: "Video" (FIRST) | "Audio" (SECOND) (Pill style like Settings theme mode)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f))
-                        .border(1.dp, borderColor, CircleShape)
-                        .padding(4.dp)
-                ) {
-                    // 1. Video Tab (FIRST)
-                    val isVideoTab = selectedMediaTab == "VIDEO"
-                    Box(
+                // Media Type Tabs: "Video" (FIRST) | "Audio" (SECOND)
+                if (!LocalMaterial3Expressive.current) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
+                            .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(if (isVideoTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                            .clickable { selectedMediaTab = "VIDEO" },
-                        contentAlignment = Alignment.Center
+                            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f))
+                            .border(1.dp, borderColor, CircleShape)
+                            .padding(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        val isVideoTab = selectedMediaTab == "VIDEO"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(CircleShape)
+                                .background(if (isVideoTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .clickable { selectedMediaTab = "VIDEO" },
+                            contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.Movie,
-                                contentDescription = null,
-                                tint = if (isVideoTab) Color.White else secondaryText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Video",
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isVideoTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isVideoTab) Color.White else secondaryText
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.Movie,
+                                    contentDescription = null,
+                                    tint = if (isVideoTab) Color.White else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Video",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isVideoTab) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isVideoTab) Color.White else secondaryText
+                                )
+                            }
                         }
-                    }
 
-                    // 2. Audio Tab (SECOND)
-                    val isAudioTab = selectedMediaTab == "AUDIO"
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(CircleShape)
-                            .background(if (isAudioTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                            .clickable { selectedMediaTab = "AUDIO" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        val isAudioTab = selectedMediaTab == "AUDIO"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(CircleShape)
+                                .background(if (isAudioTab) AccentGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .clickable { selectedMediaTab = "AUDIO" },
+                            contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                imageVector = Icons.Filled.MusicNote,
-                                contentDescription = null,
-                                tint = if (isAudioTab) Color.White else secondaryText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Audio",
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isAudioTab) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isAudioTab) Color.White else secondaryText
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Filled.MusicNote,
+                                    contentDescription = null,
+                                    tint = if (isAudioTab) Color.White else secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Audio",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isAudioTab) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isAudioTab) Color.White else secondaryText
+                                )
+                            }
                         }
                     }
+                } else {
+                    ExpressiveConnectedTabBar(
+                        items = listOf("VIDEO", "AUDIO"),
+                        selectedItem = selectedMediaTab,
+                        label = { if (it == "VIDEO") "Video" else "Audio" },
+                        isDark = isDark,
+                        borderColor = borderColor,
+                        idleBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.8f),
+                        icon = { tab, isSelected ->
+                            StyledIcon(
+                                imageVector = if (tab == "VIDEO") Icons.Outlined.Movie else Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else secondaryText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onSelect = { selectedMediaTab = it }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -1400,52 +1432,71 @@ fun CustomPlaylistsTabContent(
 
                 // Playlists List
                 if (sortedPlaylists.isEmpty()) {
+                    val expressiveEmpty = LocalMaterial3Expressive.current
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .padding(bottom = 96.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.PlaylistPlay,
-                                contentDescription = null,
-                                tint = secondaryText.copy(alpha = 0.5f),
-                                modifier = Modifier.size(54.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (expressiveEmpty) {
+                                ExpressiveIconBadge(
+                                    icon = Icons.Outlined.PlaylistPlay,
+                                    isDark = isDark,
+                                    size = 64.dp,
+                                    iconSize = 32.dp
+                                )
+                            } else {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.PlaylistPlay,
+                                    contentDescription = null,
+                                    tint = secondaryText.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(54.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
                                 text = if (searchQuery.isBlank()) "No playlists created yet" else "No playlists matching \"$searchQuery\"",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = primaryText
+                                color = primaryText,
+                                textAlign = TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Tap '+ New Playlist' to organize videos into custom series or collections",
+                                text = "Tap 'Create Playlist' to organize ${if (selectedMediaTab == "AUDIO") "audio tracks" else "videos"} into custom collections",
                                 fontSize = 12.sp,
-                                color = secondaryText
+                                color = secondaryText,
+                                textAlign = TextAlign.Center
                             )
                             if (searchQuery.isBlank()) {
-                                Spacer(modifier = Modifier.height(16.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
+                                val createBtnShape = if (expressiveEmpty) CircleShape else RoundedCornerShape(14.dp)
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(createBtnShape)
                                         .background(AccentGradient)
-                                        .clickable { playlistSheetStage = 1 }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .then(if (LocalLiquidGlass.current) Modifier.background(com.example.ui.components.liquidGlassSheenBrush(isDark), createBtnShape) else Modifier)
+                                        .liquidGlassEdge(createBtnShape, isDark)
+                                        .bounceClick(scaleDown = 0.94f) { playlistSheetStage = 1 }
+                                        .padding(horizontal = 20.dp, vertical = 11.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         StyledIcon(
                                             imageVector = Icons.Filled.Add,
                                             contentDescription = "New",
                                             tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Create Playlist",
-                                            fontSize = 13.sp,
+                                            fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
                                         )
@@ -1518,12 +1569,12 @@ fun CustomPlaylistsTabContent(
                                 .fillMaxWidth()
                                 .weight(1f),
                             contentPadding = PaddingValues(bottom = if (isPlaylistSelection) 120.dp else 140.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(expressiveListSpacing())
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = sortedPlaylists,
-                                key = { "pl_list_${it.id}" }
-                            ) { pl ->
+                                key = { _, it -> "pl_list_${it.id}" }
+                            ) { idx, pl ->
                                 val isSelected = selectedPlaylistIds.contains(pl.id)
                                 val isRenamingThisPl = renamingPlaylistId == pl.id
                                 PlaylistCard(
@@ -1544,6 +1595,7 @@ fun CustomPlaylistsTabContent(
                                         selectedPlaylistIds.clear()
                                     },
                                     onCancelRename = { renamingPlaylistId = null },
+                                    segmentPosition = segmentPositionFor(idx, sortedPlaylists.size),
                                     onClick = {
                                         if (isPlaylistSelection && com.example.util.FavouritesFolder.isFavouritesId(pl.id)) return@PlaylistCard
                                         if (isPlaylistSelection) {
@@ -2215,6 +2267,7 @@ fun PlaylistCard(
     isRenaming: Boolean = false,
     onConfirmRename: ((String) -> Unit)? = null,
     onCancelRename: (() -> Unit)? = null,
+    segmentPosition: SegmentPosition? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -2226,31 +2279,50 @@ fun PlaylistCard(
         if (isSelected) Color(0xFFEEF2FF).copy(alpha = 0.95f) else LightGlassSurface
     }
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    // Intentionally mirrors VideoFolderCard list dimensions: 16dp radius, 14dp padding,
-    // 52dp folder glyph and 14dp gap. Only the metadata labels differ for playlists.
+    val expressive = LocalMaterial3Expressive.current
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
+    } else {
+        RoundedCornerShape(if (expressive) 20.dp else 16.dp)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .cardSurface(keepWhenSelected = isSelected) {
-                this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(cardBg))
-                    .border(
-                        if (isSelected) 2.dp else 1.dp,
-                        if (isSelected) AccentGradient else SolidColor(borderColor),
-                        RoundedCornerShape(16.dp)
-                    )
+            .cardSurface(shape = cardShape) {
+                if (!expressive) {
+                    this
+                        .shadow(
+                            elevation = if (isSelected) 8.dp else 0.dp,
+                            shape = cardShape,
+                            ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
+                            spotColor = AccentPink.copy(alpha = 0.45f)
+                        )
+                        .clip(cardShape)
+                        .background(com.example.ui.components.cardTone(cardBg))
+                        .border(1.dp, borderColor, cardShape)
+                } else {
+                    this
+                        .liquidGlassOr(
+                            enabled = LocalLiquidGlass.current,
+                            shape = cardShape,
+                            fallbackBg = com.example.ui.components.cardTone(cardBg),
+                            fallbackBorder = BorderStroke(1.dp, borderColor),
+                            borderColor = borderColor,
+                            isDark = isDark
+                        )
+                }
             }
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(if (!isRenaming) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier)
             .padding(14.dp)
             .testTag("playlist_card_${playlist.id}")
     ) {
+        com.example.ui.components.SelectionCheckBadge(
+            visible = isSelected,
+            size = 20.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ModernFolderIcon(
                 isCustom = true,

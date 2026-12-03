@@ -344,27 +344,50 @@ private fun AccordionSectionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val expressiveSection = LocalMaterial3Expressive.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(SheetButtonBgColor)
-            .border(1.dp, SheetButtonBorderColor, RoundedCornerShape(14.dp))
+            .liquidGlassOr(
+                enabled = LocalLiquidGlass.current,
+                shape = RoundedCornerShape(if (expressiveSection) 24.dp else 14.dp),
+                fallbackBg = SheetButtonBgColor,
+                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, SheetButtonBorderColor),
+                borderColor = SheetButtonBorderColor
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggle() }
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = if (expressiveSection) 12.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StyledIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(19.dp)
-            )
-            Spacer(modifier = Modifier.width(9.dp))
+            if (!expressiveSection) {
+                StyledIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(modifier = Modifier.width(9.dp))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(com.example.ui.components.expressiveIconShape())
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StyledIcon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+            }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),

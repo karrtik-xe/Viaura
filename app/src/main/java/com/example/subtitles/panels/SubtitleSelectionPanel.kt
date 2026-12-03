@@ -1088,7 +1088,7 @@ fun SubtitleSelectionPanel(
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
                             ) {
                                 importantTracks.forEachIndexed { idx, track ->
                                     val isPrimary = isPrimaryTrack(track.id)
@@ -1119,6 +1119,7 @@ fun SubtitleSelectionPanel(
                                         selectedBgColor = selectedBg,
                                         selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
+                                        segmentPosition = segmentPositionFor(idx, importantTracks.size),
                                         onClick = { handleTrackToggle(track, displayTitle) }
                                     )
                                 }
@@ -1226,7 +1227,7 @@ fun SubtitleSelectionPanel(
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
                             ) {
                                 embeddedTracks.forEachIndexed { idx, track ->
                                     val isPrimary = isPrimaryTrack(track.id)
@@ -1260,6 +1261,7 @@ fun SubtitleSelectionPanel(
                                         selectedBgColor = selectedBg,
                                         selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
+                                        segmentPosition = segmentPositionFor(idx, embeddedTracks.size),
                                         onClick = {
                                             handleTrackToggle(track, displayTitle)
                                         }
@@ -1369,9 +1371,9 @@ fun SubtitleSelectionPanel(
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
                             ) {
-                                uploadedTracks.forEach { track ->
+                                uploadedTracks.forEachIndexed { idx, track ->
                                     val isPrimary = isPrimaryTrack(track.id)
                                     val isSecondary = isSecondaryTrack(track.id)
                                     val isSelected = isPrimary || isSecondary
@@ -1396,6 +1398,7 @@ fun SubtitleSelectionPanel(
                                         selectedBgColor = selectedBg,
                                         selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
+                                        segmentPosition = segmentPositionFor(idx, uploadedTracks.size),
                                         onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
                                         swipeLeftToRightToRemove = true,
                                         onClick = {

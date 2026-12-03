@@ -57,6 +57,7 @@ object SettingsPreferencesManager {
     private const val KEY_TEXT_EDITOR_NAV_STEP = "key_text_editor_nav_step"
 
     // Appearance Keys
+    private const val KEY_UI_STYLE = "key_ui_style"
     private const val KEY_APP_THEME = "key_app_theme"
     private const val KEY_CUSTOM_THEME_GRADIENTS = "key_custom_theme_gradients"
     private const val KEY_AMOLED_BLACK_MODE = "key_amoled_black_mode"
@@ -233,6 +234,12 @@ object SettingsPreferencesManager {
         val playerLayoutConfig = loadPlayerLayoutConfig(context)
 
         // Appearance
+        val uiStyleStr = prefs.getString(KEY_UI_STYLE, AppUiStyle.MATERIAL_3.name) ?: AppUiStyle.MATERIAL_3.name
+        val uiStyle = try {
+            AppUiStyle.valueOf(uiStyleStr)
+        } catch (_: Exception) {
+            AppUiStyle.MATERIAL_3
+        }
         val themeVariantStr = prefs.getString(KEY_APP_THEME, AppThemeVariant.DYNAMIC.name) ?: AppThemeVariant.DYNAMIC.name
         val appTheme = try {
             AppThemeVariant.valueOf(themeVariantStr)
@@ -361,6 +368,7 @@ object SettingsPreferencesManager {
             playerSettings = PlayerSettings.load(context),
 
             // Appearance
+            uiStyle = uiStyle,
             appTheme = appTheme,
             systemTone = SystemTone.decode(prefs.getString(KEY_SYSTEM_TONE, null)),
             customThemeGradients = customThemeGradients,
@@ -516,6 +524,7 @@ object SettingsPreferencesManager {
             .putString(KEY_TEXT_EDITOR_NAV_STEP, state.textEditorNavStep.name)
 
             // Appearance
+            .putString(KEY_UI_STYLE, state.uiStyle.name)
             .putString(KEY_APP_THEME, state.appTheme.name)
             .putString(KEY_SYSTEM_TONE, state.systemTone?.encode() ?: "")
             .putString(KEY_CUSTOM_THEME_GRADIENTS, encodeCustomThemeGradients(state.customThemeGradients))

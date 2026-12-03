@@ -30,6 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
+import com.example.ui.components.segmentPositionFor
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,13 +126,18 @@ internal fun PickerPill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
+    val shape = RoundedCornerShape(if (expressive) 22.dp else 20.dp)
     Row(
         modifier = modifier
             .height(60.dp)
-            .clip(shape)
-            .background(primaryText.copy(alpha = 0.05f))
-            .border(1.dp, borderColor, shape)
+            .liquidGlassOr(
+                enabled = LocalLiquidGlass.current,
+                shape = shape,
+                fallbackBg = primaryText.copy(alpha = 0.05f),
+                fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                borderColor = borderColor
+            )
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -165,30 +174,40 @@ internal fun OptionSheet(
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit
 ) {
+    val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     DownloadGlassSheet(isDark = isDark, glassBlurTransparency = glassBlurTransparency, onDismiss = onDismiss) {
         Text(text = title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryText)
-        Spacer(modifier = Modifier.height(8.dp))
-        options.forEachIndexed { index, label ->
-            val isSelected = index == selected
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) primaryText.copy(alpha = 0.08f) else Color.Transparent)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(index) }
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 16.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) AccentSkyBlue else primaryText,
-                    modifier = Modifier.weight(1f)
-                )
-                if (isSelected) {
-                    Text(text = "✓", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AccentSkyBlue)
+        Spacer(modifier = Modifier.height(if (expressive) 10.dp else 8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 0.dp))) {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selected
+                val segShape = rememberSegmentShape(segmentPositionFor(index, options.size), outer = 22.dp, inner = 6.dp, originalCorner = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(segShape)
+                        .background(
+                            if (isSelected) {
+                                if (expressive) AccentSkyBlue.copy(alpha = 0.16f) else primaryText.copy(alpha = 0.08f)
+                            } else {
+                                if (expressive) primaryText.copy(alpha = 0.05f) else Color.Transparent
+                            }
+                        )
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(index) }
+                        .padding(horizontal = 16.dp, vertical = if (expressive) 14.dp else 15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 16.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) AccentSkyBlue else primaryText,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isSelected) {
+                        Text(text = "✓", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AccentSkyBlue)
+                    }
                 }
             }
         }

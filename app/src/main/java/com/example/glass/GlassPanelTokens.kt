@@ -148,4 +148,6 @@ object ViauraSurfaceStyle {
     var highlightStrength: Float by mutableStateOf(100f)
     var highlightWidth: Float by mutableStateOf(100f)
     var highlightBlur: Float by mutableStateOf(100f)
+    /** Global Material 3 Expressive vs classic Original UI toggle (Settings > Appearance > Interface Appearance). */
+    var material3Expressive: Boolean by mutableStateOf(true)
 }

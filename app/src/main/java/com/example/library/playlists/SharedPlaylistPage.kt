@@ -417,7 +417,7 @@ fun SharedPlaylistScreen(
                             isPlaying = isCurrent && isPlaying,
                             isDark = isDark,
                             onClick = { swipeActionTrack = null; playPlaylist(startIndex = index, isShuffle = false) },
-                            modifier = Modifier.swipeLeftForActions(selected = swipeState.contains(trackItem)) { swipeActionTrack = trackItem }
+                            modifier = Modifier.swipeLeftForActions(selected = swipeState.contains(trackItem), cornerRadius = 16.dp) { swipeActionTrack = trackItem }
                         )
                     }
                 }
@@ -479,7 +479,7 @@ fun SharedPlaylistScreen(
                             onClick = { swipeActionTrack = null; playPlaylist(startIndex = index, isShuffle = false) },
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 3.dp)
-                                .swipeLeftForActions(selected = swipeState.contains(trackItem)) { swipeActionTrack = trackItem }
+                                .swipeLeftForActions(selected = swipeState.contains(trackItem), cornerRadius = 16.dp) { swipeActionTrack = trackItem }
                         )
                     }
                 }

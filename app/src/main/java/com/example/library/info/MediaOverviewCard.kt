@@ -89,12 +89,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.DirectoryPickerAction
+import com.example.ui.components.ExpressiveCookieShape
+import com.example.ui.components.ExpressiveIconBadge
+import com.example.ui.components.ExpressiveSectionHeader
 import com.example.ui.components.FloatingDirectoryPickerSheet
+import com.example.ui.components.GlassSectionCard
+import com.example.ui.components.GlassSegment
+import com.example.ui.components.GroupedGlassColumn
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.LocalMaterial3Expressive
+import com.example.ui.components.expressiveIconShape
 import com.example.ui.components.isRestrictedDirectory
 import com.example.ui.components.HeaderBar
 import com.example.ui.components.StyledIcon
 import com.example.ui.components.bounceClick
+import com.example.ui.components.liquidGlassEdge
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.liquidGlassSheenBrush
 import com.example.ui.components.loadVideoThumbnail
+import com.example.ui.components.rememberGridSegmentShape
 import com.example.ui.state.SettingsPreferencesManager
 import com.example.ui.state.ThemeMode
 import com.example.ui.state.ThumbnailQuality
@@ -102,6 +115,7 @@ import com.example.ui.state.ThumbnailStrategy
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentPink
 import com.example.ui.theme.AccentSkyBlue
+import com.example.ui.theme.AccentSkyBlueStrong
 import com.example.ui.theme.DarkBackgroundEnd
 import com.example.ui.theme.DarkBackgroundStart
 import com.example.ui.theme.DarkGlassBorder
@@ -210,64 +224,238 @@ internal fun OverviewCard(
     val filteredSummary = filterRows(summaryRows.filter { it.second.isNotBlank() })
     val filteredStream = filterRows(streamRows)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (filteredGeneral.isNotEmpty() || (q.isBlank() && bitmap != null)) {
-            InfoCard(
-                title = "General Information",
-                icon = Icons.Outlined.Description,
-                trailingContent = {
-                    ActionRow(
-                        onCopy = { onCopy(buildInformationText(data, MediaInfoSection.OVERVIEW, video)) },
-                        onShare = null,
-                        isDark = isDark
-                    )
-                },
-                isDark = isDark, border = border, surface = surface
+    if (!LocalMaterial3Expressive.current) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (filteredGeneral.isNotEmpty() || (q.isBlank() && bitmap != null)) {
+                InfoCard(
+                    title = "General Information",
+                    icon = Icons.Outlined.Description,
+                    trailingContent = {
+                        ActionRow(
+                            onCopy = { onCopy(buildInformationText(data, MediaInfoSection.OVERVIEW, video)) },
+                            onShare = null,
+                            isDark = isDark
+                        )
+                    },
+                    isDark = isDark, border = border, surface = surface
+                ) {
+                    if (bitmap != null && q.isBlank()) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Video thumbnail",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    if (filteredGeneral.isNotEmpty()) {
+                        InfoTileGrid(filteredGeneral, isDark = isDark, primary = primary, secondary = secondary, border = border)
+                    }
+                }
+            }
+
+            if (filteredSummary.isNotEmpty()) {
+                InfoCard(
+                    title = "Track Summary",
+                    icon = Icons.Outlined.DashboardCustomize,
+                    badgeText = "${all.size} Tracks",
+                    badgeColor = AccentSkyBlue,
+                    isDark = isDark, border = border, surface = surface
+                ) {
+                    InfoTileGrid(filteredSummary, isDark = isDark, primary = primary, secondary = secondary, border = border)
+                }
+            }
+
+            if (filteredStream.isNotEmpty()) {
+                InfoCard(
+                    title = "Display & Codec Details",
+                    icon = Icons.Outlined.VideoFile,
+                    badgeText = resolution.takeIf { it.isNotBlank() },
+                    badgeColor = AccentPink,
+                    isDark = isDark, border = border, surface = surface
+                ) {
+                    InfoTileGrid(filteredStream, isDark = isDark, primary = primary, secondary = secondary, border = border)
+                }
+            }
+
+            if (filteredGeneral.isEmpty() && filteredSummary.isEmpty() && filteredStream.isEmpty()) {
+                EmptyInfo("No overview properties matching \"$searchQuery\".", primary, secondary, surface, border)
+            }
+        }
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (bitmap != null && q.isBlank()) {
+            GlassSectionCard(
+                isDark = isDark,
+                offFill = surface,
+                offBorderColor = border,
+                contentPadding = PaddingValues(10.dp)
             ) {
-                if (bitmap != null && q.isBlank()) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Video thumbnail",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(Modifier.height(10.dp))
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Video thumbnail",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(158.dp)
+                        .clip(RoundedCornerShape(18.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+
+        if (filteredGeneral.isNotEmpty()) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ExpressiveSectionHeader(title = "General Information", isDark = isDark)
+                    }
+                    Box(modifier = Modifier.padding(bottom = 8.dp)) {
+                        SmallAction("Copy", Icons.Outlined.ContentCopy, AccentSkyBlue) {
+                            onCopy(buildInformationText(data, MediaInfoSection.OVERVIEW, video))
+                        }
+                    }
                 }
-                if (filteredGeneral.isNotEmpty()) {
-                    InfoGrid(filteredGeneral, primary, secondary)
-                }
+                OverviewGroupedRows(
+                    rows = filteredGeneral,
+                    isDark = isDark,
+                    primary = primary,
+                    secondary = secondary,
+                    surface = surface,
+                    border = border
+                )
             }
         }
 
         if (filteredSummary.isNotEmpty()) {
-            InfoCard(
-                title = "Track Summary",
-                icon = Icons.Outlined.DashboardCustomize,
-                badgeText = "${all.size} Tracks",
-                badgeColor = AccentSkyBlue,
-                isDark = isDark, border = border, surface = surface
-            ) {
-                InfoGrid(filteredSummary, primary, secondary)
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ExpressiveSectionHeader(title = "Track Summary", isDark = isDark)
+                    }
+                    Box(modifier = Modifier.padding(bottom = 8.dp)) {
+                        InfoBadge(text = "${all.size} Tracks", color = AccentSkyBlue)
+                    }
+                }
+                OverviewGroupedRows(
+                    rows = filteredSummary,
+                    isDark = isDark,
+                    primary = primary,
+                    secondary = secondary,
+                    surface = surface,
+                    border = border
+                )
             }
         }
 
         if (filteredStream.isNotEmpty()) {
-            InfoCard(
-                title = "Display & Codec Details",
-                icon = Icons.Outlined.VideoFile,
-                badgeText = resolution.takeIf { it.isNotBlank() },
-                badgeColor = AccentPink,
-                isDark = isDark, border = border, surface = surface
-            ) {
-                InfoGrid(filteredStream, primary, secondary)
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ExpressiveSectionHeader(title = "Display & Codec Details", isDark = isDark)
+                    }
+                    if (resolution.isNotBlank()) {
+                        Box(modifier = Modifier.padding(bottom = 8.dp)) {
+                            InfoBadge(text = resolution, color = AccentPink)
+                        }
+                    }
+                }
+                OverviewGroupedRows(
+                    rows = filteredStream,
+                    isDark = isDark,
+                    primary = primary,
+                    secondary = secondary,
+                    surface = surface,
+                    border = border
+                )
             }
         }
 
         if (filteredGeneral.isEmpty() && filteredSummary.isEmpty() && filteredStream.isEmpty()) {
             EmptyInfo("No overview properties matching \"$searchQuery\".", primary, secondary, surface, border)
+        }
+    }
+}
+
+@Composable
+private fun OverviewGroupedRows(
+    rows: List<Pair<String, String>>,
+    isDark: Boolean,
+    primary: Color,
+    secondary: Color,
+    surface: Color,
+    border: Color
+) {
+    val shown = rows.filter { it.second.isNotBlank() && it.second.trim() != "—" }
+    if (shown.isEmpty()) return
+    if (!LocalMaterial3Expressive.current) {
+        val cardShape = RoundedCornerShape(14.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassOr(cardShape, isDark, elevation = 3.dp, backdropBlur = false) {
+                    shadow(2.dp, cardShape).clip(cardShape).background(surface).border(1.dp, border, cardShape)
+                }
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            shown.forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(label, color = secondary, fontSize = 12.sp, modifier = Modifier.width(140.dp))
+                    Text(value, color = primary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        return
+    }
+    GroupedGlassColumn(isDark = isDark) {
+        shown.forEach { (label, value) ->
+            segment { pos ->
+                GlassSegment(
+                    position = pos,
+                    isDark = isDark,
+                    offFill = surface,
+                    offBorderColor = border,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = secondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.width(126.dp)
+                        )
+                        Text(
+                            text = value,
+                            color = primary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -283,18 +471,43 @@ internal fun TrackCard(
     surface: Color,
     border: Color,
     fileSizeBytes: Long = 0L,
+    onCopy: (() -> Unit)? = null,
     onExtract: () -> Unit
 ) {
     val isVideo = type == MkvTrackType.VIDEO
     val icon = if (isVideo) Icons.Outlined.VideoFile else Icons.Outlined.Audiotrack
-    val badgeLabel = if (isVideo) track.displayCodec.ifBlank { "VIDEO" } else track.language.ifBlank { track.displayCodec }
+    val expressive = LocalMaterial3Expressive.current
+    val langLabel = trackLanguageLabel(track.language)
+    val badgeLabel = if (!expressive) {
+        if (isVideo) track.displayCodec.ifBlank { "VIDEO" } else track.language.ifBlank { track.displayCodec }
+    } else if (isVideo) {
+        listOfNotNull(
+            track.displayResolution.takeIf { it.isNotBlank() },
+            track.displayCodec.takeIf { it.isNotBlank() }
+        ).joinToString(" • ").ifBlank { "VIDEO" }
+    } else {
+        if (langLabel.isNotBlank() && track.displayCodec.isNotBlank()) {
+            "${track.displayCodec} ($langLabel)"
+        } else {
+            track.displayCodec.ifBlank { langLabel.ifBlank { "AUDIO" } }
+        }
+    }
     val badgeColor = if (isVideo) AccentSkyBlue else AccentPink
 
     InfoCard(
-        title = "${type.displayName} Track #${track.trackNumber}",
+        title = if (expressive) "${type.displayName} Stream #${track.trackNumber}" else "${type.displayName} Track #${track.trackNumber}",
         icon = icon,
         badgeText = badgeLabel,
         badgeColor = badgeColor,
+        trailingContent = if (expressive) onCopy?.let { copyAction ->
+            {
+                HeaderIconAction(
+                    icon = Icons.Outlined.ContentCopy,
+                    contentDescription = "Copy",
+                    onClick = copyAction
+                )
+            }
+        } else null,
         isDark = isDark, border = border, surface = surface
     ) {
         if (isVideo && thumbnail != null) {
@@ -303,8 +516,8 @@ internal fun TrackCard(
                 contentDescription = "Video preview",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
-                    .clip(RoundedCornerShape(10.dp)),
+                    .height(if (expressive) 136.dp else 130.dp)
+                    .clip(RoundedCornerShape(if (expressive) 16.dp else 10.dp)),
                 contentScale = ContentScale.Crop
             )
             Spacer(Modifier.height(10.dp))
@@ -312,11 +525,13 @@ internal fun TrackCard(
 
         val showDisplayRes = isVideo && track.displayWidth > 0 && track.displayHeight > 0 &&
             (track.displayWidth != track.pixelWidth || track.displayHeight != track.pixelHeight)
-        InfoGrid(
+        InfoTileGrid(
             listOf(
+                "ID" to if (expressive) track.trackNumber.toString() else "",
+                "Format" to if (expressive) track.displayCodec else "",
                 "Title" to realTrackTitle(track),
-                "Language" to trackLanguageLabel(track.language),
-                "Codec" to track.displayCodec,
+                "Language" to langLabel,
+                "Codec" to if (!expressive) track.displayCodec else "",
                 "Codec ID" to track.codecId,
                 "Format/Info" to track.formatInfo,
                 "Format Profile" to track.formatProfile,
@@ -341,9 +556,9 @@ internal fun TrackCard(
                 "Stream Size" to track.formattedStreamSize(fileSizeBytes),
                 "Flags" to trackFlags(track)
             ),
-            primary, secondary
+            isDark = isDark, primary = primary, secondary = secondary, border = border
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         ExtractButton(
             text = if (isVideo) "Extract Video Stream" else "Extract Audio Stream",
             onClick = onExtract
@@ -363,20 +578,32 @@ internal fun SubtitleTrackCard(
     onCopy: () -> Unit,
     onExtract: () -> Unit
 ) {
+    val expressive = LocalMaterial3Expressive.current
+    val langLabel = trackLanguageLabel(track.language)
+    val badge = if (expressive && langLabel.isNotBlank()) langLabel else (track.language.takeIf { it.isNotBlank() && !it.equals("und", true) } ?: "SUB")
     InfoCard(
-        title = "Subtitle Track #${track.trackNumber}",
+        title = if (expressive) "Subtitle Stream #${track.trackNumber}" else "Subtitle Track #${track.trackNumber}",
         icon = Icons.Outlined.Subtitles,
-        badgeText = track.language.takeIf { it.isNotBlank() && !it.equals("und", true) } ?: "SUB",
+        badgeText = badge,
         badgeColor = AccentSkyBlue,
         trailingContent = {
-            SmallAction("Copy", Icons.Outlined.ContentCopy, AccentSkyBlue, onCopy)
+            if (expressive) {
+                HeaderIconAction(
+                    icon = Icons.Outlined.ContentCopy,
+                    contentDescription = "Copy",
+                    onClick = onCopy
+                )
+            } else {
+                SmallAction("Copy", Icons.Outlined.ContentCopy, AccentSkyBlue, onCopy)
+            }
         },
         isDark = isDark, border = border, surface = surface
     ) {
-        InfoGrid(
+        InfoTileGrid(
             listOf(
+                "ID" to if (expressive) track.trackNumber.toString() else "",
                 "Title" to realTrackTitle(track),
-                "Language" to trackLanguageLabel(track.language),
+                "Language" to langLabel,
                 "Format / Codec" to subtitleFormatLabel(track),
                 "Codec ID" to track.codecId,
                 // Matroska text subtitles (SRT / ASS / SSA / WebVTT) are always stored as UTF-8.
@@ -388,9 +615,9 @@ internal fun SubtitleTrackCard(
                 "Stream Size" to track.formattedStreamSize(fileSizeBytes),
                 "Flags" to trackFlags(track)
             ),
-            primary, secondary
+            isDark = isDark, primary = primary, secondary = secondary, border = border
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         ExtractButton(
             text = "Extract Subtitle File",
             onClick = onExtract
@@ -413,6 +640,7 @@ internal fun ChapterInfoCard(
     surface: Color,
     border: Color
 ) {
+    val expressive = LocalMaterial3Expressive.current
     val countLabel = if (searchQuery.isBlank()) "$totalChapterCount Chapters" else "${chapters.size} / $totalChapterCount Chapters"
     InfoCard(
         title = "Chapters",
@@ -421,9 +649,15 @@ internal fun ChapterInfoCard(
         badgeColor = AccentPink,
         trailingContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SmallAction("XML", Icons.Outlined.Bookmarks, if (format == "xml") AccentPink else secondary) { onFormatChange("xml") }
-                SmallAction("OGM", Icons.Outlined.Bookmarks, if (format == "ogm") AccentPink else secondary) { onFormatChange("ogm") }
-                SmallAction("Copy", Icons.Outlined.ContentCopy, AccentSkyBlue, onCopy)
+                if (expressive) {
+                    HeaderPillAction("XML", format == "xml") { onFormatChange("xml") }
+                    HeaderPillAction("OGM", format == "ogm") { onFormatChange("ogm") }
+                    HeaderIconAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
+                } else {
+                    SmallAction("XML", Icons.Outlined.Bookmarks, if (format == "xml") AccentPink else secondary) { onFormatChange("xml") }
+                    SmallAction("OGM", Icons.Outlined.Bookmarks, if (format == "ogm") AccentPink else secondary) { onFormatChange("ogm") }
+                    SmallAction("Copy", Icons.Outlined.ContentCopy, AccentSkyBlue, onCopy)
+                }
             }
         },
         isDark = isDark, border = border, surface = surface
@@ -433,7 +667,7 @@ internal fun ChapterInfoCard(
                 if (searchQuery.isBlank()) "No chapters detected in container." else "No chapters matching \"$searchQuery\".",
                 color = secondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)
             )
-        } else {
+        } else if (!expressive) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 chapters.forEachIndexed { index, ch ->
                     Box(
@@ -482,8 +716,60 @@ internal fun ChapterInfoCard(
                     }
                 }
             }
+        } else {
+            GroupedGlassColumn(isDark = isDark) {
+                chapters.forEachIndexed { index, ch ->
+                    segment { pos ->
+                        GlassSegment(
+                            position = pos,
+                            isDark = isDark,
+                            offFill = if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.035f),
+                            offBorderColor = border.copy(alpha = 0.55f),
+                            outerCorner = 18.dp,
+                            innerCorner = 5.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(expressiveIconShape(RoundedCornerShape(8.dp)))
+                                        .background(AccentPink.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "%02d", index + 1),
+                                        color = AccentPink,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = ch.title.ifBlank { "Chapter ${index + 1}" },
+                                        color = primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${ch.formattedStartTime}${if (ch.endTimeMs > 0) " → ${ch.formattedEndTime}" else ""} • ${ch.language.ifBlank { "eng" }}",
+                                        color = secondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         ExtractButton(
             text = "Extract Chapters (.${if (format == "xml") "xml" else "txt"})",
             onClick = onExtract
@@ -508,16 +794,17 @@ internal fun AttachmentCard(
         badgeColor = if (attachment.isFont) AccentSkyBlue else secondary,
         isDark = isDark, border = border, surface = surface
     ) {
-        InfoGrid(
+        InfoTileGrid(
             listOf(
                 "File Name" to attachment.fileName,
                 "MIME Type" to attachment.mimeType,
                 "Size" to attachment.formattedSize,
                 "Description" to attachment.description,
                 "Type" to if (attachment.isFont) "Embedded Font" else "Attachment"
-            ), primary, secondary
+            ),
+            isDark = isDark, primary = primary, secondary = secondary, border = border
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         ExtractButton(
             text = "Extract ${if (attachment.isFont) "Font File" else "Attachment"}",
             onClick = onExtract
@@ -530,13 +817,16 @@ private fun ExtractButton(
     text: String = "Extract",
     onClick: () -> Unit
 ) {
+    val expressive = LocalMaterial3Expressive.current
+    val shape = RoundedCornerShape(if (expressive) 16.dp else 10.dp)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(42.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(if (expressive) 44.dp else 42.dp)
+            .clip(shape)
             .background(AccentGradient)
-            .clickable { onClick() },
+            .then(if (expressive && LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(true), shape) else Modifier)
+            .bounceClick { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -544,10 +834,57 @@ private fun ExtractButton(
                 imageVector = Icons.Outlined.Download,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(if (expressive) 18.dp else 17.dp)
             )
             Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
         }
+    }
+}
+
+@Composable
+private fun HeaderIconAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.20f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        StyledIcon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun HeaderPillAction(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color.White else Color.White.copy(alpha = 0.18f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) AccentSkyBlueStrong else Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -568,11 +905,11 @@ private fun SmallAction(
 ) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, tint.copy(alpha = .35f), RoundedCornerShape(8.dp))
-            .background(tint.copy(alpha = 0.08f))
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, tint.copy(alpha = .35f), RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -592,12 +929,14 @@ private fun InfoBadge(
     color: Color = AccentSkyBlue,
     modifier: Modifier = Modifier
 ) {
+    val expressive = LocalMaterial3Expressive.current
+    val shape = RoundedCornerShape(if (expressive) 8.dp else 6.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(shape)
             .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 2.5.dp),
+            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .padding(horizontal = if (expressive) 8.dp else 7.dp, vertical = if (expressive) 3.dp else 2.5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -622,69 +961,211 @@ internal fun InfoCard(
     surface: Color,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (!LocalMaterial3Expressive.current) {
+        val classicShape = RoundedCornerShape(14.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .shadow(2.dp, classicShape)
+                .clip(classicShape)
+                .background(surface)
+                .border(1.dp, border, classicShape)
+                .padding(13.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = AccentSkyBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = title,
+                    color = if (isDark) DarkTextPrimary else LightTextPrimary,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (badgeText != null) {
+                    Spacer(Modifier.width(8.dp))
+                    InfoBadge(text = badgeText, color = badgeColor)
+                }
+                if (trailingContent != null) {
+                    Spacer(Modifier.weight(1f))
+                    trailingContent()
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+        return
+    }
+    val cardShape = RoundedCornerShape(28.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(2.dp, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .background(surface)
-            .border(1.dp, border, RoundedCornerShape(14.dp))
-            .padding(13.dp)
+            .liquidGlassOr(cardShape, isDark, elevation = 4.dp, backdropBlur = false) {
+                shadow(2.dp, cardShape)
+                    .clip(cardShape)
+                    .background(surface)
+                    .border(1.dp, border, cardShape)
+            }
     ) {
+        // Material 3 Expressive Gradient Banner Header (Screenshot 4)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AccentGradient)
+                .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
+                        .size(40.dp)
+                        .clip(expressiveIconShape(RoundedCornerShape(12.dp)))
+                        .background(Color.White.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center
                 ) {
                     StyledIcon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = AccentSkyBlue,
-                        modifier = Modifier.size(16.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(12.dp))
             }
-            Text(
-                text = title,
-                color = if (isDark) DarkTextPrimary else LightTextPrimary,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f, fill = false),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (badgeText != null) {
-                Spacer(Modifier.width(8.dp))
-                InfoBadge(text = badgeText, color = badgeColor)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!badgeText.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
             if (trailingContent != null) {
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
                 trailingContent()
             }
         }
-        Spacer(Modifier.height(10.dp))
-        content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            content()
+        }
     }
 }
 
 @Composable
-private fun InfoGrid(items: List<Pair<String, String>>, primary: Color, secondary: Color) {
-    // Rows without a real value are not shown at all.
+private fun InfoTileGrid(
+    items: List<Pair<String, String>>,
+    isDark: Boolean,
+    primary: Color,
+    secondary: Color,
+    border: Color
+) {
     val shown = items.filter { it.second.isNotBlank() && it.second.trim() != "—" }
     if (shown.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        shown.forEach { (k, v) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(k, color = secondary, fontSize = 12.sp, modifier = Modifier.width(140.dp))
-                Text(v, color = primary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    if (!LocalMaterial3Expressive.current) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            shown.forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(k, color = secondary, fontSize = 12.sp, modifier = Modifier.width(140.dp))
+                    Text(v, color = primary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        return
+    }
+    val tileBg = if (isDark) Color.White.copy(alpha = 0.055f) else Color.Black.copy(alpha = 0.035f)
+    val tileBorder = border.copy(alpha = 0.45f)
+    val totalCount = shown.size
+    val rows = shown.chunked(2)
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rows.forEachIndexed { rowIdx, pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                pair.forEachIndexed { colIdx, (label, value) ->
+                    val globalIndex = rowIdx * 2 + colIdx
+                    val tileShape = rememberGridSegmentShape(
+                        index = globalIndex,
+                        count = totalCount,
+                        columns = 2,
+                        outer = 18.dp,
+                        inner = 5.dp
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(tileShape)
+                            .background(tileBg)
+                            .border(0.75.dp, tileBorder, tileShape)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = secondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = value,
+                            color = primary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 17.sp
+                        )
+                    }
+                }
+                if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -692,7 +1173,19 @@ private fun InfoGrid(items: List<Pair<String, String>>, primary: Color, secondar
 
 @Composable
 internal fun EmptyInfo(message: String, primary: Color, secondary: Color, surface: Color, border: Color) {
-    InfoCard("No Data", isDark = true, border = border, surface = surface) {
+    if (!LocalMaterial3Expressive.current) {
+        InfoCard("No Data", isDark = true, border = border, surface = surface) {
+            Text(message, color = secondary, fontSize = 13.sp)
+        }
+        return
+    }
+    GlassSectionCard(
+        isDark = com.example.ui.theme.isAppInDarkTheme(),
+        offFill = surface,
+        offBorderColor = border
+    ) {
+        Text("No Data", color = primary, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
         Text(message, color = secondary, fontSize = 13.sp)
     }
 }

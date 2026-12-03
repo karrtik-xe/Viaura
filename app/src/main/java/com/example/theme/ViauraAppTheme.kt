@@ -57,6 +57,7 @@ fun VideoPlayerTheme(
     liquidGlassControls: Boolean = false,
     seekbarStyle: com.example.ui.state.SeekbarStyle = com.example.ui.state.SeekbarStyle.STANDARD,
     language: com.example.ui.state.AppLanguage = com.example.ui.state.AppLanguage.ENGLISH,
+    uiStyle: com.example.ui.state.AppUiStyle = com.example.ui.state.AppUiStyle.MATERIAL_3,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -159,6 +160,10 @@ fun VideoPlayerTheme(
     }
     if (com.example.ui.components.ViauraSurfaceStyle.amoled != effectiveAmoled) {
         com.example.ui.components.ViauraSurfaceStyle.amoled = effectiveAmoled
+    }
+    val isExpressiveUi = uiStyle == com.example.ui.state.AppUiStyle.MATERIAL_3
+    if (com.example.ui.components.ViauraSurfaceStyle.material3Expressive != isExpressiveUi) {
+        com.example.ui.components.ViauraSurfaceStyle.material3Expressive = isExpressiveUi
     }
     // System: white surfaces with an ice outline. Light chosen by hand: ice surfaces with a pure white outline.
     if (systemMode) {
@@ -266,6 +271,7 @@ fun VideoPlayerTheme(
         com.example.ui.components.LocalLiquidGlass3d provides (liquidGlassMode && liquidGlass3d),
         com.example.ui.components.LocalLiquidGlassParams provides liquidGlassParams,
         com.example.ui.components.LocalLiquidGlassControls provides (liquidGlassMode && liquidGlassControls),
+        com.example.ui.components.LocalMaterial3Expressive provides isExpressiveUi,
         com.example.ui.components.LocalSeekbarStyle provides seekbarStyle,
         com.example.ui.components.LocalAmoledBlack provides effectiveAmoled,
         LocalIsDarkTheme provides isDark,

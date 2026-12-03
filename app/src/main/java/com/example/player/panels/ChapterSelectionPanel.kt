@@ -286,7 +286,7 @@ fun ChapterSelectionPanel(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp)),
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 itemsIndexed(chapters) { idx, chapter ->
@@ -298,6 +298,7 @@ fun ChapterSelectionPanel(
                         title = cleanTitle,
                         timestamp = chapter.formattedTime,
                         isCurrent = isCurrent,
+                        segmentPosition = segmentPositionFor(idx, chapters.size),
                         onClick = {
                             onSeekToChapter(chapter)
                             onDismissRequest()

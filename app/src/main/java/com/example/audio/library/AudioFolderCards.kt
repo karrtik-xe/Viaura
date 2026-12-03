@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.cardSurface
+import com.example.ui.components.selectionFrame
 import com.example.ui.theme.Neutral
 
 import com.example.ui.theme.AccentSkyBlueStrong
@@ -107,10 +108,15 @@ import com.example.ui.components.FolderGlyphType
 import com.example.ui.components.InlineRenameField
 import com.example.ui.components.LayoutMode
 import com.example.ui.components.LiquidPullToRefresh
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.LocalMaterial3Expressive
 import com.example.ui.components.ModernFolderIcon
+import com.example.ui.components.SegmentPosition
 import com.example.ui.components.SortDirection
 import com.example.ui.components.SortField
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.rememberSegmentShape
 import com.example.util.FolderBlockListManager
 import com.example.util.PrivateVaultManager
 import com.example.ui.components.ThumbnailCache
@@ -224,7 +230,8 @@ fun AudioFolderListCard(
     onCancelRename: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    segmentPosition: SegmentPosition? = null
 ) {
     val surfaceColor = if (isDark) {
         if (isSelected) Color(0xFF1E1B4B).copy(alpha = 0.90f) else DarkGlassSurface
@@ -234,28 +241,28 @@ fun AudioFolderListCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
+    } else {
+        RoundedCornerShape(if (LocalMaterial3Expressive.current) 20.dp else 16.dp)
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .cardSurface(keepWhenSelected = isSelected) {
+            .cardSurface(shape = cardShape) {
                 this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = cardShape,
+                        fallbackBg = com.example.ui.components.cardTone(surfaceColor),
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
                     )
             }
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -268,6 +275,11 @@ fun AudioFolderListCard(
             )
             .padding(14.dp)
     ) {
+        com.example.ui.components.SelectionCheckBadge(
+            visible = isSelected,
+            size = 20.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -448,7 +460,8 @@ fun AudioFolderGridCard(
     onCancelRename: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    segmentPosition: SegmentPosition? = null
 ) {
     val surfaceColor = if (isDark) {
         if (isSelected) Color(0xFF1E1B4B).copy(alpha = 0.90f) else DarkGlassSurface
@@ -458,28 +471,28 @@ fun AudioFolderGridCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val cardShape = if (segmentPosition != null) {
+        rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
+    } else {
+        RoundedCornerShape(if (LocalMaterial3Expressive.current) 20.dp else 16.dp)
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .cardSurface(keepWhenSelected = isSelected) {
+            .cardSurface(shape = cardShape) {
                 this
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 0.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = AccentSkyBlue.copy(alpha = 0.35f),
-                        spotColor = com.example.ui.theme.AccentPink.copy(alpha = 0.45f)
-                    )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(com.example.ui.components.cardTone(surfaceColor))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(2.dp, AccentGradient, RoundedCornerShape(16.dp))
-                        } else {
-                            Modifier.border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        }
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = cardShape,
+                        fallbackBg = com.example.ui.components.cardTone(surfaceColor),
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
                     )
             }
+            .selectionFrame(isSelected = isSelected, shape = cardShape, isDark = isDark)
+            .clip(cardShape)
             .then(
                 if (!isRenaming) {
                     Modifier.combinedClickable(
@@ -492,6 +505,11 @@ fun AudioFolderGridCard(
             )
             .padding(12.dp)
     ) {
+        com.example.ui.components.SelectionCheckBadge(
+            visible = isSelected,
+            size = 20.dp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally

@@ -666,12 +666,14 @@ fun OnlineVideoPanel(
                                 )
                             }
                             items(g.videos, key = { "subs_v_${it.videoUrl}" }) { r ->
-                                Box(Modifier.swipeLeftForActions(selected = actionState.contains(r)) { actionTarget = r }) {
-                                    if (layoutMode == LayoutMode.YOUTUBE) {
+                                val isSel = actionState.contains(r)
+                                val useYt = layoutMode == LayoutMode.YOUTUBE
+                                Box(Modifier.swipeLeftForActions(selected = useYt && isSel, verticalInset = if (useYt) 4.dp else 0.dp, cornerRadius = 16.dp) { actionTarget = r }) {
+                                    if (useYt) {
                                         OnlineYouTubeVideoCard(video = r, isDark = isDark, onClick = { actionTarget = null; play(r) }, onChannelClick = { openChannelOf(r) }, watchedMs = resumePositions[r.videoUrl] ?: 0L, subscribersText = channelSubs[r.videoUrl])
                                     } else {
                                         val v = remember(r) { r.toOnlineVideoItem() }
-                                        VideoItemCard(video = v, isDark = isDark, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                                        VideoItemCard(video = v, isDark = isDark, isSelected = isSel, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
                                     }
                                 }
                             }
@@ -700,12 +702,14 @@ fun OnlineVideoPanel(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(st.liveResults.filter { it.videoUrl !in hidden }, key = { "live_${it.videoUrl}" }) { r ->
-                            Box(Modifier.swipeLeftForActions(selected = actionState.contains(r)) { actionTarget = r }) {
-                                if (layoutMode == LayoutMode.YOUTUBE) {
+                            val isSel = actionState.contains(r)
+                            val useYt = layoutMode == LayoutMode.YOUTUBE
+                            Box(Modifier.swipeLeftForActions(selected = useYt && isSel, verticalInset = if (useYt) 4.dp else 0.dp, cornerRadius = 16.dp) { actionTarget = r }) {
+                                if (useYt) {
                                     OnlineYouTubeVideoCard(video = r, isDark = isDark, onClick = { actionTarget = null; play(r) }, onChannelClick = { openChannelOf(r) }, watchedMs = resumePositions[r.videoUrl] ?: 0L, subscribersText = channelSubs[r.videoUrl])
                                 } else {
                                     val v = remember(r) { r.toOnlineVideoItem() }
-                                    VideoItemCard(video = v, isDark = isDark, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                                    VideoItemCard(video = v, isDark = isDark, isSelected = isSel, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
                                 }
                             }
                         }
@@ -739,7 +743,7 @@ fun OnlineVideoPanel(
                         })
                     }
                     items(shown, key = { "ov_y_${st.generation}_${it.videoUrl}" }) { r ->
-                        Box(Modifier.swipeLeftForActions(selected = actionState.contains(r)) { actionTarget = r }) {
+                        Box(Modifier.swipeLeftForActions(selected = actionState.contains(r), verticalInset = 4.dp, cornerRadius = 16.dp) { actionTarget = r }) {
                             OnlineYouTubeVideoCard(video = r, isDark = isDark, onClick = { actionTarget = null; play(r) }, onChannelClick = { openChannelOf(r) }, watchedMs = resumePositions[r.videoUrl] ?: 0L, subscribersText = channelSubs[r.videoUrl])
                         }
                     }
@@ -768,8 +772,8 @@ fun OnlineVideoPanel(
                     }
                     items(shown, key = { "ov_g_${st.generation}_${it.videoUrl}" }) { r ->
                         val v = remember(r) { r.toOnlineVideoItem() }
-                        Box(Modifier.swipeLeftForActions(selected = actionState.contains(r)) { actionTarget = r }) {
-                            VideoItemGridCard(video = v, isDark = isDark, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                        Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
+                            VideoItemGridCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
                         }
                     }
                     if (st.isLoadingMore) {
@@ -795,8 +799,8 @@ fun OnlineVideoPanel(
                     }
                     items(shown, key = { "ov_l_${st.generation}_${it.videoUrl}" }) { r ->
                         val v = remember(r) { r.toOnlineVideoItem() }
-                        Box(Modifier.swipeLeftForActions(selected = actionState.contains(r)) { actionTarget = r }) {
-                            VideoItemCard(video = v, isDark = isDark, visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                        Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
+                            VideoItemCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
                         }
                     }
                     if (st.isLoadingMore) {
@@ -1034,7 +1038,7 @@ internal fun OnlineYouTubeVideoCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .cardSurface {
+            .cardSurface(shape = shape) {
                 this.liquidGlassOr(shape, isDark, LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
                     this
                         .clip(shape)

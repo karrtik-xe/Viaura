@@ -296,7 +296,8 @@ class MainActivity : ComponentActivity() {
                 liquidGlassParams = uiState.liquidGlassParams,
                 liquidGlassControls = uiState.liquidGlassControls,
                 seekbarStyle = uiState.seekbarStyle,
-                language = uiState.language
+                language = uiState.language,
+                uiStyle = uiState.uiStyle
             ) {
                 com.example.ui.components.PluginBrowserHost()
                 // "Update Available" sheet (start-up check / Settings > About > Check for Updates Now)
