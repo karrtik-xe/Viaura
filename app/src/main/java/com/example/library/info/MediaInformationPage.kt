@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -70,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -135,7 +138,8 @@ fun MediaInformationScreen(
     video: VideoItem,
     uiState: com.example.ui.state.UiState,
     onBack: () -> Unit,
-    onSettingsClick: () -> Unit = {}
+    onSettingsClick: () -> Unit = {},
+    isAudio: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -160,6 +164,42 @@ fun MediaInformationScreen(
     var data by remember(video.path) { mutableStateOf<MediaInfoData?>(null) }
     var error by remember(video.path) { mutableStateOf<String?>(null) }
     var active by rememberSaveable { mutableStateOf(MediaInfoSection.OVERVIEW) }
+    // Audio files get Overview / Audio / Lyrics; videos keep their own tabs.
+    val isAudioMedia = remember(video.path, video.displayName, isAudio) { isAudio || looksLikeAudioFile(video) }
+    val sections = remember(isAudioMedia) {
+        if (isAudioMedia) listOf(MediaInfoSection.OVERVIEW, MediaInfoSection.AUDIO, MediaInfoSection.LYRICS)
+        else MediaInfoSection.entries.filter { it != MediaInfoSection.LYRICS }
+    }
+    var audioExtras by remember(video.path) { mutableStateOf<AudioInfoExtras?>(null) }
+    var audioExtrasLoading by remember(video.path) { mutableStateOf(isAudioMedia) }
+    val pagerState = rememberPagerState(
+        initialPage = sections.indexOf(active).coerceAtLeast(0),
+        pageCount = { sections.size }
+    )
+    var tabAnimating by remember { mutableStateOf(false) }
+    LaunchedEffect(sections) {
+        if (active !in sections) active = MediaInfoSection.OVERVIEW
+    }
+    // Tab tapped -> the pager slides to that page.
+    LaunchedEffect(active, sections) {
+        val index = sections.indexOf(active)
+        if (index >= 0 && index != pagerState.currentPage) {
+            tabAnimating = true
+            try {
+                pagerState.animateScrollToPage(index)
+            } finally {
+                tabAnimating = false
+            }
+        }
+    }
+    // Page swiped -> the tab row follows (not while a tab tap is still sliding, so no tab in between is selected).
+    LaunchedEffect(pagerState, sections) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (!tabAnimating) {
+                sections.getOrNull(page)?.let { if (it != active) active = it }
+            }
+        }
+    }
     var showPicker by remember { mutableStateOf(false) }
     var pendingOutputName by remember { mutableStateOf("") }
     var pendingExtract: (suspend (Uri) -> Boolean)? by remember { mutableStateOf(null) }
@@ -231,11 +271,18 @@ fun MediaInformationScreen(
                             sizeBytes = video.sizeBytes,
                             dateModified = video.dateModified
                         )
-                        val track = MkvTrackInfo(
-                            id = 1, trackNumber = 1, trackType = MkvTrackType.VIDEO,
-                            pixelWidth = meta.width, pixelHeight = meta.height,
-                            frameRate = meta.framerate.toFloat(), durationMs = meta.durationMs
-                        )
+                        val track = if (isAudioMedia) {
+                            MkvTrackInfo(
+                                id = 1, trackNumber = 1, trackType = MkvTrackType.AUDIO,
+                                durationMs = meta.durationMs
+                            )
+                        } else {
+                            MkvTrackInfo(
+                                id = 1, trackNumber = 1, trackType = MkvTrackType.VIDEO,
+                                pixelWidth = meta.width, pixelHeight = meta.height,
+                                frameRate = meta.framerate.toFloat(), durationMs = meta.durationMs
+                            )
+                        }
                         MediaInfoData(
                             MkvContainerMetadata(
                                 fileName = video.displayName,
@@ -268,11 +315,23 @@ fun MediaInformationScreen(
             }
     }
 
-    LaunchedEffect(video.path, video.uri) {
-        mediaThumbnail = loadVideoThumbnail(
-            context, video.id, video.uri, video.path,
-            ThumbnailStrategy.SMART, ThumbnailQuality.MEDIUM, false
-        )
+    LaunchedEffect(video.path, video.uri, isAudioMedia) {
+        if (!isAudioMedia) {
+            // Show the cached card thumbnail at once, then swap in a sharp full-resolution frame.
+            mediaThumbnail = loadVideoThumbnail(
+                context, video.id, video.uri, video.path,
+                ThumbnailStrategy.SMART, ThumbnailQuality.HIGH, false
+            )
+            loadSharpInfoFrame(context, video)?.let { mediaThumbnail = it }
+        }
+    }
+
+    LaunchedEffect(video.path, video.uri, isAudioMedia) {
+        if (isAudioMedia) {
+            audioExtrasLoading = true
+            audioExtras = try { loadAudioInfoExtras(context, video) } catch (_: Throwable) { AudioInfoExtras() }
+            audioExtrasLoading = false
+        }
     }
 
     BackHandler {
@@ -284,7 +343,9 @@ fun MediaInformationScreen(
         }
     }
 
-    val infoText = remember(data, active) { buildInformationText(data, active, video) }
+    val infoText = remember(data, active, audioExtras) {
+        buildInformationText(data, active, video, lyricsExportText(audioExtras))
+    }
 
     fun copyText(text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -522,23 +583,18 @@ fun MediaInformationScreen(
             Spacer(Modifier.height(10.dp))
 
             val expressiveUi = LocalMaterial3Expressive.current
+            // Tabs sit right under the header (Overview / Videos / Audios ...). Swiping the page left / right
+            // moves between them like the Settings dashboard tabs.
             if (!expressiveUi) {
-                // Original UI: Top pill tabs
+                // Original UI: pill tabs
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 2.dp)
                 ) {
-                    items(MediaInfoSection.entries) { section ->
+                    items(sections) { section ->
                         val selected = active == section
-                        val icon = when (section) {
-                            MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
-                            MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
-                            MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
-                            MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
-                            MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
-                            MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
-                        }
+                        val icon = infoSectionIcon(section)
                         val tabModifier = if (selected) {
                             Modifier.background(AccentGradient)
                         } else {
@@ -575,6 +631,30 @@ fun MediaInformationScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+            } else {
+                // Material 3 Expressive connected tab strip, now at the top
+                ExpressiveConnectedScrollableTabRow(
+                    items = sections,
+                    selectedItem = active,
+                    itemKey = { it.name },
+                    label = { it.title },
+                    isDark = isDark,
+                    borderColor = border,
+                    contentPadding = PaddingValues(horizontal = 2.dp),
+                    itemSpacing = 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    icon = { section, selected ->
+                        StyledIcon(
+                            imageVector = infoSectionIcon(section),
+                            contentDescription = null,
+                            tint = if (selected) Color.White else primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    },
+                    onSelect = { active = it }
+                )
             }
 
             Box(
@@ -591,73 +671,52 @@ fun MediaInformationScreen(
                         Text(error!!, color = secondary, fontSize = 14.sp)
                     }
                 } else {
-                    MediaInfoContent(
-                        section = active,
-                        data = body!!,
-                        video = video,
-                        searchQuery = searchQuery,
-                        mediaThumbnail = mediaThumbnail,
-                        isDark = isDark,
-                        primary = primary,
-                        secondary = secondary,
-                        surface = surface,
-                        border = border,
-                        chapterFormat = chapterFormat,
-                        onChapterFormatChange = { chapterFormat = it },
-                        expandedAttachments = expandedAttachments,
-                        onExpandedAttachmentsChange = { expandedAttachments = it },
-                        onExtractAllFonts = { showFontDirectoryPicker = true },
-                        onExtract = { outName, work ->
-                            // opens the folder picker; the extraction runs when the folder is confirmed
-                            pendingOutputName = outName
-                            pendingExtract = work
-                            showPicker = true
-                        },
-                        onCopy = ::copyText,
-                        onShare = ::shareText,
-                        onProgress = { f, msg, name ->
-                            progress = f
-                            progressMessage = msg
-                            progressName = name
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                        beyondViewportPageCount = 1,
+                        key = { sections.getOrNull(it)?.name ?: it }
+                    ) { page ->
+                        val pageSection = sections.getOrNull(page)
+                        if (pageSection != null) {
+                            MediaInfoContent(
+                                section = pageSection,
+                                data = body!!,
+                                video = video,
+                                searchQuery = searchQuery,
+                                mediaThumbnail = mediaThumbnail,
+                                isDark = isDark,
+                                primary = primary,
+                                secondary = secondary,
+                                surface = surface,
+                                border = border,
+                                chapterFormat = chapterFormat,
+                                onChapterFormatChange = { chapterFormat = it },
+                                expandedAttachments = expandedAttachments,
+                                onExpandedAttachmentsChange = { expandedAttachments = it },
+                                onExtractAllFonts = { showFontDirectoryPicker = true },
+                                onExtract = { outName, work ->
+                                    // opens the folder picker; the extraction runs when the folder is confirmed
+                                    pendingOutputName = outName
+                                    pendingExtract = work
+                                    showPicker = true
+                                },
+                                onCopy = ::copyText,
+                                onShare = ::shareText,
+                                onProgress = { f, msg, name ->
+                                    progress = f
+                                    progressMessage = msg
+                                    progressName = name
+                                },
+                                isAudio = isAudioMedia,
+                                audioExtras = audioExtras,
+                                audioExtrasLoading = audioExtrasLoading
+                            )
                         }
-                    )
+                    }
                 }
             }
 
-            if (expressiveUi) {
-                // Bottom Material 3 Expressive Connected Tab Strip
-                ExpressiveConnectedScrollableTabRow(
-                    items = MediaInfoSection.entries,
-                    selectedItem = active,
-                    itemKey = { it.name },
-                    label = { it.title },
-                    isDark = isDark,
-                    borderColor = border,
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                    itemSpacing = 4.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 10.dp)
-                        .navigationBarsPadding(),
-                    icon = { section, selected ->
-                        val icon = when (section) {
-                            MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
-                            MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
-                            MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
-                            MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
-                            MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
-                            MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
-                        }
-                        StyledIcon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (selected) Color.White else primary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    },
-                    onSelect = { active = it }
-                )
-            }
         }
 
         AnimatedVisibility(
@@ -680,6 +739,16 @@ fun MediaInformationScreen(
         }
     }
     }
+}
+
+private fun infoSectionIcon(section: MediaInfoSection): androidx.compose.ui.graphics.vector.ImageVector = when (section) {
+    MediaInfoSection.OVERVIEW -> Icons.Outlined.Info
+    MediaInfoSection.VIDEO -> Icons.Outlined.VideoFile
+    MediaInfoSection.AUDIO -> Icons.Outlined.Audiotrack
+    MediaInfoSection.SUBTITLE -> Icons.Outlined.Subtitles
+    MediaInfoSection.CHAPTERS -> Icons.Outlined.Bookmarks
+    MediaInfoSection.ATTACHMENTS -> Icons.Outlined.AttachFile
+    MediaInfoSection.LYRICS -> Icons.Outlined.Description
 }
 
 // ---------------------------------------------------------------------------------------------------------------

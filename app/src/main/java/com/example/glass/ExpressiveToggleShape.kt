@@ -2,44 +2,56 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.AccentSkyBlue
+
+private fun <T> toggleSpring() = spring<T>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
 
 /**
  * Shape of a round player control button.
  * - Original UI style: always a [CircleShape] (unchanged).
- * - Material 3 UI style: a circle while OFF, smoothly morphs into a rounded square (squircle) while [active].
- * [size] is the button's outer size so the OFF state is an exact circle.
+ * - Material 3 UI style: a circle (or pill when the box is wider than [size]) while OFF, smoothly morphs into a
+ *   rounded square (squircle) while [active]. [size] is the button's height so the OFF state is exactly round.
  */
 @Composable
 fun rememberExpressiveToggleShape(active: Boolean, size: Dp, activeCorner: Dp = 14.dp): Shape {
     val expressive = LocalMaterial3Expressive.current
     val corner by animateDpAsState(
         targetValue = if (expressive && active) activeCorner else size / 2,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = toggleSpring(),
         label = "expressiveToggleCorner"
     )
     return if (expressive) RoundedCornerShape(corner) else CircleShape
 }
 
-/** Soft accent tint behind an ON control; only drawn in Material 3 UI style, no-op in Original. */
+/**
+ * Shape of one segment of a connected button group (Material 3 UI style only).
+ * OFF: big rounded outer ends, small inner corners. ON: the segment morphs into a rounded square.
+ */
 @Composable
-fun Modifier.expressiveToggleFill(active: Boolean, shape: Shape): Modifier {
-    if (!LocalMaterial3Expressive.current) return this
-    val alpha by animateFloatAsState(
-        targetValue = if (active) 0.22f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "expressiveToggleFill"
+fun rememberExpressiveSegmentShape(
+    active: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
+    outer: Dp = 26.dp,
+    inner: Dp = 6.dp,
+    activeCorner: Dp = 16.dp
+): Shape {
+    val start by animateDpAsState(
+        targetValue = if (active) activeCorner else if (isFirst) outer else inner,
+        animationSpec = toggleSpring(),
+        label = "segmentStartCorner"
     )
-    return this.background(AccentSkyBlue.copy(alpha = alpha), shape)
+    val end by animateDpAsState(
+        targetValue = if (active) activeCorner else if (isLast) outer else inner,
+        animationSpec = toggleSpring(),
+        label = "segmentEndCorner"
+    )
+    return RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
 }

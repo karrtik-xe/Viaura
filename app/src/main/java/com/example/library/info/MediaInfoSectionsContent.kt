@@ -146,7 +146,10 @@ internal fun MediaInfoContent(
     onExtract: (String, suspend (Uri) -> Boolean) -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
-    onProgress: (Float, String, String) -> Unit
+    onProgress: (Float, String, String) -> Unit,
+    isAudio: Boolean = false,
+    audioExtras: AudioInfoExtras? = null,
+    audioExtrasLoading: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -155,20 +158,18 @@ internal fun MediaInfoContent(
     val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = if (expressive) PaddingValues(top = 4.dp, bottom = 20.dp) else PaddingValues(bottom = 92.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 92.dp),
         verticalArrangement = Arrangement.spacedBy(if (expressive) 12.dp else 10.dp)
     ) {
         when (section) {
             MediaInfoSection.OVERVIEW -> {
                 item {
-                    var bitmap by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
-                    LaunchedEffect(video.path) {
-                        bitmap = loadVideoThumbnail(
-                            context, video.id, video.uri, video.path,
-                            ThumbnailStrategy.SMART, ThumbnailQuality.MEDIUM, false
-                        )
+                    if (isAudio) {
+                        AudioOverviewCard(data, video, audioExtras, q, isDark, primary, secondary, surface, border, onCopy)
+                    } else {
+                        // The page loads one sharp frame and shares it with this tab (no second, softer thumbnail load).
+                        OverviewCard(data, video, mediaThumbnail, q, isDark, primary, secondary, surface, border, onCopy)
                     }
-                    OverviewCard(data, video, bitmap, q, isDark, primary, secondary, surface, border, onCopy)
                 }
             }
             MediaInfoSection.VIDEO -> {
@@ -369,6 +370,38 @@ internal fun MediaInfoContent(
                         },
                         isDark = isDark, primary = primary, secondary = secondary,
                         surface = surface, border = border
+                    )
+                }
+            }
+            MediaInfoSection.LYRICS -> {
+                item {
+                    AudioLyricsPanel(
+                        extras = audioExtras,
+                        loading = audioExtrasLoading,
+                        searchQuery = searchQuery,
+                        isDark = isDark, primary = primary, secondary = secondary,
+                        surface = surface, border = border,
+                        onCopy = { onCopy(lyricsExportText(audioExtras)) },
+                        onExtract = {
+                            val base = sanitizeFileComponent(
+                                if (video.path.isNotBlank()) File(video.path).nameWithoutExtension
+                                else video.displayName.substringBeforeLast('.', video.displayName)
+                            )
+                            val outName = "$base.${lyricsExportExtension(audioExtras)}"
+                            val text = lyricsExportText(audioExtras)
+                            onExtract(outName) { uri ->
+                                onProgress(.3f, "Writing lyrics...", outName)
+                                try {
+                                    val stream = context.contentResolver.openOutputStream(uri)
+                                    if (stream == null) {
+                                        false
+                                    } else {
+                                        stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                                        true
+                                    }
+                                } catch (_: Throwable) { false }
+                            }
+                        }
                     )
                 }
             }

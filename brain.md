@@ -596,10 +596,13 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
-| `MediaInfoModels.kt` | Contains MediaInfoSection, MediaInfoData | MediaInfoSection, MediaInfoData | 144 |
-| `MediaInfoSectionsContent.kt` | Contains MediaInfoContent | MediaInfoContent | 423 |
-| `MediaInformationPage.kt` | Contains MediaInformationScreen | MediaInformationScreen | 619 |
-| `MediaOverviewCard.kt` | Contains OverviewCard | OverviewCard | 1030 |
+| `MediaInfoModels.kt` | Contains MediaInfoSection (incl. LYRICS, audio files only), MediaInfoData | MediaInfoSection, MediaInfoData | 145 |
+| `MediaInfoSectionsContent.kt` | Contains MediaInfoContent (one page per tab; audio overview + Lyrics tab) | MediaInfoContent | 462 |
+| `MediaInformationPage.kt` | Media Information screen: tabs under the header, swipe pager, sharp frame, audio extras | MediaInformationScreen | 1118 |
+| `MediaOverviewCard.kt` | Contains OverviewCard (thumbnail + quality badges + rows) | OverviewCard | 1580 |
+| `MediaQualityBadges.kt` | Quality badge row (resolution, codec, bit depth, HDR, audio, subtitle formats) from real track data | QualityBadge, MediaQualityBadgesPanel, resolutionClassLabel | 340 |
+| `MediaInfoExtras.kt` | Sharp full-resolution video frame; audio cover, tags and lyrics lookup | loadSharpInfoFrame, loadAudioInfoExtras, AudioInfoExtras | 250 |
+| `AudioInfoPanels.kt` | Audio Overview card (cover, quality badges, tags) and Lyrics tab | AudioOverviewCard, AudioLyricsPanel | 426 |
 
 ### `library/m3u/`  — packages: `com.example.util`
 
