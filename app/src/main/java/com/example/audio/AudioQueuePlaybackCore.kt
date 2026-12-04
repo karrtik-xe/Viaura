@@ -1775,8 +1775,11 @@ object AudioPlaybackManager {
 
     fun skipPrevious(context: Context? = null) {
         val targetContext = context ?: applicationContext
-        // If current position > 3 seconds, restart current track without replacing the player.
-        if (_currentPositionMs.value > 3000L) {
+        val instantPrev = targetContext?.let {
+            runCatching { com.example.ui.state.PlayerSettings.load(it).audioPlayerInstantPreviousTrack }.getOrDefault(false)
+        } == true
+        // If current position > 3 seconds, restart current track without replacing the player (unless Instant Previous Track is ON).
+        if (!instantPrev && _currentPositionMs.value > 3000L) {
             seekTo(0L)
             return
         }

@@ -901,62 +901,13 @@ fun ChannelDetailScreen(
                     )
                 }
 
-                // Full Screen Audio Player Sheet with dynamic slide-up & collapse animations
-                AnimatedVisibility(
-                    visible = isFullScreenAudioOpen,
-                    enter = slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = tween(
-                            durationMillis = 380,
-                            easing = CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f)
-                        )
-                    ) + scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(
-                            durationMillis = 340,
-                            easing = FastOutSlowInEasing
-                        )
-                    ) + fadeIn(
-                        animationSpec = tween(
-                            durationMillis = 260,
-                            easing = FastOutSlowInEasing
-                        )
-                    ),
-                    exit = slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = tween(
-                            durationMillis = 360,
-                            easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f)
-                        )
-                    ) + scaleOut(
-                        targetScale = 0.96f,
-                        animationSpec = tween(
-                            durationMillis = 320,
-                            easing = FastOutSlowInEasing
-                        )
-                    ) + fadeOut(
-                        animationSpec = tween(
-                            durationMillis = 300,
-                            delayMillis = 60,
-                            easing = LinearEasing
-                        )
-                    ),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    AudioPlayerScreen(
-                        isDark = isDark,
-                        glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
-                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
-                    )
-                }
-                // Mini player swipe-up: the full-screen player is pulled out from the bottom under the finger
-                com.example.ui.components.AudioFullScreenDragPreview {
-                    AudioPlayerScreen(
-                        isDark = isDark,
-                        glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
-                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
-                    )
-                }
+                // Full Screen Audio Player Sheet with video-player-style rounded corners & blur-fade swipe-up transition
+                com.example.ui.components.AudioPlayerExpandHost(
+                    isOpen = isFullScreenAudioOpen,
+                    isDark = isDark,
+                    glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
+                    onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
+                )
             }
 
             // Swipe toolbar (download / playlist / watch later / not interested / share), same as Online Videos

@@ -164,6 +164,15 @@ object ViauraSettingsXmlManager {
         writeSetting("voiceEnhancement", p.voiceEnhancement)
         writeSetting("surroundSoundMode", p.surroundSoundMode)
         writeSetting("trackAudioConfigsJson", p.trackAudioConfigsJson)
+        writeSetting("audioPlayerShowSkipButtons", p.audioPlayerShowSkipButtons)
+        writeSetting("audioPlayerSkipSeconds", p.audioPlayerSkipSeconds)
+        writeSetting("audioPlayerSwipeArtworkToSkip", p.audioPlayerSwipeArtworkToSkip)
+        writeSetting("audioPlayerDoubleTapArtworkPlayPause", p.audioPlayerDoubleTapArtworkPlayPause)
+        writeSetting("audioPlayerArtworkPulseGlow", p.audioPlayerArtworkPulseGlow)
+        writeSetting("audioPlayerShowLyricsHint", p.audioPlayerShowLyricsHint)
+        writeSetting("audioPlayerAutoOpenLyrics", p.audioPlayerAutoOpenLyrics)
+        writeSetting("audioPlayerInstantPreviousTrack", p.audioPlayerInstantPreviousTrack)
+        writeSetting("audioPlayerKeepScreenOn", p.audioPlayerKeepScreenOn)
         serializer.endTag(null, "Audio")
 
         // 4. SUBTITLES
@@ -571,6 +580,15 @@ object ViauraSettingsXmlManager {
                     voiceEnhancement = getBool("voiceEnhancement", basePlayer.voiceEnhancement),
                     surroundSoundMode = getStr("surroundSoundMode", basePlayer.surroundSoundMode),
                     trackAudioConfigsJson = getStr("trackAudioConfigsJson", basePlayer.trackAudioConfigsJson),
+                    audioPlayerShowSkipButtons = getBool("audioPlayerShowSkipButtons", basePlayer.audioPlayerShowSkipButtons),
+                    audioPlayerSkipSeconds = getInt("audioPlayerSkipSeconds", basePlayer.audioPlayerSkipSeconds, 5, 60),
+                    audioPlayerSwipeArtworkToSkip = getBool("audioPlayerSwipeArtworkToSkip", basePlayer.audioPlayerSwipeArtworkToSkip),
+                    audioPlayerDoubleTapArtworkPlayPause = getBool("audioPlayerDoubleTapArtworkPlayPause", basePlayer.audioPlayerDoubleTapArtworkPlayPause),
+                    audioPlayerArtworkPulseGlow = getBool("audioPlayerArtworkPulseGlow", basePlayer.audioPlayerArtworkPulseGlow),
+                    audioPlayerShowLyricsHint = getBool("audioPlayerShowLyricsHint", basePlayer.audioPlayerShowLyricsHint),
+                    audioPlayerAutoOpenLyrics = getBool("audioPlayerAutoOpenLyrics", basePlayer.audioPlayerAutoOpenLyrics),
+                    audioPlayerInstantPreviousTrack = getBool("audioPlayerInstantPreviousTrack", basePlayer.audioPlayerInstantPreviousTrack),
+                    audioPlayerKeepScreenOn = getBool("audioPlayerKeepScreenOn", basePlayer.audioPlayerKeepScreenOn),
 
                     // Video filters
                     videoFilterPreset = getStr("videoFilterPreset", basePlayer.videoFilterPreset),
