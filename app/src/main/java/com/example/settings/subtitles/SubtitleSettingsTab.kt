@@ -26,6 +26,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -34,6 +35,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -3643,26 +3646,28 @@ private fun highlighted(text: String, tokens: List<String>, color: Color) = buil
 }
 
 /**
- * Full screen search: type a setting NAME or a word of its DESCRIPTION; a result opens the page the setting lives on.
+ * Full screen search: type a setting NAME or a word of its DESCRIPTION; a result opens the page (and sub-tab) the setting lives on.
+ * Styled to match the Home screen's expandable liquid-glass search bar, keeping the Settings sheet's glass backdrop.
  */
 @Composable
 internal fun SettingsSearchOverlay(
     visible: Boolean,
     lang: AppLanguage,
+    isDark: Boolean,
     background: Color,
     cardBg: Color,
     borderColor: Color,
     primaryText: Color,
     secondaryText: Color,
     onClose: () -> Unit,
-    onOpenResult: (SettingsCategoryTab) -> Unit,
+    onOpenResult: (SettingsCategoryTab, Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(tween(160, easing = FastOutSlowInEasing)),
-        exit = fadeOut(tween(110, easing = FastOutSlowInEasing))
+        enter = fadeIn(tween(180, easing = FastOutSlowInEasing)),
+        exit = fadeOut(tween(150, easing = FastOutSlowInEasing))
     ) {
         var query by remember { mutableStateOf("") }
         val focusRequester = remember { FocusRequester() }
@@ -3679,31 +3684,47 @@ internal fun SettingsSearchOverlay(
             query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         }
         val results = remember(query, lang) { searchSettings(query, lang) }
+        val recommended = remember(lang) { recommendedSettings(lang) }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // not a separate page: the sheet header stays, the search bar + results cover the tabs and the page
+                // Keeps the Settings Dashboard's own frosted liquid-glass background intact
                 .background(background)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .imePadding()
         ) {
-            Row(
+            // Home-screen-style expandable sleek search bar sliding smoothly down below the header
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(start = 16.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .animateEnterExit(
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            expandFrom = Alignment.Top
+                        ) + slideInVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) { -it } + fadeIn(tween(220, easing = FastOutSlowInEasing)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(180, easing = FastOutLinearInEasing),
+                            shrinkTowards = Alignment.Top
+                        ) + slideOutVertically(
+                            animationSpec = tween(180, easing = FastOutLinearInEasing)
+                        ) { -it } + fadeOut(tween(150))
+                    )
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp)
+                    .liquidSearchSurface(RoundedCornerShape(18.dp), isDark, cardBg, borderColor)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
             ) {
-                // slim bar, same look as the Online Videos search bar
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(cardBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     StyledIcon(
                         imageVector = Icons.Outlined.Search,
@@ -3715,7 +3736,7 @@ internal fun SettingsSearchOverlay(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = if (lang == AppLanguage.HINDI) "नाम या विवरण से खोजें" else "Search by name or description",
+                                text = if (lang == AppLanguage.HINDI) "नाम या विवरण से खोजें..." else "Search settings by name or description...",
                                 fontSize = 13.sp,
                                 color = secondaryText,
                                 maxLines = 1,
@@ -3736,7 +3757,7 @@ internal fun SettingsSearchOverlay(
                                 .testTag("settings_search_field")
                         )
                     }
-                    run {
+                    if (query.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
@@ -3744,7 +3765,7 @@ internal fun SettingsSearchOverlay(
                                 .clip(CircleShape)
                                 .background(primaryText.copy(alpha = 0.08f))
                                 .testTag("settings_search_back")
-                                .clickable { if (query.isNotEmpty()) query = "" else { keyboard?.hide(); onClose() } },
+                                .clickable { query = "" },
                             contentAlignment = Alignment.Center
                         ) {
                             StyledIcon(
@@ -3754,23 +3775,75 @@ internal fun SettingsSearchOverlay(
                                 modifier = Modifier.size(14.dp)
                             )
                         }
+                    } else {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(primaryText.copy(alpha = 0.08f))
+                                .testTag("settings_search_back")
+                                .clickable { keyboard?.hide(); onClose() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            StyledIcon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Close search",
+                                tint = primaryText.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    VoiceSearchButton(onText = { query = it })
                 }
             }
 
             when {
-                tokens.isEmpty() -> SettingsSearchMessage(
-                    text = if (lang == AppLanguage.HINDI) "किसी भी सेटिंग का नाम या विवरण लिखें" else "Type a setting name or a word from its description",
-                    color = secondaryText
-                )
+                tokens.isEmpty() -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(expressiveListSpacing(original = 6.dp))
+                    ) {
+                        item(key = "recommended_header") {
+                            Text(
+                                text = if (lang == AppLanguage.HINDI) "सुझाई गई सेटिंग्स" else "RECOMMENDED SETTINGS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = AccentSkyBlue,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                            )
+                        }
+                        itemsIndexed(recommended, key = { _, e -> "rec|" + e.category.name + "|" + e.title }) { index, entry ->
+                            SettingsSearchResultRow(
+                                entry = entry,
+                                lang = lang,
+                                tokens = emptyList(),
+                                index = index,
+                                totalCount = recommended.size,
+                                cardBg = cardBg,
+                                borderColor = borderColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                onClick = {
+                                    keyboard?.hide()
+                                    onOpenResult(entry.category, entry.subTab)
+                                },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                    }
+                }
                 results.isEmpty() -> SettingsSearchMessage(
                     text = if (lang == AppLanguage.HINDI) "कोई सेटिंग नहीं मिली" else "No settings found",
                     color = secondaryText
                 )
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(expressiveListSpacing(original = 6.dp))
                 ) {
@@ -3787,7 +3860,7 @@ internal fun SettingsSearchOverlay(
                             secondaryText = secondaryText,
                             onClick = {
                                 keyboard?.hide()
-                                onOpenResult(entry.category)
+                                onOpenResult(entry.category, entry.subTab)
                             },
                             modifier = Modifier.animateItem()
                         )
@@ -3797,6 +3870,19 @@ internal fun SettingsSearchOverlay(
         }
     }
 }
+
+private fun recommendedSettings(lang: AppLanguage): List<SettingsSearchEntry> = listOf(
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Audio Player Settings", "10s skip shortcuts, artwork swipe, lyrics & screen options", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "10s Skip Shortcuts (-10s / +10s)", "Show or hide rewind/forward skip buttons in Audio Player", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Swipe Artwork to Switch Track", "Slide left or right on album thumbnail for next/previous track", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "App Theme", "Theme palettes, custom gradients & dark/light appearance", subTab = 0),
+    SettingsSearchEntry(SettingsCategoryTab.LIQUID_GLASS, "Liquid Glass", "Glass blur, opacity, refraction & liquid controls", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "Background Animation", "Animated liquid, aurora and particle page backdrops", subTab = 2),
+    SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Video mini player", "Keep video playing in a floating mini player when leaving"),
+    SettingsSearchEntry(SettingsCategoryTab.GESTURES, "Gesture Controls", "Double tap, single tap, volume & brightness swipe gestures"),
+    SettingsSearchEntry(SettingsCategoryTab.SUBTITLES, "Subtitles & Custom Fonts", "Preferred subtitle languages, styling and custom fonts"),
+    SettingsSearchEntry(SettingsCategoryTab.DECODER, "Decoder & Hardware", "Smart Auto Playback & hardware acceleration modes")
+)
 
 @Composable
 private fun SettingsSearchMessage(text: String, color: Color) {
@@ -3903,7 +3989,12 @@ private fun SettingsSearchResultRow(
 * Searchable list of the settings (name + description) per settings section. Generated from the settings screens;
 * a search result opens the section the setting lives in.
 */
-internal data class SettingsSearchEntry(val category: SettingsCategoryTab, val title: String, val description: String)
+internal data class SettingsSearchEntry(
+    val category: SettingsCategoryTab,
+    val title: String,
+    val description: String,
+    val subTab: Int? = null
+)
 
 internal val SettingsSearchIndex: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategoryTab.APPEARANCE, "App Theme", ""),
@@ -4023,8 +4114,18 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Background Audio", ""),
     SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Background playback", "Continue playing audio when app is minimized or the screen is turned off"),
     SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Audio Channels & Acoustics", ""),
-    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Volume Amplification & Boost", ""),
-    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Volume boost cap", "Maximum software amplification limit when swiping beyond standard volume"),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Volume Amplification & Boost", "", subTab = 0),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Volume boost cap", "Maximum software amplification limit when swiping beyond standard volume", subTab = 0),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Audio Player Settings", "Dedicated settings for the full-screen music & audio player", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "10s Skip Shortcuts (-10s / +10s)", "Show or hide rewind and forward skip buttons on the audio player controls", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Skip Shortcut Duration", "Seconds to jump backward or forward when tapping audio skip buttons (5s, 10s, 15s, 30s)", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Instant Previous Track", "Jump straight to the previous song instead of restarting after 3 seconds", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Swipe Artwork to Switch Track", "Slide left or right on the album thumbnail to play next or previous track", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Double-Tap Artwork to Play / Pause", "Double tap the album thumbnail to quickly toggle playback", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Artwork Playing Pulse & Glow", "Animate album artwork scale and color-matched glow while playing", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Show Lyrics Swipe-Up Pill", "Display the 'Lyrics • Swipe Up' pill at the top of album artwork", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Auto-Open Lyrics on Play", "Automatically expand lyrics view when a track has available lyrics", subTab = 1),
+    SettingsSearchEntry(SettingsCategoryTab.AUDIO, "Keep Screen On (Audio Player)", "Prevent screen from sleeping while the full-screen audio player is open", subTab = 1),
     SettingsSearchEntry(SettingsCategoryTab.SUBTITLES, "Delete all custom fonts?", ""),
     SettingsSearchEntry(SettingsCategoryTab.SUBTITLES, "Subtitles & Custom Fonts", ""),
     SettingsSearchEntry(SettingsCategoryTab.SUBTITLES, "Subtitle Preferences", ""),

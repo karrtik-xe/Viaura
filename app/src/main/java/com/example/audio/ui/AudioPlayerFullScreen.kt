@@ -59,6 +59,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -177,9 +178,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import com.example.util.AppHaptics
 import androidx.compose.ui.text.TextStyle
@@ -263,6 +267,8 @@ fun AudioPlayerScreen(
     val loopPointA by AudioPlaybackManager.loopPointA.collectAsState()
     val loopPointB by AudioPlaybackManager.loopPointB.collectAsState()
     val isABLoopActive by AudioPlaybackManager.isABLoopActive.collectAsState()
+
+    val playerSettings by remember(context) { com.example.ui.state.PlayerSettings.flow(context) }.collectAsState()
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
@@ -404,6 +410,19 @@ fun AudioPlayerScreen(
     }
 
     val track = currentTrack ?: return
+
+    val hostView = LocalView.current
+    DisposableEffect(hostView, playerSettings.audioPlayerKeepScreenOn) {
+        hostView.keepScreenOn = playerSettings.audioPlayerKeepScreenOn
+        onDispose { hostView.keepScreenOn = false }
+    }
+
+    LaunchedEffect(track.id, lyricsModel, playerSettings.audioPlayerAutoOpenLyrics) {
+        if (playerSettings.audioPlayerAutoOpenLyrics) {
+            val hasValidLyrics = (lyricsModel?.isValid() == true) || track.hasLyrics || !track.lyricsText.isNullOrBlank()
+            isLyricsViewExpanded = hasValidLyrics
+        }
+    }
 
     // Landscape: the screen is split in two halves (artwork / lyrics on the left, controls on the right).
     val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -818,7 +837,29 @@ fun AudioPlayerScreen(
                 label = "CenterPlayerContent"
             ) { showLyrics ->
                 if (!showLyrics) {
-                    // ARTWORK VIEW
+                    // ARTWORK VIEW: swipe up for lyrics, swipe left/right for next/previous track, double-tap to play/pause
+                    val artworkSwipeX = remember { Animatable(0f) }
+                    val swipeArtworkEnabled by rememberUpdatedState(playerSettings.audioPlayerSwipeArtworkToSkip)
+                    val doubleTapPlayEnabled by rememberUpdatedState(playerSettings.audioPlayerDoubleTapArtworkPlayPause)
+                    val artPlayScale by animateFloatAsState(
+                        targetValue = if (!playerSettings.audioPlayerArtworkPulseGlow || isPlaying) 1.0f else 0.94f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "art_play_scale"
+                    )
+                    val artGlowElevation = if (playerSettings.audioPlayerArtworkPulseGlow && isPlaying) {
+                        (20f + 8f * ((pulseAlpha - 0.5f) * 2f)).dp
+                    } else 20.dp
+                    val artGlowColor = if (playerSettings.audioPlayerArtworkPulseGlow && isPlaying) {
+                        artTop.copy(alpha = if (isDark) 0.50f else 0.30f)
+                    } else if (isDark) {
+                        AccentSkyBlue.copy(alpha = 0.35f)
+                    } else {
+                        Color.Black.copy(alpha = 0.15f)
+                    }
+
                     Box(
                         modifier = Modifier
                             .then(
@@ -827,9 +868,55 @@ fun AudioPlayerScreen(
                             )
                             .padding(horizontal = 16.dp)
                             .pointerInput(Unit) {
-                                detectVerticalDragGestures { _, dragAmount ->
-                                    if (dragAmount < -25) {
-                                        isLyricsViewExpanded = true
+                                val slop = viewConfiguration.touchSlop
+                                val swipeThresholdPx = 60.dp.toPx()
+                                val fastFlingVx = 700f
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val tracker = VelocityTracker()
+                                    tracker.addPosition(down.uptimeMillis, down.position)
+                                    var dx = 0f
+                                    var dy = 0f
+                                    var mode = 0 // 0 = undecided, 1 = horizontal track swipe, 2 = vertical lyrics swipe
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        tracker.addPosition(c.uptimeMillis, c.position)
+                                        val d = c.positionChange()
+                                        dx += d.x
+                                        dy += d.y
+                                        if (mode == 0 && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) {
+                                            mode = if (kotlin.math.abs(dx) > kotlin.math.abs(dy) && swipeArtworkEnabled) 1 else 2
+                                        }
+                                        if (mode == 1) {
+                                            c.consume()
+                                            scope.launch { artworkSwipeX.snapTo(dx.coerceIn(-220.dp.toPx(), 220.dp.toPx())) }
+                                        } else if (mode == 2 && dy < -25.dp.toPx()) {
+                                            c.consume()
+                                            isLyricsViewExpanded = true
+                                            break
+                                        }
+                                        if (!c.pressed) break
+                                    }
+                                    if (mode == 1) {
+                                        val vx = tracker.calculateVelocity().x
+                                        val goNext = dx < -swipeThresholdPx || vx < -fastFlingVx
+                                        val goPrev = dx > swipeThresholdPx || vx > fastFlingVx
+                                        scope.launch {
+                                            if (goNext) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                AudioPlaybackManager.skipNext(context)
+                                                artworkSwipeX.snapTo(44.dp.toPx())
+                                            } else if (goPrev) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                AudioPlaybackManager.skipPrevious(context)
+                                                artworkSwipeX.snapTo(-44.dp.toPx())
+                                            }
+                                            artworkSwipeX.animateTo(
+                                                0f,
+                                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                                            )
+                                        }
                                     }
                                 }
                             },
@@ -842,13 +929,31 @@ fun AudioPlayerScreen(
                                     maxHeight = if (isLandscapeLayout) 420.dp else 290.dp
                                 )
                                 .aspectRatio(1f)
+                                .graphicsLayer {
+                                    val drag = artworkSwipeX.value
+                                    translationX = drag * 0.65f
+                                    rotationZ = (drag / 42f).coerceIn(-8f, 8f)
+                                    scaleX = artPlayScale
+                                    scaleY = artPlayScale
+                                    alpha = (1f - (kotlin.math.abs(drag) / 600f).coerceIn(0f, 0.45f))
+                                }
                                 .shadow(
-                                    elevation = 20.dp,
+                                    elevation = artGlowElevation,
                                     shape = RoundedCornerShape(32.dp),
-                                    ambientColor = if (isDark) AccentSkyBlue.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.15f),
-                                    spotColor = if (isDark) AccentSkyBlue.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.20f)
+                                    ambientColor = artGlowColor,
+                                    spotColor = artGlowColor
                                 )
                                 .clip(RoundedCornerShape(32.dp))
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            if (doubleTapPlayEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                AudioPlaybackManager.togglePlayPause(context)
+                                            }
+                                        }
+                                    )
+                                }
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
@@ -955,6 +1060,7 @@ fun AudioPlayerScreen(
                             }
 
                             // Swipe up hint pill
+                            if (playerSettings.audioPlayerShowLyricsHint) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -973,10 +1079,31 @@ fun AudioPlayerScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (track.hasLyrics) "Lyrics • Swipe Up" else "Lyrics • Swipe Up",
+                                        text = "Lyrics • Swipe Up",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Color.White.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                            }
+
+                            // Swipe left/right track switch pill indicator
+                            if (kotlin.math.abs(artworkSwipeX.value) > 28f) {
+                                val swipingNext = artworkSwipeX.value < 0f
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color.Black.copy(alpha = 0.68f))
+                                        .border(1.dp, AccentSkyBlue.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = if (swipingNext) "Next Track" else "Previous Track",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
                                     )
                                 }
                             }
@@ -1513,14 +1640,21 @@ fun AudioPlayerScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // -------------------------------------------------------------
-            // 1. MAIN PLAYBACK CONTROLS: Prev, -10s, Big Play/Pause, +10s, Next
+            // 1. MAIN PLAYBACK CONTROLS: Prev, [-Xs], Big Play/Pause, [+Xs], Next
             // -------------------------------------------------------------
             val expressiveControls = LocalMaterial3Expressive.current
+            val showSkipButtons = playerSettings.audioPlayerShowSkipButtons
+            val skipStepSec = playerSettings.audioPlayerSkipSeconds.coerceIn(5, 60)
+            val skipStepMs = skipStepSec * 1000L
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp, vertical = 6.dp),
-                horizontalArrangement = if (expressiveControls) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween,
+                horizontalArrangement = if (expressiveControls) {
+                    Arrangement.spacedBy(if (showSkipButtons) 8.dp else 16.dp)
+                } else {
+                    if (showSkipButtons) Arrangement.SpaceBetween else Arrangement.SpaceEvenly
+                },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Previous Track
@@ -1540,21 +1674,23 @@ fun AudioPlayerScreen(
                     )
                 }
 
-                // Rewind 10s
-                Box(
-                    modifier = Modifier
-                        .testTag("audio_player_replay_10_button")
-                        .size(48.dp)
-                        .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) { clip(CircleShape) }
-                        .clickable { AudioPlaybackManager.seekRelative(-10_000L) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    StyledIcon(
-                        imageVector = Icons.Default.FastRewind,
-                        contentDescription = "Rewind 10 Seconds",
-                        tint = primaryText,
-                        modifier = Modifier.size(30.dp)
-                    )
+                // Rewind Skip Shortcut (configurable in Settings > Audio > Audio Player)
+                if (showSkipButtons) {
+                    Box(
+                        modifier = Modifier
+                            .testTag("audio_player_replay_10_button")
+                            .size(48.dp)
+                            .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) { clip(CircleShape) }
+                            .clickable { AudioPlaybackManager.seekRelative(-skipStepMs) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            imageVector = Icons.Default.FastRewind,
+                            contentDescription = "Rewind $skipStepSec Seconds",
+                            tint = primaryText,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
                 }
 
                 // Primary Play / Pause Button (Large Prominent Accent Circle).
@@ -1600,21 +1736,23 @@ fun AudioPlayerScreen(
                     }
                 }
 
-                // Forward 10s
-                Box(
-                    modifier = Modifier
-                        .testTag("audio_player_forward_10_button")
-                        .size(48.dp)
-                        .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) { clip(CircleShape) }
-                        .clickable { AudioPlaybackManager.seekRelative(10_000L) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    StyledIcon(
-                        imageVector = Icons.Default.FastForward,
-                        contentDescription = "Forward 10 Seconds",
-                        tint = primaryText,
-                        modifier = Modifier.size(30.dp)
-                    )
+                // Forward Skip Shortcut (configurable in Settings > Audio > Audio Player)
+                if (showSkipButtons) {
+                    Box(
+                        modifier = Modifier
+                            .testTag("audio_player_forward_10_button")
+                            .size(48.dp)
+                            .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) { clip(CircleShape) }
+                            .clickable { AudioPlaybackManager.seekRelative(skipStepMs) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            imageVector = Icons.Default.FastForward,
+                            contentDescription = "Forward $skipStepSec Seconds",
+                            tint = primaryText,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
                 }
 
                 // Next Track

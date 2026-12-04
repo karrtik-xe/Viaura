@@ -197,11 +197,33 @@ data class PlayerSettings(
     // format) in an editor section. Only the toggle is persisted here; applied text edits are kept
     // per subtitle (see AssRawTextStore + AssSubtitleOverrides.rawRevision).
     val rawSubtitleEditorEnabled: Boolean = false,
-    val assStyleOverridesJson: String = ""
+    val assStyleOverridesJson: String = "",
+
+    // Dedicated Music / Audio Player settings (Settings > Audio > Audio Player)
+    val audioPlayerShowSkipButtons: Boolean = true,
+    val audioPlayerSkipSeconds: Int = 10,
+    val audioPlayerSwipeArtworkToSkip: Boolean = true,
+    val audioPlayerDoubleTapArtworkPlayPause: Boolean = true,
+    val audioPlayerArtworkPulseGlow: Boolean = true,
+    val audioPlayerShowLyricsHint: Boolean = true,
+    val audioPlayerAutoOpenLyrics: Boolean = false,
+    val audioPlayerInstantPreviousTrack: Boolean = false,
+    val audioPlayerKeepScreenOn: Boolean = false
 ) {
     companion object {
         private const val PREF = "viaura_player_settings"
         private const val JSON = "settings"
+
+        private val liveState = kotlinx.coroutines.flow.MutableStateFlow<PlayerSettings?>(null)
+
+        /** Live stream of [PlayerSettings] updated whenever [save] persists a change. */
+        fun flow(context: Context): kotlinx.coroutines.flow.StateFlow<PlayerSettings> {
+            if (liveState.value == null) {
+                liveState.value = load(context)
+            }
+            @Suppress("UNCHECKED_CAST")
+            return liveState as kotlinx.coroutines.flow.StateFlow<PlayerSettings>
+        }
 
         fun load(context: Context): PlayerSettings {
             val raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(JSON, null) ?: return PlayerSettings()
@@ -362,7 +384,16 @@ data class PlayerSettings(
                     subtitleBlendWithVideo = o.optBoolean("subtitleBlendWithVideo", false),
                     advancedAssEnabled = o.optBoolean("advancedAssEnabled", false),
                     rawSubtitleEditorEnabled = o.optBoolean("rawSubtitleEditorEnabled", false),
-                    assStyleOverridesJson = o.optString("assStyleOverridesJson", "")
+                    assStyleOverridesJson = o.optString("assStyleOverridesJson", ""),
+                    audioPlayerShowSkipButtons = o.optBoolean("audioPlayerShowSkipButtons", true),
+                    audioPlayerSkipSeconds = o.optInt("audioPlayerSkipSeconds", 10).coerceIn(5, 60),
+                    audioPlayerSwipeArtworkToSkip = o.optBoolean("audioPlayerSwipeArtworkToSkip", true),
+                    audioPlayerDoubleTapArtworkPlayPause = o.optBoolean("audioPlayerDoubleTapArtworkPlayPause", true),
+                    audioPlayerArtworkPulseGlow = o.optBoolean("audioPlayerArtworkPulseGlow", true),
+                    audioPlayerShowLyricsHint = o.optBoolean("audioPlayerShowLyricsHint", true),
+                    audioPlayerAutoOpenLyrics = o.optBoolean("audioPlayerAutoOpenLyrics", false),
+                    audioPlayerInstantPreviousTrack = o.optBoolean("audioPlayerInstantPreviousTrack", false),
+                    audioPlayerKeepScreenOn = o.optBoolean("audioPlayerKeepScreenOn", false)
                 )
             } catch (_: Throwable) { PlayerSettings() }
         }
@@ -523,6 +554,16 @@ data class PlayerSettings(
             o.put("advancedAssEnabled", value.advancedAssEnabled)
             o.put("rawSubtitleEditorEnabled", value.rawSubtitleEditorEnabled)
             o.put("assStyleOverridesJson", value.assStyleOverridesJson)
+            o.put("audioPlayerShowSkipButtons", value.audioPlayerShowSkipButtons)
+            o.put("audioPlayerSkipSeconds", value.audioPlayerSkipSeconds)
+            o.put("audioPlayerSwipeArtworkToSkip", value.audioPlayerSwipeArtworkToSkip)
+            o.put("audioPlayerDoubleTapArtworkPlayPause", value.audioPlayerDoubleTapArtworkPlayPause)
+            o.put("audioPlayerArtworkPulseGlow", value.audioPlayerArtworkPulseGlow)
+            o.put("audioPlayerShowLyricsHint", value.audioPlayerShowLyricsHint)
+            o.put("audioPlayerAutoOpenLyrics", value.audioPlayerAutoOpenLyrics)
+            o.put("audioPlayerInstantPreviousTrack", value.audioPlayerInstantPreviousTrack)
+            o.put("audioPlayerKeepScreenOn", value.audioPlayerKeepScreenOn)
+            liveState.value = value
             context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(JSON, o.toString()).apply()
         }
 

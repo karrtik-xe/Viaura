@@ -4464,82 +4464,15 @@ fun HomeScreen(
                     .padding(bottom = miniPlayerBottomPadding)
             )
 
-            // Full Screen Audio Player Sheet with dynamic slide-up & collapse animations
+            // Full Screen Audio Player Sheet with video-player-style rounded corners & blur-fade swipe-up transition
             val isFullScreenAudioOpen by AudioPlaybackManager.isFullScreenOpen.collectAsState()
-            AnimatedVisibility(
-                visible = isFullScreenAudioOpen,
-                enter = slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 380,
-                        easing = androidx.compose.animation.core.CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f)
-                    )
-                ) + androidx.compose.animation.scaleIn(
-                    initialScale = 0.96f,
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 340,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    )
-                ) + fadeIn(
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 260,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    )
-                ),
-                exit = slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 360,
-                        easing = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f)
-                    )
-                ) + androidx.compose.animation.scaleOut(
-                    targetScale = 0.96f,
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 320,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    )
-                ) + fadeOut(
-                    animationSpec = androidx.compose.animation.core.tween(
-                        durationMillis = 300,
-                        delayMillis = 60,
-                        easing = androidx.compose.animation.core.LinearEasing
-                    )
-                ),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Home runs under a portrait-forced LocalConfiguration; the full-screen audio player must see the real
-                // rotation so its landscape layout (artwork/lyrics | controls) can switch on.
-                val realConfig = com.example.ui.theme.LocalRealConfiguration.current
-                    ?: androidx.compose.ui.platform.LocalConfiguration.current
-                CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalConfiguration provides realConfig,
-                    LocalLiquidBackdrop provides null,
-                    LocalInsideLiquidBackdropSource provides true
-                ) {
-                    AudioPlayerScreen(
-                        isDark = isDark,
-                        glassBlurTransparency = uiState.glassBlurTransparency,
-                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
-                    )
-                }
-            }
-
-            // Mini player swipe-up: the full-screen player is pulled out from the bottom under the finger
-            com.example.ui.components.AudioFullScreenDragPreview {
-                val realConfig = com.example.ui.theme.LocalRealConfiguration.current
-                    ?: androidx.compose.ui.platform.LocalConfiguration.current
-                CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalConfiguration provides realConfig,
-                    LocalLiquidBackdrop provides null,
-                    LocalInsideLiquidBackdropSource provides true
-                ) {
-                    AudioPlayerScreen(
-                        isDark = isDark,
-                        glassBlurTransparency = uiState.glassBlurTransparency,
-                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
-                    )
-                }
-            }
+            com.example.ui.components.AudioPlayerExpandHost(
+                isOpen = isFullScreenAudioOpen,
+                isDark = isDark,
+                glassBlurTransparency = uiState.glassBlurTransparency,
+                onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() },
+                clearLiquidBackdrop = true
+            )
         }
     }
 }

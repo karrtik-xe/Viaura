@@ -3,12 +3,21 @@ package com.example.ui.components
 import com.example.ui.theme.Neutral
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -16,13 +25,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.ui.screens.AudioPlayerScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -87,24 +99,190 @@ import kotlin.math.roundToInt
  */
 object MiniPlayerExpandDrag {
     val progress = mutableFloatStateOf(0f)
+    val openedByDrag = mutableStateOf(false)
 }
 
 /**
  * Shows the full-screen audio player sliding up from the bottom while the mini player is being swiped up (it tracks the
- * finger 1:1, so it feels like pulling the player out). Place it AFTER the host's normal full-screen player; it is empty
- * unless a swipe is running. After the swipe is committed it stays a moment on top while the normal player is already open.
+ * finger 1:1, with rounded top corners, smooth fade-in, and progressive blur transition like the portrait video player).
  */
 @Composable
 fun AudioFullScreenDragPreview(content: @Composable () -> Unit) {
-    val showing = MiniPlayerExpandDrag.progress.floatValue > 0.001f
-    if (showing) {
+    val p = MiniPlayerExpandDrag.progress.floatValue.coerceIn(0f, 1f)
+    if (p > 0.001f) {
+        val topCornerDp = (32f * (1f - ((p - 0.85f) / 0.15f).coerceIn(0f, 1f))).dp
+        val topShape = RoundedCornerShape(topStart = topCornerDp, topEnd = topCornerDp)
+        val emergeAlpha = (p / 0.30f).coerceIn(0f, 1f)
+        val emergeScale = 0.94f + 0.06f * p
+        val emergeBlurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ((1f - (p / 0.42f).coerceIn(0f, 1f)) * 16f).dp
+        } else 0.dp
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle dim scrim behind the rising audio player sheet
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.34f * (p * 1.4f).coerceIn(0f, 1f)))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = (1f - p) * size.height
+                        scaleX = emergeScale
+                        scaleY = emergeScale
+                        alpha = emergeAlpha
+                    }
+                    .clip(topShape)
+                    .then(if (emergeBlurDp > 0.2.dp) Modifier.blur(emergeBlurDp) else Modifier)
+            ) {
+                content()
+                if (topCornerDp > 1.dp) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.28f * (topCornerDp.value / 32f)),
+                                        Color.Transparent
+                                    )
+                                ),
+                                shape = topShape
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shared full-screen audio player host used across Home, SharedPlaylist, and Channel screens.
+ * Handles both tap-to-open (video-player-style rounded-corner bottom-up slide) and swipe-up drag handoff.
+ */
+@Composable
+fun AudioPlayerExpandHost(
+    isOpen: Boolean,
+    isDark: Boolean,
+    glassBlurTransparency: Float,
+    onCollapse: () -> Unit,
+    clearLiquidBackdrop: Boolean = false
+) {
+    val openedFromDrag = MiniPlayerExpandDrag.openedByDrag.value
+    AnimatedVisibility(
+        visible = isOpen,
+        enter = if (openedFromDrag) {
+            fadeIn(animationSpec = tween(durationMillis = 1))
+        } else {
+            slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = tween(
+                    durationMillis = 380,
+                    easing = CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f)
+                )
+            ) + scaleIn(
+                initialScale = 0.94f,
+                animationSpec = tween(
+                    durationMillis = 360,
+                    easing = FastOutSlowInEasing
+                )
+            ) + fadeIn(
+                animationSpec = tween(
+                    durationMillis = 260,
+                    easing = FastOutSlowInEasing
+                )
+            )
+        },
+        exit = slideOutVertically(
+            targetOffsetY = { it },
+            animationSpec = tween(
+                durationMillis = 360,
+                easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f)
+            )
+        ) + scaleOut(
+            targetScale = 0.95f,
+            animationSpec = tween(
+                durationMillis = 320,
+                easing = FastOutSlowInEasing
+            )
+        ) + fadeOut(
+            animationSpec = tween(
+                durationMillis = 260,
+                delayMillis = 50,
+                easing = FastOutSlowInEasing
+            )
+        ),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+        val cornerDp by animateDpAsState(
+            targetValue = if (settled || openedFromDrag) 0.dp else 32.dp,
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            label = "AudioPlayerSheetCorner"
+        )
+        val sheetShape = RoundedCornerShape(topStart = cornerDp, topEnd = cornerDp)
+        val handleCollapse = {
+            MiniPlayerExpandDrag.openedByDrag.value = false
+            onCollapse()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    translationY = (1f - MiniPlayerExpandDrag.progress.floatValue.coerceIn(0f, 1f)) * size.height
-                }
-        ) { content() }
+                .then(if (cornerDp > 0.dp) Modifier.clip(sheetShape) else Modifier)
+        ) {
+            AudioPlayerHostContent(
+                isDark = isDark,
+                glassBlurTransparency = glassBlurTransparency,
+                onCollapse = handleCollapse,
+                clearLiquidBackdrop = clearLiquidBackdrop
+            )
+        }
+    }
+
+    AudioFullScreenDragPreview {
+        AudioPlayerHostContent(
+            isDark = isDark,
+            glassBlurTransparency = glassBlurTransparency,
+            onCollapse = {
+                MiniPlayerExpandDrag.openedByDrag.value = false
+                onCollapse()
+            },
+            clearLiquidBackdrop = clearLiquidBackdrop
+        )
+    }
+}
+
+@Composable
+private fun AudioPlayerHostContent(
+    isDark: Boolean,
+    glassBlurTransparency: Float,
+    onCollapse: () -> Unit,
+    clearLiquidBackdrop: Boolean
+) {
+    val realConfig = com.example.ui.theme.LocalRealConfiguration.current ?: LocalConfiguration.current
+    if (clearLiquidBackdrop) {
+        CompositionLocalProvider(
+            LocalConfiguration provides realConfig,
+            LocalLiquidBackdrop provides null,
+            LocalInsideLiquidBackdropSource provides true
+        ) {
+            AudioPlayerScreen(
+                isDark = isDark,
+                glassBlurTransparency = glassBlurTransparency,
+                onCollapse = onCollapse
+            )
+        }
+    } else {
+        CompositionLocalProvider(LocalConfiguration provides realConfig) {
+            AudioPlayerScreen(
+                isDark = isDark,
+                glassBlurTransparency = glassBlurTransparency,
+                onCollapse = onCollapse
+            )
+        }
     }
 }
 
@@ -188,24 +366,28 @@ fun MinimizedAudioPlayer(
                 easing = androidx.compose.animation.core.LinearEasing
             )
         ),
-        exit = slideOutVertically(
-            targetOffsetY = { it / 4 },
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 220,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
+        exit = if (MiniPlayerExpandDrag.openedByDrag.value) {
+            fadeOut(animationSpec = tween(durationMillis = 1))
+        } else {
+            slideOutVertically(
+                targetOffsetY = { -it / 2 },
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+            ) + scaleOut(
+                targetScale = 0.94f,
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+            ) + fadeOut(
+                animationSpec = tween(
+                    durationMillis = 180,
+                    easing = FastOutSlowInEasing
+                )
             )
-        ) + androidx.compose.animation.scaleOut(
-            targetScale = 0.95f,
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 220,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
-            )
-        ) + fadeOut(
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 180,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
-            )
-        ),
+        },
         modifier = modifier
     ) {
         if (track == null) return@AnimatedVisibility
@@ -309,21 +491,26 @@ fun MinimizedAudioPlayer(
                             swipeScope.launch {
                                 val anim = Animatable(MiniPlayerExpandDrag.progress.floatValue)
                                 if (open) {
-                                    // finish the pull: the player glides the rest of the way up, then the normal player takes over
+                                    // Finish the pull with the same smooth deceleration curve as the portrait video player,
+                                    // then hand off seamlessly to the live full-screen player without double-sliding.
                                     anim.animateTo(
                                         1f,
-                                        androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                        tween(320, easing = CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f))
                                     ) { MiniPlayerExpandDrag.progress.floatValue = value }
                                     MiniPlayerExpandDrag.progress.floatValue = 1f
+                                    MiniPlayerExpandDrag.openedByDrag.value = true
                                     latestOnExpand()
-                                    delay(500)
+                                    delay(180)
                                     MiniPlayerExpandDrag.progress.floatValue = 0f
+                                    delay(120)
+                                    MiniPlayerExpandDrag.openedByDrag.value = false
                                 } else {
                                     anim.animateTo(
                                         0f,
-                                        androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                        tween(240, easing = FastOutSlowInEasing)
                                     ) { MiniPlayerExpandDrag.progress.floatValue = value }
                                     MiniPlayerExpandDrag.progress.floatValue = 0f
+                                    MiniPlayerExpandDrag.openedByDrag.value = false
                                 }
                             }
                         } else {
@@ -343,16 +530,22 @@ fun MinimizedAudioPlayer(
                     }
                 }
         ) {
+        val expandProgress = MiniPlayerExpandDrag.progress.floatValue.coerceIn(0f, 1f)
+        val expandFade = (expandProgress / 0.35f).coerceIn(0f, 1f)
+        val miniBlurDp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (expandFade * 12f).dp else 0.dp
         Box(
             modifier = Modifier
                 .graphicsLayer {
                     translationX = swipeLeftX.value
-                    val fade = kotlin.math.max(
-                        (MiniPlayerExpandDrag.progress.floatValue * 3f).coerceIn(0f, 1f),
-                        (-swipeLeftX.value / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    )
-                    alpha = 1f - 0.65f * fade
+                    // Moves upward smoothly and dissolves as the full-screen audio player rises from the bottom
+                    translationY = -expandProgress * 160.dp.toPx()
+                    val miniScale = 1f - 0.06f * expandFade
+                    scaleX = miniScale
+                    scaleY = miniScale
+                    val leftDismissFade = (-swipeLeftX.value / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    alpha = (1f - expandFade) * (1f - 0.65f * leftDismissFade)
                 }
+                .then(if (miniBlurDp > 0.2.dp) Modifier.blur(miniBlurDp) else Modifier)
                 .offset { IntOffset(0, animatedDragOffsetY.roundToInt()) }
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 6.dp)

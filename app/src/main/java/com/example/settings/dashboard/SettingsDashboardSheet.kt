@@ -457,8 +457,9 @@ fun SettingsSheet(
     // Dashboard navigation: null = the sectioned list, otherwise the opened settings page
     // Bottom-sheet settings: a tab row at the top, the selected tab's page below it
     var openCategory by remember { mutableStateOf(SettingsCategoryTab.APPEARANCE) }
-    // Appearance tab has two sections (like Network: Local Network / Media): 0 = Appearance, 1 = Liquid Glass
+    // Appearance tab has three sections (Appearance / Liquid Glass / Background); Audio tab has two (Video Player / Audio Player)
     var appearanceSub by remember { mutableIntStateOf(0) }
+    var audioSub by remember { mutableIntStateOf(0) }
     var searchOpen by remember { mutableStateOf(false) }
     val sectionHapticView = LocalView.current
     // slide direction of the tab-content animation (set by tab taps and by the swipe, which wraps around)
@@ -470,14 +471,15 @@ fun SettingsSheet(
         }
         openCategory = tab
     }
-    // A search result: Liquid Glass settings live inside the Appearance tab (second section)
-    val openSearchResult: (SettingsCategoryTab) -> Unit = { tab ->
+    // A search result: opens the right category tab AND sub-tab (Liquid Glass / Background / Audio Player)
+    val openSearchResult: (SettingsCategoryTab, Int?) -> Unit = { tab, subTab ->
         searchOpen = false
         if (tab == SettingsCategoryTab.LIQUID_GLASS) {
             appearanceSub = 1
             openCategory = SettingsCategoryTab.APPEARANCE
         } else {
-            if (tab == SettingsCategoryTab.APPEARANCE) appearanceSub = 0
+            if (tab == SettingsCategoryTab.APPEARANCE) appearanceSub = subTab ?: 0
+            if (tab == SettingsCategoryTab.AUDIO && subTab != null) audioSub = subTab
             openCategory = tab
         }
     }
@@ -785,7 +787,11 @@ fun SettingsSheet(
                         key = { it }
                     ) { page ->
                         val currentCategory = swipeTabs[page % swipeTabCount]
-                        val pageSubKey = if (currentCategory == SettingsCategoryTab.APPEARANCE) appearanceSub else 0
+                        val pageSubKey = when (currentCategory) {
+                            SettingsCategoryTab.APPEARANCE -> appearanceSub
+                            SettingsCategoryTab.AUDIO -> audioSub
+                            else -> 0
+                        }
                         val pageShapeEpoch = remember(page, pageSubKey) { com.example.ui.components.ExpressiveShapeClock.next() }
                         CompositionLocalProvider(
                             com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch
@@ -815,6 +821,23 @@ fun SettingsSheet(
                             selectedIndex = appearanceSub,
                             isDark = isDark,
                             onSelect = { appearanceSub = it },
+                            animationScale = 0.5f,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                                .padding(top = 12.dp, bottom = 4.dp)
+                        )
+                    }
+                    if (currentCategory == SettingsCategoryTab.AUDIO) {
+                        LaunchedEffect(audioSub) { pageScrollState.scrollTo(0) }
+                        PlaylistFilterTabs(
+                            tabs = listOf(
+                                if (lang == AppLanguage.HINDI) "वीडियो प्लेयर" else "Video Player",
+                                if (lang == AppLanguage.HINDI) "ऑडियो प्लेयर" else "Audio Player"
+                            ),
+                            selectedIndex = audioSub,
+                            isDark = isDark,
+                            onSelect = { audioSub = it },
                             animationScale = 0.5f,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2160,6 +2183,19 @@ fun SettingsSheet(
                     }
 
                     SettingsCategoryTab.AUDIO -> {
+                        if (audioSub == 1) {
+                            AudioPlayerSettingsTabContent(
+                                settings = uiState.playerSettings,
+                                isDark = isDark,
+                                cardBg = cardBg,
+                                borderColor = borderColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                alphaFactor = alphaFactor,
+                                lang = lang,
+                                onSettingsChange = onPlayerSettingsChange
+                            )
+                        } else {
                         SettingsChunk {
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -2872,6 +2908,7 @@ fun SettingsSheet(
 
                         Spacer(modifier = Modifier.height(24.dp))
                         } // end SettingsChunk
+                        } // end audioSub == 0
                     }
 
                     SettingsCategoryTab.SUBTITLES -> {
@@ -3310,10 +3347,12 @@ fun SettingsSheet(
                         }  // end settings page column
                         }  // end pageShapeEpoch provider
             }
-                }  // end tab row + content column
+                }  // end CONTENT ZONE Box
+                }  // end tab row + content column (alpha = underSearchAlpha)
                 SettingsSearchOverlay(
                     visible = searchOpen,
                     lang = lang,
+                    isDark = isDark,
                     background = Color.Transparent,
                     cardBg = cardBg,
                     borderColor = borderColor,
@@ -3322,7 +3361,6 @@ fun SettingsSheet(
                     onClose = { searchOpen = false },
                     onOpenResult = openSearchResult
                 )
-                }  // end tabs + search box
         }
     }
 }
@@ -3421,4 +3459,169 @@ private fun EngineFeatureRow(
             }
         }
     }
+}
+
+/**
+ * Dedicated Audio Player settings sub-tab (Settings > Audio > Audio Player).
+ * Controls skip shortcut visibility/duration, artwork swipe & double-tap gestures,
+ * artwork playing pulse, lyrics visibility, and keep-screen-on behavior.
+ */
+@Composable
+private fun ColumnScope.AudioPlayerSettingsTabContent(
+    settings: PlayerSettings,
+    isDark: Boolean,
+    cardBg: Color,
+    borderColor: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    alphaFactor: Float,
+    lang: AppLanguage,
+    onSettingsChange: (PlayerSettings) -> Unit
+) {
+    Spacer(modifier = Modifier.height(16.dp))
+
+    GroupedGlassColumn(
+        title = if (lang == AppLanguage.HINDI) "कंट्रोल और शॉर्टकट" else "CONTROLS & SHORTCUTS",
+        isDark = isDark
+    ) {
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "10s स्किप शॉर्टकट (-10s / +10s)" else "10s Skip Shortcuts (-10s / +10s)",
+                    description = if (lang == AppLanguage.HINDI) "ऑडियो प्लेयर में प्ले/पॉज़ के पास आगे-पीछे स्किप करने के बटन दिखाएं या छुपाएं" else "Show rewind and forward skip buttons next to Play/Pause in the full-screen audio player",
+                    checked = settings.audioPlayerShowSkipButtons,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerShowSkipButtons = it)) }
+                )
+            }
+        }
+        if (settings.audioPlayerShowSkipButtons) {
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerChoiceRow(
+                        title = if (lang == AppLanguage.HINDI) "स्किप शॉर्टकट समय" else "Skip Shortcut Duration",
+                        description = if (lang == AppLanguage.HINDI) "स्किप बटन दबाने पर ट्रैक कितने सेकंड आगे या पीछे जाए" else "Seconds to jump backward or forward when tapping the skip buttons",
+                        value = settings.audioPlayerSkipSeconds.toString(),
+                        options = listOf(
+                            "5" to "5 sec",
+                            "10" to "10 sec",
+                            "15" to "15 sec",
+                            "30" to "30 sec"
+                        ),
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        borderColor = borderColor,
+                        alphaFactor = alphaFactor
+                    ) { v ->
+                        val sec = v.toIntOrNull()?.coerceIn(5, 60) ?: 10
+                        onSettingsChange(settings.copy(audioPlayerSkipSeconds = sec))
+                    }
+                }
+            }
+        }
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "तुरंत पिछला ट्रैक (Instant Previous)" else "Instant Previous Track",
+                    description = if (lang == AppLanguage.HINDI) "बंद होने पर 3 सेकंड बाद पिछला बटन गाना शुरू से चलाता है; चालू होने पर हमेशा पिछले गाने पर जाए" else "Always jump straight to the previous song instead of restarting the current track after 3 seconds",
+                    checked = settings.audioPlayerInstantPreviousTrack,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerInstantPreviousTrack = it)) }
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(20.dp))
+
+    GroupedGlassColumn(
+        title = if (lang == AppLanguage.HINDI) "थंबनेल जेस्चर" else "ARTWORK GESTURES",
+        isDark = isDark
+    ) {
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "थंबनेल स्वाइप से ट्रैक बदलें" else "Swipe Artwork to Switch Track",
+                    description = if (lang == AppLanguage.HINDI) "एल्बम थंबनेल को बाएँ या दाएँ स्लाइड करके अगला या पिछला गाना चलाएं" else "Slide left or right on the album thumbnail to play the next or previous track",
+                    checked = settings.audioPlayerSwipeArtworkToSkip,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerSwipeArtworkToSkip = it)) }
+                )
+            }
+        }
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "थंबनेल डबल-टैप प्ले/पॉज़" else "Double-Tap Artwork to Play / Pause",
+                    description = if (lang == AppLanguage.HINDI) "थंबनेल पर दो बार टैप करके तुरंत प्ले या पॉज़ करें" else "Double tap the album artwork to quickly toggle playback",
+                    checked = settings.audioPlayerDoubleTapArtworkPlayPause,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerDoubleTapArtworkPlayPause = it)) }
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(20.dp))
+
+    GroupedGlassColumn(
+        title = if (lang == AppLanguage.HINDI) "विज़ुअल और लिरिक्स" else "VISUALS & LYRICS",
+        isDark = isDark
+    ) {
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "प्लेइंग आर्टवर्क ग्लो और ज़ूम" else "Artwork Playing Pulse & Glow",
+                    description = if (lang == AppLanguage.HINDI) "गाना चलते समय थंबनेल में हल्का स्केल और कलर-मैच्ड ग्लो दिखाएं" else "Subtly animate artwork scale and color-matched glow while music is playing",
+                    checked = settings.audioPlayerArtworkPulseGlow,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerArtworkPulseGlow = it)) }
+                )
+            }
+        }
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "लिरिक्स स्वाइप-अप पिल दिखाएं" else "Show Lyrics Swipe-Up Pill",
+                    description = if (lang == AppLanguage.HINDI) "थंबनेल के ऊपर 'Lyrics • Swipe Up' बैज दिखाएं" else "Display the 'Lyrics • Swipe Up' shortcut pill at the top of the album artwork",
+                    checked = settings.audioPlayerShowLyricsHint,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerShowLyricsHint = it)) }
+                )
+            }
+        }
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "प्ले करते ही लिरिक्स खोलें" else "Auto-Open Lyrics on Play",
+                    description = if (lang == AppLanguage.HINDI) "जिस गाने में लिरिक्स उपलब्ध हों उसमें अपने आप लिरिक्स व्यू खोलें" else "Automatically expand the lyrics view when playing a track with available lyrics",
+                    checked = settings.audioPlayerAutoOpenLyrics,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerAutoOpenLyrics = it)) }
+                )
+            }
+        }
+        segment { pos ->
+            GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                PlayerSwitchRow(
+                    title = if (lang == AppLanguage.HINDI) "ऑडियो प्लेयर में स्क्रीन ऑन रखें" else "Keep Screen On (Audio Player)",
+                    description = if (lang == AppLanguage.HINDI) "फुल-स्क्रीन ऑडियो प्लेयर खुला रहने पर स्क्रीन को बंद न होने दें" else "Prevent display from sleeping while the full-screen audio player is open",
+                    checked = settings.audioPlayerKeepScreenOn,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    onChange = { onSettingsChange(settings.copy(audioPlayerKeepScreenOn = it)) }
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
 }
