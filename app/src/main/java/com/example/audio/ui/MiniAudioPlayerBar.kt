@@ -14,7 +14,17 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,9 +88,11 @@ import kotlin.math.roundToInt
  * - Real-time smooth playback progress fill background (0% -> 100%)
  * - Album artwork / track icon
  * - Track Title and Playing status
- * - Play/Pause button, Next Track button, Close/Stop button
+ * - Play/Pause button, Next Track button
  * - Seamless tap to expand into Full-Screen Audio Player
- * - Touch & hold (1 sec) anywhere in the center to drag and position vertically
+ * - Swipe UP on the bar: it follows the finger and opens the Full-Screen Audio Player
+ * - Swipe LEFT on the bar: it slides away and playback stops (replaces the old X button)
+ * - Touch & hold anywhere on the bar, then drag up / down to position it vertically
  */
 @Composable
 fun MinimizedAudioPlayer(
@@ -108,9 +120,24 @@ fun MinimizedAudioPlayer(
 
     val animatedDragOffsetY by animateFloatAsState(
         targetValue = dragOffsetY,
-        animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        // while the finger holds the bar it follows 1:1; only after release it settles with the soft tween
+        animationSpec = if (isDragging) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "mini_player_drag"
     )
+
+    // Swipe gestures: UP = open full screen, LEFT = dismiss. The bar follows the finger (translation of the inner card; the
+    // gesture itself is read on a stationary wrapper so the moving card never disturbs the finger deltas).
+    val swipeScope = rememberCoroutineScope()
+    val swipeUpY = remember { Animatable(0f) }
+    val swipeLeftX = remember { Animatable(0f) }
+    val latestOnExpand by rememberUpdatedState(onExpand)
+    LaunchedEffect(isVisible) {
+        // after the bar left (opened full screen / stopped) put it back at rest, once its exit animation is over
+        if (!isVisible) delay(450)
+        swipeUpY.snapTo(0f)
+        swipeLeftX.snapTo(0f)
+    }
 
     AnimatedVisibility(
         visible = isVisible,
@@ -183,6 +210,116 @@ fun MinimizedAudioPlayer(
 
         Box(
             modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    val slop = viewConfiguration.touchSlop
+                    val barWidth = size.width.toFloat()
+                    val expandDistancePx = 44.dp.toPx()
+                    val fastFlingPx = 900f
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var dx = 0f
+                        var dy = 0f
+                        var released = false
+                        var longPressed = true
+                        // Phase 1: wait for either a long press (finger still), a release (tap) or the first real movement
+                        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = ev.changes.firstOrNull { it.id == down.id }
+                                if (c == null || c.isConsumed) { released = true; longPressed = false; break }
+                                tracker.addPosition(c.uptimeMillis, c.position)
+                                if (!c.pressed) { released = true; longPressed = false; break }
+                                val d = c.positionChange()
+                                dx += d.x
+                                dy += d.y
+                                if (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop) { longPressed = false; break }
+                            }
+                        }
+                        if (released) return@awaitEachGesture // plain tap: the click handler below opens the player
+
+                        if (longPressed) {
+                            // Touch & hold: reposition the bar up / down
+                            isDragging = true
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) break
+                                c.consume()
+                                dragOffsetY = (dragOffsetY + c.positionChange().y).coerceIn(-700f, 200f)
+                            }
+                            isDragging = false
+                            return@awaitEachGesture
+                        }
+
+                        // Phase 2: a swipe. Up = expand, left = dismiss; down / right are ignored.
+                        val swipeUp = kotlin.math.abs(dy) > kotlin.math.abs(dx) && dy < 0f
+                        val swipeLeft = kotlin.math.abs(dx) > kotlin.math.abs(dy) && dx < 0f
+                        if (!swipeUp && !swipeLeft) return@awaitEachGesture
+                        var totalX = dx
+                        var totalY = dy
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            tracker.addPosition(c.uptimeMillis, c.position)
+                            val d = c.positionChange()
+                            totalX += d.x
+                            totalY += d.y
+                            c.consume()
+                            if (swipeUp) {
+                                val y = kotlin.math.min(0f, totalY)
+                                swipeScope.launch { swipeUpY.snapTo(y) }
+                            } else {
+                                val x = kotlin.math.min(0f, totalX)
+                                swipeScope.launch { swipeLeftX.snapTo(x) }
+                            }
+                            if (!c.pressed) break
+                        }
+                        val velocity = tracker.calculateVelocity()
+                        if (swipeUp) {
+                            val open = totalY < -expandDistancePx || velocity.y < -fastFlingPx
+                            swipeScope.launch {
+                                if (open) {
+                                    // glide a little further up while the full screen slides in from the bottom
+                                    latestOnExpand()
+                                    swipeUpY.animateTo(
+                                        swipeUpY.value - 90f,
+                                        androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    )
+                                } else {
+                                    swipeUpY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
+                                }
+                            }
+                        } else {
+                            val dismiss = totalX < -barWidth * 0.30f || velocity.x < -fastFlingPx
+                            swipeScope.launch {
+                                if (dismiss) {
+                                    swipeLeftX.animateTo(
+                                        -barWidth,
+                                        androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    )
+                                    AudioPlaybackManager.closeAndStop()
+                                } else {
+                                    swipeLeftX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
+                                }
+                            }
+                        }
+                    }
+                }
+        ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationX = swipeLeftX.value
+                    translationY = swipeUpY.value
+                    val fade = kotlin.math.max(
+                        (-swipeUpY.value / 260f).coerceIn(0f, 1f),
+                        (-swipeLeftX.value / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    )
+                    alpha = 1f - 0.65f * fade
+                }
                 .offset { IntOffset(0, animatedDragOffsetY.roundToInt()) }
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -206,23 +343,6 @@ fun MinimizedAudioPlayer(
                 .then(
                     if (LocalLiquidGlass.current && isDragging) Modifier.border(1.5.dp, AccentSkyBlue, RoundedCornerShape(20.dp)) else Modifier
                 )
-                .pointerInput(Unit) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = {
-                            isDragging = true
-                        },
-                        onDragEnd = {
-                            isDragging = false
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            dragOffsetY = (dragOffsetY + dragAmount.y).coerceIn(-700f, 200f)
-                        }
-                    )
-                }
                 .clickable(onClick = onExpand)
         ) {
             // PROGRESS EFFECT BACKGROUND FILL
@@ -303,7 +423,7 @@ fun MinimizedAudioPlayer(
                     }
                 }
 
-                // CONTROLS: Play/Pause + Next + Close
+                // CONTROLS: Play/Pause + Next (swipe the bar left to close it)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -355,25 +475,9 @@ fun MinimizedAudioPlayer(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-
-                    // Close / Dismiss Button (stops playback)
-                    Box(
-                        modifier = Modifier
-                            .testTag("mini_player_close_button")
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .clickable { AudioPlaybackManager.closeAndStop() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        StyledIcon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Close Player",
-                            tint = secondaryText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
                 }
             }
+        }
         }
     }
 }

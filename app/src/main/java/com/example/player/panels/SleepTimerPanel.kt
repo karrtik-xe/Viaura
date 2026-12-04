@@ -258,6 +258,8 @@ fun SleepTimerPanel(
     val actualLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val appGlass = fullScreenPortrait || audioPlayerSide
+    // Audio player: portrait = full-width bottom sheet (no empty strip on the left); landscape keeps the side panel.
+    val fullWidthSheet = fullScreenPortrait || (audioPlayerSide && !actualLandscape)
     val stepVariants = remember {
         listOf(
             60_000L to "1m",
@@ -294,10 +296,11 @@ fun SleepTimerPanel(
     }
 
     PlayerGlassModalSheet(
-        panelKey = if (fullScreenPortrait && actualLandscape) "sleep_timer_full_land" else "sleep_timer",
-        isLandscape = if (fullScreenPortrait) false else isLandscape,
-        openOnRightSide = !fullScreenPortrait,
-        fullWidth = fullScreenPortrait,
+        panelKey = if (fullScreenPortrait && actualLandscape) "sleep_timer_full_land"
+            else if (fullWidthSheet) "sleep_timer_full_portrait" else "sleep_timer",
+        isLandscape = if (fullWidthSheet) false else isLandscape,
+        openOnRightSide = !fullWidthSheet,
+        fullWidth = fullWidthSheet,
         heightFraction = if (fullScreenPortrait && actualLandscape) 0.95f else 0.52f,
         glassBlurTransparency = glassBlurTransparency,
         appPanelGlass = appGlass,
