@@ -369,16 +369,17 @@ fun AudioDelayPanel(
                 }
 
                 // Center Outlined Direct-Editable Delay Display (Tap to type directly inside without popup)
+                val fieldShape = com.example.ui.components.rememberPanelSectionShape(isFirst = true, isLast = false, originalCorner = 22.dp)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(fieldShape)
                         .background(if (isLowGlassOpacity) Color(0x18FFFFFF) else sheetWhite(Neutral.F8FAFC))
                         .border(
                             1.2.dp,
                             if (audioDelayMs != 0L || isDelayFocused) ActiveHighlightColor else (if (isLowGlassOpacity) Color(0x40FFFFFF) else Neutral.CBD5E1),
-                            RoundedCornerShape(22.dp)
+                            fieldShape
                         )
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
@@ -475,7 +476,7 @@ fun AudioDelayPanel(
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
-                        .clip(RoundedCornerShape(21.dp))
+                        .clip(com.example.ui.components.rememberPanelSectionShape(isFirst = false, isLast = false, originalCorner = 21.dp))
                         .background(
                             if (soundHeardTimeMs != null) Brush.horizontalGradient(listOf(AccentSkyBlueStrong, AccentSkyBlueStrong))
                             else AccentGradient
@@ -506,7 +507,7 @@ fun AudioDelayPanel(
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
-                        .clip(RoundedCornerShape(21.dp))
+                        .clip(com.example.ui.components.rememberPanelSectionShape(isFirst = false, isLast = false, originalCorner = 21.dp))
                         .background(
                             if (soundSpottedTimeMs != null) Brush.horizontalGradient(listOf(AccentSkyBlueStrong, AccentSkyBlueStrong))
                             else AccentGradient
@@ -538,7 +539,7 @@ fun AudioDelayPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(com.example.ui.components.rememberPanelSectionShape(isFirst = false, isLast = true, originalCorner = 22.dp))
                     .background(AccentGradient)
                     .cardBounceClick(scaleDown = 0.95f) {
                         onSetAsDefault(audioDelayMs)

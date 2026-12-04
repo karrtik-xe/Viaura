@@ -671,11 +671,17 @@ private fun ReorderableControlList(
                 if (isBeingDragged) Neutral.F1F5F9.copy(alpha = whiteAlpha) else Color.White.copy(alpha = whiteAlpha)
             }
 
+            val segShape = com.example.ui.components.rememberSegmentShape(
+                com.example.ui.components.segmentPositionFor(index, items.size),
+                outer = 20.dp, inner = 6.dp, originalCorner = 12.dp
+            )
+            val itemShape = if (isBeingDragged) RoundedCornerShape(12.dp) else segShape
+
             val itemBorderModifier = if (isBeingDragged) {
-                Modifier.border(2.dp, ReorderSelectionGradient, RoundedCornerShape(12.dp))
+                Modifier.border(2.dp, ReorderSelectionGradient, itemShape)
             } else {
                 val normalBorder = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-                Modifier.border(1.dp, normalBorder, RoundedCornerShape(12.dp))
+                Modifier.border(1.dp, normalBorder, itemShape)
             }
 
             Box(
@@ -693,7 +699,7 @@ private fun ReorderableControlList(
                         }
                     }
                     .then(if (isBeingDragged) Modifier.shadow(18.dp, RoundedCornerShape(12.dp)) else Modifier)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(itemShape)
                     .background(itemBg)
                     .then(itemBorderModifier)
                     .onGloballyPositioned { coordinates ->

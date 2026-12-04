@@ -2384,6 +2384,8 @@ fun PlaylistSelectionPanel(
                         thumbnailStrategy = thumbnailStrategy,
                         thumbnailQuality = thumbnailQuality,
                         thumbnailFallbackSecond = thumbnailFallbackSecond,
+                        gridIndex = idx,
+                        gridCount = effectiveCount,
                         modifier = cardModifier,
                         onClick = onCardClick
                     )
@@ -2398,6 +2400,8 @@ fun PlaylistSelectionPanel(
                         thumbnailStrategy = thumbnailStrategy,
                         thumbnailQuality = thumbnailQuality,
                         thumbnailFallbackSecond = thumbnailFallbackSecond,
+                        gridIndex = idx,
+                        gridCount = effectiveCount,
                         modifier = cardModifier,
                         onClick = onCardClick
                     )
@@ -2732,6 +2736,7 @@ fun PlaylistSelectionPanel(
                             thumbnailFallbackSecond = thumbnailFallbackSecond,
                             isBeingDragged = isBeingDragged,
                             visualTranslationY = visualTranslationY,
+                            segmentPosition = segmentPositionFor(idx, itemsCount),
                             modifier = if (isBeingDragged) Modifier.alpha(0f) else Modifier,
                             onMeasureHeight = { h ->
                                 if (draggingIndex == null && h > 0f) {
@@ -2805,6 +2810,7 @@ fun PlaylistSelectionPanel(
                             thumbnailFallbackSecond = thumbnailFallbackSecond,
                             isBeingDragged = isBeingDragged,
                             visualTranslationY = visualTranslationY,
+                            segmentPosition = segmentPositionFor(idx, itemsCount),
                             modifier = if (isBeingDragged) Modifier.alpha(0f) else Modifier,
                             onMeasureHeight = { h ->
                                 if (draggingIndex == null && h > 0f) {
@@ -2907,6 +2913,8 @@ private fun PlaylistEpisodeGridCard(
     thumbnailStrategy: com.example.ui.state.ThumbnailStrategy,
     thumbnailQuality: com.example.ui.state.ThumbnailQuality,
     thumbnailFallbackSecond: Int,
+    gridIndex: Int = 0,
+    gridCount: Int = 1,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -2951,7 +2959,9 @@ private fun PlaylistEpisodeGridCard(
     val normalCardBg = Color(0x0A000000)
     val normalBorderColor = Color(0x14000000)
 
-    val shape = RoundedCornerShape(16.dp)
+    val shape = com.example.ui.components.rememberGridSegmentShape(gridIndex, gridCount, columns = 2, outer = 20.dp, inner = 6.dp).let {
+        if (com.example.ui.components.LocalMaterial3Expressive.current) it else RoundedCornerShape(16.dp)
+    }
 
     Box(
         modifier = modifier
@@ -3123,6 +3133,7 @@ private fun PlaylistEpisodeRow(
     isBeingDragged: Boolean,
     visualTranslationY: Float,
     enableDrag: Boolean = true,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     modifier: Modifier = Modifier,
     onMeasureHeight: (Float) -> Unit,
     onDragStart: (PointerId, Offset, LayoutCoordinates?, LayoutCoordinates?) -> Unit,
@@ -3187,7 +3198,8 @@ private fun PlaylistEpisodeRow(
     val normalBorderColor = Color(0x14000000)
     val draggedBorderGradient = Brush.linearGradient(listOf(AccentSkyBlue, com.example.ui.theme.AccentMid))
 
-    val shape = RoundedCornerShape(16.dp)
+    val segShape = rememberSegmentShape(segmentPosition, outer = 22.dp, inner = 6.dp, originalCorner = 16.dp)
+    val shape = if (isBeingDragged) RoundedCornerShape(16.dp) else segShape
     val itemKey = videoItem?.id ?: "$title$index"
 
     // true only for the floating copy that follows the finger; the invisible in-list row of the same item gets no lifted styling
@@ -3638,6 +3650,7 @@ internal fun SwipeableTrackItem(
                     indexNumber = null,
                     primaryTitle = primaryTitle,
                     badgeTag = badgeTag,
+                    metadataTags = metadataTags,
                     isSelected = isSelected,
                     isSecondary = isSecondary,
                     isLastTouched = isLastTouched,
@@ -3645,6 +3658,7 @@ internal fun SwipeableTrackItem(
                     selectedBgColor = selectedBgColor,
                     selectionTag = selectionTag,
                     translationStatus = translationStatus,
+                    segmentPosition = segmentPosition,
                     onClick = onClick
                 )
             }

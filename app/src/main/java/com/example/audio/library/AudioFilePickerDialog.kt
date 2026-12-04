@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -467,7 +468,7 @@ fun AudioFileTreeDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(m3 = 2.dp, original = 4.dp)),
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
                 if (displayedItems.isEmpty()) {
@@ -503,8 +504,9 @@ fun AudioFileTreeDialog(
                         }
                     }
                 } else {
-                    items(displayedItems, key = { it.file.absolutePath }) { item ->
+                    itemsIndexed(displayedItems, key = { _, it -> it.file.absolutePath }) { idx, item ->
                         AudioSheetItemRow(
+                            segmentPosition = com.example.ui.components.segmentPositionFor(idx, displayedItems.size),
                             item = item,
                             accentBlue = accentBlue,
                             textPrimary = textPrimary,
@@ -529,6 +531,7 @@ fun AudioFileTreeDialog(
 
 @Composable
 private fun AudioSheetItemRow(
+    segmentPosition: com.example.ui.components.SegmentPosition = com.example.ui.components.SegmentPosition.Single,
     item: AudioFileItem,
     accentBlue: Color,
     textPrimary: Color,
@@ -550,12 +553,13 @@ private fun AudioSheetItemRow(
     val badgeBg = if (isDark) AccentSkyBlueStrong.copy(alpha = 0.25f) else sheetWhite(AccentContainerLight)
     val itemBg = if (isDark) Neutral.D1E293B.copy(alpha = 0.50f) else sheetWhite(Neutral.F8FAFC)
 
+    val rowShape = com.example.ui.components.rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 10.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(rowShape)
             .background(itemBg)
-            .border(1.dp, borderCol.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .border(1.dp, borderCol.copy(alpha = 0.6f), rowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
