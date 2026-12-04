@@ -31,32 +31,30 @@ enum class BackgroundType(
   CLOUDS("Clouds"),
   LEAVES("Leaves"),
   GALAXY("Galaxy"),
-  RADAR("Radar"),
-  EQUALIZER("Equalizer"),
-  ORBITS("Orbits"),
-  WARP("Warp"),
   FLOW("Flow"),
-  PRISM("Prism"),
   LANTERNS("Lanterns"),
-  CONFETTI("Confetti"),
   SILK("Silk"),
   NEBULA("Nebula"),
   RIPPLES("Ripples"),
-  SYNTHWAVE("Synthwave"),
-  MANDALA("Mandala"),
-  INK_BLOOM("Ink bloom"),
   NEON_PULSE("Neon pulse"),
-  STARBURST("Starburst"),
   BUBBLE_POP("Bubble pop"),
-  STORM("Storm"),
-  SHOCKWAVE("Shockwave"),
-  PETAL_BURST("Petal burst"),
-  PIXEL_POP("Pixel pop"),
   CRYSTAL_SHATTER("Crystal shatter"),
-  VORTEX("Vortex"),
-  COMET_TRAIL("Comet trail"),
-  FIREFLY_SWARM("Firefly swarm"),
-  SPIROGRAPH("Spirograph"),
+  GLASS_CRACK("Glass crack"),
+  ELASTIC_MESH("Elastic mesh"),
+  FROST_SPREAD("Frost spread"),
+  WAVE_LINES("Wave lines"),
+  MIRROR_SHARDS("Mirror shards"),
+  STAR_NET("Star net"),
+  TILE_FLIP("Tile flip"),
+  MISTY_MOUNTAINS("Misty mountains"),
+  MOONLIT_NIGHT("Moonlit night"),
+  KOI_POND("Koi pond"),
+  DRIFTING_PLANETS("Drifting planets"),
+  CORAL_REEF("Coral reef"),
+  PINE_AURORA("Pine night aurora"),
+  SEA_OF_CLOUDS("Sea of clouds"),
+  SHORELINE("Shoreline"),
+  LOTUS_POND("Lotus pond"),
   NONE("None"),
   RANDOM("Random"),
 
@@ -71,29 +69,25 @@ enum class BackgroundType(
   val isSeasonal: Boolean get() = this in SEASONAL
 
   /** Reacts to a touch anywhere on the screen (a ripple, burst, pop or lightning bolt where the finger lands). */
-  val hasClickEffect: Boolean get() = this == DIWALI || this in CLICK_FX || this in FRESH
+  val hasClickEffect: Boolean get() = this == DIWALI || this in CLICK_FX
 
   companion object {
     val SEASONAL: Set<BackgroundType> = setOf(HALLOWEEN, FIREWORKS, WINTER, DIWALI, HOLI)
 
     /** Backdrops added after v1.0: they wear a "NEW" tag in the picker until the user taps them once. */
     val NEW_TYPES: Set<BackgroundType> = setOf(
-      WAVES, METEORS, EMBERS, HEXAGONS, CLOUDS, LEAVES, GALAXY, RADAR, EQUALIZER, ORBITS,
-      WARP, FLOW, PRISM, LANTERNS, CONFETTI,
-      SILK, NEBULA, RIPPLES, SYNTHWAVE, MANDALA,
-      INK_BLOOM, NEON_PULSE, STARBURST, BUBBLE_POP, STORM,
-      SHOCKWAVE, PETAL_BURST, PIXEL_POP, CRYSTAL_SHATTER, VORTEX,
-      COMET_TRAIL, FIREFLY_SWARM, SPIROGRAPH,
+      WAVES, METEORS, EMBERS, HEXAGONS, CLOUDS, LEAVES, GALAXY, FLOW, LANTERNS,
+      SILK, NEBULA, RIPPLES, NEON_PULSE, BUBBLE_POP, CRYSTAL_SHATTER,
+      GLASS_CRACK, ELASTIC_MESH, FROST_SPREAD, WAVE_LINES, MIRROR_SHARDS, STAR_NET, TILE_FLIP,
+      MISTY_MOUNTAINS, MOONLIT_NIGHT, KOI_POND, DRIFTING_PLANETS, CORAL_REEF,
+      PINE_AURORA, SEA_OF_CLOUDS, SHORELINE, LOTUS_POND,
     )
 
     /** Backdrops that answer every touch: shown together in their own "CLICK EFFECTS" section of the picker. */
     val CLICK_FX: List<BackgroundType> = listOf(
-      INK_BLOOM, NEON_PULSE, STARBURST, BUBBLE_POP, STORM,
-      SHOCKWAVE, PETAL_BURST, PIXEL_POP, CRYSTAL_SHATTER, VORTEX,
+      BUBBLE_POP, NEON_PULSE, CRYSTAL_SHATTER,
+      GLASS_CRACK, ELASTIC_MESH, FROST_SPREAD, WAVE_LINES, MIRROR_SHARDS, STAR_NET, TILE_FLIP,
     )
-
-    /** The newest three click effects: shown together in their own "NEW" section of the picker. */
-    val FRESH: List<BackgroundType> = listOf(COMET_TRAIL, FIREFLY_SWARM, SPIROGRAPH)
 
     /** Tiles of the picker, in display order. */
     val PICKABLE: List<BackgroundType> = entries.filter { it !in SEASONAL }
