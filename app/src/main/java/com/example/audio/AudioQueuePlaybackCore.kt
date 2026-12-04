@@ -907,15 +907,13 @@ object AudioPlaybackManager {
             streamResolutionJob?.cancel()
             streamResolutionJob = null
 
-            // Stop and release previous player instance immediately
-            releaseAudioEffects()
-            try {
-                mediaPlayer?.let { mp ->
-                    if (mp.isPlaying) mp.stop()
-                    mp.release()
-                }
-            } catch (_: Throwable) {}
+            // Retire the previous player: a track that is playing is faded out in a few milliseconds (a hard stop in the
+            // middle of a wave is an audible click); its effects stay until the next track sets up its own.
+            val retiring = mediaPlayer
             mediaPlayer = null
+            val fadingOld = retiring != null && runCatching { retiring.isPlaying }.getOrDefault(false)
+            if (!fadingOld) releaseAudioEffects()
+            if (retiring != null) fadeOutAndRelease(retiring, fadingOld)
 
             // A pre-buffered next track starts instantly, so no buffering state is shown for it.
             val standbyWaiting = isOnlineTrack && standbyMatches(track.id)
@@ -1016,7 +1014,13 @@ object AudioPlaybackManager {
             _durationMs.value = if (dur > 0L) dur else track.durationMs
             applyPlaybackSpeed(_playbackSpeed.value)
             setupAudioEffects(mp.audioSessionId)
+            if (!seamless) {
+                // Start silent and fade in within a fraction of a second: the first samples of a track (and the moment the
+                // output wakes up) are the loud "cut" / click that was heard when a song was opened or changed.
+                try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
+            }
             mp.start()
+            if (!seamless) fadeInPlayer(mp)
             // A new MediaPlayer always starts at 1.0x: the chosen speed is applied once it runs.
             applySpeedTo(mp, _playbackSpeed.value)
             if (seamless) {
@@ -2242,6 +2246,46 @@ object AudioPlaybackManager {
 
     private var focusPauseJob: Job? = null
     private var volumeRampJob: Job? = null
+
+    /**
+     * Smooth start of a track: 0 -> wanted volume in about a quarter of a second (smoothstep curve), so there is no
+     * hard onset and still no word of the song is lost.
+     */
+    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 240L) {
+        volumeRampJob?.cancel()
+        volumeRampJob = scope.launch {
+            val stepMs = 12L
+            val steps = (durationMs / stepMs).toInt().coerceAtLeast(4)
+            for (i in 1..steps) {
+                if (mediaPlayer !== player) return@launch
+                val t = i / steps.toFloat()
+                val eased = t * t * (3f - 2f * t)
+                val v = targetOutputVolume() * eased
+                try { player.setVolume(v, v); volumeAppliedTo = player; volumeApplied = v } catch (_: Throwable) { return@launch }
+                delay(stepMs)
+            }
+            applyOutputVolume()
+        }
+    }
+
+    /** Takes a replaced player away: a playing one is faded to silence first (about 70 ms), then stopped and released. */
+    private fun fadeOutAndRelease(old: MediaPlayer, wasPlaying: Boolean) {
+        if (!wasPlaying) {
+            runCatching { old.release() }
+            return
+        }
+        val from = if (old === volumeAppliedTo && volumeApplied >= 0f) volumeApplied else 1f
+        scope.launch {
+            val steps = 6
+            for (i in 1..steps) {
+                val v = from * (1f - i / steps.toFloat())
+                try { old.setVolume(v, v) } catch (_: Throwable) { break }
+                delay(12L)
+            }
+            runCatching { old.stop() }
+            runCatching { old.release() }
+        }
+    }
 
     private fun targetOutputVolume(): Float {
         val base = if (eqVolumeBoostDb > 0.05f) {

@@ -2268,7 +2268,7 @@ fun AudioPlayerScreen(
 
                             val visualTranslationY = if (isBeingDragged) dragOffsetY else animatedTranslationY
 
-                            val activeCardBg = if (isDark) AccentContainerDark.copy(alpha = 0.4f) else AccentContainerLight
+                            val activeCardBg = if (isDark) AccentContainerDark.copy(alpha = 0.4f) else com.example.ui.components.sheetWhite(AccentContainerLight)
                             val activeBorderColor = AccentSkyBlueStrong
                             val normalCardBg = if (isDark) Color(0x10FFFFFF) else Color(0x0A000000)
                             val normalBorderColor = if (isDark) Color(0x1AFFFFFF) else Color(0x14000000)
@@ -2475,7 +2475,7 @@ fun AudioPlayerScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isDark) AccentContainerDark.copy(alpha = 0.6f) else AccentContainerLight)
+                                            .background(if (isDark) AccentContainerDark.copy(alpha = 0.6f) else com.example.ui.components.sheetWhite(AccentContainerLight))
                                             .border(1.dp, AccentSkyBlueStrong, RoundedCornerShape(12.dp))
                                             .padding(horizontal = 9.dp, vertical = 3.5.dp)
                                     ) {
