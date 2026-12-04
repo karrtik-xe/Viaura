@@ -752,7 +752,13 @@ fun SettingsSheet(
                 )
                 // everything below the header (tabs + page) - the search opens OVER all of it
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                // while the search is open the tabs + page fade out, so the sheet's OWN glass background shows behind the search
+                val underSearchAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (searchOpen) 0f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(150),
+                    label = "settingsUnderSearchAlpha"
+                )
+                Column(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = underSearchAlpha }) {
                 SettingsTabRow(
                     selected = openCategory,
                     lang = lang,
@@ -3308,7 +3314,7 @@ fun SettingsSheet(
                 SettingsSearchOverlay(
                     visible = searchOpen,
                     lang = lang,
-                    background = glassPanelColor(isDark, 100f).copy(alpha = 1f),
+                    background = Color.Transparent,
                     cardBg = cardBg,
                     borderColor = borderColor,
                     primaryText = primaryText,

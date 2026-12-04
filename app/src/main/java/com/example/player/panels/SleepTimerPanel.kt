@@ -360,16 +360,17 @@ fun SleepTimerPanel(
                     )
                 }
 
+                val fieldShape = com.example.ui.components.rememberPanelSectionShape(isFirst = true, isLast = false, originalCorner = 22.dp)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(fieldShape)
                         .background(if (isLowGlassOpacity) Color(0x18FFFFFF) else sheetWhite(Neutral.F8FAFC))
                         .border(
                             1.2.dp,
                             if (timerActive || pendingMs != 0L) ActiveHighlightColor else (if (isLowGlassOpacity) Color(0x40FFFFFF) else Neutral.CBD5E1),
-                            RoundedCornerShape(22.dp)
+                            fieldShape
                         )
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
@@ -428,7 +429,7 @@ fun SleepTimerPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(com.example.ui.components.rememberPanelSectionShape(isFirst = false, isLast = true, originalCorner = 22.dp))
                     .background(AccentGradient)
                     .cardBounceClick(scaleDown = 0.95f) {
                         if (timerActive) {

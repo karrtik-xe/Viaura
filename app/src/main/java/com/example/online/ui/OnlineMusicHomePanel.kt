@@ -1695,10 +1695,19 @@ private fun OmSpeedDialHeader(primary: Color, secondary: Color, isDark: Boolean,
         modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.example.ui.theme.AccentGradient),
-            contentAlignment = Alignment.Center
-        ) { Text("\u266B", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        // Material 3: a different expressive badge shape every time this header is shown; Original keeps the circle
+        val orbitShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.example.ui.components.LocalExpressiveShapeEpoch provides orbitShapeEpoch
+        ) {
+            val orbitShape = com.example.ui.components.expressiveIconShape(
+                androidx.compose.foundation.shape.CircleShape, seed = "online_orbit_badge"
+            )
+            Box(
+                Modifier.size(44.dp).clip(orbitShape).background(com.example.ui.theme.AccentGradient),
+                contentAlignment = Alignment.Center
+            ) { Text("\u266B", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Your orbit", color = primary, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -474,7 +474,11 @@ internal fun BulkRenameBody(
                                 val spec: AnimationSpec<Float> =
                                     if (draggingKey == null) snap() else spring(dampingRatio = 0.9f, stiffness = 800f)
                                 val animShift = animateFloatAsState(targetValue = shift, animationSpec = spec, label = "bulkRowShift")
-                                val rowShape = RoundedCornerShape(14.dp)
+                                val segShape = com.example.ui.components.rememberSegmentShape(
+                                    com.example.ui.components.segmentPositionFor(index, order.size),
+                                    outer = 18.dp, inner = 6.dp, originalCorner = 14.dp
+                                )
+                                val rowShape = if (isDragged) RoundedCornerShape(14.dp) else segShape
                                 val newColor = when (preview.status) {
                                     BulkRenameStatus.CHANGED -> AccentSkyBlue
                                     BulkRenameStatus.UNCHANGED -> secondaryText

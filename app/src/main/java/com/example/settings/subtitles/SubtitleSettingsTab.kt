@@ -903,10 +903,6 @@ fun SubtitlesTab(
                                 )
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        HorizontalDivider(color = borderColor)
-                        Spacer(modifier = Modifier.height(4.dp))
                     }
                 }
             }

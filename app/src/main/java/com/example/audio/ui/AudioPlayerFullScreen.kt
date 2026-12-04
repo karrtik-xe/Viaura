@@ -1681,91 +1681,7 @@ fun AudioPlayerScreen(
                     )
                 }
 
-                // Island 2 (Center) - Material 3 UI style: separate connected segments (ON = rounded square)
-                if (LocalMaterial3Expressive.current) {
-                    val abOn = isABLoopActive || loopPointA != null
-                    val lyricsOn = isLyricsViewExpanded || track.hasLyrics
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AudioIslandSegment(
-                            modifier = Modifier.weight(1f).testTag("audio_player_shuffle_button"),
-                            active = isShuffle, isFirst = true, isLast = false,
-                            isDark = isDark, islandBg = islandBg, islandBorder = islandBorder,
-                            onClick = { AudioPlaybackManager.toggleShuffle() }
-                        ) {
-                            StyledIcon(
-                                imageVector = Icons.Default.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = if (isShuffle) Color.White else secondaryText,
-                                modifier = Modifier.size(23.dp).activeGradientIcon(isShuffle)
-                            )
-                        }
-                        AudioIslandSegment(
-                            modifier = Modifier.weight(1f).testTag("audio_player_repeat_button"),
-                            active = repeatMode != AudioRepeatMode.OFF, isFirst = false, isLast = false,
-                            isDark = isDark, islandBg = islandBg, islandBorder = islandBorder,
-                            onClick = { AudioPlaybackManager.toggleRepeat() }
-                        ) {
-                            StyledIcon(
-                                imageVector = if (repeatMode == AudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                                contentDescription = repeatMode.label,
-                                tint = if (repeatMode != AudioRepeatMode.OFF) Color.White else secondaryText,
-                                modifier = Modifier.size(23.dp).activeGradientIcon(repeatMode != AudioRepeatMode.OFF)
-                            )
-                        }
-                        AudioIslandSegment(
-                            modifier = Modifier.weight(1f).testTag("audio_player_ab_loop_button"),
-                            active = abOn, isFirst = false, isLast = false,
-                            isDark = isDark, islandBg = islandBg, islandBorder = islandBorder,
-                            onClick = {
-                                AudioPlaybackManager.toggleABLoop(effectivePosition)
-                                showABControlsBar = true
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.viaura_ab_loop),
-                                contentDescription = "A-B Loop",
-                                tint = if (abOn) Color.White else secondaryText,
-                                modifier = Modifier.size(23.dp).activeGradientIcon(abOn)
-                            )
-                        }
-                        AudioIslandSegment(
-                            modifier = Modifier.weight(1f).testTag("audio_player_lyrics_button"),
-                            active = lyricsOn, isFirst = false, isLast = false,
-                            isDark = isDark, islandBg = islandBg, islandBorder = islandBorder,
-                            onClick = { isLyricsViewExpanded = !isLyricsViewExpanded }
-                        ) {
-                            StyledIcon(
-                                drawableRes = R.drawable.viaura_lyrice,
-                                contentDescription = "Lyrics",
-                                tint = if (lyricsOn) Color.White else secondaryText,
-                                modifier = Modifier.size(23.dp).activeGradientIcon(lyricsOn)
-                            )
-                        }
-                        AudioIslandSegment(
-                            modifier = Modifier.weight(1f).testTag("audio_player_headphone_button"),
-                            active = isHeadphoneSurroundActive, isFirst = false, isLast = true,
-                            isDark = isDark, islandBg = islandBg, islandBorder = islandBorder,
-                            onClick = {
-                                isHeadphoneSurroundActive = !isHeadphoneSurroundActive
-                                statusToastMessage = if (isHeadphoneSurroundActive) "Headphone Spatial Mode Enabled" else "Headphone Spatial Mode Disabled"
-                            }
-                        ) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.Headphones,
-                                contentDescription = "Headphone Surround",
-                                tint = if (isHeadphoneSurroundActive) Color.White else secondaryText,
-                                modifier = Modifier.size(23.dp).activeGradientIcon(isHeadphoneSurroundActive)
-                            )
-                        }
-                    }
-                } else {
-                // Island 2 (Center): Capsule Island with Shuffle, Repeat, AB Loop, Lyrics, Headphone
+                // Island 2 (Center): ONE single capsule for both UI styles (Original + Material 3)
                 Box(
                     modifier = Modifier
                         .liquidGlassOr(RoundedCornerShape(26.dp), isDark, elevation = 8.dp) {
@@ -1878,7 +1794,6 @@ fun AudioPlayerScreen(
                             )
                         }
                     }
-                }
                 }
 
                 // Island 3 (Right): Queue / Playlist Button in a 52dp circular container
@@ -3427,35 +3342,5 @@ fun ExpandedLyricsContainer(
                 }
             }
         }
-    }
-}
-
-/** One segment of the Material 3 bottom control group of the audio player: ON turns it into a rounded square. */
-@Composable
-private fun AudioIslandSegment(
-    modifier: Modifier,
-    active: Boolean,
-    isFirst: Boolean,
-    isLast: Boolean,
-    isDark: Boolean,
-    islandBg: Color,
-    islandBorder: Color,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    val shape = rememberExpressiveSegmentShape(active, isFirst, isLast)
-    Box(
-        modifier = modifier
-            .height(52.dp)
-            .liquidGlassOr(shape, isDark, elevation = 8.dp) {
-                this
-                    .clip(shape)
-                    .background(islandBg)
-                    .border(1.dp, islandBorder, shape)
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
     }
 }

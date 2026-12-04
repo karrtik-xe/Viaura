@@ -154,6 +154,93 @@ val ExpressiveCookieShape: Shape = polarLobeShape(9f, 0.085f, (-PI / 2.0).toFloa
 /** Expressive icon badge shape token. */
 val ExpressiveIconBadgeShape: Shape = ExpressiveCookieShape
 
+/** Soft rounded regular polygon (triangle, pentagon, ...): every corner is rounded by [rounding] (0..0.5 of the side). */
+private fun roundedPolygonShape(sides: Int, rounding: Float, rotationDeg: Float = 0f): Shape = GenericShape { size, _ ->
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val r = min(cx, cy) * 0.96f
+    if (r <= 0f || sides < 3) return@GenericShape
+    val rot = Math.toRadians(rotationDeg.toDouble() - 90.0)
+    val px = FloatArray(sides)
+    val py = FloatArray(sides)
+    for (i in 0 until sides) {
+        val a = rot + 2.0 * PI * i / sides
+        px[i] = cx + r * cos(a).toFloat()
+        py[i] = cy + r * sin(a).toFloat()
+    }
+    for (i in 0 until sides) {
+        val prev = (i - 1 + sides) % sides
+        val next = (i + 1) % sides
+        val ax = px[i] + (px[prev] - px[i]) * rounding
+        val ay = py[i] + (py[prev] - py[i]) * rounding
+        val bx = px[i] + (px[next] - px[i]) * rounding
+        val by = py[i] + (py[next] - py[i]) * rounding
+        if (i == 0) moveTo(ax, ay) else lineTo(ax, ay)
+        quadraticBezierTo(px[i], py[i], bx, by)
+    }
+    close()
+}
+
+/** Spiky "burst" badge: [points] tips, valleys at [innerRatio] of the tip radius. */
+private fun burstShape(points: Int, innerRatio: Float, rotationDeg: Float = 0f): Shape = GenericShape { size, _ ->
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val r = min(cx, cy) * 0.98f
+    if (r <= 0f) return@GenericShape
+    val rot = Math.toRadians(rotationDeg.toDouble() - 90.0)
+    val n = points * 2
+    for (i in 0 until n) {
+        val rr = if (i % 2 == 0) r else r * innerRatio
+        val a = rot + 2.0 * PI * i / n
+        val x = cx + rr * cos(a).toFloat()
+        val y = cy + rr * sin(a).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+private fun ovalShape(rotationDeg: Float, minorRatio: Float): Shape = GenericShape { size, _ ->
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val a = min(cx, cy) * 0.98f
+    val b = a * minorRatio
+    val rot = Math.toRadians(rotationDeg.toDouble())
+    val cr = cos(rot).toFloat()
+    val sr = sin(rot).toFloat()
+    val steps = 72
+    for (i in 0..steps) {
+        val t = (2.0 * PI * i / steps).toFloat()
+        val ex = a * cos(t)
+        val ey = b * sin(t)
+        val x = cx + ex * cr - ey * sr
+        val y = cy + ex * sr + ey * cr
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+private val HeartBadgeShape: Shape = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    moveTo(0.5f * w, 0.90f * h)
+    cubicTo(0.10f * w, 0.62f * h, 0.00f * w, 0.35f * h, 0.12f * w, 0.22f * h)
+    cubicTo(0.24f * w, 0.08f * h, 0.43f * w, 0.10f * h, 0.50f * w, 0.28f * h)
+    cubicTo(0.57f * w, 0.10f * h, 0.76f * w, 0.08f * h, 0.88f * w, 0.22f * h)
+    cubicTo(1.00f * w, 0.35f * h, 0.90f * w, 0.62f * h, 0.50f * w, 0.90f * h)
+    close()
+}
+
+private val PillBadgeShape: Shape = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    addRoundRect(
+        androidx.compose.ui.geometry.RoundRect(
+            left = 0f, top = h * 0.2f, right = w, bottom = h * 0.8f,
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.3f, h * 0.3f)
+        )
+    )
+}
+
 private val ExpressiveIconShapes: List<Shape> = listOf(
     superellipseShape(3.2f, rotate45 = false), // Squircle
     polarLobeShape(4f, 0.095f, (PI / 4.0).toFloat()), // 4-leaf clover
@@ -166,7 +253,17 @@ private val ExpressiveIconShapes: List<Shape> = listOf(
     RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomStartPercent = 22, bottomEndPercent = 22), // Arch
     RoundedCornerShape(topStartPercent = 50, topEndPercent = 22, bottomStartPercent = 22, bottomEndPercent = 50), // Leaf
     polarLobeShape(12f, 0.060f, 0f), // 12-lobe sunny
-    CircleShape // Soft pill circle
+    CircleShape, // Circle
+    burstShape(12, 0.86f, 0f), // Spiky burst
+    burstShape(9, 0.80f, 10f), // Wide burst
+    roundedPolygonShape(3, 0.28f, 0f), // Soft triangle
+    roundedPolygonShape(5, 0.26f, 0f), // Soft pentagon (rounded)
+    HeartBadgeShape, // Heart
+    ovalShape(-35f, 0.72f), // Tilted oval
+    PillBadgeShape, // Pill
+    RoundedCornerShape(percent = 30), // Rounded square
+    polarLobeShape(10f, 0.070f, 0f), // 10-lobe cookie
+    polarLobeShape(5f, 0.100f, (-PI / 2.0).toFloat()) // 5-petal bloom
 )
 
 @Composable
@@ -429,6 +526,38 @@ fun rememberAnimatedSegmentShape(
             bottomStart = bottomCorner,
             bottomEnd = bottomCorner
         )
+    }
+}
+
+/**
+ * Corner shape for one section of a side-panel stack (delay / sleep timer panels).
+ * Material 3: the FIRST section has big top corners, the LAST big bottom corners, middle ones stay tight;
+ * Original UI style keeps [originalCorner] on every corner.
+ */
+@Composable
+fun rememberPanelSectionShape(
+    isFirst: Boolean,
+    isLast: Boolean,
+    startPart: Boolean = true,
+    endPart: Boolean = true,
+    big: Dp = 24.dp,
+    small: Dp = 6.dp,
+    originalCorner: Dp = 22.dp
+): Shape {
+    val expressive = LocalMaterial3Expressive.current
+    return remember(isFirst, isLast, startPart, endPart, big, small, originalCorner, expressive) {
+        if (!expressive) {
+            RoundedCornerShape(originalCorner)
+        } else {
+            val top = if (isFirst) big else small
+            val bottom = if (isLast) big else small
+            RoundedCornerShape(
+                topStart = if (startPart) top else small,
+                topEnd = if (endPart) top else small,
+                bottomStart = if (startPart) bottom else small,
+                bottomEnd = if (endPart) bottom else small
+            )
+        }
     }
 }
 
