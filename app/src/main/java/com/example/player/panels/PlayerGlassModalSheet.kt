@@ -262,7 +262,14 @@ fun PlayerGlassModalSheet(
 ) {
     val sheetShapeEpoch = remember { ExpressiveShapeClock.next() }
     androidx.compose.runtime.CompositionLocalProvider(LocalExpressiveShapeEpoch provides sheetShapeEpoch) {
-    if (appPanelGlass || LocalForcePanelDialog.current) {
+    if (appPanelGlass && fullWidth) {
+        // Audio player in portrait: the very same bottom sheet as every other app sheet (Up Next, Create playlist):
+        // a real ModalBottomSheet that slides up from the bottom, with the app's frosted glass fill, sheen and edge.
+        PlayerGlassBottomSheet(
+            title, icon, badgeText, heightFraction, glassBlurTransparency,
+            onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
+        )
+    } else if (appPanelGlass || LocalForcePanelDialog.current) {
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = DialogProperties(
@@ -285,6 +292,119 @@ fun PlayerGlassModalSheet(
             glassBlurTransparency, false, onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
         )
     }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerGlassBottomSheet(
+    title: String?,
+    icon: ImageVector?,
+    badgeText: String?,
+    heightFraction: Float?,
+    glassBlurTransparency: Float,
+    onDismissRequest: () -> Unit,
+    headerStartContent: (@Composable () -> Unit)?,
+    headerEndContent: (@Composable () -> Unit)?,
+    headerCustomRow: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val isDark = isAppInDarkTheme()
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val alphaRatio = (glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
+    val normalText = if (isDark) Neutral.F8FAFC else Neutral.D1E293B
+    val secondaryText = if (isDark) Neutral.S94A3B8 else Neutral.S64748B
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        shape = sheetShape,
+        containerColor = glassPanelColor(isDark, LocalPanelTransparency.current),
+        scrimColor = Color.Black.copy(alpha = 0.35f),
+        dragHandle = null,
+        // the glass runs down to the real screen edge; the content keeps navigationBarsPadding() itself
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
+    ) {
+        EdgeToEdgeSheetWindowEffect()
+        // Liquid Glass: blurred player behind the sheet (no-op when the style is OFF)
+        LiquidDialogBlur()
+        CompositionLocalProvider(
+            LocalSheetNormalTextColor provides normalText,
+            LocalSheetSecondaryTextColor provides secondaryText,
+            LocalSheetIsLowGlassOpacity provides false,
+            LocalSheetWhiteAlpha provides alphaRatio.coerceIn(0.40f, 1f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
+                    .liquidGlassEdge(sheetShape, isDark)
+                    .fillMaxHeight((heightFraction ?: 0.58f).coerceIn(0.35f, 0.95f))
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+            ) {
+                if (headerCustomRow != null) {
+                    headerCustomRow()
+                } else if (headerStartContent != null || headerEndContent != null || title != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(end = 4.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (headerStartContent != null) {
+                                headerStartContent()
+                            } else if (title != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (icon != null) {
+                                        StyledIcon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = ActiveHighlightColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = title,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NormalItemColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(start = 4.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            if (headerEndContent != null) {
+                                headerEndContent()
+                            } else if (!badgeText.isNullOrBlank()) {
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = SecondaryTextColor
+                                )
+                            }
+                        }
+                    }
+                }
+                content()
+            }
+        }
     }
 }
 

@@ -949,6 +949,14 @@ fun ChannelDetailScreen(
                         onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
                     )
                 }
+                // Mini player swipe-up: the full-screen player is pulled out from the bottom under the finger
+                com.example.ui.components.AudioFullScreenDragPreview {
+                    AudioPlayerScreen(
+                        isDark = isDark,
+                        glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
+                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
+                    )
+                }
             }
 
             // Swipe toolbar (download / playlist / watch later / not interested / share), same as Online Videos

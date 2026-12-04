@@ -4523,6 +4523,23 @@ fun HomeScreen(
                     )
                 }
             }
+
+            // Mini player swipe-up: the full-screen player is pulled out from the bottom under the finger
+            com.example.ui.components.AudioFullScreenDragPreview {
+                val realConfig = com.example.ui.theme.LocalRealConfiguration.current
+                    ?: androidx.compose.ui.platform.LocalConfiguration.current
+                CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalConfiguration provides realConfig,
+                    LocalLiquidBackdrop provides null,
+                    LocalInsideLiquidBackdropSource provides true
+                ) {
+                    AudioPlayerScreen(
+                        isDark = isDark,
+                        glassBlurTransparency = uiState.glassBlurTransparency,
+                        onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
+                    )
+                }
+            }
         }
     }
 }

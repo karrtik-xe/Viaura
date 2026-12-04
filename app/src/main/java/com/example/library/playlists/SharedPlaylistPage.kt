@@ -689,6 +689,15 @@ fun SharedPlaylistScreen(
                 onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
             )
         }
+
+        // Mini player swipe-up: the full-screen player is pulled out from the bottom under the finger
+        com.example.ui.components.AudioFullScreenDragPreview {
+            AudioPlayerScreen(
+                isDark = isDark,
+                glassBlurTransparency = uiState.glassBlurTransparency,
+                onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
+            )
+        }
     }
 
     // Sort & View Options Popup Dialog (fully functional List/Grid layout toggle and Sort fields)

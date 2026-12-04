@@ -82,6 +82,33 @@ import com.example.ui.theme.LightTextSecondary
 import kotlin.math.roundToInt
 
 /**
+ * Progress (0..1) of the "swipe the mini player up" gesture: the full-screen player follows the finger from the bottom.
+ * Read by [AudioFullScreenDragPreview] in every screen that hosts the full-screen audio player.
+ */
+object MiniPlayerExpandDrag {
+    val progress = mutableFloatStateOf(0f)
+}
+
+/**
+ * Shows the full-screen audio player sliding up from the bottom while the mini player is being swiped up (it tracks the
+ * finger 1:1, so it feels like pulling the player out). Place it AFTER the host's normal full-screen player; it is empty
+ * unless a swipe is running. After the swipe is committed it stays a moment on top while the normal player is already open.
+ */
+@Composable
+fun AudioFullScreenDragPreview(content: @Composable () -> Unit) {
+    val showing = MiniPlayerExpandDrag.progress.floatValue > 0.001f
+    if (showing) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = (1f - MiniPlayerExpandDrag.progress.floatValue.coerceIn(0f, 1f)) * size.height
+                }
+        ) { content() }
+    }
+}
+
+/**
  * Minimized Floating Audio Player.
  * Renders cleanly above the bottom navigation bar / selection bar across all tabs.
  * Features:
@@ -129,13 +156,12 @@ fun MinimizedAudioPlayer(
     // Swipe gestures: UP = open full screen, LEFT = dismiss. The bar follows the finger (translation of the inner card; the
     // gesture itself is read on a stationary wrapper so the moving card never disturbs the finger deltas).
     val swipeScope = rememberCoroutineScope()
-    val swipeUpY = remember { Animatable(0f) }
+    val screenHeightPx = context.resources.displayMetrics.heightPixels.toFloat().coerceAtLeast(1f)
     val swipeLeftX = remember { Animatable(0f) }
     val latestOnExpand by rememberUpdatedState(onExpand)
     LaunchedEffect(isVisible) {
         // after the bar left (opened full screen / stopped) put it back at rest, once its exit animation is over
         if (!isVisible) delay(450)
-        swipeUpY.snapTo(0f)
         swipeLeftX.snapTo(0f)
     }
 
@@ -269,8 +295,8 @@ fun MinimizedAudioPlayer(
                             totalY += d.y
                             c.consume()
                             if (swipeUp) {
-                                val y = kotlin.math.min(0f, totalY)
-                                swipeScope.launch { swipeUpY.snapTo(y) }
+                                // the full-screen player's top edge follows the finger
+                                MiniPlayerExpandDrag.progress.floatValue = (-totalY / screenHeightPx).coerceIn(0f, 1f)
                             } else {
                                 val x = kotlin.math.min(0f, totalX)
                                 swipeScope.launch { swipeLeftX.snapTo(x) }
@@ -281,15 +307,23 @@ fun MinimizedAudioPlayer(
                         if (swipeUp) {
                             val open = totalY < -expandDistancePx || velocity.y < -fastFlingPx
                             swipeScope.launch {
+                                val anim = Animatable(MiniPlayerExpandDrag.progress.floatValue)
                                 if (open) {
-                                    // glide a little further up while the full screen slides in from the bottom
+                                    // finish the pull: the player glides the rest of the way up, then the normal player takes over
+                                    anim.animateTo(
+                                        1f,
+                                        androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    ) { MiniPlayerExpandDrag.progress.floatValue = value }
+                                    MiniPlayerExpandDrag.progress.floatValue = 1f
                                     latestOnExpand()
-                                    swipeUpY.animateTo(
-                                        swipeUpY.value - 90f,
-                                        androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                    )
+                                    delay(500)
+                                    MiniPlayerExpandDrag.progress.floatValue = 0f
                                 } else {
-                                    swipeUpY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
+                                    anim.animateTo(
+                                        0f,
+                                        androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                    ) { MiniPlayerExpandDrag.progress.floatValue = value }
+                                    MiniPlayerExpandDrag.progress.floatValue = 0f
                                 }
                             }
                         } else {
@@ -313,9 +347,8 @@ fun MinimizedAudioPlayer(
             modifier = Modifier
                 .graphicsLayer {
                     translationX = swipeLeftX.value
-                    translationY = swipeUpY.value
                     val fade = kotlin.math.max(
-                        (-swipeUpY.value / 260f).coerceIn(0f, 1f),
+                        (MiniPlayerExpandDrag.progress.floatValue * 3f).coerceIn(0f, 1f),
                         (-swipeLeftX.value / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
                     )
                     alpha = 1f - 0.65f * fade
