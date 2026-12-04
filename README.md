@@ -128,7 +128,7 @@ It is built entirely with **Jetpack Compose** (no XML screens), distributed thro
 | ⬇️ **Downloads** | Torrent / magnet downloads with per-file picker, pause / resume / stop |
 | 🔒 **Privacy** | Private Vault (PBKDF2 password + recovery question), folder block list |
 | 💎 **Interface** | Liquid Glass with 15+ tunable parameters, 10 gradient app themes, AMOLED black, custom animations, 3 languages |
-| 🌌 **Live Backgrounds** | 35 animated backdrops (5 brand-new), seasonal festival themes, parallax, never reacts to touch |
+| 🌌 **Live Backgrounds** | 48 animated backdrops (10 react to touch), seasonal festival themes, parallax |
 | 🧩 **Customization** | Drag-and-drop control layout editor, 5 seek bar styles, XML settings backup & restore |
 | 🔄 **Updates** | In-app updater from GitHub Releases (Stable & Nightly channels) |
 
@@ -422,7 +422,7 @@ It is built entirely with **Jetpack Compose** (no XML screens), distributed thro
 | **System Tone** | Surfaces tinted from your wallpaper hue (Android 12+) or from a colour you pick. |
 | **Sky-Blue → Pink Gradient** | A signature accent gradient used across buttons, progress and indicators. |
 | **10 Gradient App Themes** | Pick the app theme from slim phone-style previews: your own editable gradient (double-tap to edit its colours) plus 9 ready-made ones — Sky-Violet-Pink, Sunset, Aurora, Candy, Fire, Ocean, Forest, Orchid, Lava and Lagoon. |
-| **Live Background Animations** | 35 animated backdrops behind the library screens: Circles, Rings, Space, Shapes, Snow, Grid, Particles, Lava lamp, Aurora, Fireflies, Rain, Bokeh, Sakura, Constellation, Bubbles, Waves, Meteors, Embers, Hexagons, Clouds, Leaves, Galaxy, Radar, Equalizer, Orbits, Warp, Flow, Prism, Lanterns, Confetti and the all-new **Silk, Nebula, Ripples, Synthwave and Mandala** (own *NEW* section). They only react to tilt (optional parallax), never to touch, and follow your theme colours. |
+| **Live Background Animations** | 48 animated backdrops behind the library screens. **Click effects (touch anywhere):** Bubble pop, Neon pulse, Crystal shatter, Glass crack, Elastic mesh, Frost spread, Wave lines, Mirror shards, Star net, Tile flip. **Calm scenes:** Misty mountains, Moonlit night, Koi pond, Drifting planets, Coral reef, Pine night aurora, Sea of clouds, Shoreline, Lotus pond. **Classics:** Circles, Rings, Space, Shapes, Snow, Grid, Particles, Lava lamp, Aurora, Fireflies, Rain, Bokeh, Sakura, Constellation, Bubbles, Waves, Meteors, Embers, Hexagons, Clouds, Leaves, Galaxy, Flow, Lanterns, Silk, Nebula, Ripples. Click effects react to touch, all others only to tilt (optional parallax); every backdrop follows your theme colours. |
 | **Random Background** | Let Viaura pick one for you on every launch, daily, or every 3 days. |
 | **Seasonal Themes** | Festive backdrops automatically during Diwali, Holi, Halloween, New Year and winter holidays (can be turned off). |
 | **Custom Typeface** | The bundled Viaura display font, or switch to the system font. |

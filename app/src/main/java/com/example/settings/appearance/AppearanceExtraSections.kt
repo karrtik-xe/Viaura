@@ -79,13 +79,15 @@ private fun ChoiceChip(label: String, selected: Boolean, isDark: Boolean, primar
 }
 
 private val Geometric = listOf(BackgroundType.CIRCLES, BackgroundType.RINGS, BackgroundType.SHAPES, BackgroundType.GRID, BackgroundType.LAVA, BackgroundType.BOKEH,
-    BackgroundType.HEXAGONS, BackgroundType.RADAR, BackgroundType.ORBITS, BackgroundType.EQUALIZER,
-    BackgroundType.PRISM, BackgroundType.CONFETTI, BackgroundType.MANDALA, BackgroundType.SYNTHWAVE)
+    BackgroundType.HEXAGONS)
 private val Nature = listOf(BackgroundType.SNOW, BackgroundType.RAIN, BackgroundType.SAKURA, BackgroundType.FIREFLIES, BackgroundType.BUBBLES,
     BackgroundType.WAVES, BackgroundType.CLOUDS, BackgroundType.LEAVES, BackgroundType.EMBERS,
-    BackgroundType.FLOW, BackgroundType.LANTERNS, BackgroundType.SILK, BackgroundType.RIPPLES)
+    BackgroundType.FLOW, BackgroundType.LANTERNS, BackgroundType.SILK, BackgroundType.RIPPLES,
+    BackgroundType.KOI_POND, BackgroundType.LOTUS_POND, BackgroundType.CORAL_REEF, BackgroundType.SHORELINE)
 private val Sky = listOf(BackgroundType.SPACE, BackgroundType.AURORA, BackgroundType.PARTICLES, BackgroundType.CONSTELLATION,
-    BackgroundType.METEORS, BackgroundType.GALAXY, BackgroundType.WARP, BackgroundType.NEBULA)
+    BackgroundType.METEORS, BackgroundType.GALAXY, BackgroundType.NEBULA,
+    BackgroundType.MISTY_MOUNTAINS, BackgroundType.MOONLIT_NIGHT, BackgroundType.DRIFTING_PLANETS,
+    BackgroundType.PINE_AURORA, BackgroundType.SEA_OF_CLOUDS)
 
 /** Settings > Appearance > Background: live preview, None / Random, interval, animation tiles, behaviour switches. */
 @Composable
@@ -176,7 +178,6 @@ fun BackgroundAnimationSettingsSection(
     }
 
     BackgroundGroup("CLICK EFFECTS · TOUCH ANYWHERE", BackgroundType.CLICK_FX, picked, choose, isDark, cardBg, borderColor, primaryText, secondaryText)
-    BackgroundGroup("NEW", BackgroundType.FRESH, picked, choose, isDark, cardBg, borderColor, primaryText, secondaryText)
     BackgroundGroup("GEOMETRY & GLOW", Geometric, picked, choose, isDark, cardBg, borderColor, primaryText, secondaryText)
     BackgroundGroup("NATURE", Nature, picked, choose, isDark, cardBg, borderColor, primaryText, secondaryText)
     BackgroundGroup("SKY & STARS", Sky, picked, choose, isDark, cardBg, borderColor, primaryText, secondaryText)
