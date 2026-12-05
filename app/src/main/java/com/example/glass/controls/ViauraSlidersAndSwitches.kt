@@ -114,7 +114,7 @@ fun LiquidGlassSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    style: SeekbarStyle = SeekbarStyle.NORMAL,
+    style: SeekbarStyle = SeekbarStyle.MATERIAL,
     onDarkBackdrop: Boolean = isAppInDarkTheme()
 ) {
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
@@ -124,6 +124,11 @@ fun LiquidGlassSlider(
         targetValue = if (pressedState) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         label = "glassSliderPress"
+    )
+    val lagFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "glassSliderLag"
     )
     val currentOnChange by rememberUpdatedState(onValueChange)
     val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
@@ -166,7 +171,10 @@ fun LiquidGlassSlider(
                 }
             }
     ) {
-        drawLiquidGlassSeekbar(style, fraction, onDarkBackdrop, press, enabled)
+        drawLiquidGlassSeekbarTrack(style, fraction, onDarkBackdrop, enabled)
+        // dots only for sliders that really have steps
+        drawSeekbarStepDots(steps, fraction, onDarkBackdrop, enabled)
+        drawLiquidGlassSeekbarThumb(style, fraction, onDarkBackdrop, press, stretch = kotlin.math.abs(fraction - lagFraction) * size.width / 70.dp.toPx())
     }
 }
 
@@ -209,7 +217,7 @@ fun ViauraSlider(
             valueRange = valueRange,
             steps = steps,
             onValueChangeFinished = onValueChangeFinished,
-            style = SeekbarStyle.NORMAL
+            style = SeekbarStyle.MATERIAL
         )
     } else {
         Slider(
