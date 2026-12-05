@@ -427,9 +427,9 @@ fun AudioPlayerScreen(
     // Landscape: the screen is split in two halves (artwork / lyrics on the left, controls on the right).
     val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
-    // Lyrics view (or landscape): the phone's status bar (time, battery, network...) goes away; it comes back as soon as the
-    // player is on the thumbnail again in portrait, and when the player closes.
-    val hideStatusBar = isLyricsViewExpanded || isLandscapeLayout
+    // Lyrics in full-screen (controls hidden) or landscape: the phone's status bar (time, battery, network...) goes away; in portrait
+    // it is shown on the thumbnail and while the lyrics are not full-screen, and it comes back when the player closes.
+    val hideStatusBar = (isLyricsViewExpanded && lyricsImmersive) || isLandscapeLayout
     DisposableEffect(hideStatusBar) {
         val statusBarActivity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
