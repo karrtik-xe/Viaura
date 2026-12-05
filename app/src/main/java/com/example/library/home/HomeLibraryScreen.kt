@@ -282,7 +282,9 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
-    var showSettingsSheet by remember { mutableStateOf(false) }
+    // A plain MutableState (NOT read here): only SettingsSheetGate reads it, so opening / closing the settings dashboard no longer
+    // recomposes this whole (huge) Home screen - that recomposition was the main cause of the lag when tapping Settings.
+    val showSettingsSheetState = remember { mutableStateOf(false) }
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     var showLastWatchedDialog by remember { mutableStateOf(false) }
@@ -321,7 +323,7 @@ fun HomeScreen(
         when (req) {
             com.example.util.PlayerHeaderAction.SEARCH -> isSearchActive = true
             com.example.util.PlayerHeaderAction.SORT -> showSortAndViewDialog = true
-            com.example.util.PlayerHeaderAction.SETTINGS -> showSettingsSheet = true
+            com.example.util.PlayerHeaderAction.SETTINGS -> showSettingsSheetState.value = true
         }
     }
     SideEffect {
@@ -979,9 +981,18 @@ fun HomeScreen(
     }
 
     // Rescan function - Silent background scanning without UI flashing
+    // [0] = a silent scan is running, [1] = another one was asked meanwhile. Startup / resume / observer triggers used to start
+    // 3-4 identical full scans back to back (each one writes the disk cache) - now they collapse into one scan + at most one re-run.
+    val reloadGate = remember { booleanArrayOf(false, false) }
     fun reloadFolders(showIndicator: Boolean = false) {
         if (showIndicator) {
             isManualRefreshing = true
+        } else {
+            if (reloadGate[0]) {
+                reloadGate[1] = true
+                return
+            }
+            reloadGate[0] = true
         }
         coroutineScope.launch(Dispatchers.IO) {
             try {
@@ -1049,6 +1060,12 @@ fun HomeScreen(
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
                     if (showIndicator) {
                         isManualRefreshing = false
+                    } else {
+                        reloadGate[0] = false
+                        if (reloadGate[1]) {
+                            reloadGate[1] = false
+                            reloadFolders(false)
+                        }
                     }
                 }
             }
@@ -1956,7 +1973,7 @@ fun HomeScreen(
                         } else null,
                         // a media provider page shows the provider's own icon in place of the app icon
                         leadingIconUrl = if (effectiveSelectedTab == NavigationTab.NETWORK && !showDownloads) MediaDetailState.provider?.icon else null,
-                        onSettingsClick = { showSettingsSheet = true }
+                        onSettingsClick = { showSettingsSheetState.value = true }
                     )
                 }
 
@@ -3702,7 +3719,7 @@ fun HomeScreen(
                     video = selectedVideoForInfo!!,
                     uiState = uiState,
                     onBack = { selectedVideoForInfo = null },
-                    onSettingsClick = { showSettingsSheet = true }
+                    onSettingsClick = { showSettingsSheetState.value = true }
                 )
             }
 
@@ -4057,13 +4074,13 @@ fun HomeScreen(
             }
 
             // E. Settings Sheet Modal (Liquid Glass)
-            if (showSettingsSheet) {
+            com.example.ui.components.SettingsSheetGate(visible = showSettingsSheetState) {
                 // Haptic tick when the settings dashboard opens
                 val settingsHapticView = androidx.compose.ui.platform.LocalView.current
                 LaunchedEffect(Unit) { com.example.util.AppHaptics.performClick(settingsHapticView) }
                 SettingsSheet(
                     uiState = uiState,
-                    onDismiss = { showSettingsSheet = false },
+                    onDismiss = { showSettingsSheetState.value = false },
                     onThemeChange = onThemeChange,
                     onScaleChange = onScaleChange,
                     onGlassBlurTransparencyChange = onGlassBlurTransparencyChange,

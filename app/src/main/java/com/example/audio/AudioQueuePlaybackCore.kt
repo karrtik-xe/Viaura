@@ -1013,12 +1013,14 @@ object AudioPlaybackManager {
             val dur = mp.duration.toLong().coerceAtLeast(0L)
             _durationMs.value = if (dur > 0L) dur else track.durationMs
             applyPlaybackSpeed(_playbackSpeed.value)
-            setupAudioEffects(mp.audioSessionId)
             if (!seamless) {
-                // Start silent and fade in within a fraction of a second: the first samples of a track (and the moment the
-                // output wakes up) are the loud "cut" / click that was heard when a song was opened or changed.
+                // Mute BEFORE the audio effects (equalizer / bass boost / virtualizer) are attached and before the output starts:
+                // their set-up and the first samples of a track are the loud "cut" / crack that was heard on every play, next
+                // and previous. While the start fade runs nothing else (volume limit, EQ change, focus) may un-mute the player.
+                startFadePlayer = mp
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
             }
+            setupAudioEffects(mp.audioSessionId)
             mp.start()
             if (!seamless) fadeInPlayer(mp)
             // A new MediaPlayer always starts at 1.0x: the chosen speed is applied once it runs.
@@ -2251,25 +2253,36 @@ object AudioPlaybackManager {
     private var volumeRampJob: Job? = null
 
     /**
-     * Smooth start of a track: 0 -> wanted volume in about a quarter of a second (smoothstep curve), so there is no
+     * Smooth start of a track: 40 ms of silence, then 0 -> wanted volume in about a third of a second (smoothstep curve), so there is no
      * hard onset and still no word of the song is lost.
      */
-    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 240L) {
+    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 320L) {
         volumeRampJob?.cancel()
+        startFadePlayer = player
         volumeRampJob = scope.launch {
-            val stepMs = 12L
-            val steps = (durationMs / stepMs).toInt().coerceAtLeast(4)
-            for (i in 1..steps) {
-                if (mediaPlayer !== player) return@launch
-                val t = i / steps.toFloat()
-                val eased = t * t * (3f - 2f * t)
-                val v = targetOutputVolume() * eased
-                try { player.setVolume(v, v); volumeAppliedTo = player; volumeApplied = v } catch (_: Throwable) { return@launch }
-                delay(stepMs)
+            try {
+                // a short silent moment while the output / effect chain wakes up, then a smooth rise (smoothstep)
+                delay(40L)
+                val stepMs = 12L
+                val steps = (durationMs / stepMs).toInt().coerceAtLeast(4)
+                for (i in 1..steps) {
+                    if (mediaPlayer !== player) return@launch
+                    val t = i / steps.toFloat()
+                    val eased = t * t * (3f - 2f * t)
+                    val v = targetOutputVolume() * eased
+                    try { player.setVolume(v, v); volumeAppliedTo = player; volumeApplied = v } catch (_: Throwable) { return@launch }
+                    delay(stepMs)
+                }
+            } finally {
+                if (startFadePlayer === player) startFadePlayer = null
             }
             applyOutputVolume()
         }
     }
+
+    // The player whose start fade-in is running (null otherwise): applyOutputVolume / rampOutputVolume leave it alone, so a
+    // volume-limit / EQ / focus update during the first fraction of a second can no longer jump it to full volume.
+    private var startFadePlayer: MediaPlayer? = null
 
     /** Takes a replaced player away: a playing one is faded to silence first (about 70 ms), then stopped and released. */
     private fun fadeOutAndRelease(old: MediaPlayer, wasPlaying: Boolean) {
@@ -2302,6 +2315,7 @@ object AudioPlaybackManager {
     /** Moves the volume to the wanted level in small steps (no jump = no click) when another app starts / stops its sound. */
     private fun rampOutputVolume(durationMs: Long) {
         val player = mediaPlayer ?: return
+        if (player === startFadePlayer) return
         val wanted = targetOutputVolume()
         val from = if (player === volumeAppliedTo && volumeApplied >= 0f) volumeApplied else 1f
         volumeRampJob?.cancel()
@@ -2325,6 +2339,7 @@ object AudioPlaybackManager {
     private fun applyOutputVolume() {
         try {
             val player = mediaPlayer ?: return
+            if (player === startFadePlayer) return
             val wanted = targetOutputVolume()
             // An unchanged value is not written again (every write is one more tick in the output).
             if (player === volumeAppliedTo && wanted == volumeApplied) return

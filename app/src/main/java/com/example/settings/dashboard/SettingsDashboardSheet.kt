@@ -154,6 +154,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.LocalContentColor
@@ -375,6 +377,11 @@ fun SettingsSheet(
 
     // The neighbouring settings pages are composed only AFTER the open animation, so the first frames stay smooth.
     var preloadNeighbourPages by remember { mutableStateOf(false) }
+    // The heavy settings page content is composed only AFTER the slide-in finished: the sheet shell (handle, header, tabs) slides in
+    // alone at full speed, then the page content streams in chunk by chunk (see SettingsChunk) instead of freezing the tap for seconds.
+    var pagesReady by remember { mutableStateOf(false) }
+    // pages already composed once in this sheet (their code is warm now) come back instantly, without the chunk-by-chunk reveal
+    val seenPages = remember { mutableSetOf<Int>() }
     // The heavy dialog blur (Android 12+) is switched on only AFTER the slide-in, so it can't make the opening animation stutter.
     var windowBlurReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -392,6 +399,7 @@ fun SettingsSheet(
             targetValue = 0f,
             animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
         )
+        pagesReady = true
         windowBlurReady = true
         delay(120)
         preloadNeighbourPages = true
@@ -786,6 +794,11 @@ fun SettingsSheet(
                         beyondViewportPageCount = 0,
                         key = { it }
                     ) { page ->
+                        if (!pagesReady) {
+                            // slide-in still running: keep the page empty so the animation has the whole frame budget
+                            Box(modifier = Modifier.fillMaxSize())
+                            return@HorizontalPager
+                        }
                         val currentCategory = swipeTabs[page % swipeTabCount]
                         val pageSubKey = when (currentCategory) {
                             SettingsCategoryTab.APPEARANCE -> appearanceSub
@@ -793,8 +806,18 @@ fun SettingsSheet(
                             else -> 0
                         }
                         val pageShapeEpoch = remember(page, pageSubKey) { com.example.ui.components.ExpressiveShapeClock.next() }
+                        val pageChunkReveal = remember(page) { SettingsChunkReveal(instant = seenPages.contains(page % swipeTabCount)) }
+                        LaunchedEffect(pageChunkReveal, pageSubKey) {
+                            // one chunk per frame: every frame stays small, so the page builds up smoothly
+                            while (pageChunkReveal.shown < pageChunkReveal.registered) {
+                                androidx.compose.runtime.withFrameNanos { }
+                                pageChunkReveal.shown = pageChunkReveal.shown + 1
+                            }
+                            seenPages.add(page % swipeTabCount)
+                        }
                         CompositionLocalProvider(
-                            com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch
+                            com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch,
+                            LocalSettingsChunkReveal provides pageChunkReveal
                         ) {
                         Column(modifier = Modifier.fillMaxSize()) {
                         val pageScrollState = rememberScrollState()
@@ -3412,7 +3435,32 @@ fun SettingsSheet(
  */
 @Composable
 private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Unit) {
-    content()
+    val reveal = LocalSettingsChunkReveal.current
+    if (reveal == null) {
+        content()
+        return
+    }
+    // chunks register in composition order; remember keeps the number stable across recompositions
+    val index = remember { reveal.registered++ }
+    if (reveal.instant || index < reveal.shown) content()
+}
+
+/** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */
+@Stable
+internal class SettingsChunkReveal(val instant: Boolean) {
+    var registered: Int = 0
+    var shown: Int by mutableIntStateOf(0)
+}
+
+internal val LocalSettingsChunkReveal = compositionLocalOf<SettingsChunkReveal?> { null }
+
+/**
+ * Reads the "visible" state in ITS OWN composable scope, so toggling the settings dashboard recomposes only this gate
+ * and not the (huge) screen that hosts it.
+ */
+@Composable
+fun SettingsSheetGate(visible: androidx.compose.runtime.State<Boolean>, content: @Composable () -> Unit) {
+    if (visible.value) content()
 }
 
 @Composable

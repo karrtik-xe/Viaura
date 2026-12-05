@@ -60,6 +60,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.example.ui.i18n.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,9 +113,21 @@ fun AboutSettingsPanel(
     val upiQrScope = rememberCoroutineScope()
 
     // Dynamically detected information (memoized safely)
-    val displayInfo = remember(context) { detectDisplayInfo(context) }
-    val audioInfo = remember(context) { detectAudioInfo(context) }
-    val hwInfo = remember(context) { detectHardwareInfo(context) }
+    // The probes read system properties, /proc files, codec and audio capabilities - on the main thread that froze the About tab
+    // (and the swipe towards it) for up to a second on slow phones. They now run in the background once per process; the next
+    // time the dashboard opens, the cached result is there immediately.
+    val aboutProbe by produceState<AboutProbeResult?>(AboutProbeCache.result, context) {
+        value = AboutProbeCache.result ?: withContext(Dispatchers.Default) {
+            AboutProbeResult(
+                display = detectDisplayInfo(context),
+                audio = detectAudioInfo(context),
+                hardware = detectHardwareInfo(context)
+            )
+        }.also { AboutProbeCache.result = it }
+    }
+    val displayInfo = aboutProbe?.display ?: remember { DetectedDisplayInfo(null, null, null, null, null, null, null, null) }
+    val audioInfo = aboutProbe?.audio ?: remember { DetectedAudioInfo(null, null, null, null, null, null, null) }
+    val hwInfo = aboutProbe?.hardware ?: remember { DetectedHardwareInfo("…", "…", "…", "…", "…", "…", null) }
 
     // App Info
     val appName = stringResource(id = R.string.app_name)
@@ -843,4 +856,17 @@ private fun saveUpiQrPngToDirectory(context: Context, dir: File): Result<File> =
         MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf("image/png"), null)
     } catch (_: Throwable) { }
     target
+}
+
+/** Result of the About-tab hardware probes (display + audio + system), computed off the main thread. */
+private class AboutProbeResult(
+    val display: DetectedDisplayInfo,
+    val audio: DetectedAudioInfo,
+    val hardware: DetectedHardwareInfo
+)
+
+/** Process-wide cache so re-opening the dashboard never repeats the probes. */
+private object AboutProbeCache {
+    @Volatile
+    var result: AboutProbeResult? = null
 }
