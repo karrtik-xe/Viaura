@@ -111,7 +111,7 @@ internal fun liquidSeekTrackHeightDp(style: SeekbarStyle): Float = when (style) 
     SeekbarStyle.WAVY -> 7f
     SeekbarStyle.THICK -> 18f
     SeekbarStyle.SLIM -> 8f
-    SeekbarStyle.MATERIAL -> 8f
+    SeekbarStyle.MATERIAL -> 6f
 }
 
 /** Glass pill thumb size (width, height) in dp. Normal uses a round bead instead. */
@@ -121,7 +121,7 @@ private fun liquidThumbPillDp(style: SeekbarStyle): Pair<Float, Float> = when (s
     SeekbarStyle.WAVY -> 9f to 24f
     SeekbarStyle.THICK -> 12f to 26f
     SeekbarStyle.SLIM -> 6f to 18f
-    SeekbarStyle.MATERIAL -> 38f to 26f
+    SeekbarStyle.MATERIAL -> 30f to 20f
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -379,104 +379,27 @@ internal fun DrawScope.drawLiquidGlassSeekbarTrack(
             )
         }
     }
-
-    // 3. Material style: stop dots along the track (white on the filled part, gradient colour on the rest)
-    if (style == SeekbarStyle.MATERIAL) {
-        drawMaterialStopDots(w, cy, activeW, 19.dp.toPx(), mul) { x -> sampleGradient(colors, x / w.coerceAtLeast(1f)) }
-    }
 }
 
-/** Material 3 stop indicators: dots hidden under the thumb. */
-private fun DrawScope.drawMaterialStopDots(
-    w: Float,
-    cy: Float,
-    activeW: Float,
-    thumbHalf: Float,
-    mul: Float,
-    inactiveDot: (Float) -> Color
-) {
+/** Stop dots for sliders that really have steps (settings sliders with discrete values); hidden under the thumb. */
+internal fun DrawScope.drawSeekbarStepDots(steps: Int, fraction: Float, onDarkBackdrop: Boolean, enabled: Boolean = true) {
+    if (steps <= 0) return
+    val w = size.width
+    val cy = size.height / 2f
+    val mul = if (enabled) 1f else 0.45f
+    val colors = glassGradientColors()
     val r = 2.dp.toPx()
-    val n = 20
+    val n = steps + 1
+    val activeW = w * fraction.coerceIn(0f, 1f)
+    val thumbHalf = 15.dp.toPx()
     val thumbX = activeW.coerceIn(thumbHalf, (w - thumbHalf).coerceAtLeast(thumbHalf))
     for (i in 0..n) {
         val x = r + (w - 2f * r) * i / n
         if (kotlin.math.abs(x - thumbX) < thumbHalf + 3.dp.toPx()) continue
-        val c = if (x <= activeW) Color.White.copy(alpha = 0.92f * mul) else inactiveDot(x).copy(alpha = 0.8f * mul)
+        val c = if (x <= activeW) Color.White.copy(alpha = 0.92f * mul)
+        else sampleGradient(colors, x / w.coerceAtLeast(1f)).copy(alpha = 0.8f * mul)
         drawCircle(color = c, radius = r, center = Offset(x, cy))
     }
-}
-
-/** Material style without Liquid Glass: flat Material 3 slider (track, stop dots, large rounded thumb). */
-internal fun DrawScope.drawMaterialSeekbarPlain(
-    fraction: Float,
-    activeColor: Color,
-    inactiveColor: Color,
-    thumbColor: Color = activeColor
-) {
-    val w = size.width
-    val cy = size.height / 2f
-    val f = fraction.coerceIn(0f, 1f)
-    val trackH = 8.dp.toPx()
-    val corner = CornerRadius(trackH / 2f, trackH / 2f)
-    val activeW = w * f
-    drawRoundRect(color = inactiveColor, topLeft = Offset(0f, cy - trackH / 2f), size = Size(w, trackH), cornerRadius = corner)
-    if (activeW > 0f) {
-        drawRoundRect(color = activeColor, topLeft = Offset(0f, cy - trackH / 2f), size = Size(max(activeW, trackH), trackH), cornerRadius = corner)
-    }
-    val tw = 34.dp.toPx()
-    val th = 24.dp.toPx()
-    val half = tw / 2f
-    val cx = activeW.coerceIn(half, (w - half).coerceAtLeast(half))
-    drawMaterialStopDots(w, cy, activeW, half, 1f) { activeColor }
-    drawRoundRect(
-        color = thumbColor.copy(alpha = 0.55f),
-        topLeft = Offset(cx - half, cy - th / 2f),
-        size = Size(tw, th),
-        cornerRadius = CornerRadius(th / 2.2f, th / 2.2f)
-    )
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.55f),
-        topLeft = Offset(cx - half, cy - th / 2f),
-        size = Size(tw, th),
-        cornerRadius = CornerRadius(th / 2.2f, th / 2.2f),
-        style = Stroke(width = 1.5.dp.toPx())
-    )
-}
-
-/** Glass thumb of a horizontal seekbar (bead for Normal, glass pill for the other styles). */
-internal fun DrawScope.drawLiquidGlassSeekbarThumb(
-    style: SeekbarStyle,
-    fraction: Float,
-    onDarkBackdrop: Boolean,
-    pressed: Float = 0f
-) {
-    if (!seekbarStyleHasThumb(style)) return
-    val w = size.width
-    val cy = size.height / 2f
-    val f = fraction.coerceIn(0f, 1f)
-    val tint = sampleGradient(glassGradientColors(), f)
-    val (twDp, thDp) = liquidThumbPillDp(style)
-    val tw = twDp.dp.toPx()
-    val th = thDp.dp.toPx()
-    val half = max(tw, if (style == SeekbarStyle.NORMAL) th else tw) / 2f
-    val cx = (w * f).coerceIn(half, (w - half).coerceAtLeast(half))
-    if (style == SeekbarStyle.NORMAL) {
-        drawGlassBeadThumb(cx, cy, th / 2f, tint, onDarkBackdrop, pressed)
-    } else {
-        drawGlassPillThumb(cx, cy, tw, th, tint, onDarkBackdrop, pressed)
-    }
-}
-
-/** Whole glass seekbar (track + thumb) in one call. */
-internal fun DrawScope.drawLiquidGlassSeekbar(
-    style: SeekbarStyle,
-    fraction: Float,
-    onDarkBackdrop: Boolean,
-    pressed: Float = 0f,
-    enabled: Boolean = true
-) {
-    drawLiquidGlassSeekbarTrack(style, fraction, onDarkBackdrop, enabled)
-    drawLiquidGlassSeekbarThumb(style, fraction, onDarkBackdrop, pressed)
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -486,7 +409,8 @@ internal fun DrawScope.drawLiquidGlassSeekbar(
 /**
  * Waves that rise out of the filled part of the audio seek bar: a coloured and a dark see-through wave behind, and a
  * front wave painted with the SAME fill as the bar, so the bar itself seems to ripple (nothing is detached).
- * [topY] = top edge of the bar, [endX] = where the filled part ends, [phase] in radians, [amp] 0..~1.3.
+ * Both ends grow out of the bar slowly (smooth ramp), every layer moves a whole number of wave lengths per [phase] cycle
+ * (0..2π) so the loop never jumps. [topY] = top edge of the bar, [endX] = where the filled part ends, [amp] 0..~1.3.
  */
 internal fun DrawScope.drawSeekbarWaves(
     topY: Float,
@@ -498,27 +422,30 @@ internal fun DrawScope.drawSeekbarWaves(
     amp: Float
 ) {
     val dp = 1.dp.toPx()
-    if (endX < 12f * dp || amp <= 0.02f) return
-    val taper = 30f * dp
-    fun wavePath(base: Float, bottom: Float, a: Float, len: Float, ph: Float): Path {
+    if (endX < 16f * dp || amp <= 0.02f) return
+    val rampStart = minOf(46f * dp, endX * 0.5f)
+    val rampEnd = minOf(52f * dp, endX * 0.5f)
+    fun ease(t: Float): Float { val c = t.coerceIn(0f, 1f); return c * c * c * (c * (c * 6f - 15f) + 10f) } // smootherstep
+    fun wavePath(base: Float, bottom: Float, a: Float, len: Float, dir: Int, harmonic: Int): Path {
         val p = Path()
         p.moveTo(0f, bottom)
         var x = 0f
+        val step = 2f * dp
         while (true) {
             val xx = x.coerceAtMost(endX)
-            val t = (xx / taper).coerceIn(0f, 1f)
-            val sm = t * t * (3f - 2f * t)
-            val y = base - a * amp * sm * (0.5f + 0.5f * sin(2.0 * PI * xx / len + ph).toFloat())
-            p.lineTo(xx, y)
+            val th = 2.0 * PI * xx / len + dir * phase * harmonic
+            val shape = 0.5f + 0.5f * (0.78f * sin(th) + 0.22f * sin(2.0 * th + 1.1)).toFloat()
+            val grow = ease(xx / rampStart) * ease((endX - xx) / rampEnd)
+            p.lineTo(xx, base - a * amp * grow * shape)
             if (x >= endX) break
-            x += 3f * dp
+            x += step
         }
         p.lineTo(endX, bottom)
         p.close()
         return p
     }
     val edge = topY + 0.5f * dp
-    drawPath(wavePath(edge, edge, 11f * dp, 150f * dp, -phase * 0.7f + 1.3f), accent.copy(alpha = 0.45f))
-    drawPath(wavePath(edge, edge, 9f * dp, 105f * dp, phase + 0.4f), (if (onDark) Color.Black else Neutral.D0F172A).copy(alpha = 0.34f))
-    drawPath(wavePath(edge, topY + 3f * dp, 3.8f * dp, 62f * dp, phase * 1.4f), brush = fill)
+    drawPath(wavePath(edge, edge, 11f * dp, 170f * dp, -1, 1), accent.copy(alpha = 0.45f))
+    drawPath(wavePath(edge, edge, 9f * dp, 120f * dp, 1, 1), (if (onDark) Color.Black else Neutral.D0F172A).copy(alpha = 0.34f))
+    drawPath(wavePath(edge, topY + 3f * dp, 4f * dp, 70f * dp, 1, 2), brush = fill)
 }

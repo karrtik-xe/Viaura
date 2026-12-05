@@ -4594,9 +4594,7 @@ fun SeekbarPreviewTrack(
                     )
                 }
             }
-            SeekbarStyle.MATERIAL -> {
-                drawMaterialSeekbarPlain(progressFraction, activeColor, inactiveColor, thumbColor)
-            }
+            SeekbarStyle.MATERIAL -> Unit // Liquid Glass only: drawn by drawLiquidGlassSeekbar above
         }
     }
 }
@@ -4629,6 +4627,9 @@ fun SeekbarStyleSelectionCard(
         label = "SeekbarPreviewProgress"
     )
 
+    // The Material (liquid glass thumb) style only exists while Liquid Glass sliders are on
+    val styleList = SeekbarStyle.entries.filter { it != SeekbarStyle.MATERIAL || LocalLiquidGlassControls.current }
+
     if (!com.example.ui.components.LocalMaterial3Expressive.current) {
         Box(
             modifier = modifier
@@ -4638,10 +4639,10 @@ fun SeekbarStyleSelectionCard(
                 .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                SeekbarStyle.entries.forEachIndexed { index, style ->
+                styleList.forEachIndexed { index, style ->
                     val isSelected = currentStyle == style
                     val isFirst = index == 0
-                    val isLast = index == SeekbarStyle.entries.size - 1
+                    val isLast = index == styleList.size - 1
 
                     val itemCornerShape = when {
                         isFirst && isLast -> RoundedCornerShape(16.dp)
@@ -4708,7 +4709,7 @@ fun SeekbarStyleSelectionCard(
                         }
                     }
 
-                    if (index < SeekbarStyle.entries.size - 1) {
+                    if (index < styleList.size - 1) {
                         HorizontalDivider(
                             color = dividerColor,
                             thickness = 1.dp,
@@ -4725,10 +4726,10 @@ fun SeekbarStyleSelectionCard(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
     ) {
-        SeekbarStyle.entries.forEachIndexed { index, style ->
+        styleList.forEachIndexed { index, style ->
             val isSelected = currentStyle == style
             val itemCornerShape = rememberSegmentShape(
-                position = segmentPositionFor(index, SeekbarStyle.entries.size),
+                position = segmentPositionFor(index, styleList.size),
                 outer = 24.dp,
                 inner = 6.dp
             )

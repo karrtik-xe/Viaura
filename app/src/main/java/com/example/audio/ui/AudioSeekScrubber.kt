@@ -118,6 +118,11 @@ fun InteractiveAudioScrubber(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
         label = "scrubber_wave_amp"
     )
+    val thumbLag by animateFloatAsState(
+        targetValue = displayFraction,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "scrubber_thumb_lag"
+    )
     val wavePhase = rememberInfiniteTransition(label = "scrubber_wave").animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * Math.PI).toFloat(),
@@ -235,20 +240,9 @@ fun InteractiveAudioScrubber(
                             amp = waveAmp
                         )
                     }
-                    drawLiquidGlassSeekbarThumb(glassStyle, displayFraction, isDark, glassPress)
-                    return@Canvas
-                }
-                if (glassStyle == com.example.ui.state.SeekbarStyle.MATERIAL) {
-                    val mTop = size.height / 2f - 4.dp.toPx()
-                    drawMaterialSeekbarPlain(displayFraction, activeTrackColor, inactiveTrackColor)
-                    drawSeekbarWaves(
-                        topY = mTop,
-                        endX = (size.width * displayFraction - 17.dp.toPx()).coerceAtLeast(0f),
-                        fill = androidx.compose.ui.graphics.SolidColor(activeTrackColor),
-                        accent = activeTrackColor,
-                        onDark = isDark,
-                        phase = wavePhase.value,
-                        amp = waveAmp
+                    drawLiquidGlassSeekbarThumb(
+                        glassStyle, displayFraction, isDark, glassPress,
+                        stretch = kotlin.math.abs(displayFraction - thumbLag) * size.width / 70.dp.toPx()
                     )
                     return@Canvas
                 }
