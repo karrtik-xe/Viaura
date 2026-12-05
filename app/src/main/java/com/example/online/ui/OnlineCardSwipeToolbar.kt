@@ -182,6 +182,8 @@ fun OnlineQuickActionBar(
     /** More than one card is selected: the bar shows every action (applied to all selected cards) plus a "Clear (N)" item. */
     selectedCount: Int = 1,
     onClearSelection: (() -> Unit)? = null,
+    /** Extra items at the end of the bar (online folders: Remove / Move / Arrange while items are selected). */
+    extras: List<QuickBarExtra> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val barBg = if (isDark) {
@@ -261,9 +263,35 @@ fun OnlineQuickActionBar(
                 QuickActionItem(R.drawable.viaura_block, "Not interested", Color(0xFFEF4444), Modifier.width(78.dp), onNotInterested)
             }
             QuickActionItem(R.drawable.viaura_share, "Share", primaryText, Modifier.width(78.dp), onShare)
+            extras.forEach { x ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .width(78.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = x.onClick)
+                        .padding(horizontal = 2.dp, vertical = 2.dp)
+                ) {
+                    StyledIcon(imageVector = x.icon, contentDescription = x.label, tint = x.tint, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
+                    Text(
+                        text = x.label, fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+                        color = x.tint, textAlign = TextAlign.Center, maxLines = 1, softWrap = false
+                    )
+                }
+            }
         }
     }
 }
+
+/** One extra item of [OnlineQuickActionBar]. */
+data class QuickBarExtra(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
+    val tint: Color,
+    val onClick: () -> Unit
+)
 
 @Composable
 private fun QuickActionItem(

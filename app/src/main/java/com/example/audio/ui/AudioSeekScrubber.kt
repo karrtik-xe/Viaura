@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlin.math.sin
 
 /**
  * Modern Interactive Audio Scrubber inspired by Android 13+ / YouTube Music Media Slider:
@@ -110,6 +111,30 @@ fun InteractiveAudioScrubber(
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "scrubber_track_height"
+    )
+
+    // ---- floating liquid drop riding on the bar: bobs up and down while playing, rises + wobbles while scrubbing,
+    // trails the slider position like liquid but always stays joined to the bar ----
+    val dragLift by animateFloatAsState(
+        targetValue = if (isDragging) 5f else 0f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
+        label = "scrubber_drop_lift"
+    )
+    val bobAmp by animateFloatAsState(
+        targetValue = if (isPlaying || isDragging) 1f else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "scrubber_drop_bob_amp"
+    )
+    val lagFraction by animateFloatAsState(
+        targetValue = displayFraction,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        label = "scrubber_drop_lag"
+    )
+    val dropBob = rememberInfiniteTransition(label = "scrubber_drop_bob").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        label = "scrubber_drop_bob_phase"
     )
 
     // Animated glow / alpha when expanded
@@ -208,7 +233,11 @@ fun InteractiveAudioScrubber(
                             cornerRadius = CornerRadius(loopH / 2f, loopH / 2f)
                         )
                     }
-                    drawLiquidGlassSeekbar(glassStyle, displayFraction, isDark, glassPress)
+                    drawLiquidGlassSeekbarTrack(glassStyle, displayFraction, isDark)
+                    val dropLiftPx = (dragLift + 0.4f + bobAmp * (1.4f + 1.4f * sin(dropBob.value * 2f * Math.PI.toFloat()))).dp.toPx()
+                    val dropTiltPx = ((lagFraction - displayFraction) * size.width * 0.6f).coerceIn(-7.dp.toPx(), 7.dp.toPx())
+                    drawLiquidSeekbarDrop(glassStyle, displayFraction, dropLiftPx, dropTiltPx, glassPress)
+                    drawLiquidGlassSeekbarThumb(glassStyle, displayFraction, isDark, glassPress)
                     return@Canvas
                 }
                 val canvasWidth = size.width
@@ -247,7 +276,22 @@ fun InteractiveAudioScrubber(
                     )
                 }
 
-                // 4. Drag handle while scrubbing
+                // 4. Floating liquid drop joined to the end of the progress fill
+                if (progressWidth > 0f) {
+                    val dropLiftPx = (dragLift + 0.4f + bobAmp * (1.4f + 1.4f * sin(dropBob.value * 2f * Math.PI.toFloat()))).dp.toPx()
+                    val dropTiltPx = ((lagFraction - displayFraction) * canvasWidth * 0.6f).coerceIn(-7.dp.toPx(), 7.dp.toPx())
+                    val dropX = progressWidth.coerceIn(barHeight / 2f, canvasWidth - barHeight / 2f)
+                    drawLiquidFloatDrop(
+                        cx = dropX,
+                        baseY = barTop + 2.dp.toPx(),
+                        color = activeTrackColor.copy(alpha = animatedActiveAlpha),
+                        lift = dropLiftPx,
+                        tilt = dropTiltPx,
+                        radius = (3f + 1.5f * glassPress).dp.toPx()
+                    )
+                }
+
+                // 5. Drag handle while scrubbing
                 if (isDragging) {
                     val knobX = progressWidth.coerceIn(barHeight / 2f, canvasWidth - barHeight / 2f)
                     drawCircle(
