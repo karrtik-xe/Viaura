@@ -180,6 +180,17 @@ object AudioLibraryCache {
                         val dateModified = c.getLong(dateCol)
                         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 
+                        // Stale MediaStore row (file deleted outside the app): skip it so its folder disappears too.
+                        if (path.isNotBlank() && !File(path).exists()) {
+                            val readable = try {
+                                context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                            } catch (_: Throwable) { false }
+                            if (!readable) {
+                                try { context.contentResolver.delete(uri, null, null) } catch (_: Throwable) {}
+                                continue
+                            }
+                        }
+
                         val ext = if (path.contains('.')) path.substringAfterLast('.').uppercase() else "MP3"
                         val title = if (rawTitle.isBlank() || rawTitle.startsWith("AUD-")) {
                             if (path.isNotBlank()) path.substringAfterLast('/').substringBeforeLast('.') else rawTitle

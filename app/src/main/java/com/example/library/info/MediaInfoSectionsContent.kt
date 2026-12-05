@@ -149,7 +149,8 @@ internal fun MediaInfoContent(
     onProgress: (Float, String, String) -> Unit,
     isAudio: Boolean = false,
     audioExtras: AudioInfoExtras? = null,
-    audioExtrasLoading: Boolean = false
+    audioExtrasLoading: Boolean = false,
+    thumbnailFromAttachment: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -164,11 +165,48 @@ internal fun MediaInfoContent(
         when (section) {
             MediaInfoSection.OVERVIEW -> {
                 item {
+                    val baseName = sanitizeFileComponent(
+                        if (video.path.isNotBlank()) File(video.path).nameWithoutExtension
+                        else video.displayName.substringBeforeLast('.', video.displayName)
+                    )
                     if (isAudio) {
-                        AudioOverviewCard(data, video, audioExtras, q, isDark, primary, secondary, surface, border, onCopy)
+                        val cover = audioExtras?.cover
+                        AudioOverviewCard(
+                            data, video, audioExtras, q, isDark, primary, secondary, surface, border, onCopy,
+                            onExtractCover = if (cover != null) {
+                                {
+                                    val outName = "$baseName-cover.jpg"
+                                    onExtract(outName) { uri ->
+                                        onProgress(.3f, "Saving cover...", outName)
+                                        saveBitmapAsJpeg(context, cover, uri)
+                                    }
+                                }
+                            } else null
+                        )
                     } else {
-                        // The page loads one sharp frame and shares it with this tab (no second, softer thumbnail load).
-                        OverviewCard(data, video, mediaThumbnail, q, isDark, primary, secondary, surface, border, onCopy)
+                        // Thumbnail: the picture attached inside the file when there is one, otherwise the same thumbnail the folder list shows.
+                        val coverAttachment = if (thumbnailFromAttachment) pickAttachedCover(data.attachments) else null
+                        OverviewCard(
+                            data, video, mediaThumbnail, q, isDark, primary, secondary, surface, border, onCopy,
+                            onExtractThumbnail = if (mediaThumbnail != null) {
+                                {
+                                    if (coverAttachment != null) {
+                                        val ext = coverAttachment.fileName.substringAfterLast('.', "").lowercase(Locale.ROOT).ifBlank { "jpg" }
+                                        val outName = "$baseName-thumbnail.$ext"
+                                        onExtract(outName) { uri ->
+                                            onProgress(.3f, "Saving thumbnail...", outName)
+                                            MkvManagerEngine.extractAttachment(context, coverAttachment, uri)
+                                        }
+                                    } else {
+                                        val outName = "$baseName-thumbnail.jpg"
+                                        onExtract(outName) { uri ->
+                                            onProgress(.3f, "Saving thumbnail...", outName)
+                                            saveBitmapAsJpeg(context, mediaThumbnail, uri)
+                                        }
+                                    }
+                                }
+                            } else null
+                        )
                     }
                 }
             }

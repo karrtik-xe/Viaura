@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.LruCache
 import com.example.player.AudioMetadataExtractor
 import com.example.util.LrcParser
+import com.example.util.MkvAttachmentInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -91,6 +92,40 @@ private fun decodeSampled(bytes: ByteArray, maxSide: Int): Bitmap? {
  * the timeline and a black / title-card frame is skipped. Returns null when the device cannot decode the video; the
  * caller then keeps the normal thumbnail.
  */
+/** The picture stored INSIDE the MKV (cover / poster / thumbnail attachment): the first choice for the info-page thumbnail. */
+internal fun pickAttachedCover(attachments: List<MkvAttachmentInfo>): MkvAttachmentInfo? {
+    val images = attachments.filter { it.isImage && !it.isFont && it.data.isNotEmpty() }
+    if (images.isEmpty()) return null
+    val preferred = listOf("cover", "poster", "thumb", "folder", "front", "banner")
+    return images.firstOrNull { image -> preferred.any { image.fileName.contains(it, ignoreCase = true) } } ?: images.first()
+}
+
+/** Decodes an attached picture (down-sampled for huge images); null when the bytes are not a readable image. */
+internal fun decodeAttachedCover(attachment: MkvAttachmentInfo, maxSide: Int = 1600): Bitmap? {
+    return try {
+        val bytes = attachment.data
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide * 2) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+/** Writes a picture as a JPEG to the chosen output (used by the "Extract Thumbnail" buttons). */
+internal fun saveBitmapAsJpeg(context: Context, bitmap: Bitmap, uri: android.net.Uri): Boolean {
+    return try {
+        val stream = context.contentResolver.openOutputStream(uri) ?: return false
+        stream.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    } catch (_: Throwable) {
+        false
+    }
+}
+
 internal suspend fun loadSharpInfoFrame(context: Context, video: VideoItem): Bitmap? = withContext(Dispatchers.IO) {
     val path = video.path
     if (path.isNotBlank() && com.example.util.archive.ArchiveStore.isArchivePath(path)) return@withContext null

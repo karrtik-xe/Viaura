@@ -69,6 +69,31 @@ object AudioFileManager {
                 }
             } catch (_: Exception) {}
         }
+        // Rows under this folder whose files are already gone (deleted via a file manager) are stale
+        // index entries; purge them so the folder disappears and the result is not "Nothing was deleted".
+        try {
+            val prefix = folder.path.trimEnd('/') + "/"
+            context.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA),
+                "${MediaStore.Audio.Media.DATA} LIKE ?",
+                arrayOf("$prefix%"),
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val rowPath = c.getString(1) ?: continue
+                    if (rowPath.startsWith(prefix) && !File(rowPath).exists()) {
+                        try {
+                            context.contentResolver.delete(
+                                ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)), null, null
+                            )
+                        } catch (_: Exception) {}
+                        deletedCount++
+                        deletedPaths.add(rowPath)
+                    }
+                }
+            }
+        } catch (_: Exception) {}
         forgetDeletedAudios(context, deletedPaths)
         deletedCount
     }

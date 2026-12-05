@@ -153,7 +153,8 @@ internal fun OverviewCard(
     secondary: Color,
     surface: Color,
     border: Color,
-    onCopy: (String) -> Unit
+    onCopy: (String) -> Unit,
+    onExtractThumbnail: (() -> Unit)? = null
 ) {
     val meta = data.metadata
     val all = data.tracks
@@ -193,9 +194,10 @@ internal fun OverviewCard(
         "File Size" to if (meta.fileSizeBytes > 0) formatBytes(meta.fileSizeBytes) else "",
         "Duration" to if (meta.durationMs > 0) formatMs(meta.durationMs) else "",
         "Overall Bitrate" to formatBitrate(overallBitrate),
+        "Frame Rate" to if (fps > 0) "${"%.3f".format(Locale.US, fps)} FPS" else "",
         "Encoded Date" to meta.dateUtc,
-        "Muxing App" to meta.muxingApp,
-        "Writing App" to meta.writingApp
+        "Writing Application" to meta.writingApp,
+        "Writing Library" to meta.muxingApp
     )
 
     val summaryRows = listOf(
@@ -255,6 +257,10 @@ internal fun OverviewCard(
                             contentScale = ContentScale.Crop,
                             filterQuality = FilterQuality.High
                         )
+                        if (onExtractThumbnail != null) {
+                            Spacer(Modifier.height(10.dp))
+                            ExtractButton(text = "Extract Thumbnail", onClick = onExtractThumbnail)
+                        }
                         Spacer(Modifier.height(10.dp))
                     }
                     if (q.isBlank() && qualityBadges.isNotEmpty()) {
@@ -316,6 +322,10 @@ internal fun OverviewCard(
                     contentScale = ContentScale.Crop,
                     filterQuality = FilterQuality.High
                 )
+                if (onExtractThumbnail != null) {
+                    Spacer(Modifier.height(10.dp))
+                    ExtractButton(text = "Extract Thumbnail", onClick = onExtractThumbnail)
+                }
             }
         }
 
@@ -556,26 +566,38 @@ internal fun TrackCard(
                 "Format Tier" to track.formatTier,
                 "Format Level" to track.formatLevel,
                 "Resolution" to if (isVideo) track.displayResolution else "",
+                "Width" to if (isVideo && track.pixelWidth > 0) "${track.pixelWidth} pixels" else "",
+                "Height" to if (isVideo && track.pixelHeight > 0) "${track.pixelHeight} pixels" else "",
                 "Display Resolution" to if (showDisplayRes) "${track.displayWidth}x${track.displayHeight}" else "",
                 "Aspect Ratio" to if (isVideo) track.aspectRatio else "",
                 "Frame Rate" to if (isVideo && track.frameRate > 0) "%.3f FPS".format(Locale.US, track.frameRate) else "",
                 "Frame Rate Mode" to if (isVideo) track.frameRateMode else "",
                 "Chroma Subsampling" to if (isVideo) track.chromaSubsampling else "",
+                "Scan Type" to if (isVideo) track.scanType else "",
                 "Color Space" to if (isVideo) track.colorSpace else "",
                 "HDR Format" to if (isVideo) track.hdrFormat else "",
                 "Bits/(Pixel*Frame)" to if (isVideo) track.bitsPerPixelFrame else "",
                 "Channels" to if (!isVideo) channelLabel(track.channels) else "",
+                "Channel Layout" to if (!isVideo) track.channelLayout else "",
                 "Sample Rate" to if (!isVideo && track.sampleRate > 0) "${track.sampleRate} Hz" else "",
+                "Frame Rate" to if (!isVideo) track.displayAudioFrameRate else "",
                 "Bit Depth" to if (track.bitDepth > 0) "${track.bitDepth}-bit" else "",
                 "Bitrate" to formatBitrate(track.bitrateBps),
                 "Delay vs Video" to if (!isVideo && track.delayRelativeToVideoMs != 0L) "${track.delayRelativeToVideoMs} ms" else "",
                 "Duration" to if (track.durationMs > 0) formatMs(track.durationMs) else "",
                 "Compression Mode" to track.compressionMode,
                 "Stream Size" to track.formattedStreamSize(fileSizeBytes),
+                "Writing Library" to track.writingLibrary,
+                "Default" to if (track.isDefault) "Yes" else "No",
+                "Forced" to if (track.isForced) "Yes" else "No",
                 "Flags" to trackFlags(track)
             ),
             isDark = isDark, primary = primary, secondary = secondary, border = border
         )
+        if (isVideo && track.encodingSettings.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            EncodingSettingsBlock(track.encodingSettings, isDark, primary, secondary, border)
+        }
         Spacer(Modifier.height(12.dp))
         ExtractButton(
             text = if (isVideo) "Extract Video Stream" else "Extract Audio Stream",
@@ -628,9 +650,13 @@ internal fun SubtitleTrackCard(
                 "Character Encoding" to if (track.codecId.startsWith("S_TEXT", true)) "UTF-8" else "",
                 "Duration" to if (track.durationMs > 0) formatMs(track.durationMs) else "",
                 "Bit Rate" to formatBitrate(track.bitrateBps),
+                "Frame Rate" to track.subtitleElementRate,
+                "Muxing Mode" to track.muxingMode,
                 "Compression Mode" to track.compressionMode,
                 "Count of Elements" to if (track.countOfElements > 0) track.countOfElements.toString() else "",
                 "Stream Size" to track.formattedStreamSize(fileSizeBytes),
+                "Default" to if (track.isDefault) "Yes" else "No",
+                "Forced" to if (track.isForced) "Yes" else "No",
                 "Flags" to trackFlags(track)
             ),
             isDark = isDark, primary = primary, secondary = secondary, border = border
@@ -830,8 +856,32 @@ internal fun AttachmentCard(
     }
 }
 
+/** The encoder's full settings line (x264 / x265 options): long text, so it gets its own full-width block. */
 @Composable
-private fun ExtractButton(
+private fun EncodingSettingsBlock(
+    settings: String,
+    isDark: Boolean,
+    primary: Color,
+    secondary: Color,
+    border: Color
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isDark) Color.White.copy(alpha = 0.055f) else Color.Black.copy(alpha = 0.035f))
+            .border(0.75.dp, border.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text("Encoding Settings", color = secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(3.dp))
+        Text(settings, color = primary, fontSize = 11.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+internal fun ExtractButton(
     text: String = "Extract",
     onClick: () -> Unit
 ) {

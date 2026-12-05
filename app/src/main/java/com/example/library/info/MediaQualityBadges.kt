@@ -1,13 +1,23 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -300,7 +310,10 @@ internal fun buildVideoDetailLine(tracks: List<MkvTrackInfo>): String {
     return parts.joinToString(" • ")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * All badges in ONE line. The line slides sideways on its own (to the end and back, again and again) and can also be dragged by
+ * hand; the slide pauses while a finger is on it and starts again a moment after it lifts.
+ */
 @Composable
 internal fun MediaQualityBadgesPanel(
     badges: List<QualityBadge>,
@@ -309,6 +322,24 @@ internal fun MediaQualityBadgesPanel(
 ) {
     if (badges.isEmpty()) return
     val shape = RoundedCornerShape(22.dp)
+    val scrollState = rememberScrollState()
+    var touching by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollState.maxValue, touching, badges.size) {
+        if (touching || scrollState.maxValue <= 0) return@LaunchedEffect
+        delay(1200L)
+        while (true) {
+            val distance = scrollState.maxValue - scrollState.value
+            if (distance > 0) {
+                scrollState.animateScrollTo(scrollState.maxValue, tween((distance * 14).coerceIn(600, 9000), easing = LinearEasing))
+            }
+            delay(1000L)
+            val back = scrollState.value
+            if (back > 0) {
+                scrollState.animateScrollTo(0, tween((back * 14).coerceIn(600, 9000), easing = LinearEasing))
+            }
+            delay(1000L)
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -316,10 +347,20 @@ internal fun MediaQualityBadgesPanel(
             .background(BadgePanel)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touching = event.changes.any { it.pressed }
+                        }
+                    }
+                }
+                .horizontalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             badges.forEach { badge ->
                 Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
@@ -333,7 +374,10 @@ internal fun MediaQualityBadgesPanel(
                 text = detailLine,
                 color = BadgeText.copy(alpha = 0.62f),
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.horizontalScroll(rememberScrollState())
             )
         }
     }

@@ -124,6 +124,14 @@ object VideoFolderScanner {
                         ?: if (path.isNotBlank()) File(path).name else "Video_$id.mp4"
                     val contentUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
                     val diskFile = path.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canRead() }
+                    // Stale MediaStore row: the file was deleted outside the app (file manager) but the index
+                    // still lists it. Without this check the folder kept showing in the UI forever.
+                    if (diskFile == null && path.isNotBlank() && !File(path).exists() && readContentSize(context, contentUri) == null) {
+                        try {
+                            context.contentResolver.delete(contentUri, null, null)
+                        } catch (_: Throwable) {}
+                        continue
+                    }
                     val indexedSize = if (sizeCol != -1) cursor.getLong(sizeCol) else 0L
                     // MediaStore can lag behind a completed download/replace. The real inode or
                     // provider descriptor is authoritative for both display size and cache identity.

@@ -243,7 +243,8 @@ internal fun AudioOverviewCard(
     secondary: Color,
     surface: Color,
     border: Color,
-    onCopy: (String) -> Unit
+    onCopy: (String) -> Unit,
+    onExtractCover: (() -> Unit)? = null
 ) {
     val q = searchQuery.trim().lowercase(Locale.ROOT)
     val rows = audioGeneralRows(data, video, extras).let { all ->
@@ -271,6 +272,10 @@ internal fun AudioOverviewCard(
                         contentScale = ContentScale.Crop,
                         filterQuality = FilterQuality.High
                     )
+                }
+                if (onExtractCover != null) {
+                    Spacer(Modifier.height(10.dp))
+                    ExtractButton(text = "Extract Thumbnail", onClick = onExtractCover)
                 }
             }
         }

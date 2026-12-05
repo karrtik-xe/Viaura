@@ -21,6 +21,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
@@ -1180,7 +1181,9 @@ internal fun ChannelTabsRow(
     tabs: List<Pair<String, String>>,
     selectedId: String,
     onSelect: (String) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    /** true: the strip slides so the chosen tab (and its neighbours) are fully visible, never cut off at the screen edge. */
+    centerSelected: Boolean = false
 ) {
     if (tabs.isEmpty()) return
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
@@ -1190,6 +1193,16 @@ internal fun ChannelTabsRow(
 
     val tabBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
     val selectedBounds = tabBounds[selectedId]
+    val stripScroll = rememberScrollState()
+    var stripWidthPx by remember { mutableStateOf(0) }
+    if (centerSelected) {
+        LaunchedEffect(selectedId, selectedBounds, stripWidthPx) {
+            val b = selectedBounds ?: return@LaunchedEffect
+            if (stripWidthPx <= 0) return@LaunchedEffect
+            val target = (b.first + b.second / 2f - stripWidthPx / 2f).roundToInt().coerceAtLeast(0)
+            stripScroll.animateScrollTo(target, tween(320, easing = FastOutSlowInEasing))
+        }
+    }
     val indicatorX by animateFloatAsState(
         targetValue = selectedBounds?.first ?: 0f,
         animationSpec = tween(300, easing = FastOutSlowInEasing),
@@ -1202,7 +1215,12 @@ internal fun ChannelTabsRow(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { stripWidthPx = it.width }
+                .horizontalScroll(stripScroll)
+        ) {
             Row {
                 tabs.forEach { (id, label) ->
                     val isSelected = id == selectedId
