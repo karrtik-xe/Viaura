@@ -99,7 +99,7 @@ private fun sampleGradient(colors: List<Color>, t: Float): Color {
 
 /** Wavy / Thick / Slim have no thumb: the gradient line itself grows with the playback position. */
 internal fun seekbarStyleHasThumb(style: SeekbarStyle): Boolean =
-    style == SeekbarStyle.NORMAL || style == SeekbarStyle.STANDARD
+    style == SeekbarStyle.NORMAL || style == SeekbarStyle.STANDARD || style == SeekbarStyle.MATERIAL
 
 /** Opacity of the gradient line: slightly see-through on the thumb-less styles so the video shows through. */
 internal fun seekbarFillAlpha(style: SeekbarStyle): Float = if (seekbarStyleHasThumb(style)) 1f else 0.72f
@@ -111,6 +111,7 @@ internal fun liquidSeekTrackHeightDp(style: SeekbarStyle): Float = when (style) 
     SeekbarStyle.WAVY -> 7f
     SeekbarStyle.THICK -> 18f
     SeekbarStyle.SLIM -> 8f
+    SeekbarStyle.MATERIAL -> 8f
 }
 
 /** Glass pill thumb size (width, height) in dp. Normal uses a round bead instead. */
@@ -120,6 +121,7 @@ private fun liquidThumbPillDp(style: SeekbarStyle): Pair<Float, Float> = when (s
     SeekbarStyle.WAVY -> 9f to 24f
     SeekbarStyle.THICK -> 12f to 26f
     SeekbarStyle.SLIM -> 6f to 18f
+    SeekbarStyle.MATERIAL -> 38f to 26f
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -377,6 +379,68 @@ internal fun DrawScope.drawLiquidGlassSeekbarTrack(
             )
         }
     }
+
+    // 3. Material style: stop dots along the track (white on the filled part, gradient colour on the rest)
+    if (style == SeekbarStyle.MATERIAL) {
+        drawMaterialStopDots(w, cy, activeW, 19.dp.toPx(), mul) { x -> sampleGradient(colors, x / w.coerceAtLeast(1f)) }
+    }
+}
+
+/** Material 3 stop indicators: dots hidden under the thumb. */
+private fun DrawScope.drawMaterialStopDots(
+    w: Float,
+    cy: Float,
+    activeW: Float,
+    thumbHalf: Float,
+    mul: Float,
+    inactiveDot: (Float) -> Color
+) {
+    val r = 2.dp.toPx()
+    val n = 20
+    val thumbX = activeW.coerceIn(thumbHalf, (w - thumbHalf).coerceAtLeast(thumbHalf))
+    for (i in 0..n) {
+        val x = r + (w - 2f * r) * i / n
+        if (kotlin.math.abs(x - thumbX) < thumbHalf + 3.dp.toPx()) continue
+        val c = if (x <= activeW) Color.White.copy(alpha = 0.92f * mul) else inactiveDot(x).copy(alpha = 0.8f * mul)
+        drawCircle(color = c, radius = r, center = Offset(x, cy))
+    }
+}
+
+/** Material style without Liquid Glass: flat Material 3 slider (track, stop dots, large rounded thumb). */
+internal fun DrawScope.drawMaterialSeekbarPlain(
+    fraction: Float,
+    activeColor: Color,
+    inactiveColor: Color,
+    thumbColor: Color = activeColor
+) {
+    val w = size.width
+    val cy = size.height / 2f
+    val f = fraction.coerceIn(0f, 1f)
+    val trackH = 8.dp.toPx()
+    val corner = CornerRadius(trackH / 2f, trackH / 2f)
+    val activeW = w * f
+    drawRoundRect(color = inactiveColor, topLeft = Offset(0f, cy - trackH / 2f), size = Size(w, trackH), cornerRadius = corner)
+    if (activeW > 0f) {
+        drawRoundRect(color = activeColor, topLeft = Offset(0f, cy - trackH / 2f), size = Size(max(activeW, trackH), trackH), cornerRadius = corner)
+    }
+    val tw = 34.dp.toPx()
+    val th = 24.dp.toPx()
+    val half = tw / 2f
+    val cx = activeW.coerceIn(half, (w - half).coerceAtLeast(half))
+    drawMaterialStopDots(w, cy, activeW, half, 1f) { activeColor }
+    drawRoundRect(
+        color = thumbColor.copy(alpha = 0.55f),
+        topLeft = Offset(cx - half, cy - th / 2f),
+        size = Size(tw, th),
+        cornerRadius = CornerRadius(th / 2.2f, th / 2.2f)
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.55f),
+        topLeft = Offset(cx - half, cy - th / 2f),
+        size = Size(tw, th),
+        cornerRadius = CornerRadius(th / 2.2f, th / 2.2f),
+        style = Stroke(width = 1.5.dp.toPx())
+    )
 }
 
 /** Glass thumb of a horizontal seekbar (bead for Normal, glass pill for the other styles). */
@@ -416,67 +480,45 @@ internal fun DrawScope.drawLiquidGlassSeekbar(
 }
 
 // ------------------------------------------------------------------------------------------------
-// Floating liquid drop (audio player seek bar)
+// Audio player seek bar waves
 // ------------------------------------------------------------------------------------------------
 
 /**
- * A blob of liquid that rides on the seek bar and floats up and down. It is always connected to the bar by a smooth neck
- * (it never detaches or sinks into the bar), so while it bobs, stretches and trails the finger it still looks like
- * one piece of liquid with the slider. [lift] = how far the blob has risen above the bar, [tilt] = how far the blob
- * leans sideways (its neck stays on the slider position), [radius] = blob size.
+ * Waves that rise out of the filled part of the audio seek bar: a coloured and a dark see-through wave behind, and a
+ * front wave painted with the SAME fill as the bar, so the bar itself seems to ripple (nothing is detached).
+ * [topY] = top edge of the bar, [endX] = where the filled part ends, [phase] in radians, [amp] 0..~1.3.
  */
-internal fun DrawScope.drawLiquidFloatDrop(
-    cx: Float,
-    baseY: Float,
-    color: Color,
-    lift: Float,
-    tilt: Float,
-    radius: Float
+internal fun DrawScope.drawSeekbarWaves(
+    topY: Float,
+    endX: Float,
+    fill: Brush,
+    accent: Color,
+    onDark: Boolean,
+    phase: Float,
+    amp: Float
 ) {
-    val r = radius.coerceAtLeast(1f)
-    val bx = cx + tilt
-    val by = baseY - lift.coerceAtLeast(0f) - r * 0.55f
-    val neck = r * 1.45f + kotlin.math.abs(tilt) * 0.25f
-    val path = androidx.compose.ui.graphics.Path().apply {
-        moveTo(cx - neck, baseY)
-        cubicTo(cx - neck * 0.30f, baseY, bx - r, by + r * 1.15f, bx - r, by)
-        arcTo(androidx.compose.ui.geometry.Rect(bx - r, by - r, bx + r, by + r), 180f, 180f, false)
-        cubicTo(bx + r, by + r * 1.15f, cx + neck * 0.30f, baseY, cx + neck, baseY)
-        close()
+    val dp = 1.dp.toPx()
+    if (endX < 12f * dp || amp <= 0.02f) return
+    val taper = 30f * dp
+    fun wavePath(base: Float, bottom: Float, a: Float, len: Float, ph: Float): Path {
+        val p = Path()
+        p.moveTo(0f, bottom)
+        var x = 0f
+        while (true) {
+            val xx = x.coerceAtMost(endX)
+            val t = (xx / taper).coerceIn(0f, 1f)
+            val sm = t * t * (3f - 2f * t)
+            val y = base - a * amp * sm * (0.5f + 0.5f * sin(2.0 * PI * xx / len + ph).toFloat())
+            p.lineTo(xx, y)
+            if (x >= endX) break
+            x += 3f * dp
+        }
+        p.lineTo(endX, bottom)
+        p.close()
+        return p
     }
-    drawPath(path = path, color = color)
-    // soft gloss so the blob reads as glass-like liquid
-    drawCircle(
-        color = Color.White.copy(alpha = 0.38f),
-        radius = r * 0.30f,
-        center = Offset(bx - r * 0.30f, by - r * 0.38f)
-    )
-}
-
-/** Drop that sits on the glass seek bar (on the thumb when the style has one), tinted like the bar at that position. */
-internal fun DrawScope.drawLiquidSeekbarDrop(
-    style: SeekbarStyle,
-    fraction: Float,
-    lift: Float,
-    tilt: Float,
-    pressed: Float
-) {
-    val w = size.width
-    val cy = size.height / 2f
-    val f = fraction.coerceIn(0f, 1f)
-    val trackH = liquidSeekTrackHeightDp(style).dp.toPx()
-    var top = cy - trackH / 2f
-    var half = trackH / 2f
-    if (seekbarStyleHasThumb(style)) {
-        val (twDp, thDp) = liquidThumbPillDp(style)
-        val th = thDp.dp.toPx()
-        val tw = twDp.dp.toPx()
-        top = kotlin.math.min(top, cy - th / 2f)
-        half = kotlin.math.max(tw, if (style == SeekbarStyle.NORMAL) th else tw) / 2f
-    }
-    val cx = (w * f).coerceIn(half, (w - half).coerceAtLeast(half))
-    val tint = sampleGradient(glassGradientColors(), f)
-    val r = (3f + 1.5f * pressed).dp.toPx()
-    // the base sits a little inside the bar / thumb so the join has no visible seam
-    drawLiquidFloatDrop(cx, top + 2.dp.toPx(), tint.copy(alpha = 0.95f), lift, tilt, r)
+    val edge = topY + 0.5f * dp
+    drawPath(wavePath(edge, edge, 11f * dp, 150f * dp, -phase * 0.7f + 1.3f), accent.copy(alpha = 0.45f))
+    drawPath(wavePath(edge, edge, 9f * dp, 105f * dp, phase + 0.4f), (if (onDark) Color.Black else Neutral.D0F172A).copy(alpha = 0.34f))
+    drawPath(wavePath(edge, topY + 3f * dp, 3.8f * dp, 62f * dp, phase * 1.4f), brush = fill)
 }

@@ -161,6 +161,10 @@ enum class SeekbarStyle(val displayName: String, val description: String) {
     SLIM(
         displayName = "Slim",
         description = "Clean continuous flat pill track without thumb"
+    ),
+    MATERIAL(
+        displayName = "Material",
+        description = "Material 3 slider with stop dots and a large rounded glass thumb"
     )
 }
 

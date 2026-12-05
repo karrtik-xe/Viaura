@@ -259,7 +259,7 @@ fun AppLaunchSplash(
 
                 Spacer(Modifier.height(12.dp))
                 // gradient line: grows from the centre and gets slowly thinner (and fainter) towards its first and last end
-                Canvas(modifier = Modifier.width(190.dp).height(5.dp)) {
+                Canvas(modifier = Modifier.width(190.dp).height(6.dp)) {
                     val full = size.width
                     val w = full * underline.value
                     if (w <= 1f) return@Canvas
@@ -268,11 +268,12 @@ fun AppLaunchSplash(
                     val maxHalf = size.height / 2f
                     val steps = 64
                     fun half(t: Float): Float {
-                        val edge = 0.42f
+                        // gentle taper: the ends keep about 45% of the middle thickness and stay rounded
+                        val edge = 0.5f
                         val e = minOf(t, 1f - t)
                         val k = (e / edge).coerceIn(0f, 1f)
                         val smooth = k * k * (3f - 2f * k)
-                        return maxHalf * (0.04f + 0.96f * smooth)
+                        return maxHalf * (0.45f + 0.55f * smooth)
                     }
                     val path = Path()
                     for (i in 0..steps) {
@@ -285,14 +286,16 @@ fun AppLaunchSplash(
                         path.lineTo(x0 + w * t, cy + half(t))
                     }
                     path.close()
-                    drawPath(
-                        path = path,
-                        brush = Brush.horizontalGradient(
+                    val capR = maxHalf * 0.45f
+                    val lineBrush = Brush.horizontalGradient(
                             colors = loopColors.map { it.copy(alpha = 0.95f) },
                             startX = x0 - w * 0.35f * phase,
                             endX = x0 + w * (1f + 0.35f * (1f - phase))
                         )
-                    )
+                    drawPath(path = path, brush = lineBrush)
+                    // round caps on both ends
+                    drawCircle(brush = lineBrush, radius = capR, center = Offset(x0, cy))
+                    drawCircle(brush = lineBrush, radius = capR, center = Offset(x0 + w, cy))
                 }
             }
         }

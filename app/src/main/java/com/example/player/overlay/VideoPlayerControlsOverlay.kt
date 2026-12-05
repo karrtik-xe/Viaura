@@ -12,6 +12,7 @@ import com.example.ui.components.LocalLiquidGlassControls
 import com.example.ui.components.LiquidGlassVerticalBar
 import com.example.ui.components.drawLiquidGlassSeekbarTrack
 import com.example.ui.components.drawLiquidGlassSeekbarThumb
+import com.example.ui.components.drawMaterialSeekbarPlain
 import com.example.ui.components.liquidSeekTrackHeightDp
 import com.example.ui.components.glassOuterShadow
 import com.example.ui.components.liquidGlassBorder
@@ -4847,6 +4848,15 @@ fun PlayerScrubberBar(
                         drawPlayerScrubberChapterBoundaries(this, w, centerY, trackH, barDurationMs, chapters)
 
                         // A-B Repeat Loop markers
+                        drawPlayerScrubberLoopMarkers(this, w, centerY, trackH, barDurationMs, loopPointA, loopPointB)
+                    }
+
+                    com.example.ui.state.SeekbarStyle.MATERIAL -> {
+                        // Material 3 slider: track, stop dots and a large rounded thumb
+                        val trackH = 8.dp.toPx()
+                        drawPlayerScrubberChapterMarkers(this, w, centerY, trackH, barDurationMs, skipMarkers)
+                        drawMaterialSeekbarPlain(scrubberProgressFraction, AccentSkyBlueStrong, Color(0x40FFFFFF))
+                        drawPlayerScrubberChapterBoundaries(this, w, centerY, trackH, barDurationMs, chapters)
                         drawPlayerScrubberLoopMarkers(this, w, centerY, trackH, barDurationMs, loopPointA, loopPointB)
                     }
                 }
