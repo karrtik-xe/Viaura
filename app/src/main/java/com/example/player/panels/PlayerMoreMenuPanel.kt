@@ -4594,6 +4594,9 @@ fun SeekbarPreviewTrack(
                     )
                 }
             }
+            SeekbarStyle.MATERIAL -> {
+                drawMaterialSeekbarPlain(progressFraction, activeColor, inactiveColor, thumbColor)
+            }
         }
     }
 }

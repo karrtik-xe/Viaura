@@ -1013,7 +1013,6 @@ fun CustomPlaylistsTabContent(
                                         Toast.makeText(context, if (now) "Added to Favourite" else "Removed from Favourite", Toast.LENGTH_SHORT).show()
                                     },
                                     onToggleSaved = {},
-                                    quickSelected = quickState.items.any { it.path == track.path },
                                     onQuickActions = if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
                                         { revealedPath = null; quickTarget = quickTargetForAudio(track) }
                                     } else null
@@ -1024,7 +1023,7 @@ fun CustomPlaylistsTabContent(
                                     isPlaying = AudioPlaybackManager.isPlaying.value && AudioPlaybackManager.currentTrack.value?.path == track.path,
                                     isDark = isDark,
                                     visibleFields = contentVisibleFields,
-                                    isSelected = isSelected,
+                                    isSelected = isSelected || quickState.items.any { it.path == track.path },
                                     isRenaming = isRenaming,
                                     onConfirmRename = { newTitle ->
                                         val src = File(track.path)
@@ -1059,7 +1058,10 @@ fun CustomPlaylistsTabContent(
                                         }
                                     },
                                     onLongClick = {
-                                        if (isSelected) selectedVideoPaths.remove(track.path) else selectedVideoPaths.add(track.path)
+                                        // online items are selected by swiping left, not by touch and hold
+                                        if (!com.example.util.isOnlineMediaPath(track.path)) {
+                                            if (isSelected) selectedVideoPaths.remove(track.path) else selectedVideoPaths.add(track.path)
+                                        }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1184,7 +1186,6 @@ fun CustomPlaylistsTabContent(
                                         marksVersion++
                                         Toast.makeText(context, if (now) "Saved" else "Removed from Saved", Toast.LENGTH_SHORT).show()
                                     },
-                                    quickSelected = quickState.items.any { it.path == video.path },
                                     onQuickActions = if (video.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX)) {
                                         { revealedPath = null; quickTarget = quickTargetForVideo(video) }
                                     } else null
@@ -1193,7 +1194,7 @@ fun CustomPlaylistsTabContent(
                                     video = video,
                                     isDark = isDark,
                                     visibleFields = contentVisibleFields,
-                                    isSelected = isSelected,
+                                    isSelected = isSelected || quickState.items.any { it.path == video.path },
                                     isRenaming = isRenaming,
                                     onConfirmRename = { newName ->
                                         val src = File(video.path)
@@ -1223,7 +1224,10 @@ fun CustomPlaylistsTabContent(
                                         } else onPlayVideo(video, if (isFilteredView) shownVideos else plVideos)
                                     },
                                     onLongClick = {
-                                        if (isSelected) selectedVideoPaths.remove(video.path) else selectedVideoPaths.add(video.path)
+                                        // online items are selected by swiping left, not by touch and hold
+                                        if (!com.example.util.isOnlineMediaPath(video.path)) {
+                                            if (isSelected) selectedVideoPaths.remove(video.path) else selectedVideoPaths.add(video.path)
+                                        }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1677,15 +1681,28 @@ fun CustomPlaylistsTabContent(
                     quickState.clear()
                     selectedVideoPaths.clear()
                 }
-                val extras = if (onlineSelectionBar) listOf(
-                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DeleteOutline, "Remove", Color(0xFFEF4444)) { showDeleteConfirmDialog = true },
-                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DriveFileMove, "Move", AccentMid) { showMoveToPlaylistDialog = true },
+                // Remove / Move / Arrange work on the swiped cards too (they become the selection for that action)
+                val useAsSelection = {
+                    if (!onlineSelectionBar) {
+                        selectedVideoPaths.clear()
+                        selectedVideoPaths.addAll(picks.map { it.path })
+                        quickState.clear()
+                    }
+                }
+                val extras = listOf(
+                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DeleteOutline, "Remove", Color(0xFFEF4444)) {
+                        useAsSelection(); showDeleteConfirmDialog = true
+                    },
+                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DriveFileMove, "Move", AccentMid) {
+                        useAsSelection(); showMoveToPlaylistDialog = true
+                    },
                     com.example.ui.components.QuickBarExtra(Icons.Outlined.SwapVert, "Arrange", AccentSkyBlue) {
                         selectedVideoPaths.clear()
+                        quickState.clear()
                         isReorderMode = true
                         Toast.makeText(context, "Arrange mode on — touch and hold, then drag to reorder", Toast.LENGTH_SHORT).show()
                     }
-                ) else emptyList()
+                )
                 com.example.ui.components.OnlineQuickActionBar(
                     isDark = isDark,
                     alphaRatio = (uiState.glassBlurTransparency / 100f).coerceIn(0.15f, 1.0f),
