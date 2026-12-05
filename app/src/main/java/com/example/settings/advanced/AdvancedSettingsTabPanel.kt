@@ -460,6 +460,7 @@ private fun SettingsActionCardRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsAnchor(title)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),

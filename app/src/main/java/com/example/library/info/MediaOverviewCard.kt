@@ -217,7 +217,7 @@ internal fun OverviewCard(
 
     val q = searchQuery.trim().lowercase(Locale.ROOT)
     // Quality badges + one detail line: every value comes from the file's own tracks (nothing is guessed).
-    val qualityBadges = buildVideoQualityBadges(all)
+    val qualityBadges = buildVideoQualityBadges(all, meta.fileName)
     val qualityDetailLine = buildVideoDetailLine(all)
     val filterRows = { list: List<Pair<String, String>> ->
         if (q.isBlank()) list else list.filter {
@@ -549,6 +549,8 @@ internal fun TrackCard(
                 "Language" to langLabel,
                 "Codec" to if (!expressive) track.displayCodec else "",
                 "Codec ID" to track.codecId,
+                "Audio Format" to if (!isVideo) audioMarketingName(track) else "",
+                "Spatial Audio" to if (!isVideo && isAtmosTrack(track)) "Dolby Atmos" else "",
                 "Format/Info" to track.formatInfo,
                 "Format Profile" to track.formatProfile,
                 "Format Tier" to track.formatTier,

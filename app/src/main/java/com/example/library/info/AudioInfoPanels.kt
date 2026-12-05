@@ -136,7 +136,9 @@ private fun audioStreamFacts(data: MediaInfoData, video: VideoItem, extras: Audi
 internal fun buildAudioQualityBadges(data: MediaInfoData, video: VideoItem, extras: AudioInfoExtras?): List<QualityBadge> {
     val f = audioStreamFacts(data, video, extras)
     val out = ArrayList<QualityBadge>()
-    if (f.codec.isNotBlank()) out += QualityBadge(QualityBadgeKind.AUDIO, f.codec, channelLayoutLabel(f.channels))
+    val trackBadge = data.tracks.firstOrNull { it.trackType == MkvTrackType.AUDIO }?.let { audioBadgeForTrack(it) }
+    if (trackBadge != null) out += trackBadge
+    else if (f.codec.isNotBlank()) out += QualityBadge(QualityBadgeKind.AUDIO, f.codec, channelBadgeLabel(f.channels), glyph = BadgeGlyph.NOTE)
     // Lossless files with more than CD quality are Hi-Res; the class is only given when the values are really known.
     val quality = when {
         f.lossless && (f.bits > 16 || f.sampleRate > 48_000) -> "HI-RES"
@@ -162,6 +164,9 @@ private fun audioGeneralRows(data: MediaInfoData, video: VideoItem, extras: Audi
     rows += (extras?.tagRows ?: emptyList())
     rows += "Audio Type" to listOf(f.codec, if (f.codec.isBlank()) "" else if (f.lossless) "Lossless" else "Lossy")
         .filter { it.isNotBlank() }.joinToString(" • ")
+    val audioTrack = data.tracks.firstOrNull { it.trackType == MkvTrackType.AUDIO }
+    rows += "Audio Format" to (audioTrack?.let { audioMarketingName(it) }.orEmpty())
+    rows += "Spatial Audio" to if (audioTrack != null && isAtmosTrack(audioTrack)) "Dolby Atmos" else ""
     rows += "Container" to ext.uppercase(Locale.ROOT)
     rows += "File Size" to audioBytesLabel(meta.fileSizeBytes)
     rows += "Duration" to audioDurationLabel(meta.durationMs)
@@ -369,9 +374,6 @@ internal fun AudioLyricsPanel(
             title = "Lyrics",
             badgeText = if (extras.lyricsSynced) "Synced" else "Plain text",
             badgeColor = if (extras.lyricsSynced) AccentSkyBlue else AccentPink,
-            trailingContent = {
-                InfoPillAction("Copy", AccentSkyBlue) { onCopy(lyricsExportText(extras)) }
-            },
             isDark = isDark, border = border, surface = surface
         ) {
             val facts = ArrayList<Pair<String, String>>()
@@ -395,49 +397,24 @@ internal fun AudioLyricsPanel(
                 onClick = onExtract
             )
         }
+        // ONE box with the whole lyrics (every line with its time in front, like an .lrc file) and one Copy button for all of it.
         val shown = if (q.isBlank()) lines else lines.filter { it.text.lowercase(Locale.ROOT).contains(q) }
         if (shown.isEmpty()) {
             EmptyInfo("No lyrics lines matching \"$searchQuery\".", primary, secondary, surface, border)
+            return@Column
         }
-        val lineShape = RoundedCornerShape(12.dp)
-        shown.forEach { line ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(lineShape)
-                    .background(surface)
-                    .border(1.dp, border, lineShape)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (line.timeMs != null) {
-                    Text(
-                        "[${lyricsTimeLabel(line.timeMs!!)}]",
-                        color = AccentSkyBlue,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.width(78.dp)
-                    )
-                }
-                Text(line.text, color = primary, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
-            }
+        val boxText = shown.joinToString("\n") { line ->
+            if (line.timeMs != null) "[${lyricsTimeLabel(line.timeMs!!)}]  ${line.text}" else line.text
         }
-        // The whole lyrics in ONE block (no time stamps), at the bottom: one tap on Copy takes all of it.
-        if (q.isBlank()) {
-            val fullText = lines.joinToString("\n") { it.text }.trim()
-            if (fullText.isNotBlank()) {
-                InfoCard(
-                    title = "Full lyrics",
-                    trailingContent = {
-                        InfoPillAction("Copy all", AccentSkyBlue) { onCopy(fullText) }
-                    },
-                    isDark = isDark, border = border, surface = surface
-                ) {
-                    SelectionContainer {
-                        Text(fullText, color = primary, fontSize = 13.5.sp, lineHeight = 20.sp)
-                    }
-                }
+        InfoCard(
+            title = "Lyrics text",
+            trailingContent = {
+                InfoPillAction("Copy all", AccentSkyBlue) { onCopy(boxText) }
+            },
+            isDark = isDark, border = border, surface = surface
+        ) {
+            SelectionContainer {
+                Text(boxText, color = primary, fontSize = 13.5.sp, lineHeight = 21.sp)
             }
         }
     }
