@@ -806,12 +806,32 @@ fun SettingsSheet(
                             else -> 0
                         }
                         val pageShapeEpoch = remember(page, pageSubKey) { com.example.ui.components.ExpressiveShapeClock.next() }
-                        val pageChunkReveal = remember(page) { SettingsChunkReveal(instant = seenPages.contains(page % swipeTabCount)) }
+                        // First page after opening: spread over about the time the settings icon needs for its turn (1100 ms,
+                        // 320 ms of it is the slide-in); pages opened later by swiping build up a bit faster.
+                        val pageChunkReveal = remember(page) {
+                            SettingsChunkReveal(
+                                instant = seenPages.contains(page % swipeTabCount),
+                                totalMs = if (seenPages.isEmpty()) 780 else 480
+                            )
+                        }
                         LaunchedEffect(pageChunkReveal, pageSubKey) {
-                            // one chunk per frame: every frame stays small, so the page builds up smoothly
-                            while (pageChunkReveal.shown < pageChunkReveal.registered) {
-                                androidx.compose.runtime.withFrameNanos { }
-                                pageChunkReveal.shown = pageChunkReveal.shown + 1
+                            // Time based: the blocks appear one after another, evenly spread over totalMs. Never more than 2 blocks
+                            // per frame, so every frame stays small and the page builds up smoothly.
+                            if (!pageChunkReveal.instant) {
+                                val startShown = pageChunkReveal.shown
+                                val totalNanos = pageChunkReveal.totalMs * 1_000_000L
+                                var startNanos = -1L
+                                while (pageChunkReveal.shown < pageChunkReveal.registered) {
+                                    val now = androidx.compose.runtime.withFrameNanos { it }
+                                    if (startNanos < 0L) startNanos = now
+                                    val progress = ((now - startNanos).toFloat() / totalNanos).coerceIn(0f, 1f)
+                                    val remaining = (pageChunkReveal.registered - startShown).coerceAtLeast(0)
+                                    val due = (startShown + kotlin.math.ceil(progress * remaining).toInt())
+                                        .coerceAtMost(pageChunkReveal.registered)
+                                    if (due > pageChunkReveal.shown) {
+                                        pageChunkReveal.shown = (pageChunkReveal.shown + 2).coerceAtMost(due)
+                                    }
+                                }
                             }
                             seenPages.add(page % swipeTabCount)
                         }
@@ -819,18 +839,15 @@ fun SettingsSheet(
                             com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch,
                             LocalSettingsChunkReveal provides pageChunkReveal
                         ) {
-                        // ONE light intro for the whole page (a single layer, draw phase only): the page glides in from below and fades in
+                        // The page itself only fades in (a single layer, draw phase only); the blocks below it glide in one by one (SettingsChunk)
                         val pageIntro = remember(page) { Animatable(if (seenPages.contains(page % swipeTabCount)) 1f else 0f) }
                         LaunchedEffect(pageIntro) {
-                            if (pageIntro.value < 1f) pageIntro.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                            if (pageIntro.value < 1f) pageIntro.animateTo(1f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
                         }
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    alpha = pageIntro.value
-                                    translationY = (1f - pageIntro.value) * 24.dp.toPx()
-                                }
+                                .graphicsLayer { alpha = pageIntro.value }
                         ) {
                         val pageScrollState = rememberScrollState()
                         var pageViewportHeight by remember { mutableFloatStateOf(0f) }
@@ -3454,12 +3471,26 @@ private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Uni
     }
     // chunks register in composition order; remember keeps the number stable across recompositions
     val index = remember { reveal.registered++ }
-    if (reveal.instant || index < reveal.shown) content()
+    if (reveal.instant) {
+        content()
+    } else if (index < reveal.shown) {
+        // every block fades in and rises a little as it appears (draw phase only, so it costs no extra layout)
+        val intro = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { intro.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing)) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = intro.value
+                    translationY = (1f - intro.value) * 16.dp.toPx()
+                }
+        ) { content() }
+    }
 }
 
 /** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */
 @Stable
-internal class SettingsChunkReveal(val instant: Boolean) {
+internal class SettingsChunkReveal(val instant: Boolean, val totalMs: Int = 780) {
     var registered: Int = 0
     var shown: Int by mutableIntStateOf(0)
 }
