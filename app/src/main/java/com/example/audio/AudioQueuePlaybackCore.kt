@@ -949,10 +949,16 @@ object AudioPlaybackManager {
                 // For a fresh start or stream resume, prefer fresh resolution if not in cache
                 var resolvedUrl: String? = if (startPositionMs > 5000L) null else preloadedOnlineStreams[videoUrl]
                 if (resolvedUrl == null) {
-                    for (attempt in 1..4) {
+                    // Never skip at once: keep loading (the buffering state stays on) and keep trying - first the track itself,
+                    // then (blocked in this country / removed) another upload of the same song - and only give up after about a minute.
+                    for (attempt in 1..14) {
+                        if (generation != playbackGeneration) return@launch
                         resolvedUrl = com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
+                        if (resolvedUrl == null && attempt >= 2 && attempt % 2 == 0) {
+                            resolvedUrl = com.example.util.OnlineMusicService.resolveAlternativeStreamUrl(videoUrl, track.title, track.artist)
+                        }
                         if (resolvedUrl != null) break
-                        delay(400L * attempt)
+                        delay(minOf(500L * attempt, 4000L))
                     }
                 }
                 withContext(Dispatchers.Main) {
@@ -977,8 +983,8 @@ object AudioPlaybackManager {
                         startMediaPlayer(context, updated, startPositionMs)
                     } else {
                         _isBuffering.value = false
-                        Log.e(TAG, "Failed to resolve stream for ${track.title} after retries. Auto-skipping to next track in queue...")
-                        android.widget.Toast.makeText(context, "Unable to load stream. Skipping...", android.widget.Toast.LENGTH_SHORT).show()
+                        Log.e(TAG, "Failed to resolve stream for ${track.title} after many retries. Skipping to next track in queue...")
+                        android.widget.Toast.makeText(context, "Could not load this audio. Skipping...", android.widget.Toast.LENGTH_SHORT).show()
                         skipNext(context)
                     }
                 }
@@ -1186,11 +1192,11 @@ object AudioPlaybackManager {
                                 lastRetriedTrackId = track.id
                                 trackRetryCount = 0
                             }
-                            if (trackRetryCount < 8) {
+                            if (trackRetryCount < 20) {
                                 trackRetryCount++
                                 val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                                 preloadedOnlineStreams.remove(videoUrl)
-                                Log.w(TAG, "Online audio stream error at $pos ms / $dur ms. Re-connecting attempt $trackRetryCount/8...")
+                                Log.w(TAG, "Online audio stream error at $pos ms / $dur ms. Re-connecting attempt $trackRetryCount/20...")
                                 _isBuffering.value = true
                                 updateNotification(context, track, playing = true, isBuffering = true)
                                 scope.launch {
@@ -1919,7 +1925,25 @@ object AudioPlaybackManager {
     }
 
     private fun setupAudioEffects(sessionId: Int) {
-        releaseAudioEffects()
+        // The previous track's effects may still be on a stream that is fading out (next / previous): releasing them right now cuts
+        // the effect chain in the middle of a wave = the loud crack. They are detached here and released AFTER the fade is over.
+        val oldEq = equalizer
+        val oldBass = bassBoost
+        val oldVirt = virtualizer
+        equalizer = null
+        bassBoost = null
+        virtualizer = null
+        fxAppliedEqKey = null
+        fxAppliedBassKey = null
+        fxAppliedVirtKey = null
+        if (oldEq != null || oldBass != null || oldVirt != null) {
+            scope.launch {
+                delay(160L)
+                try { oldEq?.release() } catch (_: Exception) {}
+                try { oldBass?.release() } catch (_: Exception) {}
+                try { oldVirt?.release() } catch (_: Exception) {}
+            }
+        }
         if (sessionId <= 0) return
         try {
             equalizer = Equalizer(0, sessionId).apply {
@@ -2262,7 +2286,7 @@ object AudioPlaybackManager {
         volumeRampJob = scope.launch {
             try {
                 // a short silent moment while the output / effect chain wakes up, then a smooth rise (smoothstep)
-                delay(40L)
+                delay(70L)
                 val stepMs = 12L
                 val steps = (durationMs / stepMs).toInt().coerceAtLeast(4)
                 for (i in 1..steps) {

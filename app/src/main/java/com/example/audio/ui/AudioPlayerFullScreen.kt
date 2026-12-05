@@ -426,6 +426,25 @@ fun AudioPlayerScreen(
 
     // Landscape: the screen is split in two halves (artwork / lyrics on the left, controls on the right).
     val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    // Lyrics view (or landscape): the phone's status bar (time, battery, network...) goes away; it comes back as soon as the
+    // player is on the thumbnail again in portrait, and when the player closes.
+    val hideStatusBar = isLyricsViewExpanded || isLandscapeLayout
+    DisposableEffect(hideStatusBar) {
+        val statusBarActivity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+        val statusBarWindow = statusBarActivity?.window
+        val statusBarController = statusBarWindow?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        if (statusBarController != null) {
+            statusBarController.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (hideStatusBar) statusBarController.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            else statusBarController.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose {
+            statusBarController?.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
+    }
     // The audio player follows the phone's rotation (respecting the system auto-rotate switch) even if a video player
     // locked the activity to portrait earlier; the previous lock is restored when the player closes.
     DisposableEffect(Unit) {
