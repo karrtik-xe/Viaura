@@ -2508,7 +2508,7 @@ internal fun PlayerSettingsCategory(
     val isDark = com.example.ui.theme.isAppInDarkTheme()
     val expressive = LocalMaterial3Expressive.current
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().settingsAnchor(title)
     ) {
         ExpressiveSectionHeader(title = title, isDark = isDark)
         GlassSectionCard(
@@ -2540,6 +2540,7 @@ internal fun PlayerSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsAnchor(title)
             .then(if (!enabled) Modifier.alpha(0.45f) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -2640,7 +2641,7 @@ internal fun PlayerChoiceRow(
     val menuOffset = DpOffset(with(rowDensity) { pillWidthPx.toDp() } - menuWidth, 0.dp)
 
     Row(
-        modifier = Modifier.fillMaxWidth().onSizeChanged { rowWidthPx = it.width.toFloat() },
+        modifier = Modifier.fillMaxWidth().settingsAnchor(title).onSizeChanged { rowWidthPx = it.width.toFloat() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -2867,7 +2868,7 @@ internal fun PlayerSliderRow(
     onChange: (Int) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().settingsAnchor(title)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2970,7 +2971,7 @@ private fun PlayerTextRow(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().settingsAnchor(title)
     ) {
         Text(
             text = title,
@@ -3092,6 +3093,7 @@ private fun PlayerActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsAnchor(title)
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 4.dp),
@@ -3660,7 +3662,7 @@ internal fun SettingsSearchOverlay(
     primaryText: Color,
     secondaryText: Color,
     onClose: () -> Unit,
-    onOpenResult: (SettingsCategoryTab, Int?) -> Unit,
+    onOpenResult: (SettingsCategoryTab, Int?, String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -3829,7 +3831,7 @@ internal fun SettingsSearchOverlay(
                                 secondaryText = secondaryText,
                                 onClick = {
                                     keyboard?.hide()
-                                    onOpenResult(entry.category, entry.subTab)
+                                    onOpenResult(entry.category, entry.subTab, entry.title)
                                 },
                                 modifier = Modifier.animateItem()
                             )
@@ -3860,7 +3862,7 @@ internal fun SettingsSearchOverlay(
                             secondaryText = secondaryText,
                             onClick = {
                                 keyboard?.hide()
-                                onOpenResult(entry.category, entry.subTab)
+                                onOpenResult(entry.category, entry.subTab, entry.title)
                             },
                             modifier = Modifier.animateItem()
                         )

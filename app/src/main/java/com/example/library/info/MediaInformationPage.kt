@@ -582,80 +582,15 @@ fun MediaInformationScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            val expressiveUi = LocalMaterial3Expressive.current
-            // Tabs sit right under the header (Overview / Videos / Audios ...). Swiping the page left / right
-            // moves between them like the Settings dashboard tabs.
-            if (!expressiveUi) {
-                // Original UI: pill tabs
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp)
-                ) {
-                    items(sections) { section ->
-                        val selected = active == section
-                        val icon = infoSectionIcon(section)
-                        val tabModifier = if (selected) {
-                            Modifier.background(AccentGradient)
-                        } else {
-                            Modifier.background(if (isDark) Neutral.D1E293B.copy(alpha = .72f) else Neutral.F1F5F9)
-                        }
-                        Box(
-                            Modifier
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(19.dp))
-                                .then(tabModifier)
-                                .border(1.dp, if (selected) Color.Transparent else border, RoundedCornerShape(19.dp))
-                                .bounceClick { active = section }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StyledIcon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (selected) Color.White else primary,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = section.title,
-                                    color = if (selected) Color.White else primary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            } else {
-                // Material 3 Expressive connected tab strip, now at the top
-                ExpressiveConnectedScrollableTabRow(
-                    items = sections,
-                    selectedItem = active,
-                    itemKey = { it.name },
-                    label = { it.title },
-                    isDark = isDark,
-                    borderColor = border,
-                    contentPadding = PaddingValues(horizontal = 2.dp),
-                    itemSpacing = 4.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    icon = { section, selected ->
-                        StyledIcon(
-                            imageVector = infoSectionIcon(section),
-                            contentDescription = null,
-                            tint = if (selected) Color.White else primary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    },
-                    onSelect = { active = it }
-                )
-            }
+            // Tabs sit right under the header (Overview / Videos / Audios ...) as the same sliding line tabs the Online videos
+            // page uses (Home / Subs / Live ...): swipe the strip sideways, the gradient underline slides to the chosen tab.
+            // Swiping the page left / right moves between them like the Settings dashboard tabs.
+            ChannelTabsRow(
+                tabs = sections.map { it.name to it.title },
+                selectedId = active.name,
+                onSelect = { id -> sections.firstOrNull { it.name == id }?.let { active = it } },
+                isDark = isDark
+            )
 
             Box(
                 modifier = Modifier

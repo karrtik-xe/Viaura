@@ -186,6 +186,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.layout.boundsInWindow
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalView
@@ -480,8 +482,11 @@ fun SettingsSheet(
         openCategory = tab
     }
     // A search result: opens the right category tab AND sub-tab (Liquid Glass / Background / Audio Player)
-    val openSearchResult: (SettingsCategoryTab, Int?) -> Unit = { tab, subTab ->
+    val searchFocus = remember { SettingsSearchFocus() }
+    val openSearchResult: (SettingsCategoryTab, Int?, String?) -> Unit = { tab, subTab, settingTitle ->
         searchOpen = false
+        // the page scrolls to this setting and blinks it once (see settingsAnchor)
+        if (settingTitle != null) searchFocus.request(settingTitle, tab) else searchFocus.clear()
         if (tab == SettingsCategoryTab.LIQUID_GLASS) {
             appearanceSub = 1
             openCategory = SettingsCategoryTab.APPEARANCE
@@ -810,7 +815,9 @@ fun SettingsSheet(
                         // 320 ms of it is the slide-in); pages opened later by swiping build up a bit faster.
                         val pageChunkReveal = remember(page) {
                             SettingsChunkReveal(
-                                instant = seenPages.contains(page % swipeTabCount),
+                                // the page a search result points to is built at once, so the setting is there to scroll to
+                                instant = seenPages.contains(page % swipeTabCount) ||
+                                    searchFocus.targetTab == currentCategory,
                                 totalMs = if (seenPages.isEmpty()) 780 else 480
                             )
                         }
@@ -829,7 +836,9 @@ fun SettingsSheet(
                                     val due = (startShown + kotlin.math.ceil(progress * remaining).toInt())
                                         .coerceAtMost(pageChunkReveal.registered)
                                     if (due > pageChunkReveal.shown) {
-                                        pageChunkReveal.shown = (pageChunkReveal.shown + 2).coerceAtMost(due)
+                                        // one block per frame; two only when the schedule is clearly behind
+                                        val step = if (due - pageChunkReveal.shown > 3) 2 else 1
+                                        pageChunkReveal.shown = (pageChunkReveal.shown + step).coerceAtMost(due)
                                     }
                                 }
                             }
@@ -837,7 +846,8 @@ fun SettingsSheet(
                         }
                         CompositionLocalProvider(
                             com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch,
-                            LocalSettingsChunkReveal provides pageChunkReveal
+                            LocalSettingsChunkReveal provides pageChunkReveal,
+                            LocalSettingsSearchFocus provides searchFocus
                         ) {
                         // The page itself only fades in (a single layer, draw phase only); the blocks below it glide in one by one (SettingsChunk)
                         val pageIntro = remember(page) { Animatable(if (seenPages.contains(page % swipeTabCount)) 1f else 0f) }
@@ -851,6 +861,24 @@ fun SettingsSheet(
                         ) {
                         val pageScrollState = rememberScrollState()
                         var pageViewportHeight by remember { mutableFloatStateOf(0f) }
+                        // search result -> scroll to the setting (the blink starts when it is in view)
+                        LaunchedEffect(searchFocus.token, currentCategory) {
+                            if (searchFocus.target == null || searchFocus.targetTab != currentCategory) return@LaunchedEffect
+                            val found = kotlinx.coroutines.withTimeoutOrNull(1800L) {
+                                snapshotFlow { searchFocus.matchedTopPx }.first { !it.isNaN() }
+                            }
+                            if (found == null) { searchFocus.clear(); return@LaunchedEffect }
+                            snapshotFlow { pagerAnimating }.first { !it }
+                            delay(140)
+                            repeat(2) {
+                                val delta = searchFocus.matchedTopPx - searchFocus.viewportTopPx - searchFocus.viewportHeightPx * 0.22f
+                                if (kotlin.math.abs(delta) > 4f) {
+                                    pageScrollState.animateScrollBy(delta, tween(520, easing = FastOutSlowInEasing))
+                                }
+                                delay(80)
+                            }
+                            searchFocus.scrolled = true
+                        }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -858,6 +886,12 @@ fun SettingsSheet(
                                 .padding(horizontal = 20.dp)
                                 // size only (a position callback would fire on every frame of a swipe)
                                 .onSizeChanged { pageViewportHeight = it.height.toFloat() }
+                                .then(
+                                    if (searchFocus.target != null) Modifier.onGloballyPositioned {
+                                        searchFocus.viewportTopPx = it.positionInRoot().y
+                                        searchFocus.viewportHeightPx = it.size.height.toFloat()
+                                    } else Modifier
+                                )
                                 .verticalScroll(pageScrollState)
                         ) {
                     Spacer(modifier = Modifier.height(14.dp))
@@ -3476,13 +3510,17 @@ private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Uni
     } else if (index < reveal.shown) {
         // every block fades in and rises a little as it appears (draw phase only, so it costs no extra layout)
         val intro = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { intro.animateTo(1f, tween(durationMillis = 260, easing = FastOutSlowInEasing)) }
+        LaunchedEffect(Unit) {
+            intro.animateTo(1f, tween(durationMillis = 340, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
                     alpha = intro.value
-                    translationY = (1f - intro.value) * 16.dp.toPx()
+                    translationY = (1f - intro.value) * 12.dp.toPx()
+                    // no offscreen buffer per block: alpha is applied to each draw call, much lighter while many blocks fade in
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                 }
         ) { content() }
     }

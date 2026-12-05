@@ -100,6 +100,7 @@ internal fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsAnchor(title)
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = if (expressive) 4.dp else 6.dp, vertical = 6.dp),
@@ -191,6 +192,7 @@ internal fun PlayerChoiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsAnchor(title)
             .onSizeChanged { rowWidthPx = it.width.toFloat() }
             .clip(RoundedCornerShape(14.dp))
             .clickable { expanded = true }

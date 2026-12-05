@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,18 +51,23 @@ import java.util.Locale
 // Every badge is derived from what the file's own tracks report. Nothing is guessed: an unknown value gets no badge.
 // ---------------------------------------------------------------------------------------------------------------
 
-internal enum class QualityBadgeKind { RESOLUTION, VIDEO_CODEC, BIT_DEPTH, HDR, AUDIO, SUBTITLE, PLAIN }
+internal enum class QualityBadgeKind { SOURCE, RESOLUTION, VIDEO_CODEC, BIT_DEPTH, HDR, AUDIO, SUBTITLE, PLAIN }
+
+/** Small icon that stands in front of a badge. */
+internal enum class BadgeGlyph { NONE, GLOBE, DISC, TV, DOLBY, DTS, NOTE, SPEED, HEARING }
 
 internal data class QualityBadge(
     val kind: QualityBadgeKind,
     val primary: String,
     val secondary: String = "",
-    val accent: Color = Color.Unspecified
+    val accent: Color = Color.Unspecified,
+    val glyph: BadgeGlyph = BadgeGlyph.NONE
 )
 
 private val BadgeGold = Color(0xFFFFC857)
 private val BadgeGoldDeep = Color(0xFFC9A227)
 private val BadgeCyan = Color(0xFF4DD0E1)
+private val BadgeSource = Color(0xFF4FC3F7)
 private val BadgeHdr = Color(0xFFFF8A65)
 private val BadgePanel = Color(0xFF2A1A1D)
 private val BadgeText = Color(0xFFF2F2F2)
@@ -94,6 +113,71 @@ internal fun channelLayoutLabel(channels: Int): String = when (channels) {
     7 -> "6.1"
     8 -> "7.1"
     else -> if (channels > 0) "$channels.0" else ""
+}
+
+/** "Mono" / "Stereo" / "5.1" ... as shown in the audio badges. */
+internal fun channelBadgeLabel(channels: Int): String = when (channels) {
+    1 -> "Mono"
+    2 -> "Stereo"
+    else -> channelLayoutLabel(channels)
+}
+
+private fun trackMentions(track: MkvTrackInfo, word: String): Boolean =
+    track.codecName.contains(word, ignoreCase = true) ||
+        track.name.contains(word, ignoreCase = true) ||
+        track.codecId.contains(word, ignoreCase = true)
+
+/** Dolby Atmos is carried inside E-AC-3 (JOC) or TrueHD; it is only reported when the track itself says so. */
+internal fun isAtmosTrack(track: MkvTrackInfo): Boolean = trackMentions(track, "atmos") ||
+    (track.codecId.uppercase(Locale.ROOT).contains("EAC3") && track.codecName.contains("JOC", ignoreCase = true))
+
+/** One audio track as a badge: Dolby / DTS logo or note icon + format, then the speaker icon + channel layout. */
+internal fun audioBadgeForTrack(track: MkvTrackInfo): QualityBadge? {
+    val id = track.codecId.uppercase(Locale.ROOT)
+    val short = audioCodecShortName(track)
+    if (short.isBlank()) return null
+    val layout = channelBadgeLabel(track.channels)
+    return when {
+        isAtmosTrack(track) -> QualityBadge(QualityBadgeKind.AUDIO, "Atmos", layout, glyph = BadgeGlyph.DOLBY)
+        id.contains("EAC3") -> QualityBadge(QualityBadgeKind.AUDIO, "Digital+", layout, glyph = BadgeGlyph.DOLBY)
+        id.contains("AC3") -> QualityBadge(QualityBadgeKind.AUDIO, "Digital", layout, glyph = BadgeGlyph.DOLBY)
+        id.contains("TRUEHD") -> QualityBadge(QualityBadgeKind.AUDIO, "TrueHD", layout, glyph = BadgeGlyph.DOLBY)
+        id.contains("DTS") -> QualityBadge(QualityBadgeKind.AUDIO, if (trackMentions(track, "dts:x") || trackMentions(track, "dts-x")) "DTS:X" else short, layout, glyph = BadgeGlyph.DTS)
+        else -> QualityBadge(QualityBadgeKind.AUDIO, short, layout, glyph = BadgeGlyph.NOTE)
+    }
+}
+
+/** "Dolby Atmos", "Dolby Digital Plus", "DTS-HD" ... for the audio details (empty when the format has no special name). */
+internal fun audioMarketingName(track: MkvTrackInfo): String {
+    val id = track.codecId.uppercase(Locale.ROOT)
+    return when {
+        isAtmosTrack(track) -> if (id.contains("TRUEHD")) "Dolby TrueHD with Dolby Atmos" else "Dolby Digital Plus with Dolby Atmos"
+        id.contains("EAC3") -> "Dolby Digital Plus"
+        id.contains("AC3") -> "Dolby Digital"
+        id.contains("TRUEHD") -> "Dolby TrueHD"
+        id.contains("DTS") -> audioCodecShortName(track).let { if (it == "DTS") "DTS" else "DTS-HD Master Audio" }
+        else -> ""
+    }
+}
+
+/**
+ * Where the file comes from (WEB-DL, WEBRip, BluRay, REMUX, HDTV, DVD ...). This is not stored in the stream, so it is read from
+ * the file name; a name without such a tag gives no badge.
+ */
+internal fun releaseSourceBadge(fileName: String): QualityBadge? {
+    if (fileName.isBlank()) return null
+    val n = fileName.lowercase(Locale.ROOT)
+    fun has(pattern: String) = Regex("(^|[^a-z0-9])($pattern)([^a-z0-9]|$)").containsMatchIn(n)
+    return when {
+        has("web[-. _]?dl") -> QualityBadge(QualityBadgeKind.SOURCE, "WEB-DL", glyph = BadgeGlyph.GLOBE)
+        has("web[-. _]?rip") -> QualityBadge(QualityBadgeKind.SOURCE, "WEBRip", glyph = BadgeGlyph.GLOBE)
+        has("remux") -> QualityBadge(QualityBadgeKind.SOURCE, "REMUX", glyph = BadgeGlyph.DISC)
+        has("blu[-. _]?ray|bd[-. _]?rip|br[-. _]?rip|bdrip") -> QualityBadge(QualityBadgeKind.SOURCE, "BluRay", glyph = BadgeGlyph.DISC)
+        has("hd[-. _]?tv|pdtv|tvrip") -> QualityBadge(QualityBadgeKind.SOURCE, "HDTV", glyph = BadgeGlyph.TV)
+        has("dvd[-. _]?rip|dvd") -> QualityBadge(QualityBadgeKind.SOURCE, "DVD", glyph = BadgeGlyph.DISC)
+        has("hd[-. _]?rip") -> QualityBadge(QualityBadgeKind.SOURCE, "HDRip", glyph = BadgeGlyph.DISC)
+        else -> null
+    }
 }
 
 private fun videoCodecBadgeText(track: MkvTrackInfo): Pair<String, String> {
@@ -152,9 +236,14 @@ internal fun subtitleBadgeName(track: MkvTrackInfo): String {
     }
 }
 
-/** Badges for a video file, in the order: resolution, video codec, bit depth, HDR, audio tracks, subtitle formats. */
-internal fun buildVideoQualityBadges(tracks: List<MkvTrackInfo>): List<QualityBadge> {
+/**
+ * Badges for a video file, in the order: source (from the file name), resolution, video codec, bit depth, HDR, frame rate, audio tracks,
+ * subtitle formats (+ hearing impaired / forced / multi audio / multi subtitle shortcuts). Everything but the source comes from the
+ * file's own tracks.
+ */
+internal fun buildVideoQualityBadges(tracks: List<MkvTrackInfo>, fileName: String = ""): List<QualityBadge> {
     val out = ArrayList<QualityBadge>()
+    releaseSourceBadge(fileName)?.let { out += it }
     val video = tracks.firstOrNull { it.trackType == MkvTrackType.VIDEO }
     if (video != null) {
         val res = resolutionClassLabel(video.pixelWidth, video.pixelHeight)
@@ -164,20 +253,27 @@ internal fun buildVideoQualityBadges(tracks: List<MkvTrackInfo>): List<QualityBa
         if (video.bitDepth > 0) out += QualityBadge(QualityBadgeKind.BIT_DEPTH, video.bitDepth.toString(), "BIT")
         val hdr = video.hdrFormat.trim()
         if (hdr.isNotBlank() && !hdr.equals("SDR", true)) out += QualityBadge(QualityBadgeKind.HDR, hdr)
+        if (video.frameRate > 0f) {
+            val fps = String.format(Locale.US, "%.3f", video.frameRate).trimEnd('0').trimEnd('.')
+            out += QualityBadge(QualityBadgeKind.PLAIN, "$fps FPS", glyph = BadgeGlyph.SPEED)
+        }
     }
-    val audioPairs = tracks.filter { it.trackType == MkvTrackType.AUDIO }
-        .map { audioCodecShortName(it) to channelLayoutLabel(it.channels) }
-        .filter { it.first.isNotBlank() }
-        .distinct()
-    audioPairs.take(4).forEach { (codec, layout) -> out += QualityBadge(QualityBadgeKind.AUDIO, codec, layout) }
-    if (audioPairs.size > 4) out += QualityBadge(QualityBadgeKind.PLAIN, "+${audioPairs.size - 4}")
-    val subs = tracks.filter { it.trackType == MkvTrackType.SUBTITLE }
-        .map { subtitleBadgeName(it) }
-        .filter { it.isNotBlank() }
-        .distinct()
+    val audioTracks = tracks.filter { it.trackType == MkvTrackType.AUDIO }
+    val audioBadges = audioTracks.mapNotNull { audioBadgeForTrack(it) }.distinctBy { it.primary to it.secondary }
+    audioBadges.take(6).forEach { out += it }
+    if (audioBadges.size > 6) out += QualityBadge(QualityBadgeKind.PLAIN, "+${audioBadges.size - 6}")
+    if (audioTracks.size >= 3) out += QualityBadge(QualityBadgeKind.PLAIN, "MULTI AUDIO")
+    else if (audioTracks.size == 2) out += QualityBadge(QualityBadgeKind.PLAIN, "DUAL AUDIO")
+    val subTracks = tracks.filter { it.trackType == MkvTrackType.SUBTITLE }
+    val subs = subTracks.map { subtitleBadgeName(it) }.filter { it.isNotBlank() }.distinct()
     subs.take(6).forEachIndexed { i, name ->
         out += QualityBadge(QualityBadgeKind.SUBTITLE, name, accent = SubtitleAccents[i % SubtitleAccents.size])
     }
+    if (subTracks.any { it.isHearingImpaired }) {
+        out += QualityBadge(QualityBadgeKind.PLAIN, "", accent = BadgeText, glyph = BadgeGlyph.HEARING)
+    }
+    if (subTracks.any { it.isForced }) out += QualityBadge(QualityBadgeKind.PLAIN, "FORCED")
+    if (subTracks.size >= 3) out += QualityBadge(QualityBadgeKind.PLAIN, "${subTracks.size} SUBS")
     return out
 }
 
@@ -243,9 +339,46 @@ internal fun MediaQualityBadgesPanel(
     }
 }
 
+private fun glyphVector(glyph: BadgeGlyph): ImageVector? = when (glyph) {
+    BadgeGlyph.GLOBE -> Icons.Outlined.Language
+    BadgeGlyph.DISC -> Icons.Outlined.Album
+    BadgeGlyph.TV -> Icons.Outlined.Tv
+    BadgeGlyph.NOTE -> Icons.Outlined.MusicNote
+    BadgeGlyph.SPEED -> Icons.Outlined.Speed
+    BadgeGlyph.HEARING -> Icons.Outlined.Hearing
+    else -> null
+}
+
+/** The double-D Dolby mark, drawn (a flipped D beside a D). */
+@Composable
+private fun DolbyMark(color: Color, width: Dp = 32.dp, height: Dp = 22.dp) {
+    Canvas(Modifier.size(width, height)) {
+        val h = size.height
+        val dw = size.width * 0.47f
+        fun dShape(x0: Float): Path = Path().apply {
+            moveTo(x0, 0f)
+            lineTo(x0 + dw - h / 2f, 0f)
+            arcTo(Rect(x0 + dw - h, 0f, x0 + dw, h), -90f, 180f, false)
+            lineTo(x0, h)
+            close()
+        }
+        withTransform({ scale(-1f, 1f, pivot = Offset(dw / 2f, 0f)) }) { drawPath(dShape(0f), color) }
+        drawPath(dShape(size.width - dw), color)
+    }
+}
+
 @Composable
 private fun QualityBadgeView(badge: QualityBadge) {
     when (badge.kind) {
+        QualityBadgeKind.SOURCE -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                glyphVector(badge.glyph)?.let {
+                    StyledIcon(imageVector = it, contentDescription = null, tint = BadgeSource, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(7.dp))
+                }
+                Text(badge.primary, color = BadgeSource, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            }
+        }
         QualityBadgeKind.RESOLUTION -> {
             val shape = RoundedCornerShape(10.dp)
             Box(
@@ -299,6 +432,13 @@ private fun QualityBadgeView(badge: QualityBadge) {
         }
         QualityBadgeKind.AUDIO -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                when (badge.glyph) {
+                    BadgeGlyph.DOLBY -> { DolbyMark(BadgeText); Spacer(Modifier.width(7.dp)) }
+                    else -> glyphVector(badge.glyph)?.let {
+                        StyledIcon(imageVector = it, contentDescription = null, tint = BadgeText, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(5.dp))
+                    }
+                }
                 Text(
                     badge.primary,
                     color = BadgeText,
@@ -308,33 +448,38 @@ private fun QualityBadgeView(badge: QualityBadge) {
                     maxLines = 1
                 )
                 if (badge.secondary.isNotBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(badge.secondary, color = BadgeCyan, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Spacer(Modifier.width(9.dp))
+                    StyledIcon(imageVector = Icons.Outlined.VolumeUp, contentDescription = null, tint = BadgeCyan, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text(badge.secondary, color = BadgeCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
         QualityBadgeKind.SUBTITLE -> {
             val tint = if (badge.accent == Color.Unspecified) SubtitleAccents[0] else badge.accent
+            // only the subtitle icon (no ring / frame around it)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .border(2.dp, tint, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    StyledIcon(
-                        imageVector = Icons.Outlined.Subtitles,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(Modifier.width(7.dp))
+                StyledIcon(
+                    imageVector = Icons.Outlined.Subtitles,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(28.dp)
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(badge.primary, color = tint, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
         QualityBadgeKind.PLAIN -> {
-            Text(badge.primary, color = BadgeText.copy(alpha = 0.75f), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            val tint = if (badge.accent == Color.Unspecified) BadgeText.copy(alpha = 0.78f) else badge.accent
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                glyphVector(badge.glyph)?.let {
+                    StyledIcon(imageVector = it, contentDescription = null, tint = tint, modifier = Modifier.size(if (badge.primary.isBlank()) 28.dp else 20.dp))
+                    if (badge.primary.isNotBlank()) Spacer(Modifier.width(5.dp))
+                }
+                if (badge.primary.isNotBlank()) {
+                    Text(badge.primary, color = tint, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
         }
     }
 }
