@@ -375,6 +375,34 @@ object OnlineMusicService {
     }
 
     /**
+     * Last resort for a track whose own page cannot be played (blocked in the user's country, removed, age gate...):
+     * the same song is searched and the first OTHER upload that gives a playable stream is used, so playback still starts
+     * instead of the track being skipped.
+     */
+    suspend fun resolveAlternativeStreamUrl(
+        blockedVideoUrl: String,
+        title: String,
+        artist: String?
+    ): String? = withContext(Dispatchers.IO) {
+        try {
+            val query = "${title.trim()} ${(artist ?: "").trim()}".trim()
+            if (query.isBlank()) return@withContext null
+            val blockedId = blockedVideoUrl.substringAfter("v=", blockedVideoUrl.substringAfterLast('/'))
+            val candidates = search(query)
+                .filter { it.videoUrl != blockedVideoUrl && (blockedId.isBlank() || !it.videoUrl.contains(blockedId)) }
+                .take(4)
+            for (candidate in candidates) {
+                val url = resolveStreamUrl(candidate.videoUrl)
+                if (url != null) return@withContext url
+            }
+            null
+        } catch (e: Exception) {
+            Log.e(TAG, "resolveAlternativeStreamUrl('$title') failed: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
      * Helper to verify that a track is genuine audio/music content and strictly not
      * general video content like gameplays, vlogs, reactions, trailers, or movies.
      */

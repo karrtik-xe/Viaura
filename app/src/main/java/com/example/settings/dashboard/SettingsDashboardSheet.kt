@@ -3442,7 +3442,24 @@ private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Uni
     }
     // chunks register in composition order; remember keeps the number stable across recompositions
     val index = remember { reveal.registered++ }
-    if (reveal.instant || index < reveal.shown) content()
+    if (reveal.instant) {
+        content()
+    } else if (index < reveal.shown) {
+        // every chunk appears in the very next frame, but with a short fade + upward glide: the settings seem to flow in
+        // from the top to the bottom instead of popping in. Draw-phase only (graphicsLayer), so no extra recomposition.
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing))
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = progress.value
+                    translationY = (1f - progress.value) * 28.dp.toPx()
+                }
+        ) { content() }
+    }
 }
 
 /** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */

@@ -914,7 +914,17 @@ private fun VideoPlayerScreenImpl(
     /** Resolves the stream URLs and starts playback. The existing buffering spinner runs until the first frame. */
     suspend fun startOnlinePlayback(watchUrl: String, startMs: Long, key: String) {
         controller.setOnlineStream(true)
-        val pb = OnlineVideoService.resolvePlayback(watchUrl)
+        // Keep trying (the buffering spinner stays on) instead of giving up on the first failure: a slow / blocked request often
+        // works on the next try. Only after about a minute of failures the message is shown.
+        var pb = OnlineVideoService.resolvePlayback(watchUrl)
+        var attempt = 1
+        while (pb == null && attempt < 12) {
+            if (lastLoadedVideoKey != key) return
+            kotlinx.coroutines.delay(minOf(600L * attempt, 4000L))
+            if (lastLoadedVideoKey != key) return
+            attempt++
+            pb = OnlineVideoService.resolvePlayback(watchUrl, forceRefresh = true)
+        }
         if (lastLoadedVideoKey != key) return
         if (pb == null) {
             Toast.makeText(context, "Could not load this video. Check your internet connection.", Toast.LENGTH_LONG).show()
