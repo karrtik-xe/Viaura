@@ -1,0 +1,30 @@
+# Baseline Profile (hand written, wildcard rules).
+# Without a profile, ART runs ALL Compose / app code in the interpreter on first launch and only JIT-compiles it
+# slowly in the background ("Compiler allocated 35MB to compile ..." in the debug log). That made opening Settings,
+# scrolling and animations lag, most of all on Android 10 and older / low-end phones. This profile tells ART to
+# pre-compile the hot UI code ahead of time (speed-profile), so those screens start smooth.
+# AGP compiles this file into the APK (assets/dexopt/baseline.prof) and androidx.profileinstaller applies it.
+
+# --- Jetpack Compose runtime / ui / foundation / material3 / animation / graphics ---
+HSPLandroidx/compose/**;->**(**)**
+Landroidx/compose/**;
+
+# --- Activity / Lifecycle / Core glue used by every screen ---
+HSPLandroidx/activity/**;->**(**)**
+Landroidx/activity/**;
+HSPLandroidx/lifecycle/**;->**(**)**
+Landroidx/lifecycle/**;
+HSPLandroidx/core/**;->**(**)**
+Landroidx/core/**;
+HSPLandroidx/collection/**;->**(**)**
+Landroidx/collection/**;
+
+# --- Kotlin stdlib + coroutines ---
+HSPLkotlin/**;->**(**)**
+Lkotlin/**;
+HSPLkotlinx/coroutines/**;->**(**)**
+Lkotlinx/coroutines/**;
+
+# --- The app itself (screens, settings dashboard, player UI, library) ---
+HSPLcom/example/**;->**(**)**
+Lcom/example/**;
