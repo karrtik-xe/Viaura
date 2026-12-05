@@ -87,8 +87,45 @@ data class MkvTrackInfo(
     var isDescriptions: Boolean = false,
     var isHearingImpaired: Boolean = false,
     var isVisualImpaired: Boolean = false,
-    var metadataTags: Map<String, String> = emptyMap()
+    var metadataTags: Map<String, String> = emptyMap(),
+    // MediaInfo-style rows read from the file itself (empty = the file does not state it)
+    var scanType: String = "",
+    var writingLibrary: String = "",
+    var encodingSettings: String = "",
+    var audioFrameRate: String = "",
+    var muxingMode: String = ""
 ) {
+    /** Channel positions in the usual order for the layouts that have one ("L R", "L R C LFE Ls Rs"). */
+    val channelLayout: String
+        get() = when {
+            trackType != MkvTrackType.AUDIO -> ""
+            channels == 1 -> "C"
+            channels == 2 -> "L R"
+            channels == 6 && !codecId.contains("AAC", true) -> "L R C LFE Ls Rs"
+            else -> ""
+        }
+
+    /** "43.066 FPS (1 024 SPF)" for codecs with a fixed frame size, or the value measured from the first packet. */
+    val displayAudioFrameRate: String
+        get() {
+            if (trackType != MkvTrackType.AUDIO) return ""
+            if (audioFrameRate.isNotBlank()) return audioFrameRate
+            val spf = when {
+                codecId.contains("AAC", true) -> 1024
+                codecId.contains("EAC3", true) || codecId.contains("AC3", true) -> 1536
+                codecId.contains("MPEG/L3", true) -> 1152
+                else -> 0
+            }
+            if (spf <= 0 || sampleRate <= 0) return ""
+            return String.format(Locale.US, "%.3f FPS (%d SPF)", sampleRate.toDouble() / spf, spf)
+        }
+
+    /** Subtitle cues per second over the track duration (MediaInfo's "Frame rate" row of a text track). */
+    val subtitleElementRate: String
+        get() = if (trackType == MkvTrackType.SUBTITLE && countOfElements > 0 && durationMs > 0L) {
+            String.format(Locale.US, "%.3f FPS", countOfElements * 1000.0 / durationMs)
+        } else ""
+
     val displayResolution: String
         get() = if (pixelWidth > 0 && pixelHeight > 0) "${pixelWidth}x${pixelHeight}" else ""
 

@@ -83,10 +83,27 @@ object VideoFileManager {
                         deletedPaths.add(vid.path)
                         cleanMediaStoreRecord(context, vid.path)
                     }
+                } else if (!f.exists()) {
+                    // Already removed outside the app: drop the stale index row and count it as handled.
+                    purgeStaleVideoRecord(context, vid)
+                    deletedCount++
+                    deletedPaths.add(vid.path)
                 }
                 onProgress?.invoke((index + 1).toFloat() / total, index + 1, total, vid.displayName)
             }
         }
+        // Entries of this folder whose files no longer exist (deleted via a file manager) are stale index rows.
+        try {
+            for (vid in folder.getAllVideos()) {
+                if (vid.path in deletedPaths) continue
+                val f = File(vid.path)
+                if (!vid.path.startsWith("content://") && !f.exists()) {
+                    purgeStaleVideoRecord(context, vid)
+                    deletedCount++
+                    deletedPaths.add(vid.path)
+                }
+            }
+        } catch (_: Exception) {}
         forgetDeletedVideos(context, deletedPaths)
         deletedCount
     }
@@ -533,6 +550,17 @@ object VideoFileManager {
         for (p in paths) {
             try { PlaybackHistoryManager.clearPosition(context = context, videoId = 0L, path = p) } catch (_: Throwable) {}
         }
+    }
+
+    private fun purgeStaleVideoRecord(context: Context, video: VideoItem) {
+        try {
+            if (video.id > 0) {
+                context.contentResolver.delete(
+                    ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, video.id), null, null
+                )
+            }
+        } catch (_: Exception) {}
+        if (!video.path.startsWith("content://")) cleanMediaStoreRecord(context, video.path)
     }
 
     private fun cleanMediaStoreRecord(context: Context, path: String) {

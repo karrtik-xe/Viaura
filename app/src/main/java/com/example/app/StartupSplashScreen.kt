@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -13,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +45,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -53,6 +58,8 @@ import com.example.ui.theme.AccentGradientColors
 import com.example.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val SPLASH_APP_NAME = "Viaura"
 
@@ -70,14 +77,27 @@ fun AppLaunchSplash(
 ) {
     var visible by remember { mutableStateOf(true) }
 
-    val logoScale = remember { Animatable(0.62f) }
+    val logoScale = remember { Animatable(0.25f) }
     val logoAlpha = remember { Animatable(1f) }
-    val logoSpin = remember { Animatable(-40f) }
+    val logoSpin = remember { Animatable(-220f) }
+    // sparkles fly in towards the logo, then three shock-wave rings burst out of it
+    val gather = remember { Animatable(0f) }
+    val burst = remember { Animatable(0f) }
+    val underline = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         onBlurBackground(true)
-        // logo: spring in (scale + spin + fade)
-        launch { logoSpin.animateTo(0f, tween(700, easing = FastOutSlowInEasing)) }
+        launch { gather.animateTo(1f, tween(750, easing = FastOutSlowInEasing)) }
+        launch {
+            delay(620)
+            burst.animateTo(1f, tween(1250, easing = LinearOutSlowInEasing))
+        }
+        launch {
+            delay(1050)
+            underline.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        }
+        // logo: spin + spring in with a bounce (scale + spin + fade)
+        launch { logoSpin.animateTo(0f, tween(820, easing = FastOutSlowInEasing)) }
         logoScale.animateTo(
             1f,
             spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
@@ -138,6 +158,36 @@ fun AppLaunchSplash(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(190.dp)) {
+                    // sparkles + shock-wave rings (drawn larger than the box so the layout does not change)
+                    Canvas(modifier = Modifier.requiredSize(360.dp)) {
+                        val c = center
+                        val reach = size.minDimension / 2f
+                        val sparkles = 12
+                        val sparkleAlpha = (gather.value * (1f - burst.value)).coerceIn(0f, 1f)
+                        if (sparkleAlpha > 0f) {
+                            for (i in 0 until sparkles) {
+                                val angle = Math.toRadians((i * 360.0 / sparkles) + 220.0 * gather.value + 40.0 * phase)
+                                val radius = reach * (1f - 0.72f * gather.value)
+                                val dot = Offset(c.x + (cos(angle) * radius).toFloat(), c.y + (sin(angle) * radius).toFloat())
+                                drawCircle(
+                                    color = colors[i % colors.size].copy(alpha = sparkleAlpha),
+                                    radius = (3.dp.toPx() + 3.dp.toPx() * (i % 3)),
+                                    center = dot
+                                )
+                            }
+                        }
+                        for (k in 0 until 3) {
+                            val t = ((burst.value - k * 0.16f) / (1f - k * 0.16f)).coerceIn(0f, 1f)
+                            if (t > 0f && t < 1f) {
+                                drawCircle(
+                                    color = colors[k % colors.size].copy(alpha = (1f - t) * 0.75f),
+                                    radius = reach * (0.28f + 0.72f * t),
+                                    center = c,
+                                    style = Stroke(width = (5.dp.toPx() * (1f - t)).coerceAtLeast(0.6f))
+                                )
+                            }
+                        }
+                    }
                     // pulsing glow behind the logo
                     Box(
                         modifier = Modifier
@@ -204,7 +254,8 @@ fun AppLaunchSplash(
                         val reveal = remember { Animatable(0f) }
                         LaunchedEffect(Unit) {
                             delay(520L + index * 85L)
-                            reveal.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                            // letters drop in from above and bounce into place
+                            reveal.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
                         }
                         Text(
                             text = ch.toString(),
@@ -220,15 +271,29 @@ fun AppLaunchSplash(
                                 )
                             ),
                             modifier = Modifier.graphicsLayer {
-                                alpha = reveal.value
-                                translationY = (1f - reveal.value) * 36f
-                                val s = 0.7f + 0.3f * reveal.value
+                                alpha = (reveal.value * 1.6f).coerceIn(0f, 1f)
+                                translationY = (1f - reveal.value) * -64f
+                                val s = 0.6f + 0.4f * reveal.value
                                 scaleX = s
                                 scaleY = s
                             }
                         )
                     }
                 }
+
+                Spacer(Modifier.height(10.dp))
+                // gradient line that grows under the name
+                Box(
+                    modifier = Modifier
+                        .width((170f * underline.value).dp)
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                loopColors.map { it.copy(alpha = 0.9f) }
+                            ),
+                            shape = CircleShape
+                        )
+                )
             }
         }
     }

@@ -158,6 +158,40 @@ object MkvManagerEngine {
         }
     }
 
+    /** Fills writingLibrary / encodingSettings / audioFrameRate of the tracks from the file's tags and first packets. */
+    private fun enrichTracksFromStream(
+        context: Context,
+        uri: Uri,
+        metadata: MkvContainerMetadata,
+        tracks: List<MkvTrackInfo>,
+        encoderTags: Map<Long, String>
+    ) {
+        for (t in tracks) {
+            encoderTags[t.trackUid]?.let { if (t.writingLibrary.isBlank()) t.writingLibrary = it }
+        }
+        val wanted = tracks.filter {
+            (it.trackType == MkvTrackType.VIDEO && (it.codecId.contains("HEVC", true) || it.codecId.contains("AVC", true))) ||
+                (it.trackType == MkvTrackType.AUDIO && it.codecId.contains("OPUS", true))
+        }.map { it.trackNumber }.toSet()
+        if (wanted.isEmpty()) return
+        val blocks = openSafeInputStream(context, uri).use { input ->
+            EbmlStreamReader(BufferedInputStream(input, 65536), metadata.fileSizeBytes).probeFirstBlocks(wanted, 8 * 1024 * 1024)
+        }
+        for (t in tracks) {
+            val frame = blocks[t.trackNumber] ?: continue
+            if (t.trackType == MkvTrackType.VIDEO) {
+                val info = MkvEncoderSeiParser.parseVideo(t.codecId, t.codecPrivate, frame)
+                if (info != null) {
+                    if (info.library.isNotBlank()) t.writingLibrary = info.library
+                    if (info.settings.isNotBlank()) t.encodingSettings = info.settings
+                }
+            } else {
+                val spf = MkvEncoderSeiParser.opusSamplesPerPacket(frame)
+                if (spf > 0) t.audioFrameRate = String.format(Locale.US, "%.3f FPS (%d SPF)", 48000.0 / spf, spf)
+            }
+        }
+    }
+
     suspend fun parseMkvFile(
         context: Context,
         uri: Uri,
@@ -189,15 +223,24 @@ object MkvManagerEngine {
 
         // 1. First attempt full deep EBML parsing
         var ebmlSuccess = false
+        var encoderTags: Map<Long, String> = emptyMap()
         try {
             openSafeInputStream(context, uri).use { inputStream ->
                 val bis = BufferedInputStream(inputStream, 65536)
                 val reader = EbmlStreamReader(bis, metadata.fileSizeBytes)
                 reader.parseMkv(metadata, tracks, chapters, attachments)
                 ebmlSuccess = tracks.isNotEmpty()
+                encoderTags = HashMap(reader.trackEncoderTags)
             }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+        // Encoder text (writing library / encoding settings), audio writing library, Opus frame size.
+        if (ebmlSuccess) {
+            try {
+                enrichTracksFromStream(context, uri, metadata, tracks, encoderTags)
+            } catch (_: Throwable) {
+            }
         }
 
         // Second pass: exact compressed byte totals per track (bitrate / stream size). It has to visit every block of the file,
@@ -1129,6 +1172,7 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
                 0x1654AE6B -> parseTracks(size, tracks)
                 0x1043A770 -> parseChapters(size, chapters)
                 0x1941A469 -> parseAttachments(size, attachments)
+                0x1254C367 -> parseTags(size)
                 0x1F43B675 -> {
                     // Clusters are media payload. For unknown-size clusters, scan to the
                     // next top-level Segment element instead of aborting the entire parse.
@@ -1523,6 +1567,8 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
         var isCommentary = false
         var syncOffsetMs = 0L
         var codecDelayNs = 0L
+        var flagInterlaced = 0
+        var muxingMode = ""
 
         while (currentPosition < end) {
             val id = readElementId() ?: break
@@ -1551,6 +1597,7 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
                 0x55AF -> isCommentary = readUnsignedInt(elSize) != 0L
                 0x53AC -> syncOffsetMs = readUnsignedInt(elSize) / 1000000L
                 0x56AA -> codecDelayNs = readUnsignedInt(elSize) // CodecDelay
+                0x6D80 -> muxingMode = parseContentEncodings(elSize) // ContentEncodings (zlib / header stripping)
                 0x86 -> codecId = readString(elSize)
                 0x258688 -> codecName = readString(elSize)
                 0x536E -> name = readString(elSize)
@@ -1562,6 +1609,7 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
                         val vId = readElementId() ?: break
                         val vSize = readElementSize() ?: break
                         when (vId) {
+                            0x9A -> flagInterlaced = readUnsignedInt(vSize).toInt() // FlagInterlaced
                             0xB0 -> pixelWidth = readUnsignedInt(vSize).toInt()
                             0xBA -> pixelHeight = readUnsignedInt(vSize).toInt()
                             0x54B0 -> displayWidth = readUnsignedInt(vSize).toInt()
@@ -1664,6 +1712,18 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
             }
         }
         val frameRateMode = if (trackType == MkvTrackType.VIDEO && defaultDurationNs > 0L) "Constant" else ""
+        // Scan type: the container flag when the muxer wrote it, otherwise the progressive / interlaced source flags of the HEVC config.
+        var scanType = when (flagInterlaced) {
+            1 -> "Interlaced"
+            2 -> "Progressive"
+            else -> ""
+        }
+        if (scanType.isEmpty() && trackType == MkvTrackType.VIDEO && codecId.contains("HEVC", true) && codecPrivate.size > 6) {
+            val constraintFlags = codecPrivate[6].toInt() and 0xFF
+            val progressive = (constraintFlags and 0x80) != 0
+            val interlaced = (constraintFlags and 0x40) != 0
+            scanType = if (progressive && !interlaced) "Progressive" else if (!progressive && interlaced) "Interlaced" else ""
+        }
 
         val initialTags = mutableMapOf<String, String>()
         initialTags["_STATISTICS_WRITING_APP"] = "SuB Editor MKV Muxer"
@@ -1728,8 +1788,168 @@ class EbmlStreamReader(private val stream: InputStream, private val totalLength:
             isDescriptions = isDescriptions,
             isHearingImpaired = isHearingImpaired,
             isVisualImpaired = isVisualImpaired,
-            metadataTags = initialTags
+            metadataTags = initialTags,
+            scanType = scanType,
+            muxingMode = muxingMode
         )
+    }
+
+    /** ContentEncodings of a track: "zlib" / "Header stripping" (what MediaInfo calls the muxing mode); encryption is ignored. */
+    private fun parseContentEncodings(size: Long): String {
+        val end = currentPosition + size
+        var result = ""
+        while (currentPosition < end) {
+            val id = readElementId() ?: break
+            val elSize = readElementSize() ?: break
+            if (id == 0x6240) { // ContentEncoding
+                val eEnd = currentPosition + elSize
+                while (currentPosition < eEnd) {
+                    val eId = readElementId() ?: break
+                    val eSize = readElementSize() ?: break
+                    if (eId == 0x5034) { // ContentCompression
+                        val cEnd = currentPosition + eSize
+                        var algo = 0L
+                        while (currentPosition < cEnd) {
+                            val cId = readElementId() ?: break
+                            val cSize = readElementSize() ?: break
+                            if (cId == 0x4254) algo = readUnsignedInt(cSize) else skipBytes(cSize)
+                        }
+                        result = when (algo) {
+                            0L -> "zlib"
+                            1L -> "bzlib"
+                            2L -> "lzo1x"
+                            3L -> "Header stripping"
+                            else -> ""
+                        }
+                    } else {
+                        skipBytes(eSize)
+                    }
+                }
+            } else {
+                skipBytes(elSize)
+            }
+        }
+        return result
+    }
+
+    /** ENCODER tag per track UID (ffmpeg writes e.g. "Lavc58.91.100 libopus"), read from the segment's Tags element. */
+    val trackEncoderTags = HashMap<Long, String>()
+
+    private fun parseTags(size: Long) {
+        val end = currentPosition + size
+        while (currentPosition < end) {
+            val id = readElementId() ?: break
+            val elSize = readElementSize() ?: break
+            if (id == 0x7373) parseTag(elSize) else skipBytes(elSize)
+        }
+    }
+
+    private fun parseTag(size: Long) {
+        val end = currentPosition + size
+        var uid = 0L
+        var encoder = ""
+        while (currentPosition < end) {
+            val id = readElementId() ?: break
+            val elSize = readElementSize() ?: break
+            when (id) {
+                0x63C0 -> { // Targets
+                    val tEnd = currentPosition + elSize
+                    while (currentPosition < tEnd) {
+                        val tId = readElementId() ?: break
+                        val tSize = readElementSize() ?: break
+                        if (tId == 0x63C5) uid = readUnsignedInt(tSize) else skipBytes(tSize)
+                    }
+                }
+                0x67C8 -> { // SimpleTag
+                    val sEnd = currentPosition + elSize
+                    var name = ""
+                    var value = ""
+                    while (currentPosition < sEnd) {
+                        val sId = readElementId() ?: break
+                        val sSize = readElementSize() ?: break
+                        when (sId) {
+                            0x45A3 -> name = readString(sSize)
+                            0x4487 -> value = readString(sSize)
+                            else -> skipBytes(sSize)
+                        }
+                    }
+                    if (name.equals("ENCODER", true) && value.isNotBlank()) encoder = value
+                }
+                else -> skipBytes(elSize)
+            }
+        }
+        if (uid != 0L && encoder.isNotBlank()) trackEncoderTags[uid] = encoder
+    }
+
+    /**
+     * Reads the first (non-laced) block of each wanted track from the first few clusters. Used for the encoder's own SEI text
+     * (video) and the first packet header (Opus). Never throws: whatever was found is returned.
+     */
+    fun probeFirstBlocks(wanted: Set<Long>, maxPayload: Int): Map<Long, ByteArray> {
+        val found = HashMap<Long, ByteArray>()
+        try {
+            while (true) {
+                val id = readElementId() ?: break
+                val size = readElementSize() ?: break
+                if (id == 0x18538067) {
+                    probeSegment(wanted, maxPayload, found)
+                    break
+                } else {
+                    skipBytes(size)
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return found
+    }
+
+    private fun probeSegment(wanted: Set<Long>, maxPayload: Int, found: MutableMap<Long, ByteArray>) {
+        var clustersSeen = 0
+        while (found.size < wanted.size && clustersSeen < 3) {
+            val id = readElementId() ?: break
+            val size = readElementSize() ?: break
+            if (id == 0x1F43B675) {
+                clustersSeen++
+                val clusterEnd = if (isUnknownSize(size)) Long.MAX_VALUE else currentPosition + size
+                while (currentPosition < clusterEnd && found.size < wanted.size) {
+                    val elId = readElementId() ?: break
+                    val elSize = readElementSize() ?: break
+                    if (isTopLevelSegmentElement(elId)) {
+                        unreadElement(elId, elSize)
+                        break
+                    }
+                    when (elId) {
+                        0xA3 -> probeBlock(elSize, wanted, maxPayload, found)
+                        0xA0 -> {
+                            val bgEnd = currentPosition + elSize
+                            while (currentPosition < bgEnd) {
+                                val subId = readElementId() ?: break
+                                val subSize = readElementSize() ?: break
+                                if (subId == 0xA1) probeBlock(subSize, wanted, maxPayload, found) else skipBytes(subSize)
+                            }
+                        }
+                        else -> skipBytes(elSize)
+                    }
+                }
+            } else if (isUnknownSize(size)) {
+                break
+            } else {
+                skipBytes(size)
+            }
+        }
+    }
+
+    private fun probeBlock(size: Long, wanted: Set<Long>, maxPayload: Int, found: MutableMap<Long, ByteArray>) {
+        val header = readVintTrackHeader(size)
+        val remaining = size - header.vintLen
+        if (header.trackNum in wanted && header.trackNum !in found && remaining in 4L..maxPayload.toLong()) {
+            val payload = readBinaryExact(remaining.toInt())
+            val flags = payload[2].toInt() and 0xFF
+            // 3 bytes = relative timecode + flags; laced blocks are not used for this
+            if ((flags and 0x06) == 0 && payload.size > 3) found[header.trackNum] = payload.copyOfRange(3, payload.size)
+        } else if (remaining > 0) {
+            skipBytes(remaining)
+        }
     }
 
     private fun parseChapters(size: Long, chapters: MutableList<MkvChapterInfo>) {

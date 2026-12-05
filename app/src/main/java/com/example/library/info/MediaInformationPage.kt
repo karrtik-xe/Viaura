@@ -211,6 +211,8 @@ fun MediaInformationScreen(
     var expandedAttachments by rememberSaveable { mutableStateOf(false) }
     var showFontDirectoryPicker by remember { mutableStateOf(false) }
     var mediaThumbnail by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    // Picture attached inside the MKV (cover / poster): shown in preference to the generated thumbnail.
+    var attachedCover by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
 
     var lastExtractDir by rememberSaveable {
         mutableStateOf<String?>(SettingsPreferencesManager.getLastExtractDirectory(context))
@@ -317,13 +319,19 @@ fun MediaInformationScreen(
 
     LaunchedEffect(video.path, video.uri, isAudioMedia) {
         if (!isAudioMedia) {
-            // Show the cached card thumbnail at once, then swap in a sharp full-resolution frame.
+            // The same thumbnail the folder list shows; a sharp frame only when that one cannot be made.
             mediaThumbnail = loadVideoThumbnail(
                 context, video.id, video.uri, video.path,
                 ThumbnailStrategy.SMART, ThumbnailQuality.HIGH, false
             )
-            loadSharpInfoFrame(context, video)?.let { mediaThumbnail = it }
+            if (mediaThumbnail == null) loadSharpInfoFrame(context, video)?.let { mediaThumbnail = it }
         }
+    }
+
+    // As soon as the file info is read, an attached picture (cover.jpg ...) replaces the generated thumbnail.
+    LaunchedEffect(data, isAudioMedia) {
+        val attachment = if (isAudioMedia) null else data?.attachments?.let { pickAttachedCover(it) }
+        attachedCover = if (attachment != null) withContext(Dispatchers.IO) { decodeAttachedCover(attachment) } else null
     }
 
     LaunchedEffect(video.path, video.uri, isAudioMedia) {
@@ -589,7 +597,8 @@ fun MediaInformationScreen(
                 tabs = sections.map { it.name to it.title },
                 selectedId = active.name,
                 onSelect = { id -> sections.firstOrNull { it.name == id }?.let { active = it } },
-                isDark = isDark
+                isDark = isDark,
+                centerSelected = true
             )
 
             Box(
@@ -619,7 +628,8 @@ fun MediaInformationScreen(
                                 data = body!!,
                                 video = video,
                                 searchQuery = searchQuery,
-                                mediaThumbnail = mediaThumbnail,
+                                mediaThumbnail = attachedCover ?: mediaThumbnail,
+                                thumbnailFromAttachment = attachedCover != null,
                                 isDark = isDark,
                                 primary = primary,
                                 secondary = secondary,
