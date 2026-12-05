@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="assets/branding/viaura-icon.png" width="132" alt="Viaura app icon - a gradient play glyph on a deep indigo rounded square">
+  <img src="assets/branding/viaura-header.svg" width="640" alt="Viaura - animated app icon and name">
 </p>
-
-<h1 align="center">Viaura</h1>
 
 <p align="center">
   <b>A fast, modern, liquid-glass Android media player & hub — local video, music, online streaming and plugins in one app.</b>
@@ -39,12 +37,14 @@
 
 - [Showcase](#showcase)
 - [What is Viaura?](#what-is-viaura)
+- [Why Viaura Exists](#why-viaura-exists)
 - [Feature Overview](#feature-overview)
 - [Detailed Features](#detailed-features)
-- [Installation](#installation)
+- [Download & Installation](#download--installation)
 - [Updating](#updating)
 - [Building from Source](#building-from-source)
 - [Tech Stack & Credits](#tech-stack--credits)
+- [About the Developer](#about-the-developer)
 - [Disclaimer](#disclaimer)
 - [Support the Project](#support-the-project)
 
@@ -109,6 +109,16 @@
 **Viaura** is an all-in-one Android media player. It plays your local videos and music through the **mpv** engine (hardware decoding, advanced subtitles, gestures, filters), and extends that with online music & video search, lyrics, torrent downloads, network streams and an extension system for streaming providers — all wrapped in a custom **Liquid Glass** interface with its own font, gradients and animations.
 
 It is built entirely with **Jetpack Compose** (no XML screens), distributed through **GitHub Releases** (no Play Store), and updates itself from those releases.
+
+---
+
+## Why Viaura Exists
+
+Android already has great mpv-based players, and Viaura stands on their shoulders. It was started for one simple reason: one app that feels calm and polished for **everyday watching and listening** — local files, online music and video, lyrics and plugins — without ads, trackers or a backend.
+
+- **Feel first** — liquid-glass surfaces, a living background, a seek bar that reacts to your finger.
+- **Nothing hidden** — no analytics, no account needed, no Play Store dependency; updates come from GitHub Releases.
+- **Built in the open on a phone** — created with Google AI Studio's Android build feature and refined from a phone, one feature at a time.
 
 ---
 
@@ -450,7 +460,13 @@ It is built entirely with **Jetpack Compose** (no XML screens), distributed thro
 
 ---
 
-## Installation
+## Download & Installation
+
+<p align="center">
+  <a href="https://github.com/karrtik-xe/Viaura/releases"><b>Stable release</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"><b>Preview (Nightly) builds</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/karrtik-xe/Viaura/issues"><b>Report an issue</b></a>
+</p>
 
 1. Open the **[Releases](https://github.com/karrtik-xe/Viaura/releases)** page.
 2. Download the APK for your device:
@@ -473,6 +489,23 @@ Open **Settings → About → Updates**. Viaura checks GitHub Releases automatic
 - **Preview (Nightly)** — the newest build from every push, for example `Viaura-v1.1beta6_arm64-v8a.apk`. The number after `beta` is the GitHub Actions run number and the same number the app shows as its build.
   
 
+## Building from Source
+
+Viaura is built by **GitHub Actions** (`.github/workflows/build-apk.yml`): every push builds per-ABI and universal APKs, and publishing a GitHub Release attaches the stable APKs to it.
+
+| Requirement | Version |
+|---|---|
+| JDK | 17 |
+| Android SDK | modern build tools (compileSdk of `app/build.gradle.kts`) |
+| Git | any recent version |
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+- **Manual run** — *Actions → Build APK → Run workflow* lets you switch CloudStream, the in-app updater and the yt-dlp runtime on or off to produce a test APK.
+- **Signing (optional)** — add the repository secrets `RELEASE_KEYSTORE_B64`, `STORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to sign releases with your own key; without them a debug key is used.
+
 ## Tech Stack & Credits
 
 - **Kotlin** · **Jetpack Compose** · Material 3 (100 % Compose UI)
@@ -486,6 +519,21 @@ Open **Settings → About → Updates**. Viaura checks GitHub Releases automatic
 - Inspired by the open-source **mpvRx** project
 
 Viaura was created with **Google AI Studio**'s Android build feature and refined on a phone. Thanks to every open-source maintainer whose work makes this possible.
+
+## About the Developer
+
+<table>
+  <tr>
+    <td width="96" align="center"><img src="assets/branding/viaura-icon.png" width="72" alt="Viaura"></td>
+    <td>
+      <b>GOD KARTiK</b> — creator and maintainer of Viaura.<br>
+      Designs, builds and tests everything from a phone with Google AI Studio, and keeps Viaura free, ad-free and open to feedback.<br><br>
+      💬 <a href="https://t.me/god_kartik_viaura">Telegram community</a> &nbsp;·&nbsp;
+      🐙 <a href="https://github.com/karrtik-xe">GitHub</a> &nbsp;·&nbsp;
+      🐞 <a href="https://github.com/karrtik-xe/Viaura/issues">Issues &amp; ideas</a>
+    </td>
+  </tr>
+</table>
 
 ## Disclaimer
 

@@ -414,3 +414,69 @@ internal fun DrawScope.drawLiquidGlassSeekbar(
     drawLiquidGlassSeekbarTrack(style, fraction, onDarkBackdrop, enabled)
     drawLiquidGlassSeekbarThumb(style, fraction, onDarkBackdrop, pressed)
 }
+
+// ------------------------------------------------------------------------------------------------
+// Floating liquid drop (audio player seek bar)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * A blob of liquid that rides on the seek bar and floats up and down. It is always connected to the bar by a smooth neck
+ * (it never detaches or sinks into the bar), so while it bobs, stretches and trails the finger it still looks like
+ * one piece of liquid with the slider. [lift] = how far the blob has risen above the bar, [tilt] = how far the blob
+ * leans sideways (its neck stays on the slider position), [radius] = blob size.
+ */
+internal fun DrawScope.drawLiquidFloatDrop(
+    cx: Float,
+    baseY: Float,
+    color: Color,
+    lift: Float,
+    tilt: Float,
+    radius: Float
+) {
+    val r = radius.coerceAtLeast(1f)
+    val bx = cx + tilt
+    val by = baseY - lift.coerceAtLeast(0f) - r * 0.55f
+    val neck = r * 1.45f + kotlin.math.abs(tilt) * 0.25f
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(cx - neck, baseY)
+        cubicTo(cx - neck * 0.30f, baseY, bx - r, by + r * 1.15f, bx - r, by)
+        arcTo(androidx.compose.ui.geometry.Rect(bx - r, by - r, bx + r, by + r), 180f, 180f, false)
+        cubicTo(bx + r, by + r * 1.15f, cx + neck * 0.30f, baseY, cx + neck, baseY)
+        close()
+    }
+    drawPath(path = path, color = color)
+    // soft gloss so the blob reads as glass-like liquid
+    drawCircle(
+        color = Color.White.copy(alpha = 0.38f),
+        radius = r * 0.30f,
+        center = Offset(bx - r * 0.30f, by - r * 0.38f)
+    )
+}
+
+/** Drop that sits on the glass seek bar (on the thumb when the style has one), tinted like the bar at that position. */
+internal fun DrawScope.drawLiquidSeekbarDrop(
+    style: SeekbarStyle,
+    fraction: Float,
+    lift: Float,
+    tilt: Float,
+    pressed: Float
+) {
+    val w = size.width
+    val cy = size.height / 2f
+    val f = fraction.coerceIn(0f, 1f)
+    val trackH = liquidSeekTrackHeightDp(style).dp.toPx()
+    var top = cy - trackH / 2f
+    var half = trackH / 2f
+    if (seekbarStyleHasThumb(style)) {
+        val (twDp, thDp) = liquidThumbPillDp(style)
+        val th = thDp.dp.toPx()
+        val tw = twDp.dp.toPx()
+        top = kotlin.math.min(top, cy - th / 2f)
+        half = kotlin.math.max(tw, if (style == SeekbarStyle.NORMAL) th else tw) / 2f
+    }
+    val cx = (w * f).coerceIn(half, (w - half).coerceAtLeast(half))
+    val tint = sampleGradient(glassGradientColors(), f)
+    val r = (3f + 1.5f * pressed).dp.toPx()
+    // the base sits a little inside the bar / thumb so the join has no visible seam
+    drawLiquidFloatDrop(cx, top + 2.dp.toPx(), tint.copy(alpha = 0.95f), lift, tilt, r)
+}

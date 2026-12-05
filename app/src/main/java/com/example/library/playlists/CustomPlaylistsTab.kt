@@ -240,11 +240,15 @@ fun CustomPlaylistsTabContent(
     }
 
     // Online folders: right-to-left swipe shows the online quick-action bar (same as Online Video / Online Music lists)
-    var quickTarget by remember(selectedPlaylist?.id) { mutableStateOf<PlaylistQuickTarget?>(null) }
+    // Swipe selection: every card swiped while the toolbar is open is added (swiping it again removes it), exactly like
+    // the Online Video / Online Music lists, so play next / playlist / download / share work on all of them at once.
+    val quickState = remember(selectedPlaylist?.id) { com.example.ui.components.SwipeActionState<PlaylistQuickTarget> { it.path } }
+    var quickTarget by quickState
     var lastQuickTarget by remember { mutableStateOf<PlaylistQuickTarget?>(null) }
     if (quickTarget != null) lastQuickTarget = quickTarget
     var quickDownload by remember { mutableStateOf<com.example.ui.components.DownloadRequest?>(null) }
-    var quickPlaylistTarget by remember { mutableStateOf<PlaylistQuickTarget?>(null) }
+    var quickBatchDownload by remember { mutableStateOf<List<com.example.ui.components.DownloadRequest>?>(null) }
+    var quickPlaylistTargets by remember { mutableStateOf<List<PlaylistQuickTarget>>(emptyList()) }
     var quickLaterVersion by remember { mutableStateOf(0) }
 
     val isPlaylistSelection = effectiveSelectedPlaylist == null && selectedPlaylistIds.isNotEmpty()
@@ -269,6 +273,9 @@ fun CustomPlaylistsTabContent(
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     // "Move" inside a playlist folder: opens the same playlist picker the Home screen uses (never a file tree)
     var showMoveToPlaylistDialog by remember { mutableStateOf(false) }
+    // Online items selected (long press) in a playlist: the same long online toolbar as the Online lists is shown
+    val onlineSelectionBar = isVideoSelection && !showDeleteConfirmDialog && !isDeleteInProgress &&
+        selectedVideoPaths.all { com.example.util.isOnlineMediaPath(it) }
 
     // Inline Rename States
     var renamingPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -759,7 +766,14 @@ fun CustomPlaylistsTabContent(
                     }
                 },
                 {
-                    if (effectiveSelectedPlaylist?.isAudio == true) {
+                    if (selectedVideoPaths.isNotEmpty() && selectedVideoPaths.all { com.example.util.isOnlineMediaPath(it) }) {
+                        val picks = if (effectiveSelectedPlaylist?.isAudio == true)
+                            plAudioTracks.filter { selectedVideoPaths.contains(it.path) }.map { quickTargetForAudio(it).result }
+                        else plVideos.filter { selectedVideoPaths.contains(it.path) }.map { quickTargetForVideo(it).result }
+                        com.example.ui.components.shareOnlineLinks(context, picks.map { it.title to it.videoUrl })
+                        selectedVideoPaths.clear()
+                        isReorderMode = false
+                    } else if (effectiveSelectedPlaylist?.isAudio == true) {
                         val selectedAudio = plAudioTracks.filter { selectedVideoPaths.contains(it.path) }
                         if (selectedAudio.isNotEmpty()) {
                             AudioFileManager.shareAudio(context, selectedAudio)
@@ -782,9 +796,10 @@ fun CustomPlaylistsTabContent(
     }
 
     // Android back button handling
-    BackHandler(enabled = showDeleteConfirmDialog || isSelectionMode || isReorderMode || effectiveSelectedPlaylist != null) {
+    BackHandler(enabled = showDeleteConfirmDialog || isSelectionMode || isReorderMode || quickState.size > 0 || effectiveSelectedPlaylist != null) {
         when {
             showDeleteConfirmDialog -> showDeleteConfirmDialog = false
+            quickState.size > 0 && !isSelectionMode -> quickState.clear()
             isVideoSelection -> { selectedVideoPaths.clear(); isReorderMode = false }
             isPlaylistSelection -> selectedPlaylistIds.clear()
             isReorderMode -> isReorderMode = false
@@ -998,6 +1013,7 @@ fun CustomPlaylistsTabContent(
                                         Toast.makeText(context, if (now) "Added to Favourite" else "Removed from Favourite", Toast.LENGTH_SHORT).show()
                                     },
                                     onToggleSaved = {},
+                                    quickSelected = quickState.items.any { it.path == track.path },
                                     onQuickActions = if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
                                         { revealedPath = null; quickTarget = quickTargetForAudio(track) }
                                     } else null
@@ -1168,6 +1184,7 @@ fun CustomPlaylistsTabContent(
                                         marksVersion++
                                         Toast.makeText(context, if (now) "Saved" else "Removed from Saved", Toast.LENGTH_SHORT).show()
                                     },
+                                    quickSelected = quickState.items.any { it.path == video.path },
                                     onQuickActions = if (video.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX)) {
                                         { revealedPath = null; quickTarget = quickTargetForVideo(video) }
                                     } else null
@@ -1625,73 +1642,123 @@ fun CustomPlaylistsTabContent(
         }
 
         // ==========================================
-        // ONLINE FOLDER SWIPE TOOLBAR (play next / play last / playlist / favourite / watch later / download / share)
+        // ONLINE FOLDER TOOLBAR (swipe selection or long-press selection of online items)
+        // play next / play last / playlist / favourite / watch later / download / share (+ Remove / Move / Arrange)
+        // Same full width + height as the Online Video / Online Music toolbar; every action works on ALL selected cards.
         // ==========================================
         AnimatedVisibility(
-            visible = quickTarget != null && !isSelectionMode && effectiveSelectedPlaylist != null,
+            visible = effectiveSelectedPlaylist != null && !isReorderMode && (
+                onlineSelectionBar || (quickTarget != null && !isSelectionMode)
+            ),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 18.dp)
+                .padding(vertical = 18.dp)
         ) {
-            val t = quickTarget ?: lastQuickTarget
             val plNow = effectiveSelectedPlaylist
+            val swipeLast = quickTarget ?: lastQuickTarget
+            val selectionPicks: List<PlaylistQuickTarget> = if (onlineSelectionBar && plNow != null) {
+                if (plNow.isAudio) plAudioTracks.filter { selectedVideoPaths.contains(it.path) }.map { quickTargetForAudio(it) }
+                else plVideos.filter { selectedVideoPaths.contains(it.path) }.map { quickTargetForVideo(it) }
+            } else emptyList()
+            val picks: List<PlaylistQuickTarget> =
+                if (onlineSelectionBar) selectionPicks
+                else quickState.items.toList().ifEmpty { listOfNotNull(swipeLast) }
+            val t = picks.lastOrNull()
             if (t != null && plNow != null) {
                 val r = t.result
                 val kind = if (t.isAudio) com.example.util.OnlineMediaLibrary.KIND_AUDIO else com.example.util.OnlineMediaLibrary.KIND_VIDEO
-                val savedLater = remember(quickLaterVersion, r.videoUrl, kind) {
-                    com.example.util.OnlineMediaLibrary.isWatchLater(context, kind, r.videoUrl)
+                val allLaterSaved = remember(quickLaterVersion, picks.map { it.path }, kind) {
+                    picks.all { p -> com.example.util.OnlineMediaLibrary.isWatchLater(context, kind, p.result.videoUrl) }
                 }
+                val allFav = picks.all { it.path in favSet }
+                val finish = {
+                    quickState.clear()
+                    selectedVideoPaths.clear()
+                }
+                val extras = if (onlineSelectionBar) listOf(
+                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DeleteOutline, "Remove", Color(0xFFEF4444)) { showDeleteConfirmDialog = true },
+                    com.example.ui.components.QuickBarExtra(Icons.Outlined.DriveFileMove, "Move", AccentMid) { showMoveToPlaylistDialog = true },
+                    com.example.ui.components.QuickBarExtra(Icons.Outlined.SwapVert, "Arrange", AccentSkyBlue) {
+                        selectedVideoPaths.clear()
+                        isReorderMode = true
+                        Toast.makeText(context, "Arrange mode on — touch and hold, then drag to reorder", Toast.LENGTH_SHORT).show()
+                    }
+                ) else emptyList()
                 com.example.ui.components.OnlineQuickActionBar(
                     isDark = isDark,
                     alphaRatio = (uiState.glassBlurTransparency / 100f).coerceIn(0.15f, 1.0f),
-                    isSavedForLater = savedLater,
-                    isFavourite = t.path in favSet,
+                    isSavedForLater = allLaterSaved,
+                    isFavourite = allFav,
+                    selectedCount = picks.size,
+                    onClearSelection = { finish() },
+                    extras = extras,
                     onFavourite = {
-                        val now = toggleFavourite(plNow, t.path)
+                        // all already favourite -> remove them all, otherwise favourite the ones that are not yet
+                        var now = false
+                        picks.forEach { p ->
+                            val has = p.path in favSet
+                            if (allFav || !has) now = toggleFavourite(plNow, p.path)
+                        }
                         marksVersion++
                         Toast.makeText(context, if (now) "Added to Favourite" else "Removed from Favourite", Toast.LENGTH_SHORT).show()
-                        quickTarget = null
+                        finish()
                     },
                     onDownload = {
-                        quickDownload = com.example.ui.components.DownloadRequest(r.videoUrl, r.title, r.artist, r.thumbnailUrl, t.isAudio)
-                        quickTarget = null
+                        if (picks.size > 1) {
+                            quickBatchDownload = picks.map { p ->
+                                com.example.ui.components.DownloadRequest(p.result.videoUrl, p.result.title, p.result.artist, p.result.thumbnailUrl, p.isAudio)
+                            }
+                        } else {
+                            quickDownload = com.example.ui.components.DownloadRequest(r.videoUrl, r.title, r.artist, r.thumbnailUrl, t.isAudio)
+                        }
+                        finish()
                     },
                     onPlayNext = {
-                        if (t.isAudio && t.audio != null) {
-                            AudioPlaybackManager.playNext(t.audio)
-                        } else {
-                            com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, r)
-                            com.example.util.OnlineVideoQueue.addNext(r)
+                        // reversed: the selected items keep their order at the front of the queue
+                        picks.asReversed().forEach { p ->
+                            if (p.isAudio && p.audio != null) {
+                                AudioPlaybackManager.playNext(p.audio)
+                            } else {
+                                com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, p.result)
+                                com.example.util.OnlineVideoQueue.addNext(p.result)
+                            }
                         }
-                        Toast.makeText(context, "Will play next: ${r.title}", Toast.LENGTH_SHORT).show()
-                        quickTarget = null
+                        Toast.makeText(context, if (picks.size > 1) "${picks.size} items will play next" else "Will play next: ${r.title}", Toast.LENGTH_SHORT).show()
+                        finish()
                     },
                     onPlayLast = {
-                        if (t.isAudio && t.audio != null) {
-                            AudioPlaybackManager.playLast(t.audio)
-                        } else {
-                            com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, r)
-                            com.example.util.OnlineVideoQueue.addLast(r)
+                        picks.forEach { p ->
+                            if (p.isAudio && p.audio != null) {
+                                AudioPlaybackManager.playLast(p.audio)
+                            } else {
+                                com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, p.result)
+                                com.example.util.OnlineVideoQueue.addLast(p.result)
+                            }
                         }
-                        Toast.makeText(context, "Added to queue: ${r.title}", Toast.LENGTH_SHORT).show()
-                        quickTarget = null
+                        Toast.makeText(context, if (picks.size > 1) "${picks.size} items added to the end of the queue" else "Added to queue: ${r.title}", Toast.LENGTH_SHORT).show()
+                        finish()
                     },
                     onSaveToPlaylist = {
-                        com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, r)
-                        quickPlaylistTarget = t
-                        quickTarget = null
+                        picks.forEach { p -> com.example.util.OnlineMediaLibrary.rememberMeta(context, kind, p.result) }
+                        quickPlaylistTargets = picks
+                        finish()
                     },
                     onWatchLater = {
-                        val saved = com.example.util.OnlineMediaLibrary.toggleWatchLater(context, kind, r)
+                        // all already saved -> remove them all, otherwise save the ones that are not saved yet
+                        var saved = false
+                        picks.forEach { p ->
+                            val isSaved = com.example.util.OnlineMediaLibrary.isWatchLater(context, kind, p.result.videoUrl)
+                            if (allLaterSaved || !isSaved) saved = com.example.util.OnlineMediaLibrary.toggleWatchLater(context, kind, p.result)
+                        }
                         quickLaterVersion++
                         Toast.makeText(context, if (saved) "Added to Watch later" else "Removed from Watch later", Toast.LENGTH_SHORT).show()
-                        quickTarget = null
+                        finish()
                     },
                     onShare = {
-                        com.example.ui.components.shareOnlineLink(context, r.title, r.videoUrl)
-                        quickTarget = null
+                        com.example.ui.components.shareOnlineLinks(context, picks.map { it.result.title to it.result.videoUrl })
+                        finish()
                     }
                 )
             }
@@ -1722,15 +1789,16 @@ fun CustomPlaylistsTabContent(
         }
 
         com.example.ui.components.DownloadRequestHost(quickDownload, isDark, uiState.glassBlurTransparency) { quickDownload = null }
+        com.example.ui.components.OnlineBatchDownloadHost(quickBatchDownload, isDark, uiState.glassBlurTransparency) { quickBatchDownload = null }
 
-        quickPlaylistTarget?.let { qt ->
+        if (quickPlaylistTargets.isNotEmpty()) {
             AddToPlaylistDialog(
-                selectedVideos = listOfNotNull(qt.video),
-                selectedAudioTracks = listOfNotNull(qt.audio),
+                selectedVideos = quickPlaylistTargets.mapNotNull { it.video },
+                selectedAudioTracks = quickPlaylistTargets.mapNotNull { it.audio },
                 isDark = isDark,
                 glassBlurTransparency = uiState.glassBlurTransparency,
-                onDismiss = { quickPlaylistTarget = null },
-                onPlaylistUpdated = { quickPlaylistTarget = null }
+                onDismiss = { quickPlaylistTargets = emptyList() },
+                onPlaylistUpdated = { quickPlaylistTargets = emptyList() }
             )
         }
 
@@ -1738,7 +1806,7 @@ fun CustomPlaylistsTabContent(
         // FLOATING BOTTOM TOOL ACTION BAR
         // ==========================================
         AnimatedVisibility(
-            visible = isSelectionMode,
+            visible = isSelectionMode && !onlineSelectionBar,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier
