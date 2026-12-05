@@ -402,6 +402,50 @@ internal fun DrawScope.drawSeekbarStepDots(steps: Int, fraction: Float, onDarkBa
     }
 }
 
+/** Glass thumb of a horizontal seekbar (bead for Normal, glass pill for the other styles, jelly glass for Material). */
+internal fun DrawScope.drawLiquidGlassSeekbarThumb(
+    style: SeekbarStyle,
+    fraction: Float,
+    onDarkBackdrop: Boolean,
+    pressed: Float = 0f,
+    stretch: Float = 0f
+) {
+    if (!seekbarStyleHasThumb(style)) return
+    val w = size.width
+    val cy = size.height / 2f
+    val f = fraction.coerceIn(0f, 1f)
+    val tint = sampleGradient(glassGradientColors(), f)
+    val (twDp, thDp) = liquidThumbPillDp(style)
+    val tw = twDp.dp.toPx()
+    val th = thDp.dp.toPx()
+    val half = max(tw, if (style == SeekbarStyle.NORMAL) th else tw) / 2f
+    val cx = (w * f).coerceIn(half, (w - half).coerceAtLeast(half))
+    if (style == SeekbarStyle.NORMAL) {
+        drawGlassBeadThumb(cx, cy, th / 2f, tint, onDarkBackdrop, pressed)
+    } else if (style == SeekbarStyle.MATERIAL) {
+        // Liquid glass jelly thumb: small at rest, grows when touched and stretches sideways while it moves
+        val st = stretch.coerceIn(0f, 0.35f)
+        val gw = tw * (1f + 0.55f * pressed) * (1f + st)
+        val gh = th * (1f + 0.50f * pressed) * (1f - 0.45f * st)
+        drawGlassPillThumb(cx, cy, gw, gh, tint, onDarkBackdrop, 0f)
+    } else {
+        drawGlassPillThumb(cx, cy, tw, th, tint, onDarkBackdrop, pressed)
+    }
+}
+
+/** Whole glass seekbar (track + thumb) in one call. */
+internal fun DrawScope.drawLiquidGlassSeekbar(
+    style: SeekbarStyle,
+    fraction: Float,
+    onDarkBackdrop: Boolean,
+    pressed: Float = 0f,
+    enabled: Boolean = true,
+    stretch: Float = 0f
+) {
+    drawLiquidGlassSeekbarTrack(style, fraction, onDarkBackdrop, enabled)
+    drawLiquidGlassSeekbarThumb(style, fraction, onDarkBackdrop, pressed, stretch)
+}
+
 // ------------------------------------------------------------------------------------------------
 // Audio player seek bar waves
 // ------------------------------------------------------------------------------------------------
