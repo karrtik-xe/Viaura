@@ -819,7 +819,19 @@ fun SettingsSheet(
                             com.example.ui.components.LocalExpressiveShapeEpoch provides pageShapeEpoch,
                             LocalSettingsChunkReveal provides pageChunkReveal
                         ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        // ONE light intro for the whole page (a single layer, draw phase only): the page glides in from below and fades in
+                        val pageIntro = remember(page) { Animatable(if (seenPages.contains(page % swipeTabCount)) 1f else 0f) }
+                        LaunchedEffect(pageIntro) {
+                            if (pageIntro.value < 1f) pageIntro.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = pageIntro.value
+                                    translationY = (1f - pageIntro.value) * 24.dp.toPx()
+                                }
+                        ) {
                         val pageScrollState = rememberScrollState()
                         var pageViewportHeight by remember { mutableFloatStateOf(0f) }
                         Column(
@@ -3442,24 +3454,7 @@ private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Uni
     }
     // chunks register in composition order; remember keeps the number stable across recompositions
     val index = remember { reveal.registered++ }
-    if (reveal.instant) {
-        content()
-    } else if (index < reveal.shown) {
-        // every chunk appears in the very next frame, but with a short fade + upward glide: the settings seem to flow in
-        // from the top to the bottom instead of popping in. Draw-phase only (graphicsLayer), so no extra recomposition.
-        val progress = remember { Animatable(0f) }
-        LaunchedEffect(Unit) {
-            progress.animateTo(1f, animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing))
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = progress.value
-                    translationY = (1f - progress.value) * 28.dp.toPx()
-                }
-        ) { content() }
-    }
+    if (reveal.instant || index < reveal.shown) content()
 }
 
 /** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */

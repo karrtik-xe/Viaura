@@ -465,8 +465,10 @@ object DownloadManager {
         if (plan.isAudio && plan.fetchLyrics && lyrics.isBlank()) {
             lyrics = try {
                 val r = kotlinx.coroutines.runBlocking { LyricsFetcher.fetch(plan.title, plan.uploader, plan.durationSec) }
-                r?.plainLyrics?.takeIf { it.isNotBlank() }
-                    ?: r?.syncedLyrics?.lines()?.joinToString("\n") { it.replace(Regex("^\\[[^\\]]*\\]\\s*"), "") }.orEmpty()
+                // time-synced LRC lines ("[01:23.45] text") are kept as they are, so every player that reads the embedded
+                // lyrics shows them with the exact timing; plain text only when no synced version exists
+                r?.syncedLyrics?.takeIf { it.isNotBlank() }
+                    ?: r?.plainLyrics?.takeIf { it.isNotBlank() }.orEmpty()
             } catch (_: Throwable) { "" }
         }
 
