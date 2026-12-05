@@ -236,6 +236,11 @@ import java.util.Locale
  * accent themes, dynamic color scheme, and responsive typography.
  * Includes A-B Loop creator and notification permission management.
  */
+/** Number of audio player screens currently composed (see the orientation effect in [AudioPlayerScreen]). */
+private object AudioPlayerOrientationScope {
+    var active = 0
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioPlayerScreen(
@@ -245,6 +250,17 @@ fun AudioPlayerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    // Closing the player from landscape (Back button or collapse arrow) goes straight back to portrait.
+    val collapseToPortrait: () -> Unit = {
+        val hostActivity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+        if (hostActivity != null &&
+            hostActivity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        ) {
+            hostActivity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        onCollapse()
+    }
     val haptic = LocalHapticFeedback.current
     val currentTrack by AudioPlaybackManager.currentTrack.collectAsState()
     val isPlaying by AudioPlaybackManager.isPlaying.collectAsState()
@@ -405,7 +421,7 @@ fun AudioPlayerScreen(
                 lyricsImmersive = false
             }
             isLyricsViewExpanded -> isLyricsViewExpanded = false
-            else -> onCollapse()
+            else -> collapseToPortrait()
         }
     }
 
@@ -429,7 +445,7 @@ fun AudioPlayerScreen(
 
     // Lyrics in full-screen (controls hidden) or landscape: the phone's status bar (time, battery, network...) goes away; in portrait
     // it is shown on the thumbnail and while the lyrics are not full-screen, and it comes back when the player closes.
-    val hideStatusBar = (isLyricsViewExpanded && lyricsImmersive) || isLandscapeLayout
+    val hideStatusBar = if (isLandscapeLayout) (!isLyricsViewExpanded || lyricsImmersive) else (isLyricsViewExpanded && lyricsFullScreen)
     DisposableEffect(hideStatusBar) {
         val statusBarActivity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
@@ -450,10 +466,17 @@ fun AudioPlayerScreen(
     DisposableEffect(Unit) {
         val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
-        val previous = activity?.requestedOrientation
+        // Home / folders / other screens are portrait-only: closing the player (even from landscape) always returns to portrait.
+        // Counted, because the drag-preview copy of the player can be composed at the same time as the real one.
+        AudioPlayerOrientationScope.active++
         activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         onDispose {
-            if (activity != null && previous != null) activity.requestedOrientation = previous
+            AudioPlayerOrientationScope.active = (AudioPlayerOrientationScope.active - 1).coerceAtLeast(0)
+            if (AudioPlayerOrientationScope.active == 0 && activity != null &&
+                activity.requestedOrientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            ) {
+                activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
         }
     }
 
@@ -662,7 +685,7 @@ fun AudioPlayerScreen(
                                     .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.85f))
                                     .border(1.dp, borderColor, CircleShape)
                             }
-                            .clickable(onClick = onCollapse),
+                            .clickable(onClick = collapseToPortrait),
                         contentAlignment = Alignment.Center
                     ) {
                         StyledIcon(
@@ -676,15 +699,7 @@ fun AudioPlayerScreen(
                     // Title Header
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "NOW PLAYING",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.5.sp,
-                                color = AccentSkyBlue
-                            )
                             if (isABLoopActive) {
-                                Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
@@ -699,13 +714,6 @@ fun AudioPlayerScreen(
                                     )
                                 }
                             }
-                        }
-                        if (queue.isNotEmpty()) {
-                            Text(
-                                text = "Track ${currentIndex + 1} of ${queue.size}",
-                                fontSize = 11.sp,
-                                color = secondaryText
-                            )
                         }
                         if (sleepTimerActive) {
                             Text(
@@ -1058,24 +1066,6 @@ fun AudioPlayerScreen(
                                         letterSpacing = 1.sp
                                     )
                                 }
-                            }
-
-                            // Channel badge
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(12.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isDark) Neutral.D0F172A.copy(alpha = 0.85f) else Neutral.FFFFFF.copy(alpha = 0.9f))
-                                    .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = track.audioType,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText
-                                )
                             }
 
                             // Swipe up hint pill
@@ -3382,7 +3372,16 @@ fun ExpandedLyricsContainer(
                             .clickable(onClick = onTranslate)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
-                        Text(if (isTranslating) "…" else "文A", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isTranslated) AccentSkyBlue else Color(0xFF2A9994))
+                        if (isTranslating) {
+                            // still translating: a spinning ring, so it is clear the work has not finished yet
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = AccentSkyBlue,
+                            )
+                        } else {
+                            Text("文A", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isTranslated) AccentSkyBlue else Color(0xFF2A9994))
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -3392,16 +3391,6 @@ fun ExpandedLyricsContainer(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text(activeProvider?.label ?: "Auto", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = AccentSkyBlue)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0)
-                            .clickable(onClick = onClose),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        StyledIcon(imageVector = Icons.Outlined.Close, contentDescription = "Close Lyrics", tint = secondaryText, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -3419,7 +3408,7 @@ fun ExpandedLyricsContainer(
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(pillBg)
                             .clickable { onShiftChange(shiftMs - 250L) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) { Text("Earlier", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryText) }
+                    ) { StyledIcon(imageVector = Icons.Filled.FastRewind, contentDescription = "Earlier", tint = secondaryText, modifier = Modifier.size(18.dp)) }
                     Text(
                         text = (if (shiftMs > 0) "+" else "") + String.format(Locale.US, "%.2fs", shiftMs / 1000.0),
                         fontSize = 11.5.sp,
@@ -3434,7 +3423,7 @@ fun ExpandedLyricsContainer(
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(pillBg)
                             .clickable { onShiftChange(shiftMs + 250L) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) { Text("Later", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = secondaryText) }
+                    ) { StyledIcon(imageVector = Icons.Filled.FastForward, contentDescription = "Later", tint = secondaryText, modifier = Modifier.size(18.dp)) }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
             }

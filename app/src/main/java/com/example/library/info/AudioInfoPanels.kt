@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -420,6 +421,23 @@ internal fun AudioLyricsPanel(
                     )
                 }
                 Text(line.text, color = primary, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+            }
+        }
+        // The whole lyrics in ONE block (no time stamps), at the bottom: one tap on Copy takes all of it.
+        if (q.isBlank()) {
+            val fullText = lines.joinToString("\n") { it.text }.trim()
+            if (fullText.isNotBlank()) {
+                InfoCard(
+                    title = "Full lyrics",
+                    trailingContent = {
+                        InfoPillAction("Copy all", AccentSkyBlue) { onCopy(fullText) }
+                    },
+                    isDark = isDark, border = border, surface = surface
+                ) {
+                    SelectionContainer {
+                        Text(fullText, color = primary, fontSize = 13.5.sp, lineHeight = 20.sp)
+                    }
+                }
             }
         }
     }

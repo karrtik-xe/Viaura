@@ -381,7 +381,7 @@ internal fun MediaInfoContent(
                         searchQuery = searchQuery,
                         isDark = isDark, primary = primary, secondary = secondary,
                         surface = surface, border = border,
-                        onCopy = { onCopy(lyricsExportText(audioExtras)) },
+                        onCopy = { text -> onCopy(text) },
                         onExtract = {
                             val base = sanitizeFileComponent(
                                 if (video.path.isNotBlank()) File(video.path).nameWithoutExtension
