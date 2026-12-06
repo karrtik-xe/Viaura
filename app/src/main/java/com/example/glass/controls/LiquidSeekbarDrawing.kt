@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -471,7 +472,7 @@ internal fun DrawScope.drawSeekbarShimmer(
     val bandW = (72.dp.toPx()).coerceAtMost(width)
     val t = (phase / (2.0 * PI)).toFloat().coerceIn(0f, 1f)
     val x = left - bandW + (width + bandW) * t
-    androidx.compose.ui.graphics.drawscope.clipPath(path) {
+    clipPath(path) {
         drawRect(
             brush = Brush.horizontalGradient(
                 colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.40f * alpha), Color.Transparent),
