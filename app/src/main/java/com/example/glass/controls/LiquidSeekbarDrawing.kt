@@ -447,54 +447,39 @@ internal fun DrawScope.drawLiquidGlassSeekbar(
 }
 
 // ------------------------------------------------------------------------------------------------
-// Audio player seek bar waves
+// Audio player seek bar shimmer
 // ------------------------------------------------------------------------------------------------
 
 /**
- * Waves that rise out of the filled part of the audio seek bar: a coloured and a dark see-through wave behind, and a
- * front wave painted with the SAME fill as the bar, so the bar itself seems to ripple (nothing is detached).
- * Both ends grow out of the bar slowly (smooth ramp), every layer moves a whole number of wave lengths per [phase] cycle
- * (0..2π) so the loop never jumps. [topY] = top edge of the bar, [endX] = where the filled part ends, [amp] 0..~1.3.
+ * Soft light that glides along the filled part of the bar while a track plays. It is clipped to the rounded bar, so
+ * nothing ever leaves the bar or pokes out of its round ends. [phase] 0..2π = one sweep, [alpha] 0..1.
  */
-internal fun DrawScope.drawSeekbarWaves(
-    topY: Float,
-    endX: Float,
-    fill: Brush,
-    accent: Color,
-    onDark: Boolean,
+internal fun DrawScope.drawSeekbarShimmer(
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
     phase: Float,
-    amp: Float,
-    /** Corner radius of the bar: the waves start/end this far inside so nothing pokes out of the round ends. */
-    inset: Float = 0f
+    alpha: Float
 ) {
-    val dp = 1.dp.toPx()
-    val x0 = inset.coerceAtLeast(0f)
-    val x1 = endX - inset.coerceAtLeast(0f)
-    if (x1 - x0 < 16f * dp || amp <= 0.02f) return
-    val span = x1 - x0
-    val rampStart = minOf(60f * dp, span * 0.5f)
-    val rampEnd = minOf(68f * dp, span * 0.5f)
-    fun ease(t: Float): Float { val c = t.coerceIn(0f, 1f); return c * c * c * (c * (c * 6f - 15f) + 10f) } // smootherstep
-    fun wavePath(base: Float, bottom: Float, a: Float, len: Float, dir: Int, harmonic: Int): Path {
-        val p = Path()
-        p.moveTo(x0, bottom)
-        var x = x0
-        val step = 2f * dp
-        while (true) {
-            val xx = x.coerceAtMost(x1)
-            val th = 2.0 * PI * xx / len + dir * phase * harmonic
-            val shape = 0.5f + 0.5f * (0.78f * sin(th) + 0.22f * sin(2.0 * th + 1.1)).toFloat()
-            val grow = ease((xx - x0) / rampStart) * ease((x1 - xx) / rampEnd)
-            p.lineTo(xx, base - a * amp * grow * shape)
-            if (x >= x1) break
-            x += step
-        }
-        p.lineTo(x1, bottom)
-        p.close()
-        return p
+    if (alpha <= 0.02f || width < height * 1.5f) return
+    val path = Path().apply {
+        addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(left, top, left + width, top + height, CornerRadius(height / 2f, height / 2f))
+        )
     }
-    val edge = topY + 0.5f * dp
-    drawPath(wavePath(edge, edge, 11f * dp, 170f * dp, -1, 1), accent.copy(alpha = 0.45f))
-    drawPath(wavePath(edge, edge, 9f * dp, 120f * dp, 1, 1), (if (onDark) Color.Black else Neutral.D0F172A).copy(alpha = 0.34f))
-    drawPath(wavePath(edge, topY + 3f * dp, 4f * dp, 70f * dp, 1, 2), brush = fill)
+    val bandW = (72.dp.toPx()).coerceAtMost(width)
+    val t = (phase / (2.0 * PI)).toFloat().coerceIn(0f, 1f)
+    val x = left - bandW + (width + bandW) * t
+    androidx.compose.ui.graphics.drawscope.clipPath(path) {
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.40f * alpha), Color.Transparent),
+                startX = x,
+                endX = x + bandW
+            ),
+            topLeft = Offset(x, top),
+            size = Size(bandW, height)
+        )
+    }
 }

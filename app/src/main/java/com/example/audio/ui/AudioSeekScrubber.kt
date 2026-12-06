@@ -18,6 +18,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -136,9 +139,9 @@ fun InteractiveAudioScrubber(
         label = "scrubber_track_height"
     )
 
-    // ---- waves that rise out of the filled part of the bar (they move while playing, grow while scrubbing) ----
+    // ---- soft light gliding along the filled part of the bar while playing ----
     val waveAmp by animateFloatAsState(
-        targetValue = if (isDragging) 1.3f else if (isPlaying) 1f else 0.15f,
+        targetValue = if (isDragging || isPlaying) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
         label = "scrubber_wave_amp"
     )
@@ -150,7 +153,7 @@ fun InteractiveAudioScrubber(
     val wavePhase = rememberInfiniteTransition(label = "scrubber_wave").animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
         label = "scrubber_wave_phase"
     )
 
@@ -173,61 +176,29 @@ fun InteractiveAudioScrubber(
                 .height(44.dp) // Comfortable touch area
                 .testTag("audio_player_progress_slider")
                 .pointerInput(safeDuration) {
-                    // Press-to-seek and drag-to-scrub are combined into a single
-                    // pointerInput block (as sibling coroutines sharing the same
-                    // pointer stream) instead of two separate stacked
-                    // pointerInput modifiers. Two independent modifiers here
-                    // used to race for the initial touch down, which is why a
-                    // tap or the start of a drag on the seek bar sometimes
-                    // needed to be repeated before it registered.
-                    kotlinx.coroutines.coroutineScope {
-                        launch {
-                            detectTapGestures(
-                                onPress = { offset ->
-                                    val width = size.width.toFloat().coerceAtLeast(1f)
-                                    val targetFrac = (offset.x / width).coerceIn(0f, 1f)
-                                    isDragging = true
-                                    dragFraction = targetFrac
-                                    AppHaptics.performGestureThreshold(view, haptic)
-
-                                    val release = tryAwaitRelease()
-                                    if (release) {
-                                        val finalMs = (dragFraction * safeDuration).toLong()
-                                        onSeekTo(finalMs)
-                                    }
-                                    isDragging = false
-                                }
-                            )
+                    // One gesture handler for tap AND drag: the bar follows the finger the whole time (tap = jump there,
+                    // drag = scrub back and forth) and the seek is committed once, when the finger is lifted.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        isDragging = true
+                        dragFraction = (down.position.x / width).coerceIn(0f, 1f)
+                        lastHapticSec = (dragFraction * safeDuration).toLong() / 1000L
+                        AppHaptics.performGestureStart(view, haptic)
+                        val finished = drag(down.id) { change ->
+                            change.consume()
+                            dragFraction = (change.position.x / width).coerceIn(0f, 1f)
+                            val currentSec = (dragFraction * safeDuration).toLong() / 1000L
+                            if (kotlin.math.abs(currentSec - lastHapticSec) >= 1L) {
+                                lastHapticSec = currentSec
+                                AppHaptics.performTick(view, haptic)
+                            }
                         }
-                        launch {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    val width = size.width.toFloat().coerceAtLeast(1f)
-                                    isDragging = true
-                                    dragFraction = (offset.x / width).coerceIn(0f, 1f)
-                                    lastHapticSec = (dragFraction * safeDuration).toLong() / 1000L
-                                    AppHaptics.performGestureStart(view, haptic)
-                                },
-                                onDragEnd = {
-                                    val finalMs = (dragFraction * safeDuration).toLong()
-                                    onSeekTo(finalMs)
-                                    isDragging = false
-                                },
-                                onDragCancel = {
-                                    isDragging = false
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    val width = size.width.toFloat().coerceAtLeast(1f)
-                                    dragFraction = (change.position.x / width).coerceIn(0f, 1f)
-                                    val currentSec = (dragFraction * safeDuration).toLong() / 1000L
-                                    if (kotlin.math.abs(currentSec - lastHapticSec) >= 1L) {
-                                        lastHapticSec = currentSec
-                                        AppHaptics.performTick(view, haptic)
-                                    }
-                                }
-                            )
+                        if (finished) {
+                            smoothMs = dragFraction * safeDuration
+                            onSeekTo((dragFraction * safeDuration).toLong())
                         }
+                        isDragging = false
                     }
                 },
             contentAlignment = Alignment.Center
@@ -252,17 +223,15 @@ fun InteractiveAudioScrubber(
                     }
                     drawLiquidGlassSeekbarTrack(glassStyle, displayFraction, isDark)
                     if (glassStyle != com.example.ui.state.SeekbarStyle.WAVY) {
-                        val trackTop = size.height / 2f - liquidSeekTrackHeightDp(glassStyle).dp.toPx() / 2f
+                        val trackH = liquidSeekTrackHeightDp(glassStyle).dp.toPx()
                         val thumbHalf = if (seekbarStyleHasThumb(glassStyle)) 14.dp.toPx() else 0f
-                        drawSeekbarWaves(
-                            topY = trackTop,
-                            endX = (size.width * displayFraction - thumbHalf).coerceAtLeast(0f),
-                            fill = Brush.horizontalGradient(glassGradientColors(), 0f, size.width.coerceAtLeast(1f)),
-                            accent = glassGradientColors().first(),
-                            onDark = isDark,
+                        drawSeekbarShimmer(
+                            left = 0f,
+                            top = size.height / 2f - trackH / 2f,
+                            width = (size.width * displayFraction - thumbHalf).coerceAtLeast(0f),
+                            height = trackH,
                             phase = wavePhase.value,
-                            amp = waveAmp,
-                            inset = liquidSeekTrackHeightDp(glassStyle).dp.toPx() / 2f
+                            alpha = waveAmp
                         )
                     }
                     drawLiquidGlassSeekbarThumb(
@@ -307,17 +276,15 @@ fun InteractiveAudioScrubber(
                     )
                 }
 
-                // 4. Waves rising out of the progress fill (same colour as the fill, so the bar itself ripples)
+                // 4. Soft light gliding along the progress fill
                 if (progressWidth > 0f) {
-                    drawSeekbarWaves(
-                        topY = barTop,
-                        endX = progressWidth,
-                        fill = androidx.compose.ui.graphics.SolidColor(activeTrackColor.copy(alpha = animatedActiveAlpha)),
-                        accent = activeTrackColor,
-                        onDark = isDark,
+                    drawSeekbarShimmer(
+                        left = 0f,
+                        top = barTop,
+                        width = progressWidth.coerceAtLeast(barHeight),
+                        height = barHeight,
                         phase = wavePhase.value,
-                        amp = waveAmp,
-                        inset = barHeight / 2f
+                        alpha = waveAmp
                     )
                 }
 
