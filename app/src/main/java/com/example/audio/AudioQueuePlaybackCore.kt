@@ -1028,9 +1028,9 @@ object AudioPlaybackManager {
             }
             setupAudioEffects(mp.audioSessionId)
             mp.start()
-            if (!seamless) fadeInPlayer(mp)
-            // A new MediaPlayer always starts at 1.0x: the chosen speed is applied once it runs.
+            // A new MediaPlayer always starts at 1.0x: the chosen speed is applied while the player is still muted.
             applySpeedTo(mp, _playbackSpeed.value)
+            if (!seamless) warmUpThenFadeIn(mp, runCatching { mp.currentPosition }.getOrDefault(0), !isOnlineTrack && !uriStr.startsWith("http"))
             if (seamless) {
                 try {
                     previousPlayer?.let { old ->
@@ -2280,6 +2280,59 @@ object AudioPlaybackManager {
      * Smooth start of a track: 40 ms of silence, then 0 -> wanted volume in about a third of a second (smoothstep curve), so there is no
      * hard onset and still no word of the song is lost.
      */
+    /**
+     * The loud glitch at the start of a track comes from the output / effect chain / speed set-up running for the first time
+     * while the first samples of the song already play. The player is therefore started MUTED and kept muted until its clock
+     * really runs (the chain is warm); a local file is then wound back (still muted) to where it began, so not a single
+     * word of the song is lost, and only then the volume rises smoothly.
+     */
+    private fun warmUpThenFadeIn(player: MediaPlayer, startAtMs: Int, canRewind: Boolean) {
+        volumeRampJob?.cancel()
+        startFadePlayer = player
+        volumeRampJob = scope.launch {
+            try {
+                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) { return@launch }
+                // wait (max 700 ms) until the playback clock has moved ~120 ms = the output chain is running steadily
+                var waited = 0L
+                while (waited < 700L) {
+                    if (mediaPlayer !== player) return@launch
+                    val pos = runCatching { player.currentPosition }.getOrDefault(startAtMs)
+                    if (pos >= startAtMs + 120) break
+                    delay(15L)
+                    waited += 15L
+                }
+                if (mediaPlayer !== player) return@launch
+                if (canRewind && waited < 700L && !userExplicitlyPaused) {
+                    val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    player.setOnSeekCompleteListener { p ->
+                        p.setOnSeekCompleteListener(null)
+                        done.complete(Unit)
+                    }
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) player.seekTo(startAtMs.toLong(), MediaPlayer.SEEK_CLOSEST)
+                        else player.seekTo(startAtMs)
+                        kotlinx.coroutines.withTimeoutOrNull(600L) { done.await() }
+                    } catch (_: Throwable) {}
+                    runCatching { player.setOnSeekCompleteListener(null) }
+                    delay(30L)
+                }
+                if (mediaPlayer !== player) return@launch
+                val steps = 30
+                for (i in 1..steps) {
+                    if (mediaPlayer !== player) return@launch
+                    val t = i / steps.toFloat()
+                    val eased = t * t * (3f - 2f * t)
+                    val v = targetOutputVolume() * eased
+                    try { player.setVolume(v, v); volumeAppliedTo = player; volumeApplied = v } catch (_: Throwable) { return@launch }
+                    delay(14L)
+                }
+            } finally {
+                if (startFadePlayer === player) startFadePlayer = null
+            }
+            applyOutputVolume()
+        }
+    }
+
     private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 320L) {
         volumeRampJob?.cancel()
         startFadePlayer = player

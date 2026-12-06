@@ -1635,6 +1635,7 @@ fun AudioPlayerScreen(
                 loopPointB = loopPointB,
                 isABLoopActive = isABLoopActive,
                 isPlaying = isPlaying,
+                playbackSpeed = playbackSpeed,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { artScrubTopPx = it.positionInWindow().y }

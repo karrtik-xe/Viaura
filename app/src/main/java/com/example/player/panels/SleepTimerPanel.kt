@@ -421,12 +421,6 @@ fun SleepTimerPanel(
                 }
             }
 
-            Text(
-                text = "When the timer ends, the video/audio stops, the player closes, the app steps back out of the folder and closes.",
-                fontSize = 12.sp,
-                color = LocalSheetSecondaryTextColor.current
-            )
-
             // 3. Start / Cancel
             Box(
                 modifier = Modifier

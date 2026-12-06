@@ -463,28 +463,33 @@ internal fun DrawScope.drawSeekbarWaves(
     accent: Color,
     onDark: Boolean,
     phase: Float,
-    amp: Float
+    amp: Float,
+    /** Corner radius of the bar: the waves start/end this far inside so nothing pokes out of the round ends. */
+    inset: Float = 0f
 ) {
     val dp = 1.dp.toPx()
-    if (endX < 16f * dp || amp <= 0.02f) return
-    val rampStart = minOf(46f * dp, endX * 0.5f)
-    val rampEnd = minOf(52f * dp, endX * 0.5f)
+    val x0 = inset.coerceAtLeast(0f)
+    val x1 = endX - inset.coerceAtLeast(0f)
+    if (x1 - x0 < 16f * dp || amp <= 0.02f) return
+    val span = x1 - x0
+    val rampStart = minOf(60f * dp, span * 0.5f)
+    val rampEnd = minOf(68f * dp, span * 0.5f)
     fun ease(t: Float): Float { val c = t.coerceIn(0f, 1f); return c * c * c * (c * (c * 6f - 15f) + 10f) } // smootherstep
     fun wavePath(base: Float, bottom: Float, a: Float, len: Float, dir: Int, harmonic: Int): Path {
         val p = Path()
-        p.moveTo(0f, bottom)
-        var x = 0f
+        p.moveTo(x0, bottom)
+        var x = x0
         val step = 2f * dp
         while (true) {
-            val xx = x.coerceAtMost(endX)
+            val xx = x.coerceAtMost(x1)
             val th = 2.0 * PI * xx / len + dir * phase * harmonic
             val shape = 0.5f + 0.5f * (0.78f * sin(th) + 0.22f * sin(2.0 * th + 1.1)).toFloat()
-            val grow = ease(xx / rampStart) * ease((endX - xx) / rampEnd)
+            val grow = ease((xx - x0) / rampStart) * ease((x1 - xx) / rampEnd)
             p.lineTo(xx, base - a * amp * grow * shape)
-            if (x >= endX) break
+            if (x >= x1) break
             x += step
         }
-        p.lineTo(endX, bottom)
+        p.lineTo(x1, bottom)
         p.close()
         return p
     }

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +82,8 @@ fun InteractiveAudioScrubber(
     loopPointA: Long? = null,
     loopPointB: Long? = null,
     isABLoopActive: Boolean = false,
-    isPlaying: Boolean = true
+    isPlaying: Boolean = true,
+    playbackSpeed: Float = 1f
 ) {
     val view = LocalView.current
     val haptic = LocalHapticFeedback.current
@@ -98,7 +100,29 @@ fun InteractiveAudioScrubber(
     )
 
     val safeDuration = durationMs.coerceAtLeast(1L)
-    val actualFraction = (currentPositionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+    // The player reports its position only a few times per second; between two reports the position is advanced
+    // every frame, so the bar glides instead of stepping.
+    val reportedMs by rememberUpdatedState(currentPositionMs)
+    val speedNow by rememberUpdatedState(playbackSpeed.coerceIn(0.25f, 3f))
+    var smoothMs by remember { mutableFloatStateOf(currentPositionMs.toFloat()) }
+    LaunchedEffect(isPlaying, isDragging) {
+        if (isDragging) return@LaunchedEffect
+        var lastFrame = withFrameNanos { it }
+        var lastReported = reportedMs
+        var reportNanos = lastFrame
+        while (true) {
+            val now = withFrameNanos { it }
+            val dtMs = ((now - lastFrame) / 1_000_000f).coerceIn(0f, 64f)
+            lastFrame = now
+            if (reportedMs != lastReported) { lastReported = reportedMs; reportNanos = now }
+            val target = lastReported.toFloat() +
+                (if (isPlaying) (now - reportNanos) / 1_000_000f * speedNow else 0f)
+            val diff = target - smoothMs
+            smoothMs = if (kotlin.math.abs(diff) > 800f || !isPlaying) target
+            else (smoothMs + dtMs * speedNow + diff * (dtMs / 350f).coerceAtMost(1f))
+        }
+    }
+    val actualFraction = (smoothMs / safeDuration.toFloat()).coerceIn(0f, 1f)
     val displayFraction = if (isDragging) dragFraction else actualFraction
 
     val displayedPositionMs = (displayFraction * safeDuration).toLong().coerceIn(0L, safeDuration)
@@ -126,7 +150,7 @@ fun InteractiveAudioScrubber(
     val wavePhase = rememberInfiniteTransition(label = "scrubber_wave").animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
         label = "scrubber_wave_phase"
     )
 
@@ -237,7 +261,8 @@ fun InteractiveAudioScrubber(
                             accent = glassGradientColors().first(),
                             onDark = isDark,
                             phase = wavePhase.value,
-                            amp = waveAmp
+                            amp = waveAmp,
+                            inset = liquidSeekTrackHeightDp(glassStyle).dp.toPx() / 2f
                         )
                     }
                     drawLiquidGlassSeekbarThumb(
@@ -291,7 +316,8 @@ fun InteractiveAudioScrubber(
                         accent = activeTrackColor,
                         onDark = isDark,
                         phase = wavePhase.value,
-                        amp = waveAmp
+                        amp = waveAmp,
+                        inset = barHeight / 2f
                     )
                 }
 
