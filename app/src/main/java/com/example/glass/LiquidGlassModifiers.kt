@@ -156,9 +156,18 @@ fun Modifier.liquidGlassBorder(shape: Shape, isDark: Boolean, base: Dp = 1.dp): 
     val strength = (ViauraSurfaceStyle.highlightStrength / 100f).coerceIn(0f, 2f)
     val width = glassBorderWidth(base)
     val blur = (ViauraSurfaceStyle.highlightBlur / 100f).coerceIn(0f, 2f)
+    val is3d = ViauraSurfaceStyle.liquidGlass3d
     var m = this
+    if (is3d && strength > 0f) {
+        // 3D depth: subtle outer shadow rim separating the glass lens from the video/background (zero offscreen blur cost)
+        m = m.border(
+            width = 1.dp,
+            color = Color.Black.copy(alpha = if (isDark) 0.28f else 0.14f),
+            shape = shape
+        )
+    }
     if (blur > 0.05f && strength > 0f) {
-        m = m.border(width * (1f + 1.6f * blur), liquidGlassBorderBrush(isDark, strength * 0.22f * blur), shape)
+        m = m.border(width * (1f + (if (is3d) 1.9f else 1.6f) * blur), liquidGlassBorderBrush(isDark, strength * (if (is3d) 0.28f else 0.22f) * blur), shape)
     }
     if (width.value > 0.01f && strength > 0f) {
         m = m.border(width, liquidGlassBorderBrush(isDark, strength), shape)
@@ -178,11 +187,11 @@ fun liquidHighlightScale(): Float = (LocalLiquidGlassParams.current.highlightStr
 /** Soft glossy sheen drawn over the fill (light comes from the top-left; 3D mode adds curved-edge caustic). */
 fun liquidGlassSheenBrush(isDark: Boolean): Brush = if (ViauraSurfaceStyle.liquidGlass3d) {
     Brush.linearGradient(
-        0.00f to Color.White.copy(alpha = if (isDark) 0.24f else 0.52f),
-        0.26f to Color.White.copy(alpha = if (isDark) 0.05f else 0.14f),
-        0.55f to Color.Transparent,
-        0.82f to Color.Transparent,
-        1.00f to if (isDark) Color.White.copy(alpha = 0.13f) else Neutral.S64748B.copy(alpha = 0.10f)
+        0.00f to Color.White.copy(alpha = if (isDark) 0.30f else 0.58f),
+        0.22f to Color.White.copy(alpha = if (isDark) 0.08f else 0.18f),
+        0.52f to Color.Transparent,
+        0.78f to Color.Transparent,
+        1.00f to if (isDark) Color.White.copy(alpha = 0.18f) else Neutral.S64748B.copy(alpha = 0.14f)
     )
 } else {
     Brush.linearGradient(

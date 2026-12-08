@@ -4461,8 +4461,9 @@ private fun VideoPlayerScreenImpl(
             val picLeft = (cw - fitW) / 2f
             val picTop = (ch - fitH) / 2f
 
-            // Frame grabber: copies ONLY the picture area (never the black bars), one frame right after the other while playing.
-            LaunchedEffect(showGlow, glowSize, realVideoWidth, realVideoHeight) {
+            // Frame grabber: copies ONLY the picture area (never the black bars), reusing a 2-bitmap buffer to avoid GC churn.
+            val glowPausedKey = if (!isPlaying) currentPositionMs / 250L else 0L
+            LaunchedEffect(showGlow, glowSize, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey) {
                 if (!showGlow || fitW < 4f || fitH < 4f) return@LaunchedEffect
                 val src = android.graphics.Rect(
                     picLeft.roundToInt() + 1,
@@ -4476,18 +4477,33 @@ private fun VideoPlayerScreenImpl(
                 val bh: Int
                 if (fitW >= fitH) { bw = longSide; bh = (longSide * fitH / fitW).roundToInt().coerceAtLeast(8) }
                 else { bh = longSide; bw = (longSide * fitW / fitH).roundToInt().coerceAtLeast(8) }
+                val bitmaps = arrayOfNulls<android.graphics.Bitmap>(2)
+                var index = 0
+                var pausedCaptures = 0
                 while (true) {
-                    val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+                    var bmp = bitmaps[index]
+                    if (bmp == null || bmp.width != bw || bmp.height != bh) {
+                        bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+                        bitmaps[index] = bmp
+                    }
+                    val target = bmp!!
                     val ok = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
-                        controller.captureVideoRegion(bmp, src) { r ->
+                        controller.captureVideoRegion(target, src) { r ->
                             if (cont.isActive) cont.resumeWith(Result.success(r))
                         }
                     }
-                    if (ok) frame = bmp.asImageBitmap()
-                    // playing: next frame immediately; paused: still notice a seek / new picture
-                    // Each PixelCopy of the live SurfaceView stalls the compositor; one back-to-back (4 ms) made the picture and audio stutter.
-                    // ~12 fps is plenty for a blurred glow.
-                    kotlinx.coroutines.delay(if (isPlaying) 80L else 400L)
+                    if (ok) {
+                        frame = target.asImageBitmap()
+                        index = 1 - index
+                        if (!isPlaying) pausedCaptures++
+                    }
+                    if (!isPlaying) {
+                        if (pausedCaptures >= 2) break
+                        kotlinx.coroutines.delay(160L)
+                    } else {
+                        // ~11 fps is plenty for a soft blurred glow and minimizes SurfaceView PixelCopy battery drain.
+                        kotlinx.coroutines.delay(90L)
+                    }
                 }
             }
 

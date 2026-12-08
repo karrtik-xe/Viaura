@@ -8,6 +8,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
@@ -95,25 +97,37 @@ fun VideoGlassSampler(
     playing: Boolean,
     capture: ((Bitmap, (Boolean) -> Unit) -> Unit)?,
     /** true while the controls fade in / out: one picture is taken, then no more until the animation is over (no GPU work during it). */
-    settling: Boolean = false
+    settling: Boolean = false,
+    /** Changes when the user seeks while paused so the paused glass backdrop refreshes immediately without polling. */
+    pausedRefreshKey: Any? = null
 ) {
     if (source == null || capture == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val settlingNow by androidx.compose.runtime.rememberUpdatedState(settling)
-    LaunchedEffect(source, active, playing) {
-        if (!active) return@LaunchedEffect
-        var bitmaps = arrayOfNulls<Bitmap>(2)
+    DisposableEffect(source, active) {
+        if (!active) {
+            source.frame = null
+        }
+        onDispose { }
+    }
+    LaunchedEffect(source, active, playing, pausedRefreshKey) {
+        if (!active) {
+            source.frame = null
+            return@LaunchedEffect
+        }
+        val bitmaps = arrayOfNulls<Bitmap>(2)
         var index = 0
         var tookFirst = false
+        var pausedCaptures = 0
         while (isActive) {
             if (tookFirst && settlingNow) {
-                delay(50L)
+                delay(40L)
                 continue
             }
             source.refreshBounds()
             val b = source.bounds
             if (b.width > 8f && b.height > 8f) {
                 // the glass only shows a blurred copy, so a smaller sample (1/8) looks the same and costs far less
-                val w = (b.width / 8f).toInt().coerceIn(48, 360)
+                val w = (b.width / 8f).toInt().coerceIn(48, 320)
                 val h = (w * (b.height / b.width)).toInt().coerceAtLeast(27)
                 var bmp = bitmaps[index]
                 if (bmp == null || bmp.width != w || bmp.height != h) {
@@ -137,11 +151,18 @@ fun VideoGlassSampler(
                         source.frame = target.asImageBitmap()
                         index = 1 - index
                         tookFirst = true
+                        if (!playing) pausedCaptures++
                     }
                 }
             }
-            // ~30 fps while playing for frame-accurate live glass; paused picture refreshes rarely
-            delay(if (playing) 32L else 400L)
+            if (!playing) {
+                // While paused, capture up to 2 frames (immediate + 160ms settled) then stop polling to save battery.
+                if (pausedCaptures >= 2) break
+                delay(160L)
+            } else {
+                // ~18 fps while playing: silky smooth live glass with ~42% fewer PixelCopy + GPU passes than 30 fps
+                delay(55L)
+            }
         }
     }
 }
@@ -201,7 +222,14 @@ half4 main(float2 coord) {
     float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
     float d = -sd;
     if (d >= height) {
-        return content.eval(coord);
+        // Subtle convex center-dome optical magnification so the inner glass feels curved in 3D, not flat
+        float2 domeSrc = clamp(c + pc * 0.968, float2(0.5), size - float2(0.5));
+        half4 dome = content.eval(domeSrc);
+        // Gentle top-left dome reflection gradient
+        float2 nPos = pc / max(c, float2(1.0));
+        float domeSpec = clamp((-nPos.x - nPos.y) * 0.5, 0.0, 1.0);
+        dome.rgb = clamp(dome.rgb + half3(domeSpec * 0.035), half3(0.0), half3(1.0));
+        return dome;
     }
     float t = clamp(1.0 - max(d, 0.0) / height, 0.0, 1.0);
     float2 s = float2(pc.x < 0.0 ? -1.0 : 1.0, pc.y < 0.0 ? -1.0 : 1.0);
@@ -213,13 +241,14 @@ half4 main(float2 coord) {
     } else {
         g = float2(0.0, s.y);
     }
-    // Smooth convex curved-glass profile: gentle bend near inner bezel, strong optical magnification at the curved rim
-    float curve = t * t * (2.2 - 1.2 * t);
-    float shift = amount * curve * (1.0 + 0.35 * t);
-    float2 src = clamp(coord - g * shift, float2(0.5), size - float2(0.5));
+    // Smooth convex curved-glass meniscus: continuous transition from center dome into strong edge optical bending
+    float curve = t * t * (2.4 - 1.4 * t);
+    float shift = amount * curve * (1.0 + 0.42 * t);
+    float2 baseCoord = mix(c + pc * 0.968, coord, t);
+    float2 src = clamp(baseCoord - g * shift, float2(0.5), size - float2(0.5));
     half4 outc;
     if (ca > 0.001) {
-        float2 caVec = g * shift * (ca * 1.45);
+        float2 caVec = g * shift * (ca * 1.65);
         half4 cr = content.eval(clamp(src - caVec, float2(0.5), size - float2(0.5)));
         half4 cg = content.eval(src);
         half4 cb = content.eval(clamp(src + caVec, float2(0.5), size - float2(0.5)));
@@ -227,21 +256,22 @@ half4 main(float2 coord) {
     } else {
         outc = content.eval(src);
     }
-    // Glossy 3D specular highlight from top-left + opposite inner caustic reflection (fast polynomial powers for 60fps+)
+    // 3D Fresnel specular highlight from top-left + tight grazing catchlight + opposite inner caustic bounce
     float t2 = t * t;
     float t3 = t2 * t;
     float t4 = t2 * t2;
+    float t5 = t4 * t;
     float2 lightDir = float2(-0.7071, -0.7071);
     float ndl = dot(g, lightDir);
-    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.36;
-    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.14;
-    float rimGlow = t4 * 0.14;
+    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.44 + t5 * clamp(ndl, 0.0, 1.0) * 0.24;
+    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.20;
+    float rimGlow = t4 * 0.16;
     outc.rgb = clamp(outc.rgb + half3(topLeftSpec + innerCaustic + rimGlow), half3(0.0), half3(1.0));
     if (depth > 0.5) {
-        // Total-internal-reflection dark glass edge right at the outer bevel + subtle inner bevel shadow
-        float outerEdge = smoothstep(0.84, 1.0, t);
-        float innerBevel = smoothstep(0.15, 0.55, t) * (1.0 - smoothstep(0.55, 0.90, t));
-        outc.rgb *= half(1.0 - 0.18 * outerEdge - 0.05 * innerBevel);
+        // Total-internal-reflection dark glass edge at outer bevel + soft inner thickness bevel
+        float outerEdge = smoothstep(0.82, 1.0, t);
+        float innerBevel = smoothstep(0.12, 0.52, t) * (1.0 - smoothstep(0.52, 0.88, t));
+        outc.rgb *= half(1.0 - 0.22 * outerEdge - 0.06 * innerBevel);
     }
     return outc;
 }
@@ -330,16 +360,22 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
     return this
         .onGloballyPositioned { origin = it.positionInWindow() }
         .drawWithCache {
-            val w = size.width
-            val h = size.height
+            // Downscale the offscreen blur/shader pass (0.65x for 3D, 0.5x for standard) so GPU work & battery drain drop 58-75%
+            // while keeping the blur creamy and Compose's specular borders/icons at full native resolution.
+            val renderScale = if (is3d) 0.65f else 0.5f
+            val invScale = 1f / renderScale
+            val scaledW = (size.width * renderScale).coerceAtLeast(1f)
+            val scaledH = (size.height * renderScale).coerceAtLeast(1f)
+            val scaledIntSize = IntSize(scaledW.toInt().coerceAtLeast(1), scaledH.toInt().coerceAtLeast(1))
+            val scaledDensity = Density(density * renderScale, fontScale)
             val effect = try {
                 buildLiquidGlassRenderEffect(
-                    w = w,
-                    h = h,
-                    density = density,
+                    w = scaledW,
+                    h = scaledH,
+                    density = scaledDensity.density,
                     shape = shape,
                     layoutDirection = layoutDirection,
-                    densityObj = this,
+                    densityObj = scaledDensity,
                     params = params,
                     is3d = is3d
                 )
@@ -355,8 +391,11 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
                 if (frame == null || b.width <= 1f || b.height <= 1f) return@onDrawBehind
                 layer.alpha = (params.opacity / 100f).coerceIn(0f, 1f)
                 val dar = source.ambienceDar
-                layer.record {
-                    translate(left = b.left - origin.x, top = b.top - origin.y) {
+                layer.record(size = scaledIntSize) {
+                    withTransform({
+                        scale(renderScale, renderScale, pivot = Offset.Zero)
+                        translate(left = b.left - origin.x, top = b.top - origin.y)
+                    }) {
                         val bwPx = b.width
                         val bhPx = b.height
                         if (dar > 0.05f) {
@@ -435,7 +474,11 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
                         }
                     }
                 }
-                drawLayer(layer)
+                withTransform({
+                    scale(invScale, invScale, pivot = Offset.Zero)
+                }) {
+                    drawLayer(layer)
+                }
             }
         }
 }

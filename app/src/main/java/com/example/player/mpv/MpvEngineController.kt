@@ -2460,6 +2460,7 @@ class MpvPlayerController {
         pollingJob?.cancel()
         pollingJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
+                var isPausedNow = false
                 try {
                     synchronized(advancedAssNativeLock) {
                         if (isReleased) return@launch
@@ -2468,6 +2469,7 @@ class MpvPlayerController {
                         val posSec = view.mpv.getPropertyDouble("time-pos")
                         val durSec = view.mpv.getPropertyDouble("duration")
                         val paused = view.mpv.getPropertyBoolean("pause") ?: true
+                        isPausedNow = paused
                         val cacheTimeSec = view.mpv.getPropertyDouble("demuxer-cache-time") ?: 0.0
 
                         if (posSec != null && posSec >= 0.0) {
@@ -2627,8 +2629,8 @@ class MpvPlayerController {
                                 refreshTracksAndChapters()
                             }
                             // The frame copy is only used as a freeze frame for rotation / exit. A full-screen PixelCopy every 2 s
-                            // stalled the picture and churned memory, so it is now rare (every 12 s while playing, once after a pause).
-                            val captureEvery = if (paused) 4000L else 12000L
+                            // stalled the picture and churned memory, so it is kept rare (every 24 s while playing, once after a pause).
+                            val captureEvery = if (paused) 4000L else 24000L
                             if (now - lastFrameSnapshotAt >= captureEvery && view.hasLiveSurface()) {
                                 if (!paused || lastSnapshotWasPlaying) {
                                     lastFrameSnapshotAt = now
@@ -2642,7 +2644,7 @@ class MpvPlayerController {
                 } catch (t: Throwable) {
                     // Ignore transient polling errors
                 }
-                delay(100)
+                delay(if (isPausedNow) 320L else 110L)
             }
         }
     }

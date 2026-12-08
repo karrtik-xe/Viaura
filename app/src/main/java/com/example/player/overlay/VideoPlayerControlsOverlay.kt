@@ -524,23 +524,6 @@ fun VideoPlayerOverlay(
         var showCastSheet by remember { mutableStateOf(false) }
         var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-        // Liquid Glass: keep the blurred video copy fresh only while the controls are on screen
-        // true during the fade in / out of the controls (and a moment after): no new video pictures are blurred then, so the
-        // animation itself gets the whole GPU and does not stutter while the video plays
-        var controlsSettling by remember { mutableStateOf(false) }
-        LaunchedEffect(areControlsVisible) {
-            controlsSettling = true
-            kotlinx.coroutines.delay(420L)
-            controlsSettling = false
-        }
-        com.example.ui.components.VideoGlassSampler(
-            source = glassSource,
-            active = LocalLiquidGlass.current && areControlsVisible && !playerSettings.hidePlayerButtonsBackground,
-            playing = isPlaying,
-            capture = glassCapture,
-            settling = controlsSettling
-        )
-
         // Persistent scroll states for control sliders across hide/show cycles
         val portraitTopScrollState = rememberScrollState()
         val landscapeTopScrollState = rememberScrollState()
@@ -757,6 +740,49 @@ fun VideoPlayerOverlay(
     var swipeSeekTargetMs by remember { mutableLongStateOf(0L) }
     var swipeSeekDeltaMs by remember { mutableLongStateOf(0L) }
     var swipeSeekLastInteractionTime by remember { mutableLongStateOf(0L) }
+
+    // Keep live Liquid Glass backdrop active whenever ANY glass UI is visible (main controls,
+    // volume/brightness HUD, swipe/double-tap seek pill, action notifications, translation banner,
+    // panels, or cast sheet) — so glass never freezes on the last controls frame after controls hide.
+    val hasActiveTranslationBanner = translationStatusByTrackId.values.any { it is TrackTranslationStatus.Translating }
+    val hasGestureHudVisible by remember(
+        showBrightnessSliderOverlay, showBrightnessHud,
+        showVolumeSliderOverlay, showVolumeHud,
+        showSwipeSeekHud,
+        showDoubleTapSeekFeedback, showDoubleTapSeekLeft, showDoubleTapSeekRight
+    ) {
+        derivedStateOf {
+            (showBrightnessSliderOverlay && (showBrightnessHud || brightnessHudAlpha.value > 0.005f)) ||
+                (showVolumeSliderOverlay && (showVolumeHud || volumeHudAlpha.value > 0.005f)) ||
+                showSwipeSeekHud ||
+                (showDoubleTapSeekFeedback && (showDoubleTapSeekLeft || showDoubleTapSeekRight || doubleTapLeftAlpha.value > 0.005f || doubleTapRightAlpha.value > 0.005f))
+        }
+    }
+    val hasAnyGlassOverlay = effectiveControlsVisible ||
+        hasGestureHudVisible ||
+        playerNotificationMessage != null ||
+        hasActiveTranslationBanner ||
+        anyDialogOpen ||
+        showCastSheet
+
+    var controlsSettling by remember { mutableStateOf(false) }
+    LaunchedEffect(effectiveControlsVisible) {
+        if (effectiveControlsVisible && !hasGestureHudVisible) {
+            controlsSettling = true
+            kotlinx.coroutines.delay(220L)
+            controlsSettling = false
+        } else {
+            controlsSettling = false
+        }
+    }
+    com.example.ui.components.VideoGlassSampler(
+        source = glassSource,
+        active = LocalLiquidGlass.current && !playerSettings.hidePlayerButtonsBackground && hasAnyGlassOverlay,
+        playing = isPlaying,
+        capture = glassCapture,
+        settling = controlsSettling && !hasGestureHudVisible,
+        pausedRefreshKey = if (!isPlaying) currentPositionMs / 250L else 0L
+    )
 
     fun notifyInteraction() {
         lastInteractionTime = System.currentTimeMillis()

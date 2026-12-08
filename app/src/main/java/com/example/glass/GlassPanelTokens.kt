@@ -54,23 +54,23 @@ data class LiquidGlassParams(
     ).joinToString(",")
 
     companion object {
-        /** Max-level crystal-clear 3D Refractive Glass preset (minimal blur, strong curved-edge optical refraction, glossy speculars). */
+        /** Max-level 3D Refractive Liquid Glass preset (balanced optical clarity, rich curved-edge lens refraction, glossy 3D speculars). */
         fun preset3d(): LiquidGlassParams = LiquidGlassParams(
             opacity = 100f,
-            blur = 10f,
-            tint = 12f,
-            refractionHeight = 175f,
-            refractionAmount = 190f,
+            blur = 26f,
+            tint = 16f,
+            refractionHeight = 180f,
+            refractionAmount = 195f,
             depthEffect = true,
             chromaticAberration = true,
             vibrancy = true,
-            saturation = 140f,
+            saturation = 145f,
             brightness = 0f,
-            contrast = 112f,
+            contrast = 114f,
             highlightStyle = 0,
-            highlightStrength = 165f,
-            highlightWidth = 135f,
-            highlightBlur = 90f
+            highlightStrength = 175f,
+            highlightWidth = 140f,
+            highlightBlur = 95f
         )
 
         fun decode(raw: String?): LiquidGlassParams {

@@ -377,33 +377,32 @@ fun SettingsSheet(
     val scrimAlpha = remember { Animatable(0f) }
     var isDismissing by remember { mutableStateOf(false) }
 
-    // The neighbouring settings pages are composed only AFTER the open animation, so the first frames stay smooth.
+    // The sheet + initial page compose offscreen for 2 frames before the slide-in starts,
+    // so the entire dashboard glides up as one smooth GPU layer with zero mid-flight relayouts.
     var preloadNeighbourPages by remember { mutableStateOf(false) }
-    // The heavy settings page content is composed only AFTER the slide-in finished: the sheet shell (handle, header, tabs) slides in
-    // alone at full speed, then the page content streams in chunk by chunk (see SettingsChunk) instead of freezing the tap for seconds.
-    var pagesReady by remember { mutableStateOf(false) }
-    // pages already composed once in this sheet (their code is warm now) come back instantly, without the chunk-by-chunk reveal
+    var pagesReady by remember { mutableStateOf(true) }
     val seenPages = remember { mutableSetOf<Int>() }
     // The heavy dialog blur (Android 12+) is switched on only AFTER the slide-in, so it can't make the opening animation stutter.
     var windowBlurReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        // Let the first (heavy) composition + layout finish BEFORE the animation clock starts, otherwise the
+        // Let the first composition + layout finish BEFORE the animation clock starts, otherwise the
         // slide-in jumps / drops frames on the very first frames.
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         launch {
             scrimAlpha.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
         }
         sheetDragOffsetY.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+            animationSpec = tween(
+                durationMillis = 260,
+                easing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+            )
         )
-        pagesReady = true
         windowBlurReady = true
-        delay(120)
         preloadNeighbourPages = true
     }
 
@@ -811,37 +810,11 @@ fun SettingsSheet(
                             else -> 0
                         }
                         val pageShapeEpoch = remember(page, pageSubKey) { com.example.ui.components.ExpressiveShapeClock.next() }
-                        // First page after opening: spread over about the time the settings icon needs for its turn (1100 ms,
-                        // 320 ms of it is the slide-in); pages opened later by swiping build up a bit faster.
+                        val wasSeen = remember(page) { seenPages.contains(page % swipeTabCount) }
                         val pageChunkReveal = remember(page) {
-                            SettingsChunkReveal(
-                                // the page a search result points to is built at once, so the setting is there to scroll to
-                                instant = seenPages.contains(page % swipeTabCount) ||
-                                    searchFocus.targetTab == currentCategory,
-                                totalMs = if (seenPages.isEmpty()) 780 else 480
-                            )
+                            SettingsChunkReveal(instant = true, totalMs = 0)
                         }
-                        LaunchedEffect(pageChunkReveal, pageSubKey) {
-                            // Time based: the blocks appear one after another, evenly spread over totalMs. Never more than 2 blocks
-                            // per frame, so every frame stays small and the page builds up smoothly.
-                            if (!pageChunkReveal.instant) {
-                                val startShown = pageChunkReveal.shown
-                                val totalNanos = pageChunkReveal.totalMs * 1_000_000L
-                                var startNanos = -1L
-                                while (pageChunkReveal.shown < pageChunkReveal.registered) {
-                                    val now = androidx.compose.runtime.withFrameNanos { it }
-                                    if (startNanos < 0L) startNanos = now
-                                    val progress = ((now - startNanos).toFloat() / totalNanos).coerceIn(0f, 1f)
-                                    val remaining = (pageChunkReveal.registered - startShown).coerceAtLeast(0)
-                                    val due = (startShown + kotlin.math.ceil(progress * remaining).toInt())
-                                        .coerceAtMost(pageChunkReveal.registered)
-                                    if (due > pageChunkReveal.shown) {
-                                        // one block per frame; two only when the schedule is clearly behind
-                                        val step = if (due - pageChunkReveal.shown > 3) 2 else 1
-                                        pageChunkReveal.shown = (pageChunkReveal.shown + step).coerceAtMost(due)
-                                    }
-                                }
-                            }
+                        LaunchedEffect(page) {
                             seenPages.add(page % swipeTabCount)
                         }
                         CompositionLocalProvider(
@@ -849,10 +822,12 @@ fun SettingsSheet(
                             LocalSettingsChunkReveal provides pageChunkReveal,
                             LocalSettingsSearchFocus provides searchFocus
                         ) {
-                        // The page itself only fades in (a single layer, draw phase only); the blocks below it glide in one by one (SettingsChunk)
-                        val pageIntro = remember(page) { Animatable(if (seenPages.contains(page % swipeTabCount)) 1f else 0f) }
+                        // Single GPU-layer fade when swiping onto an unseen tab; the opening tab is already at alpha=1 so it slides up cleanly with the sheet.
+                        val pageIntro = remember(page) {
+                            Animatable(if (wasSeen || seenPages.isEmpty()) 1f else 0f)
+                        }
                         LaunchedEffect(pageIntro) {
-                            if (pageIntro.value < 1f) pageIntro.animateTo(1f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
+                            if (pageIntro.value < 1f) pageIntro.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
                         }
                         Column(
                             modifier = Modifier
@@ -3498,32 +3473,7 @@ fun SettingsSheet(
  */
 @Composable
 private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Unit) {
-    val reveal = LocalSettingsChunkReveal.current
-    if (reveal == null) {
-        content()
-        return
-    }
-    // chunks register in composition order; remember keeps the number stable across recompositions
-    val index = remember { reveal.registered++ }
-    if (reveal.instant) {
-        content()
-    } else if (index < reveal.shown) {
-        // every block fades in and rises a little as it appears (draw phase only, so it costs no extra layout)
-        val intro = remember { Animatable(0f) }
-        LaunchedEffect(Unit) {
-            intro.animateTo(1f, tween(durationMillis = 340, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = intro.value
-                    translationY = (1f - intro.value) * 12.dp.toPx()
-                    // no offscreen buffer per block: alpha is applied to each draw call, much lighter while many blocks fade in
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                }
-        ) { content() }
-    }
+    content()
 }
 
 /** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */
