@@ -319,7 +319,7 @@ object MediaServerApiClient {
         context: Context,
         pinId: Long,
         code: String = ""
-    ): List<PlexDiscoveredServer>? =
+    ): PlexPinPollResult =
         withContext(Dispatchers.IO) {
             val deviceId = MediaServerStore.getOrCreateDeviceId(context)
             try {
@@ -331,25 +331,43 @@ object MediaServerApiClient {
                 val rb = Request.Builder().url(url).get()
                 plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
                 val authToken = httpClient(context).newCall(rb.build()).execute().use { resp ->
-                    if (!resp.isSuccessful) return@withContext null
+                    if (resp.code == 404 || resp.code == 410) {
+                        return@withContext PlexPinPollResult.ExpiredOrInvalid("Plex link code expired. Please tap Get Plex Link Code again.")
+                    }
+                    if (!resp.isSuccessful) return@withContext PlexPinPollResult.Waiting
                     val jo = JSONObject(resp.body?.string().orEmpty())
                     if (jo.isNull("authToken")) null
                     else jo.optString("authToken").trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-                } ?: return@withContext null
+                } ?: return@withContext PlexPinPollResult.Waiting
 
-                val resReq = Request.Builder()
-                    .url("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1")
-                    .get()
-                plexHeaders(deviceId, authToken).forEach { (k, v) -> resReq.header(k, v) }
-                httpClient(context).newCall(resReq.build()).execute().use { resp ->
-                    val body = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) return@withContext emptyList()
-                    parsePlexResources(body, authToken)
-                }
+                val (servers, err) = discoverPlexServersWithToken(context, authToken)
+                PlexPinPollResult.Authorized(authToken = authToken, servers = servers, discoveryError = err)
             } catch (_: Throwable) {
-                null
+                PlexPinPollResult.Waiting
             }
         }
+
+    suspend fun discoverPlexServersWithToken(
+        context: Context,
+        authToken: String
+    ): Pair<List<PlexDiscoveredServer>, String?> = withContext(Dispatchers.IO) {
+        val deviceId = MediaServerStore.getOrCreateDeviceId(context)
+        try {
+            val resReq = Request.Builder()
+                .url("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1&includeIPv6=1")
+                .get()
+            plexHeaders(deviceId, authToken).forEach { (k, v) -> resReq.header(k, v) }
+            httpClient(context).newCall(resReq.build()).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext emptyList<PlexDiscoveredServer>() to "Plex server discovery failed (HTTP ${resp.code})"
+                }
+                parsePlexResources(body, authToken) to null
+            }
+        } catch (t: Throwable) {
+            emptyList<PlexDiscoveredServer>() to (t.message ?: "Network error while discovering Plex servers")
+        }
+    }
 
     suspend fun connectDiscoveredPlexServer(
         context: Context,

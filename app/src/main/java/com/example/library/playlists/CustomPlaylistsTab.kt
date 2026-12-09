@@ -867,29 +867,52 @@ fun CustomPlaylistsTabContent(
                     )
                     val detailListState = rememberLazyListState()
 
-                    // Coming back from the player (or entering the folder) glides to the video / channel that was
-                    // watched last in this folder, instead of leaving the list at the top.
-                    var autoScrolledToLast by remember(pl.id) { mutableStateOf(false) }
-                    LaunchedEffect(pl.id, shownVideos.size, isFilteredView) {
-                        if (autoScrolledToLast || isAudioPlaylist || isFilteredView || !uiState.autoScrollToLastPlayed) return@LaunchedEffect
-                        if (shownVideos.isEmpty()) return@LaunchedEffect
-                        val idx = withContext(Dispatchers.Default) {
-                            var found = -1
-                            for (rec in com.example.util.PlaybackHistoryManager.getAllPlaybackRecords(context)) {
-                                val i = shownVideos.indexOfFirst {
-                                    (rec.path.isNotBlank() && it.path == rec.path) ||
-                                        (rec.uriString.isNotBlank() && it.uri.toString() == rec.uriString)
+                        // Coming back from the player or re-opening a playlist: glides once per app session to the last played item.
+                        LaunchedEffect(pl.id, shownVideos.size, shownAudioTracks.size, isAudioPlaylist, isFilteredView) {
+                            if (isFilteredView || !uiState.autoScrollToLastPlayed) return@LaunchedEffect
+                            val scrollKey = "playlist_${pl.id}"
+                            if (com.example.util.SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
+                            if (isAudioPlaylist) {
+                                if (shownAudioTracks.isEmpty()) return@LaunchedEffect
+                                val idx = withContext(Dispatchers.Default) {
+                                    var found = -1
+                                    for (rec in com.example.util.AudioPlaybackHistoryManager.getAllHistory(context)) {
+                                        val i = shownAudioTracks.indexOfFirst {
+                                            (rec.path.isNotBlank() && it.path == rec.path) ||
+                                                (rec.uriString.isNotBlank() && it.uri.toString() == rec.uriString) ||
+                                                (rec.id > 0L && it.id == rec.id)
+                                        }
+                                        if (i >= 0) { found = i; break }
+                                    }
+                                    found
                                 }
-                                if (i >= 0) { found = i; break }
+                                if (idx < 0) return@LaunchedEffect
+                                com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
+                                if (idx > 0) {
+                                    androidx.compose.runtime.withFrameNanos { }
+                                    detailListState.glideToItem(idx)
+                                }
+                            } else {
+                                if (shownVideos.isEmpty()) return@LaunchedEffect
+                                val idx = withContext(Dispatchers.Default) {
+                                    var found = -1
+                                    for (rec in com.example.util.PlaybackHistoryManager.getAllPlaybackRecords(context)) {
+                                        val i = shownVideos.indexOfFirst {
+                                            (rec.path.isNotBlank() && it.path == rec.path) ||
+                                                (rec.uriString.isNotBlank() && it.uri.toString() == rec.uriString)
+                                        }
+                                        if (i >= 0) { found = i; break }
+                                    }
+                                    found
+                                }
+                                if (idx < 0) return@LaunchedEffect
+                                com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
+                                if (idx > 0) {
+                                    androidx.compose.runtime.withFrameNanos { }
+                                    detailListState.glideToItem(idx)
+                                }
                             }
-                            found
                         }
-                        autoScrolledToLast = true
-                        if (idx > 0) {
-                            androidx.compose.runtime.withFrameNanos { }
-                            detailListState.glideToItem(idx)
-                        }
-                    }
                     var draggingPath by remember { mutableStateOf<String?>(null) }
                     var dragOffsetY by remember { mutableFloatStateOf(0f) }
                     var measuredItemHeightPx by remember { mutableFloatStateOf(0f) }

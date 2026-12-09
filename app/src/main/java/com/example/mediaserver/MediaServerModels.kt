@@ -140,13 +140,24 @@ data class PlexDiscoveredServer(
     val candidateUrls: List<String> = emptyList()
 )
 
+sealed class PlexPinPollResult {
+    object Waiting : PlexPinPollResult()
+    data class ExpiredOrInvalid(val message: String) : PlexPinPollResult()
+    data class Authorized(
+        val authToken: String,
+        val servers: List<PlexDiscoveredServer>,
+        val discoveryError: String? = null
+    ) : PlexPinPollResult()
+}
+
 /**
  * Process-scoped holder for in-flight Quick Connect & Plex PIN auth challenges so leaving the app
- * for the browser (or recomposing/re-opening the sheet) never loses the generated PIN code.
+ * for the browser (or recomposing/re-opening the sheet) never loses the generated PIN code or obtained token.
  * Also coordinates opening the server connect sheet from the top header brand icon.
  */
 object MediaServerAuthSession {
     var plexPin by mutableStateOf<PlexPinChallenge?>(null)
+    var plexAuthToken by mutableStateOf<String?>(null)
     var plexServers by mutableStateOf<List<PlexDiscoveredServer>>(emptyList())
     val quickConnectByUrl = mutableStateMapOf<String, QuickConnectChallenge>()
     var openConnectSheetFor by mutableStateOf<MediaServerType?>(null)

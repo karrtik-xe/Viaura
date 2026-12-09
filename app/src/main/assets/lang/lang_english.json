@@ -182,6 +182,7 @@
   " else ": " else ",
   "} will be permanently deleted.": "} will be permanently deleted.",
   "SUBTITLE PREFERENCES": "SUBTITLE PREFERENCES",
+  "PREFERRED SUBTITLE LANGUAGES": "PREFERRED SUBTITLE LANGUAGES",
   "Preferred Subtitle Languages": "Preferred Subtitle Languages",
   "Subtitle languages ordered by priority (comma-separated)": "Subtitle languages ordered by priority (comma-separated)",
   "e.g. eng, hin, jpn, spa": "e.g. eng, hin, jpn, spa",

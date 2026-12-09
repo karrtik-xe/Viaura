@@ -507,3 +507,17 @@ object PlaybackHistoryManager {
         } catch (_: Throwable) {}
     }
 }
+
+/**
+ * Process-scoped tracker so auto-scrolling to the last watched/played item inside any video folder,
+ * audio folder, or playlist runs ONLY once per app launch (until the app restarts).
+ */
+object SessionAutoScrollTracker {
+    private val scrolledKeys = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun hasScrolled(key: String): Boolean = scrolledKeys.contains(key)
+
+    fun markScrolled(key: String) {
+        scrolledKeys.add(key)
+    }
+}

@@ -31,10 +31,12 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         updateWidgets(context, appWidgetManager, appWidgetIds)
         CompactMusicWidgetProvider.updateAll(context)
+        SlimMusicWidgetProvider.updateAll(context)
     }
 
     companion object {
         @Volatile private var cachedArtTrackId: Long = Long.MIN_VALUE
+        @Volatile private var cachedSourceArt: Bitmap? = null
         @Volatile private var cachedLeftArt: Bitmap? = null
         @Volatile private var cachedCircleArt: Bitmap? = null
         @Volatile private var lastLyricLine: String = ""
@@ -48,6 +50,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
                 updateWidgets(appCtx, mgr, ids)
             }
             CompactMusicWidgetProvider.updateAll(appCtx)
+            SlimMusicWidgetProvider.updateAll(appCtx)
         }
 
         /**
@@ -56,6 +59,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
          */
         fun updateLyricTick(context: Context) {
             val appCtx = context.applicationContext
+            SlimMusicWidgetProvider.updateTick(appCtx)
             val mgr = AppWidgetManager.getInstance(appCtx) ?: return
             val ids = mgr.getAppWidgetIds(ComponentName(appCtx, MusicPlayerAppWidgetProvider::class.java))
             if (ids.isEmpty()) return
@@ -132,7 +136,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
             if (track == null) {
                 val fallback = runCatching { BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher) }.getOrNull()
                 if (fallback != null) {
-                    views.setImageViewBitmap(R.id.widget_music_art, centerCropLeftRounded(fallback, 260, 48f))
+                    views.setImageViewBitmap(R.id.widget_music_art, centerCropRounded(fallback, 260, 44f))
                 }
                 ids.forEach { mgr.updateAppWidget(it, views) }
                 return
@@ -146,9 +150,10 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
                     BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
                 }.getOrNull()
                 if (decoded != null && AudioPlaybackManager.currentTrack.value?.id == targetTrackId) {
-                    val leftBmp = centerCropLeftRounded(decoded, 260, 48f)
+                    val leftBmp = centerCropRounded(decoded, 260, 44f)
                     val circleBmp = centerCropCircle(decoded, 240)
                     cachedArtTrackId = targetTrackId
+                    cachedSourceArt = decoded
                     cachedLeftArt = leftBmp
                     cachedCircleArt = circleBmp
 
@@ -156,6 +161,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
                     partial.setImageViewBitmap(R.id.widget_music_art, leftBmp)
                     ids.forEach { mgr.partiallyUpdateAppWidget(it, partial) }
                     CompactMusicWidgetProvider.applyCachedCircleBitmap(context, targetTrackId, circleBmp)
+                    SlimMusicWidgetProvider.applySourceArt(context, targetTrackId, decoded)
                 }
             }
         }
@@ -187,6 +193,9 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
         internal fun getCachedCircleArt(trackId: Long): Bitmap? =
             if (cachedArtTrackId == trackId) cachedCircleArt else null
 
+        internal fun getCachedSourceArt(trackId: Long): Bitmap? =
+            if (cachedArtTrackId == trackId) cachedSourceArt else null
+
         internal fun loadOrCacheTrackCircleArtAsync(
             context: Context,
             track: AudioTrackItem,
@@ -203,9 +212,10 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
                     BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
                 }.getOrNull()
                 if (decoded != null && AudioPlaybackManager.currentTrack.value?.id == targetId) {
-                    val leftBmp = centerCropLeftRounded(decoded, 260, 48f)
+                    val leftBmp = centerCropRounded(decoded, 260, 44f)
                     val circleBmp = centerCropCircle(decoded, 240)
                     cachedArtTrackId = targetId
+                    cachedSourceArt = decoded
                     cachedLeftArt = leftBmp
                     cachedCircleArt = circleBmp
                     onReady(circleBmp)
@@ -237,20 +247,19 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
             return null
         }
 
-        internal fun centerCropLeftRounded(src: Bitmap, sizePx: Int, leftCornerRadiusPx: Float): Bitmap {
+        internal fun centerCropRounded(src: Bitmap, sizePx: Int, cornerRadiusPx: Float): Bitmap {
             val square = centerCropSquare(src, sizePx)
             val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             paint.shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
             val path = Path()
-            val radii = floatArrayOf(
-                leftCornerRadiusPx, leftCornerRadiusPx,
-                0f, 0f,
-                0f, 0f,
-                leftCornerRadiusPx, leftCornerRadiusPx
+            path.addRoundRect(
+                RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat()),
+                cornerRadiusPx,
+                cornerRadiusPx,
+                Path.Direction.CW
             )
-            path.addRoundRect(RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat()), radii, Path.Direction.CW)
             canvas.drawPath(path, paint)
             return out
         }

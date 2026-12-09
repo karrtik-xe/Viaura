@@ -103,4 +103,34 @@ object MediaServerStore {
         p.edit().putString("viaura_device_id", created).apply()
         return created
     }
+
+    fun savePendingPlexPin(context: Context, pin: PlexPinChallenge?) {
+        val ed = prefs(context).edit()
+        if (pin == null) {
+            ed.remove("pending_plex_pin_id").remove("pending_plex_pin_code").remove("pending_plex_pin_url")
+        } else {
+            ed.putLong("pending_plex_pin_id", pin.pinId)
+                .putString("pending_plex_pin_code", pin.code)
+                .putString("pending_plex_pin_url", pin.authUrl)
+        }
+        ed.apply()
+    }
+
+    fun loadPendingPlexPin(context: Context): PlexPinChallenge? {
+        val p = prefs(context)
+        val id = p.getLong("pending_plex_pin_id", 0L)
+        val code = p.getString("pending_plex_pin_code", null)
+        val url = p.getString("pending_plex_pin_url", null) ?: "https://plex.tv/link"
+        return if (id > 0L && !code.isNullOrBlank()) PlexPinChallenge(id, code, url) else null
+    }
+
+    fun savePendingPlexToken(context: Context, token: String?) {
+        val ed = prefs(context).edit()
+        if (token.isNullOrBlank()) ed.remove("pending_plex_auth_token")
+        else ed.putString("pending_plex_auth_token", token)
+        ed.apply()
+    }
+
+    fun loadPendingPlexToken(context: Context): String? =
+        prefs(context).getString("pending_plex_auth_token", null)?.takeIf { it.isNotBlank() }
 }

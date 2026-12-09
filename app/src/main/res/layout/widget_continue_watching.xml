@@ -5,82 +5,101 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_glass_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="10dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:letterSpacing="0.08"
-        android:text="CONTINUE WATCHING"
-        android:textColor="#99FFFFFF"
-        android:textSize="10sp"
-        android:textStyle="bold" />
-
-    <LinearLayout
+    <!-- Portrait Video Player Style: Full-width rounded video preview at top with centered Play button -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:background="@drawable/widget_cw_thumb_bg">
 
         <ImageView
             android:id="@+id/widget_cw_thumb"
-            android:layout_width="86dp"
-            android:layout_height="52dp"
-            android:background="@drawable/widget_button_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:contentDescription="@string/app_name"
             android:scaleType="centerCrop"
             android:src="@mipmap/ic_launcher" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/widget_cw_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="No recent video"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_cw_subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="Tap to open Viaura"
-                android:textColor="#B3FFFFFF"
-                android:textSize="12sp" />
-
-            <ProgressBar
-                android:id="@+id/widget_cw_progress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="6dp"
-                android:max="100"
-                android:progress="0"
-                android:progressTint="#FF3CBBF7" />
-        </LinearLayout>
-
         <ImageView
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_cw_scrim"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="8dp"
             android:background="@drawable/widget_button_bg"
-            android:contentDescription="Resume"
-            android:padding="7dp"
-            android:src="@android:drawable/ic_media_play"
+            android:letterSpacing="0.06"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:text="CONTINUE WATCHING"
+            android:textColor="#E6FFFFFF"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/widget_cw_play_btn"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_play_pill_bg"
+            android:contentDescription="Play Video"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/viaura_play_solid"
             android:tint="#FFFFFFFF" />
+    </FrameLayout>
+
+    <!-- Bottom metadata & percentage progress bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="4dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:id="@+id/widget_cw_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+            android:text="No recent video"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_cw_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap to open Viaura"
+            android:textColor="#B8FFFFFF"
+            android:textSize="11.5sp" />
+
+        <ProgressBar
+            android:id="@+id/widget_cw_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_progress_bar" />
     </LinearLayout>
 </LinearLayout>

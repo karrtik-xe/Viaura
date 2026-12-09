@@ -1582,23 +1582,6 @@ fun HomeScreen(
         }
     }
 
-    // Auto-scroll to the most recently played video when opening a list.
-    // - Uses the last watched video OF THIS FOLDER (the global "last watched" is usually in another folder).
-    // - Runs once per folder visit: the list is re-enriched (subtitle info etc.) several times after it
-    //   opens, which used to restart the animation and fight the user's own scrolling.
-    // - Jumps instantly to a few rows before the target and only glides the last stretch. Animating
-    //   through dozens of rows composes every card on the way, which is what made it janky.
-    // The key is kept in the ViewModel: coming back from the video player rebuilds this screen, and that must NOT scroll again.
-    var autoScrolledKey by remember { mutableStateOf<String?>(viewModel?.homeAutoScrolledKey) }
-    var previousScrollFolderId by remember { mutableStateOf(currentFolder?.id) }
-    LaunchedEffect(currentFolder?.id, viewMode) {
-        // Only an actual "left the folder" step re-arms the auto-scroll, never the first composition after the player.
-        if (currentFolder == null && previousScrollFolderId != null) {
-            autoScrolledKey = null
-            viewModel?.homeAutoScrolledKey = null
-        }
-        previousScrollFolderId = currentFolder?.id
-    }
     // Remember where the lists were left when this screen goes away (video player opens), see HomeViewModel.homeLibraryScrollIndex.
     DisposableEffect(Unit) {
         onDispose {
@@ -1613,6 +1596,9 @@ fun HomeScreen(
             }
         }
     }
+
+    // Auto-scroll to the most recently played video when opening a list, ONCE per folder/library per app launch.
+    // Re-entering the same folder during the same app session must NOT re-scroll until the app restarts.
     LaunchedEffect(
         uiState.autoScrollToLastPlayed,
         viewMode,
@@ -1622,8 +1608,8 @@ fun HomeScreen(
         displayedSubFolders.size
     ) {
         if (!uiState.autoScrollToLastPlayed) return@LaunchedEffect
-        val scrollKey = if (viewMode == ViewMode.FOLDER && currentFolder != null) "folder_${currentFolder.id}" else "library"
-        if (autoScrolledKey == scrollKey) return@LaunchedEffect
+        val scrollKey = if (viewMode == ViewMode.FOLDER && currentFolder != null) "video_folder_${currentFolder.id}" else "video_library"
+        if (com.example.util.SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
 
         val last = withContext(Dispatchers.Default) {
             if (viewMode == ViewMode.FOLDER && currentFolder != null) {
@@ -1642,7 +1628,7 @@ fun HomeScreen(
         if (viewMode == ViewMode.LIBRARY) {
             val index = allLibraryVideos.indexOfFirst(matches)
             if (index < 0) return@LaunchedEffect
-            autoScrolledKey = scrollKey
+            com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
             viewModel?.homeAutoScrolledKey = scrollKey
             withFrameNanos { }
             libraryListState.glideToItem(index)
@@ -1652,7 +1638,7 @@ fun HomeScreen(
             // Item layout of the folder list/grid: [folders header + folders] then [videos header + videos].
             val foldersBlock = if (displayedSubFolders.isNotEmpty()) 1 + displayedSubFolders.size else 0
             val itemIndex = foldersBlock + 1 + videoIndex
-            autoScrolledKey = scrollKey
+            com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
             viewModel?.homeAutoScrolledKey = scrollKey
             withFrameNanos { }
             if (homeContentLayoutMode == LayoutMode.GRID) {
@@ -2160,6 +2146,7 @@ fun HomeScreen(
                         AudioMusicTabContent(
                             isDark = isDark,
                             searchQuery = searchQuery,
+                            autoScrollToLastPlayed = uiState.autoScrollToLastPlayed,
                             sortField = if (isInsideOnlineAudio) onlineAudioSortField else activeSortField,
                             sortDirection = if (isInsideOnlineAudio) onlineAudioSortDirection else activeSortDirection,
                             viewMode = activeViewMode,

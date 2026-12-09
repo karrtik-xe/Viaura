@@ -61,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import com.example.ui.i18n.Text
+import com.example.ui.screens.ChannelTabsRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -241,76 +242,25 @@ fun ControlLayoutEditor(
         Spacer(modifier = Modifier.height(14.dp))
 
         // =====================================================================
-        // 2. SUB-AREA SELECTOR TABS (Portrait has 2, Landscape has 3)
+        // 2. SUB-AREA SELECTOR TABS (Underline section tabs)
         // =====================================================================
         val availableAreasForMode = ControlArea.values().filter { it.orientation == selectedOrientation }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(if (expressive) 4.dp else 8.dp)
-        ) {
-            availableAreasForMode.forEachIndexed { idx, area ->
-                val isSelected = selectedArea == area
-                val isEnabled = config.isAreaEnabled(area)
-                val areaShape = if (expressive) {
-                    rememberAnimatedConnectedTabShape(
-                        index = idx,
-                        count = availableAreasForMode.size,
-                        isSelected = isSelected,
-                        outer = 22.dp,
-                        unselectedInner = 6.dp,
-                        selectedInner = 12.dp
-                    )
-                } else {
-                    RoundedCornerShape(14.dp)
-                }
-
-                val bgGradient = if (isSelected) {
-                    AccentGradient
-                } else {
-                    Brush.linearGradient(
-                        listOf(
-                            if (isDark) Neutral.D334155 else Neutral.E2E8F0,
-                            if (isDark) Neutral.D1E293B else Neutral.CBD5E1
-                        )
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(areaShape)
-                        .background(bgGradient)
-                        .clickable { selectedArea = area }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = area.shortTitle,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else primaryTextColor
-                        )
-
-                        // Status Icon if hidden
-                        if (!isEnabled) {
-                            StyledIcon(
-                                imageVector = Icons.Outlined.VisibilityOff,
-                                contentDescription = "Hidden",
-                                tint = if (isSelected) Color.White.copy(alpha = 0.8f) else Color(0xFFEF4444),
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                    }
-                }
-            }
+        val areaTabPairs = availableAreasForMode.map { area ->
+            val label = if (config.isAreaEnabled(area)) area.shortTitle else "${area.shortTitle} · Off"
+            area.name to label
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        ChannelTabsRow(
+            tabs = areaTabPairs,
+            selectedId = selectedArea.name,
+            onSelect = { id ->
+                availableAreasForMode.firstOrNull { it.name == id }?.let { selectedArea = it }
+            },
+            isDark = isDark,
+            centerSelected = true
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // =====================================================================
         // 3. MASTER SECTION TOGGLE (ON / OFF - GAYAB / SHOW) & RESET

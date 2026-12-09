@@ -35,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import com.example.ui.i18n.Text
+import com.example.ui.screens.ChannelTabsRow
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,11 +121,25 @@ fun MediaServerConnectBottomSheet(
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    // Restore persisted PIN/token if Android recreated the activity while switching to the browser
+    LaunchedEffect(serverType) {
+        if (serverType == MediaServerType.PLEX) {
+            if (MediaServerAuthSession.plexPin == null && MediaServerAuthSession.plexAuthToken == null) {
+                MediaServerStore.loadPendingPlexPin(context)?.let { MediaServerAuthSession.plexPin = it }
+            }
+            if (MediaServerAuthSession.plexAuthToken == null) {
+                MediaServerStore.loadPendingPlexToken(context)?.let { MediaServerAuthSession.plexAuthToken = it }
+            }
+        }
+    }
+
     // Persistent across browser switches & recompositions via MediaServerAuthSession
     val qcKey = serverUrl.trim().lowercase()
     val qcChallenge = MediaServerAuthSession.quickConnectByUrl[qcKey]
     val plexPin = MediaServerAuthSession.plexPin
+    val plexAuthToken = MediaServerAuthSession.plexAuthToken
     val plexServers = MediaServerAuthSession.plexServers
+    var isCheckingPlexPin by remember { mutableStateOf(false) }
 
     LaunchedEffect(qcChallenge?.secret, qcKey) {
         val ch = qcChallenge ?: return@LaunchedEffect
@@ -146,15 +161,28 @@ fun MediaServerConnectBottomSheet(
         }
     }
 
-    suspend fun handlePlexServersResult(servers: List<PlexDiscoveredServer>) {
+    suspend fun handlePlexAuthorized(
+        authToken: String,
+        servers: List<PlexDiscoveredServer>,
+        discoveryError: String? = null
+    ) {
         MediaServerAuthSession.plexPin = null
+        MediaServerStore.savePendingPlexPin(context, null)
+        MediaServerAuthSession.plexAuthToken = authToken
+        MediaServerStore.savePendingPlexToken(context, authToken)
+        apiToken = authToken
+
         if (servers.isEmpty()) {
-            errorMsg = "Plex signed in, but no Plex Media Server was found on this account."
+            MediaServerAuthSession.plexServers = emptyList()
+            errorMsg = discoveryError
+                ?: "Plex account linked, but no Plex Media Server was found on this account. You can retry discovery or enter your Plex server URL directly."
         } else if (servers.size == 1) {
             val s = servers.first()
             val res = MediaServerApiClient.connectDiscoveredPlexServer(context, s)
             if (res.success && res.account != null) {
                 MediaServerAuthSession.plexServers = emptyList()
+                MediaServerAuthSession.plexAuthToken = null
+                MediaServerStore.savePendingPlexToken(context, null)
                 Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
                 onConnected(res.account)
                 onDismiss()
@@ -167,15 +195,34 @@ fun MediaServerConnectBottomSheet(
         }
     }
 
+    suspend fun checkPlexPinOnce(pin: PlexPinChallenge): PlexPinPollResult {
+        if (isCheckingPlexPin) return PlexPinPollResult.Waiting
+        isCheckingPlexPin = true
+        return try {
+            val result = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId, pin.code)
+            when (result) {
+                is PlexPinPollResult.Authorized -> {
+                    handlePlexAuthorized(result.authToken, result.servers, result.discoveryError)
+                }
+                is PlexPinPollResult.ExpiredOrInvalid -> {
+                    MediaServerAuthSession.plexPin = null
+                    MediaServerStore.savePendingPlexPin(context, null)
+                    errorMsg = result.message
+                }
+                PlexPinPollResult.Waiting -> Unit
+            }
+            result
+        } finally {
+            isCheckingPlexPin = false
+        }
+    }
+
     LaunchedEffect(plexPin?.pinId) {
         val pin = plexPin ?: return@LaunchedEffect
         while (MediaServerAuthSession.plexPin?.pinId == pin.pinId) {
+            val res = checkPlexPinOnce(pin)
+            if (res !is PlexPinPollResult.Waiting) break
             delay(2000L)
-            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId, pin.code)
-            if (servers != null) {
-                handlePlexServersResult(servers)
-                break
-            }
         }
     }
 
@@ -184,10 +231,7 @@ fun MediaServerConnectBottomSheet(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val pin = MediaServerAuthSession.plexPin ?: return@LifecycleEventObserver
-                scope.launch {
-                    val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId, pin.code)
-                    if (servers != null) handlePlexServersResult(servers)
-                }
+                scope.launch { checkPlexPinOnce(pin) }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -291,35 +335,20 @@ fun MediaServerConnectBottomSheet(
                 }
             }
 
-            // Auth Method Tabs
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                authMethods.forEachIndexed { idx, label ->
-                    val selected = idx == selectedAuthIdx
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) AccentGradient else androidx.compose.ui.graphics.SolidColor(cardBg))
-                            .border(1.dp, if (selected) Color.Transparent else borderColor, RoundedCornerShape(50))
-                            .clickable {
-                                selectedAuthIdx = idx
-                                errorMsg = null
-                            }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) Color.White else primaryText
-                        )
-                    }
-                }
+            // Auth Method Tabs (Underline section UI)
+            val authTabPairs = remember(authMethods) {
+                authMethods.mapIndexed { idx, label -> idx.toString() to label }
             }
+            ChannelTabsRow(
+                tabs = authTabPairs,
+                selectedId = selectedAuthIdx.toString(),
+                onSelect = { id ->
+                    selectedAuthIdx = id.toIntOrNull() ?: 0
+                    errorMsg = null
+                },
+                isDark = isDark,
+                centerSelected = true
+            )
 
             val currentMethod = authMethods.getOrElse(selectedAuthIdx) { authMethods.first() }
 
@@ -379,9 +408,10 @@ fun MediaServerConnectBottomSheet(
                                     .border(1.dp, borderColor, RoundedCornerShape(12.dp))
                                     .clickable {
                                         scope.launch {
-                                            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, plexPin.pinId, plexPin.code)
-                                            if (servers != null) handlePlexServersResult(servers)
-                                            else Toast.makeText(context, "Not linked yet — authorize the code at plex.tv/link first", Toast.LENGTH_SHORT).show()
+                                            val res = checkPlexPinOnce(plexPin)
+                                            if (res is PlexPinPollResult.Waiting) {
+                                                Toast.makeText(context, "Not linked yet — authorize the code at plex.tv/link first", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -393,7 +423,10 @@ fun MediaServerConnectBottomSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(cardBg)
                                     .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                                    .clickable { MediaServerAuthSession.plexPin = null }
+                                    .clickable {
+                                        MediaServerAuthSession.plexPin = null
+                                        MediaServerStore.savePendingPlexPin(context, null)
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Text("Reset", color = secondaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -415,6 +448,8 @@ fun MediaServerConnectBottomSheet(
                                             isLoading = false
                                             if (res.success && res.account != null) {
                                                 MediaServerAuthSession.plexServers = emptyList()
+                                                MediaServerAuthSession.plexAuthToken = null
+                                                MediaServerStore.savePendingPlexToken(context, null)
                                                 onConnected(res.account)
                                                 onDismiss()
                                             } else {
@@ -432,6 +467,101 @@ fun MediaServerConnectBottomSheet(
                                     Text(s.url, color = secondaryText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
+                        }
+                        if (!plexAuthToken.isNullOrBlank()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(cardBg)
+                                        .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            apiToken = plexAuthToken
+                                            selectedAuthIdx = authMethods.indexOf("URL + Token").coerceAtLeast(0)
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Enter URL Manually", color = primaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(cardBg)
+                                        .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            MediaServerAuthSession.plexServers = emptyList()
+                                            MediaServerAuthSession.plexAuthToken = null
+                                            MediaServerStore.savePendingPlexToken(context, null)
+                                            errorMsg = null
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("New Code", color = secondaryText, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                    } else if (!plexAuthToken.isNullOrBlank()) {
+                        StyledIcon(drawableRes = R.drawable.viaura_check_circle, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(36.dp))
+                        Text("Plex account linked", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                        Text(
+                            text = "Your Plex token is saved. Tap Retry Discovery or enter your local server URL directly.",
+                            fontSize = 12.5.sp,
+                            color = secondaryText
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AccentGradient)
+                                    .clickable(enabled = !isLoading) {
+                                        scope.launch {
+                                            isLoading = true
+                                            errorMsg = null
+                                            val (servers, err) = MediaServerApiClient.discoverPlexServersWithToken(context, plexAuthToken)
+                                            isLoading = false
+                                            handlePlexAuthorized(plexAuthToken, servers, err)
+                                        }
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                                } else {
+                                    Text("Retry Discovery", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(cardBg)
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        apiToken = plexAuthToken
+                                        selectedAuthIdx = authMethods.indexOf("URL + Token").coerceAtLeast(0)
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Use Server URL", color = primaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    MediaServerAuthSession.plexAuthToken = null
+                                    MediaServerStore.savePendingPlexToken(context, null)
+                                    errorMsg = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Clear & Get New Code", color = secondaryText, fontSize = 12.sp)
                         }
                     } else {
                         StyledIcon(drawableRes = R.drawable.viaura_qr_code, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(36.dp))
@@ -451,8 +581,10 @@ fun MediaServerConnectBottomSheet(
                                         errorMsg = null
                                         val res = MediaServerApiClient.requestPlexPin(context)
                                         isLoading = false
-                                        res.onSuccess { MediaServerAuthSession.plexPin = it }
-                                            .onFailure { errorMsg = it.message }
+                                        res.onSuccess {
+                                            MediaServerAuthSession.plexPin = it
+                                            MediaServerStore.savePendingPlexPin(context, it)
+                                        }.onFailure { errorMsg = it.message }
                                     }
                                 }
                                 .padding(vertical = 13.dp),
@@ -617,19 +749,22 @@ fun MediaServerConnectBottomSheet(
                     }
                 }
 
-                AnimatedVisibility(visible = !errorMsg.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0x26EF4444))
-                            .border(1.dp, Color(0x66EF4444), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    ) {
-                        Text(errorMsg.orEmpty(), fontSize = 12.5.sp, color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C))
-                    }
-                }
+            }
 
+            AnimatedVisibility(visible = !errorMsg.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x26EF4444))
+                        .border(1.dp, Color(0x66EF4444), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(errorMsg.orEmpty(), fontSize = 12.5.sp, color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C))
+                }
+            }
+
+            if (currentMethod != "Plex PIN") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -666,6 +801,8 @@ fun MediaServerConnectBottomSheet(
                                         )
                                         isLoading = false
                                         if (res.success && res.account != null) {
+                                            MediaServerAuthSession.plexAuthToken = null
+                                            MediaServerStore.savePendingPlexToken(context, null)
                                             Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
                                             onConnected(res.account)
                                             onDismiss()

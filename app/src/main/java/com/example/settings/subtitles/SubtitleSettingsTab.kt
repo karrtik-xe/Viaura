@@ -314,7 +314,7 @@ fun SubtitlesTab(
 
         val expressive = LocalMaterial3Expressive.current
         GroupedGlassColumn(
-            title = "SUBTITLE PREFERENCES",
+            title = "PREFERRED SUBTITLE LANGUAGES",
             isDark = isDark,
             originalCorner = 20.dp,
             originalContentPadding = PaddingValues(16.dp),
@@ -925,7 +925,18 @@ fun SubtitlesTab(
             }
                 }
             }
+        }
 
+        Spacer(modifier = Modifier.height(20.dp))
+
+        GroupedGlassColumn(
+            title = "SUBTITLE PREFERENCES",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
             segment { pos ->
                 GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerSwitchRow(
@@ -1395,7 +1406,18 @@ fun SubtitlesTab(
             }
                 }
             }
+        }
 
+        Spacer(modifier = Modifier.height(20.dp))
+
+        GroupedGlassColumn(
+            title = "SUBTITLE PREFERENCES",
+            isDark = isDark,
+            originalCorner = 20.dp,
+            originalContentPadding = PaddingValues(16.dp),
+            originalCardBg = cardBg,
+            originalBorderColor = borderColor
+        ) {
             segment { pos ->
                 val reloadEnabled = settings.subtitleFontDirectoryUri.isNotBlank() || installedFonts.isNotEmpty()
                 GlassSegment(

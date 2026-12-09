@@ -5,6 +5,8 @@
     <string name="widget_music_desc">Liquid Glass music controls with live lyrics</string>
     <string name="widget_music_compact_label">Viaura Circle Player</string>
     <string name="widget_music_compact_desc">Compact circular Liquid Glass music widget</string>
+    <string name="widget_music_slim_label">Viaura Slim Music Bar</string>
+    <string name="widget_music_slim_desc">Slim rounded music bar with circular progress and lyrics</string>
     <string name="widget_continue_label">Viaura Continue Watching</string>
     <string name="widget_continue_desc">Quickly resume your recently watched videos</string>
     <string name="shortcut_music_short">Music</string>

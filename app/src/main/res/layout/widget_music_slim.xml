@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_slim_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_slim_glass_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="6dp">
+
+    <!-- Circular album thumbnail with circular playback progress ring drawn around it -->
+    <ImageView
+        android:id="@+id/widget_slim_art_ring"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:contentDescription="@string/app_name"
+        android:scaleType="fitCenter"
+        android:src="@mipmap/ic_launcher" />
+
+    <!-- Song title, artist, and animated live lyrics -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_slim_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+            android:text="Viaura Music"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_slim_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap to play"
+            android:textColor="#B8FFFFFF"
+            android:textSize="11sp" />
+
+        <ViewFlipper
+            android:id="@+id/widget_slim_lyric_flipper"
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
+            android:layout_marginTop="1dp"
+            android:autoStart="false"
+            android:inAnimation="@anim/widget_lyric_in"
+            android:outAnimation="@anim/widget_lyric_out">
+
+            <TextView
+                android:id="@+id/widget_slim_lyric_a"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#FF7DD3FC"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_slim_lyric_b"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="#FF7DD3FC"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </ViewFlipper>
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/widget_slim_play_pause"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_play_pill_bg"
+        android:contentDescription="Play or Pause"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/viaura_play_solid"
+        android:tint="#FFFFFFFF" />
+</LinearLayout>

@@ -182,6 +182,7 @@
   " else ": " else ",
   "} will be permanently deleted.": "} हमेशा के लिए डिलीट हो जाएंगे।",
   "SUBTITLE PREFERENCES": "सबटाइटल पसंद",
+  "PREFERRED SUBTITLE LANGUAGES": "पसंद की सबटाइटल भाषाएं",
   "Preferred Subtitle Languages": "पसंद की सबटाइटल भाषाएं",
   "Subtitle languages ordered by priority (comma-separated)": "सबटाइटल भाषाएं पसंद के क्रम में (कॉमा से अलग करके)",
   "e.g. eng, hin, jpn, spa": "जैसे eng, hin, jpn, spa",

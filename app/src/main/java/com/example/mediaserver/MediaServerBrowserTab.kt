@@ -99,7 +99,7 @@ fun MediaServerBrowserTab(
         MediaServerStore.getActiveAccount(context, serverType)
     }
 
-    var showConnectSheet by remember(serverType) { mutableStateOf(activeAccount == null) }
+    var showConnectSheet by remember(serverType) { mutableStateOf(false) }
     var libraries by remember(activeAccount?.id) { mutableStateOf<List<MediaServerLibrary>>(emptyList()) }
     var selectedLibraryId by remember(activeAccount?.id) { mutableStateOf<String?>(null) }
     var continueWatching by remember(activeAccount?.id) { mutableStateOf<List<MediaServerItem>>(emptyList()) }

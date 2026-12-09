@@ -6,6 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.RemoteViews
@@ -35,6 +41,9 @@ class ContinueWatchingAppWidgetProvider : AppWidgetProvider() {
             val latest = PlaybackHistoryManager.getLastWatchedRecord(context)
             val views = RemoteViews(context.packageName, R.layout.widget_continue_watching)
 
+            views.setImageViewResource(R.id.widget_cw_play_btn, R.drawable.viaura_play_solid)
+            views.setInt(R.id.widget_cw_play_btn, "setColorFilter", 0xFFFFFFFF.toInt())
+
             if (latest == null) {
                 views.setTextViewText(R.id.widget_cw_title, "No recent video")
                 views.setTextViewText(R.id.widget_cw_subtitle, "Tap to open Viaura")
@@ -63,6 +72,7 @@ class ContinueWatchingAppWidgetProvider : AppWidgetProvider() {
                 context, 2001, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_continue_root, openPi)
+            views.setOnClickPendingIntent(R.id.widget_cw_play_btn, openPi)
 
             ids.forEach { mgr.updateAppWidget(it, views) }
 
@@ -77,11 +87,30 @@ class ContinueWatchingAppWidgetProvider : AppWidgetProvider() {
                         frame
                     }.getOrNull()
                     if (bmp != null) {
-                        views.setImageViewBitmap(R.id.widget_cw_thumb, bmp)
-                        ids.forEach { mgr.updateAppWidget(it, views) }
+                        val rounded = roundLandscapeThumbnail(bmp, 480, 270, 32f)
+                        val partial = RemoteViews(context.packageName, R.layout.widget_continue_watching)
+                        partial.setImageViewBitmap(R.id.widget_cw_thumb, rounded)
+                        ids.forEach { mgr.partiallyUpdateAppWidget(it, partial) }
                     }
                 }
             }
+        }
+
+        private fun roundLandscapeThumbnail(src: Bitmap, targetW: Int, targetH: Int, cornerRadiusPx: Float): Bitmap {
+            val sw = src.width.coerceAtLeast(1)
+            val sh = src.height.coerceAtLeast(1)
+            val scale = maxOf(targetW.toFloat() / sw, targetH.toFloat() / sh)
+            val scaledW = (sw * scale).toInt().coerceAtLeast(targetW)
+            val scaledH = (sh * scale).toInt().coerceAtLeast(targetH)
+            val scaled = Bitmap.createScaledBitmap(src, scaledW, scaledH, true)
+            val cropped = Bitmap.createBitmap(scaled, (scaledW - targetW) / 2, (scaledH - targetH) / 2, targetW, targetH)
+            val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = BitmapShader(cropped, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()), cornerRadiusPx, cornerRadiusPx, paint)
+            return out
         }
     }
 }

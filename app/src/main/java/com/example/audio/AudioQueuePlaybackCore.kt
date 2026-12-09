@@ -877,9 +877,10 @@ object AudioPlaybackManager {
         streamResolutionJob?.cancel()
         streamResolutionJob = null
 
-        // Stop progress tracking and smoothly retire previous player (fade-out avoids click/pop on switch)
+        // Stop progress tracking and immediately silence/retire previous player so zero old audio leaks into the new start
         stopProgressTracker()
-        retireCurrentPlayer()
+        releaseStandby()
+        retireCurrentPlayer(fadeDurationMs = 0L)
 
         _isPlaying.value = false
         _isBuffering.value = true
@@ -973,9 +974,8 @@ object AudioPlaybackManager {
             streamResolutionJob?.cancel()
             streamResolutionJob = null
 
-            // Retire the previous player: a track that is playing is faded out (crossfadeMs or 48ms);
-            // its effects stay until the fade finishes.
-            retireCurrentPlayer(fadeDurationMs = if (crossfadeMs > 0L) crossfadeMs else 48L)
+            // Retire the previous player: immediate mute+stop when crossfade is off; smooth fade when crossfading.
+            retireCurrentPlayer(fadeDurationMs = crossfadeMs)
 
             // A pre-buffered next track starts instantly, so no buffering state is shown for it.
             val standbyWaiting = isOnlineTrack && standbyMatches(track.id)
@@ -1084,34 +1084,21 @@ object AudioPlaybackManager {
             _durationMs.value = if (dur > 0L) dur else track.durationMs
             val alreadyGaplessPlaying = (mp === standby) && runCatching { mp.isPlaying }.getOrDefault(false)
             if (!seamless && !alreadyGaplessPlaying) {
-                // Mute BEFORE audio effects, playbackParams, and mp.start(): prevents initial AudioTrack/DSP burst.
+                // Mute BEFORE audio effects and mp.start() so AudioFlinger opens the sink silent (zero initial burst).
                 startFadePlayer = mp
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
             } else if (alreadyGaplessPlaying) {
                 applyPlaybackSpeed(_playbackSpeed.value)
             }
             setupAudioEffects(mp.audioSessionId)
-            val shaper = if (!seamless && !alreadyGaplessPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                runCatching {
-                    val cfg = VolumeShaper.Configuration.Builder()
-                        .setDuration(210L)
-                        .setCurve(floatArrayOf(0f, 0.26f, 1f), floatArrayOf(0f, 0f, 1f))
-                        .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_CUBIC)
-                        .build()
-                    mp.createVolumeShaper(cfg)
-                }.getOrNull()
-            } else null
             if (!seamless && !alreadyGaplessPlaying) {
                 runCatching { activeVolumeShaper?.close() }
-                activeVolumeShaper = shaper
+                activeVolumeShaper = null
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
             }
             if (!alreadyGaplessPlaying) mp.start()
             if (!seamless && !alreadyGaplessPlaying) {
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
-                if (shaper != null) {
-                    runCatching { shaper.apply(VolumeShaper.Operation.PLAY) }
-                }
             }
             // A fresh MediaPlayer always starts at 1.0x; only touch PlaybackParams while still muted if non-1.0x.
             if (!alreadyGaplessPlaying) {
@@ -1120,12 +1107,8 @@ object AudioPlaybackManager {
                     try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
                 }
             }
-            val fadeInDur = when {
-                crossfadeMs > 0L -> crossfadeMs
-                shaper != null -> 155L
-                else -> 195L
-            }
-            if (!seamless && !alreadyGaplessPlaying) fadeInPlayer(mp, durationMs = fadeInDur, preWaitMs = if (crossfadeMs > 0L) 0L else 55L)
+            val fadeInDur = if (crossfadeMs > 0L) crossfadeMs else 140L
+            if (!seamless && !alreadyGaplessPlaying) fadeInPlayer(mp, durationMs = fadeInDur, preWaitMs = if (crossfadeMs > 0L) 0L else 48L)
             else if (alreadyGaplessPlaying) applyOutputVolume()
             if (seamless) {
                 try {
@@ -1385,6 +1368,9 @@ object AudioPlaybackManager {
             standbyPlayer = null
             standbyTrackId = null
             standbyPrepared = false
+            runCatching {
+                if (!p.isPlaying) p.setVolume(0f, 0f)
+            }
             return p
         }
         return null
@@ -1899,7 +1885,7 @@ object AudioPlaybackManager {
 
         streamResolutionJob?.cancel()
         streamResolutionJob = null
-        retireCurrentPlayer(fadeDurationMs = if (crossfadeMs > 0L) crossfadeMs else 48L)
+        retireCurrentPlayer(fadeDurationMs = crossfadeMs)
         _isPlaying.value = false
         _isBuffering.value = true
         _currentPositionMs.value = 0L
@@ -1948,7 +1934,7 @@ object AudioPlaybackManager {
 
         streamResolutionJob?.cancel()
         streamResolutionJob = null
-        retireCurrentPlayer()
+        retireCurrentPlayer(fadeDurationMs = 0L)
         _isPlaying.value = false
         _isBuffering.value = true
         _currentPositionMs.value = 0L
@@ -2107,10 +2093,11 @@ object AudioPlaybackManager {
         fxAppliedVirtKey = null
         activeAudioSessionId = sessionId
         if (oldFx.isNotEmpty()) {
+            oldFx.forEach { fx ->
+                try { fx.enabled = false } catch (_: Exception) {}
+            }
             scope.launch(Dispatchers.IO) {
-                delay(120L)
                 oldFx.forEach { fx ->
-                    try { fx.enabled = false } catch (_: Exception) {}
                     try { fx.release() } catch (_: Exception) {}
                 }
             }
@@ -2544,7 +2531,7 @@ object AudioPlaybackManager {
      * while the audio sink settles (and VolumeShaper holds sample-0 at 0), then smoothly ramps to
      * targetOutputVolume() using a smoothstep curve so there is zero loud burst, click, or stutter.
      */
-    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 160L, preWaitMs: Long = 55L) {
+    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 140L, preWaitMs: Long = 48L) {
         volumeRampJob?.cancel()
         startFadePlayer = player
         volumeRampJob = scope.launch {
@@ -2552,7 +2539,7 @@ object AudioPlaybackManager {
                 try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) { return@launch }
                 if (preWaitMs > 0L) delay(preWaitMs)
                 if (mediaPlayer !== player) return@launch
-                val stepMs = 10L
+                val stepMs = 8L
                 val steps = (durationMs / stepMs).toInt().coerceAtLeast(4)
                 for (i in 1..steps) {
                     if (mediaPlayer !== player) return@launch
@@ -2574,10 +2561,10 @@ object AudioPlaybackManager {
     private var startFadePlayer: MediaPlayer? = null
 
     /**
-     * Detaches the active MediaPlayer and its AudioEffects and fades them cleanly to silence before
-     * stopping & releasing off the main thread, preventing clicks/pops when tapping or skipping tracks.
+     * Detaches the active MediaPlayer and its AudioEffects. When [fadeDurationMs] <= 0, mutes and pauses
+     * immediately before releasing off the main thread so zero old audio bleeds into the next track's start.
      */
-    private fun retireCurrentPlayer(fadeDurationMs: Long = 48L) {
+    private fun retireCurrentPlayer(fadeDurationMs: Long = 0L) {
         volumeRampJob?.cancel()
         volumeRampJob = null
         startFadePlayer = null
@@ -2644,11 +2631,15 @@ object AudioPlaybackManager {
             }
         }
 
-        if (!wasPlaying) {
+        if (!wasPlaying || fadeDurationMs <= 0L) {
+            runCatching { old.setNextMediaPlayer(null) }
+            runCatching { old.setVolume(0f, 0f) }
+            if (wasPlaying) runCatching { old.pause() }
+            oldFx.forEach { fx -> runCatching { fx.enabled = false } }
             scope.launch(Dispatchers.IO) {
+                if (wasPlaying) runCatching { old.stop() }
                 runCatching { old.release() }
                 oldFx.forEach { fx ->
-                    runCatching { fx.enabled = false }
                     runCatching { fx.release() }
                 }
             }

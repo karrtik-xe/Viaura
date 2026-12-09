@@ -182,6 +182,7 @@
   " else ": " else ",
   "} will be permanently deleted.": "} hamesha ke liye delete ho jayenge.",
   "SUBTITLE PREFERENCES": "SUBTITLE PREFERENCES",
+  "PREFERRED SUBTITLE LANGUAGES": "PASAND KI SUBTITLE LANGUAGES",
   "Preferred Subtitle Languages": "Pasand ki Subtitle Languages",
   "Subtitle languages ordered by priority (comma-separated)": "Subtitle languages pasand ke kram mein (comma se alag karke)",
   "e.g. eng, hin, jpn, spa": "jaise eng, hin, jpn, spa",

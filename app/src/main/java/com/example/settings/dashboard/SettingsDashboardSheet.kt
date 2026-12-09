@@ -1679,7 +1679,13 @@ fun SettingsSheet(
                             }
                         }
 
-                        androidx.compose.animation.AnimatedVisibility(visible = uiState.showMediaServersTab) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = uiState.showMediaServersTab,
+                            enter = fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                                expandVertically(animationSpec = tween(280, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
+                            exit = fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) +
+                                shrinkVertically(animationSpec = tween(240, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top)
+                        ) {
                             Column {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 val serverOptions = listOf(

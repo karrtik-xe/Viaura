@@ -47,8 +47,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,6 +103,7 @@ import com.example.player.AudioPlaybackManager
 import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.ExpressiveSectionHeader
+import com.example.ui.components.glideToItem
 import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.playedProgressFill
 import com.example.ui.components.DirectoryPickerAction
@@ -176,6 +179,7 @@ fun AudioMusicTabContent(
     contentLayoutMode: LayoutMode = layoutMode,
     contentVisibleFields: VisibleFields = visibleFields,
     selectedFolder: AudioFolderItem? = null,
+    autoScrollToLastPlayed: Boolean = true,
     onSelectFolder: (AudioFolderItem?) -> Unit = {},
     onFolderStateChange: (isInsideFolder: Boolean) -> Unit = {},
     onSelectionModeChange: (isSelecting: Boolean, count: Int, isFolder: Boolean, onClear: () -> Unit, onSelectAll: () -> Unit, onShare: () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
@@ -705,6 +709,41 @@ fun AudioMusicTabContent(
                     )
                 } else {
                     // ================= INSIDE FOLDER OR LIBRARY VIEW ================= //
+                    val audioScrollScopeKey = if (viewMode == ViewMode.FOLDER && selectedFolder != null) {
+                        "audio_folder_${selectedFolder.path}"
+                    } else {
+                        "audio_library"
+                    }
+                    val folderTracksListState = rememberLazyListState()
+                    val folderTracksGridState = rememberLazyGridState()
+                    LaunchedEffect(
+                        autoScrollToLastPlayed,
+                        audioScrollScopeKey,
+                        contentLayoutMode,
+                        activeTrackList.size
+                    ) {
+                        if (!autoScrollToLastPlayed || activeTrackList.isEmpty()) return@LaunchedEffect
+                        if (com.example.util.SessionAutoScrollTracker.hasScrolled(audioScrollScopeKey)) return@LaunchedEffect
+                        val last = withContext(Dispatchers.Default) {
+                            com.example.util.AudioPlaybackHistoryManager.getLastTrack(context, selectedFolder?.path)
+                        } ?: return@LaunchedEffect
+                        val trackIdx = activeTrackList.indexOfFirst { track ->
+                            (last.path.isNotBlank() && track.path == last.path) ||
+                                (last.uriString.isNotBlank() && track.uri.toString() == last.uriString) ||
+                                (last.id > 0L && track.id == last.id)
+                        }
+                        if (trackIdx < 0) return@LaunchedEffect
+                        com.example.util.SessionAutoScrollTracker.markScrolled(audioScrollScopeKey)
+                        val itemIndex = trackIdx + 1 // +1 for the AUDIOS section header
+                        if (itemIndex > 1) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            if (contentLayoutMode == LayoutMode.GRID) {
+                                folderTracksGridState.glideToItem(itemIndex)
+                            } else {
+                                folderTracksListState.glideToItem(itemIndex)
+                            }
+                        }
+                    }
                     if (activeTrackList.isEmpty() && !isScanning) {
                         EmptyAudioView(
                             isDark = isDark,
@@ -713,6 +752,7 @@ fun AudioMusicTabContent(
                     } else {
                         if (contentLayoutMode == LayoutMode.GRID) {
                             LazyVerticalGrid(
+                                state = folderTracksGridState,
                                 columns = GridCells.Adaptive(minSize = 150.dp),
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(top = if (activeTrackList.isNotEmpty()) 10.dp else LIST_TOP_GAP, bottom = 120.dp),
@@ -783,6 +823,7 @@ fun AudioMusicTabContent(
                             }
                         } else {
                             LazyColumn(
+                                state = folderTracksListState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(top = if (activeTrackList.isNotEmpty()) 10.dp else LIST_TOP_GAP, bottom = 120.dp),
                                 verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())

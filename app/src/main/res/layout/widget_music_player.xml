@@ -8,13 +8,16 @@
     android:orientation="horizontal"
     android:padding="1.5dp">
 
-    <!-- Full-bleed front/left album thumbnail -->
+    <!-- 1:1 square rounded album thumbnail tucked cleanly inside the glass frame -->
     <ImageView
         android:id="@+id/widget_music_art"
-        android:layout_width="124dp"
-        android:layout_height="match_parent"
+        android:layout_width="110dp"
+        android:layout_height="110dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
         android:contentDescription="@string/app_name"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:src="@mipmap/ic_launcher" />
 
     <!-- Right glass info + animated lyrics + controls column -->
@@ -55,11 +58,12 @@
             android:textColor="#B8FFFFFF"
             android:textSize="11.5sp" />
 
-        <!-- Live synced lyric line with smooth upward slide-in/out flip animation -->
+        <!-- Live synced lyric line (2-line capable so full lines/dialogues never clip) with smooth slide/fade animation -->
         <ViewFlipper
             android:id="@+id/widget_lyric_flipper"
             android:layout_width="match_parent"
-            android:layout_height="20dp"
+            android:layout_height="wrap_content"
+            android:minHeight="34dp"
             android:layout_marginTop="4dp"
             android:autoStart="false"
             android:inAnimation="@anim/widget_lyric_in"
@@ -68,10 +72,12 @@
             <TextView
                 android:id="@+id/widget_lyric_a"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="34dp"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
-                android:maxLines="1"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="2"
                 android:text=""
                 android:textColor="#FF7DD3FC"
                 android:textSize="11.5sp"
@@ -80,10 +86,12 @@
             <TextView
                 android:id="@+id/widget_lyric_b"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="34dp"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
-                android:maxLines="1"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="2"
                 android:text=""
                 android:textColor="#FF7DD3FC"
                 android:textSize="11.5sp"
