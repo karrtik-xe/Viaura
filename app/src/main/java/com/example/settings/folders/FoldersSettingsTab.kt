@@ -745,7 +745,7 @@ fun FoldersSettingsTabContent(
                             contentAlignment = Alignment.Center
                         ) {
                             com.example.ui.components.StyledIcon(
-                                drawableRes = com.example.R.drawable.ic_storage_cleaner,
+                                drawableRes = com.example.R.drawable.viaura_broom,
                                 contentDescription = "Storage Cleaner",
                                 tint = AccentSkyBlue,
                                 modifier = Modifier.size(20.dp)
@@ -1401,52 +1401,42 @@ ModalBottomSheet(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Sleek & Rounded password inputs
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = newPassword,
                     onValueChange = {
                         newPassword = it
                         errorMessage = null
                     },
-                    shape = RoundedCornerShape(18.dp),
-                    label = { Text("Password", fontSize = 12.5.sp) },
+                    label = "Password",
+                    isDark = isDark,
+                    cornerRadius = 18.dp,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
-                            StyledIcon(imageVector = if (isPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            StyledIcon(
+                                drawableRes = if (isPasswordVisible) com.example.R.drawable.viaura_eye else com.example.R.drawable.viaura_eye_closed,
                                 contentDescription = null,
                                 tint = secondaryText,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = borderColor,
-                        focusedLabelColor = AccentSkyBlue
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = confirmPassword,
                     onValueChange = {
                         confirmPassword = it
                         errorMessage = null
                     },
-                    shape = RoundedCornerShape(18.dp),
-                    label = { Text("Confirm Password", fontSize = 12.5.sp) },
+                    label = "Confirm Password",
+                    isDark = isDark,
+                    cornerRadius = 18.dp,
                     visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = borderColor,
-                        focusedLabelColor = AccentSkyBlue
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1478,21 +1468,16 @@ ModalBottomSheet(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = securityAnswer,
                     onValueChange = {
                         securityAnswer = it
                         errorMessage = null
                     },
-                    shape = RoundedCornerShape(18.dp),
-                    label = { Text("Your Answer", fontSize = 12.5.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = borderColor,
-                        focusedLabelColor = AccentSkyBlue
-                    )
+                    label = "Your Answer",
+                    isDark = isDark,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 if (errorMessage != null) {
@@ -1635,32 +1620,27 @@ ModalBottomSheet(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Sleek & Rounded password inputs
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = passwordInput,
                     onValueChange = {
                         passwordInput = it
                         unlockError = null
                     },
-                    shape = RoundedCornerShape(18.dp),
-                    label = { Text("Password", fontSize = 12.5.sp) },
+                    label = "Password",
+                    isDark = isDark,
+                    cornerRadius = 18.dp,
                     visualTransformation = if (isPwdVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { isPwdVisible = !isPwdVisible }) {
-                            StyledIcon(imageVector = if (isPwdVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            StyledIcon(
+                                drawableRes = if (isPwdVisible) com.example.R.drawable.viaura_eye else com.example.R.drawable.viaura_eye_closed,
                                 contentDescription = null,
                                 tint = secondaryText,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = borderColor,
-                        focusedLabelColor = AccentSkyBlue
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1672,21 +1652,16 @@ ModalBottomSheet(
                     modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                 )
 
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = answerInput,
                     onValueChange = {
                         answerInput = it
                         unlockError = null
                     },
-                    shape = RoundedCornerShape(18.dp),
-                    label = { Text("Security Answer", fontSize = 12.5.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = borderColor,
-                        focusedLabelColor = AccentSkyBlue
-                    )
+                    label = "Security Answer",
+                    isDark = isDark,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 if (unlockError != null) {

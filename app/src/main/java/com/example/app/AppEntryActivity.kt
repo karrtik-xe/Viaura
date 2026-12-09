@@ -291,7 +291,6 @@ class MainActivity : ComponentActivity() {
                 systemTone = uiState.systemTone,
                 amoledBlackMode = uiState.amoledBlackMode,
                 liquidGlassMode = uiState.liquidGlassMode,
-                liquidGlass3d = uiState.liquidGlass3d,
                 useSystemFont = uiState.useSystemFont,
                 liquidGlassParams = uiState.liquidGlassParams,
                 liquidGlassControls = uiState.liquidGlassControls,

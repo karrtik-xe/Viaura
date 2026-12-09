@@ -78,28 +78,15 @@ fun liquidGlassBase(isDark: Boolean): Color = when {
     else -> Neutral.DAE3E9
 }
 
-/** Fill of sheets / panels / dialogs (blurred & readable in 3D mode so background text never clashes). */
+/** Fill of sheets / panels / dialogs. */
 fun liquidGlassPanelFill(isDark: Boolean, transparency: Float): Color {
     val f = glassSliderFraction(transparency)
-    if (ViauraSurfaceStyle.liquidGlass3d) {
-        val t = (ViauraSurfaceStyle.glassTint / 100f).coerceIn(0f, 1f)
-        val baseAlpha = if (isDark) 0.44f + 0.40f * t else 0.56f + 0.34f * t
-        val alpha = baseAlpha * (0.48f + 0.52f * f)
-        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.24f, 0.92f))
-    }
     val alpha = if (isDark) 0.16f + 0.78f * f else 0.28f + 0.68f * f
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0.12f, 0.96f))
 }
 
-/** Fill of small floating elements (buttons, bars, chips, cards) that sit on top of blurred/refracted content. */
+/** Fill of small floating elements (buttons, bars, chips, cards). */
 fun liquidGlassFill(isDark: Boolean, transparency: Float, tint: Float = 50f): Color {
-    if (ViauraSurfaceStyle.liquidGlass3d) {
-        // 3D Refractive Glass: keep the surface crystal-clear so background details & refracted edges shine through
-        val t = (tint / 100f).coerceIn(0f, 1f)
-        val f = glassSliderFraction(transparency)
-        val alpha = (if (isDark) 0.05f + 0.30f * t else 0.08f + 0.34f * t) * (0.45f + 0.55f * f)
-        return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 0.45f))
-    }
     val f = glassSliderFraction(transparency)
     val alpha = (if (isDark) 0.22f + 0.66f * f else 0.40f + 0.52f * f) * (tint / 50f).coerceIn(0f, 2f)
     return liquidGlassBase(isDark).copy(alpha = alpha.coerceIn(0f, 1f))
@@ -111,11 +98,7 @@ fun liquidGlassPlayerFill(isDark: Boolean, transparency: Float, tint: Float = 50
     // slider alone decides how strong the colour wash is (the video colours show through the rest).
     val t = (tint / 100f).coerceIn(0f, 1f)
     val base = if (isDark) (if (ViauraSurfaceStyle.amoled) Color(0xFF000000) else Color(0xFF0B1220)) else Color.White
-    val alpha = if (ViauraSurfaceStyle.liquidGlass3d) {
-        if (isDark) 0.02f + 0.28f * t else 0.04f + 0.32f * t
-    } else {
-        if (isDark) 0.04f + 0.46f * t else 0.10f + 0.55f * t
-    }
+    val alpha = if (isDark) 0.04f + 0.46f * t else 0.10f + 0.55f * t
     return base.copy(alpha = alpha.coerceIn(0f, 1f))
 }
 
@@ -156,16 +139,7 @@ fun Modifier.liquidGlassBorder(shape: Shape, isDark: Boolean, base: Dp = 1.dp): 
     val strength = (ViauraSurfaceStyle.highlightStrength / 100f).coerceIn(0f, 2f)
     val width = glassBorderWidth(base)
     val blur = (ViauraSurfaceStyle.highlightBlur / 100f).coerceIn(0f, 2f)
-    val is3d = ViauraSurfaceStyle.liquidGlass3d
     var m = this
-    if (is3d && strength > 0f) {
-        // 3D depth: subtle outer shadow rim separating the glass lens from the video/background (zero offscreen blur cost)
-        m = m.border(
-            width = 1.dp,
-            color = Color.Black.copy(alpha = if (isDark) 0.28f else 0.14f),
-            shape = shape
-        )
-    }
     if (blur > 0.05f && strength > 0f) {
         m = m.border(width * (1f + (if (is3d) 1.9f else 1.6f) * blur), liquidGlassBorderBrush(isDark, strength * (if (is3d) 0.28f else 0.22f) * blur), shape)
     }
@@ -184,23 +158,13 @@ fun Modifier.liquidGlassBorder(shape: Shape, isDark: Boolean, base: Dp = 1.dp): 
 @Composable
 fun liquidHighlightScale(): Float = (LocalLiquidGlassParams.current.highlightStrength / 100f).coerceIn(0f, 2f)
 
-/** Soft glossy sheen drawn over the fill (light comes from the top-left; 3D mode adds curved-edge caustic). */
-fun liquidGlassSheenBrush(isDark: Boolean): Brush = if (ViauraSurfaceStyle.liquidGlass3d) {
-    Brush.linearGradient(
-        0.00f to Color.White.copy(alpha = if (isDark) 0.30f else 0.58f),
-        0.22f to Color.White.copy(alpha = if (isDark) 0.08f else 0.18f),
-        0.52f to Color.Transparent,
-        0.78f to Color.Transparent,
-        1.00f to if (isDark) Color.White.copy(alpha = 0.18f) else Neutral.S64748B.copy(alpha = 0.14f)
-    )
-} else {
-    Brush.linearGradient(
-        0.00f to Color.White.copy(alpha = if (isDark) 0.16f else 0.38f),
-        0.45f to Color.White.copy(alpha = 0f),
-        // Light theme: the lower-right fades to a soft slate shade (not white) so the glass has depth against a white page.
-        1.00f to if (isDark) Color.White.copy(alpha = 0.06f) else Neutral.S64748B.copy(alpha = 0.09f)
-    )
-}
+/** Soft glossy sheen drawn over the fill (light comes from the top-left). */
+fun liquidGlassSheenBrush(isDark: Boolean): Brush = Brush.linearGradient(
+    0.00f to Color.White.copy(alpha = if (isDark) 0.16f else 0.38f),
+    0.45f to Color.White.copy(alpha = 0f),
+    // Light theme: the lower-right fades to a soft slate shade (not white) so the glass has depth against a white page.
+    1.00f to if (isDark) Color.White.copy(alpha = 0.06f) else Neutral.S64748B.copy(alpha = 0.09f)
+)
 
 /**
  * Soft shadow that is drawn ONLY outside the shape. Compose's Modifier.shadow() also darkens the inside of a translucent
@@ -284,7 +248,6 @@ fun Modifier.liquidGlass(
 ): Modifier {
     if (!LocalLiquidGlass.current) return this
     val params = LocalLiquidGlassParams.current
-    val is3d = LocalLiquidGlass3d.current
     val insideSource = LocalInsideLiquidBackdropSource.current
     val effectiveBackdrop = if (backdropBlur && !insideSource) LocalLiquidBackdrop.current else null
     val useBlur = effectiveBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -309,32 +272,13 @@ fun Modifier.liquidGlass(
                 val halfW = (size.width * 0.5f).coerceAtLeast(1f)
                 val halfH = (size.height * 0.5f).coerceAtLeast(1f)
                 val halfIntSize = IntSize(halfW.toInt().coerceAtLeast(1), halfH.toInt().coerceAtLeast(1))
-                val halfDensity = Density(density * 0.5f, fontScale)
-                if (is3d) {
-                    val effect = try {
-                        buildLiquidGlassRenderEffect(
-                            w = halfW,
-                            h = halfH,
-                            density = halfDensity.density,
-                            shape = shape,
-                            layoutDirection = layoutDirection,
-                            densityObj = halfDensity,
-                            params = params,
-                            is3d = true
-                        )
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    blurLayer.renderEffect = effect?.asComposeRenderEffect()
-                } else {
-                    // the blur effect is rebuilt only when the size / blur setting changes, not on every frame
-                    val radius = (2f + 34f * params.blur / 200f).dp.toPx() * 0.5f
-                    blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-                }
+                // the blur effect is rebuilt only when the size / blur setting changes, not on every frame
+                val radius = (2f + 34f * params.blur / 200f).dp.toPx() * 0.5f
+                blurLayer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
                 onDrawBehind {
                     if (!isRecordingAnyBackdropLayer && !effectiveBackdrop.isRecording && effectiveBackdrop.layer !== blurLayer && size.width >= 2f && size.height >= 2f) {
                         try {
-                            blurLayer.alpha = if (is3d) (params.opacity / 100f).coerceIn(0f, 1f) else 1f
+                            blurLayer.alpha = 1f
                             isRecordingAnyBackdropLayer = true
                             try {
                                 blurLayer.record(size = halfIntSize) {
@@ -399,13 +343,8 @@ fun Modifier.liquidGlassToolbarOr(
     off: Modifier.() -> Modifier
 ): Modifier {
     if (!LocalLiquidGlass.current) return this.off()
-    val is3d = LocalLiquidGlass3d.current
     val base = liquidGlassFill(isDark, LocalPanelTransparency.current, LocalLiquidGlassParams.current.tint)
-    val fill = if (is3d) {
-        base.copy(alpha = base.alpha.coerceIn(0.08f, 0.30f))
-    } else {
-        base.copy(alpha = (base.alpha * 0.78f).coerceIn(0.18f, 0.80f))
-    }
+    val fill = base.copy(alpha = (base.alpha * 0.78f).coerceIn(0.18f, 0.80f))
     return this.liquidGlass(shape, isDark, elevation = 10.dp, fill = fill, borderWidth = 1.dp)
 }
 
@@ -417,52 +356,25 @@ fun Modifier.liquidGlassToolbarOr(
 fun Modifier.glassPanelSurface(shape: Shape, isDark: Boolean, transparency: Float): Modifier {
     val bg = glassPanelColor(isDark, transparency)
     val strength = (LocalLiquidGlassParams.current.highlightStrength / 100f).coerceIn(0f, 2f)
-    val is3d = LocalLiquidGlass3d.current
     return if (LocalLiquidGlass.current) {
-        if (is3d) {
-            val topAlpha = (bg.alpha * 0.92f).coerceIn(0.14f, 0.72f)
-            val midAlpha = (bg.alpha * 0.78f).coerceIn(0.12f, 0.62f)
-            val sheetGradient = Brush.verticalGradient(
-                0f to bg.copy(alpha = topAlpha),
-                0.25f to bg.copy(alpha = midAlpha),
-                1f to bg.copy(alpha = midAlpha)
+        val topAlpha = (bg.alpha * 1.04f).coerceIn(0f, 0.90f)
+        val midAlpha = (bg.alpha * 0.94f).coerceIn(0f, 0.84f)
+        val sheetGradient = Brush.verticalGradient(
+            0f to bg.copy(alpha = topAlpha),
+            0.25f to bg.copy(alpha = midAlpha),
+            1f to bg.copy(alpha = midAlpha)
+        )
+        val rimBrush = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = ((if (isDark) 0.18f else 0.45f) * strength).coerceIn(0f, 1f)),
+                Color.White.copy(alpha = ((if (isDark) 0.04f else 0.14f) * strength).coerceIn(0f, 1f))
             )
-            val rimBrush = Brush.linearGradient(
-                0.00f to Color.White.copy(alpha = ((if (isDark) 0.62f else 0.85f) * strength).coerceIn(0f, 1f)),
-                0.35f to Color.White.copy(alpha = ((if (isDark) 0.14f else 0.25f) * strength).coerceIn(0f, 1f)),
-                0.70f to Color.White.copy(alpha = ((if (isDark) 0.05f else 0.12f) * strength).coerceIn(0f, 1f)),
-                1.00f to Color.White.copy(alpha = ((if (isDark) 0.34f else 0.50f) * strength).coerceIn(0f, 1f))
-            )
-            val glossySheen = Brush.linearGradient(
-                0.00f to Color.White.copy(alpha = if (isDark) 0.22f else 0.44f),
-                0.38f to Color.White.copy(alpha = 0f),
-                1.00f to if (isDark) Color.White.copy(alpha = 0.08f) else Neutral.S64748B.copy(alpha = 0.08f)
-            )
-            this
-                .clip(shape)
-                .background(sheetGradient)
-                .background(glossySheen)
-                .border(glassBorderWidth(1.3.dp).coerceAtLeast(0.8.dp), rimBrush, shape)
-        } else {
-            val topAlpha = (bg.alpha * 1.04f).coerceIn(0f, 0.90f)
-            val midAlpha = (bg.alpha * 0.94f).coerceIn(0f, 0.84f)
-            val sheetGradient = Brush.verticalGradient(
-                0f to bg.copy(alpha = topAlpha),
-                0.25f to bg.copy(alpha = midAlpha),
-                1f to bg.copy(alpha = midAlpha)
-            )
-            val rimBrush = Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = ((if (isDark) 0.18f else 0.45f) * strength).coerceIn(0f, 1f)),
-                    Color.White.copy(alpha = ((if (isDark) 0.04f else 0.14f) * strength).coerceIn(0f, 1f))
-                )
-            )
-            this
-                .clip(shape)
-                .background(sheetGradient)
-                .background(liquidGlassSheenBrush(isDark))
-                .border(glassBorderWidth(1.dp).coerceAtLeast(0.5.dp), rimBrush, shape)
-        }
+        )
+        this
+            .clip(shape)
+            .background(sheetGradient)
+            .background(liquidGlassSheenBrush(isDark))
+            .border(glassBorderWidth(1.dp).coerceAtLeast(0.5.dp), rimBrush, shape)
     } else {
         this.clip(shape).background(bg)
     }
@@ -508,8 +420,7 @@ fun Modifier.liquidGlassEdge(shape: Shape, isDark: Boolean): Modifier {
 fun liquidWindowBlurRadius(blurParam: Float, slider: Float): Int {
     val sliderFactor = ((slider - 10f) / 90f).coerceIn(0f, 1f)
     if (sliderFactor <= 0.01f) return 0
-    // Keep window blur strong enough behind Settings Dashboard & Download sheets even in 3D mode so background text never clashes
-    val minPx = if (ViauraSurfaceStyle.liquidGlass3d) 14f else 4f
+    val minPx = 4f
     val maxPx = 36f
     return ((minPx + maxPx * blurParam / 200f) * sliderFactor).toInt().coerceAtLeast(0)
 }
@@ -540,13 +451,12 @@ fun applyLiquidWindowBlur(window: android.view.Window) {
 @Composable
 fun LiquidDialogBlur() {
     val liquid = LocalLiquidGlass.current
-    val is3d = LocalLiquidGlass3d.current
     val blurStrength = LocalLiquidGlassParams.current.blur
     val sliderValue = LocalPanelTransparency.current
     val view = LocalView.current
     // Keyed (NOT a SideEffect): the window attributes are an IPC to the window manager, so they must be written only
     // when Liquid Glass or the blur strength really changes - not on every recomposition / animation frame.
-    DisposableEffect(liquid, is3d, blurStrength, sliderValue, view) {
+    DisposableEffect(liquid, blurStrength, sliderValue, view) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@DisposableEffect onDispose { }
         try {
             var provider: DialogWindowProvider? = view as? DialogWindowProvider

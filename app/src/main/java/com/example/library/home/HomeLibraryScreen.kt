@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ui.components.liquidSearchSurface
+import com.example.ui.components.ViauraOutlinedTextField
 import com.example.ui.theme.Neutral
 
 import com.example.ui.theme.AccentMid
@@ -425,21 +426,22 @@ fun HomeScreen(
         uiState.showMediaServersTab,
         uiState.showJellyfinTab,
         uiState.showPlexTab,
-        uiState.showEmbyTab
+        uiState.showEmbyTab,
+        uiState.bottomTabOrder
     ) {
-        val list = mutableListOf<NavigationTab>()
-        if (uiState.showHomeTab) list.add(NavigationTab.HOME)
-        if (uiState.showMusicTab) list.add(NavigationTab.MUSIC)
-        if (uiState.showRecentsTab) list.add(NavigationTab.RECENTS)
-        if (uiState.showPlaylistsTab) list.add(NavigationTab.PLAYLISTS)
-        if (uiState.showNetworkTab) list.add(NavigationTab.NETWORK)
-        if (uiState.showDownloadsTab) list.add(NavigationTab.DOWNLOADS)
-        if (uiState.showMediaServersTab) {
-            if (uiState.showJellyfinTab) list.add(NavigationTab.JELLYFIN)
-            if (uiState.showPlexTab) list.add(NavigationTab.PLEX)
-            if (uiState.showEmbyTab) list.add(NavigationTab.EMBY)
-        }
-        list
+        com.example.ui.components.orderedActiveBottomTabs(
+            showHomeTab = uiState.showHomeTab,
+            showMusicTab = uiState.showMusicTab,
+            showRecentsTab = uiState.showRecentsTab,
+            showPlaylistsTab = uiState.showPlaylistsTab,
+            showNetworkTab = uiState.showNetworkTab,
+            showDownloadsTab = uiState.showDownloadsTab,
+            showMediaServersTab = uiState.showMediaServersTab,
+            showJellyfinTab = uiState.showJellyfinTab,
+            showPlexTab = uiState.showPlexTab,
+            showEmbyTab = uiState.showEmbyTab,
+            bottomTabOrder = uiState.bottomTabOrder
+        )
     }
 
     val barSelectedTab = if (activeTabs.contains(currentBottomTab)) {
@@ -3561,6 +3563,7 @@ fun HomeScreen(
                     showJellyfinTab = uiState.showJellyfinTab,
                     showPlexTab = uiState.showPlexTab,
                     showEmbyTab = uiState.showEmbyTab,
+                    bottomTabOrder = uiState.bottomTabOrder,
                     isDark = isDark,
                     glassBlurTransparency = uiState.glassBlurTransparency,
                     tabNavigationStyle = uiState.tabNavigationStyle,
@@ -4230,7 +4233,6 @@ fun HomeScreen(
                     onCustomThemeGradientChange = { id, cols -> viewModel?.setCustomThemeGradient(id, cols) },
                     onAmoledBlackModeChange = { viewModel?.setAmoledBlackMode(it) },
                     onLiquidGlassModeChange = { viewModel?.setLiquidGlassMode(it) },
-                    onLiquidGlass3dChange = { viewModel?.setLiquidGlass3d(it) },
                     onLiquidGlassParamsChange = { viewModel?.setLiquidGlassParams(it) },
                     onLiquidGlassControlsChange = { viewModel?.setLiquidGlassControls(it) },
                     onUseSystemFontChange = { viewModel?.setUseSystemFont(it) },
@@ -5478,22 +5480,14 @@ fun CreateFolderDialog(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = folderName,
                     onValueChange = { folderName = it },
-                    placeholder = { Text("e.g. My Favorites", color = secondaryText, fontSize = 13.sp) },
+                    label = "Folder name",
+                    placeholder = "e.g. My Favorites",
+                    isDark = isDark,
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF00E5FF),
-                        unfocusedBorderColor = borderColor,
-                        focusedTextColor = primaryText,
-                        unfocusedTextColor = primaryText,
-                        focusedContainerColor = inputContainerColor,
-                        unfocusedContainerColor = inputContainerColor,
-                        cursorColor = Color(0xFF00E5FF)
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -6095,28 +6089,14 @@ fun RenameDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.8f) else Neutral.F1F5F9)
-                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    BasicTextField(
-                        value = textValue,
-                        onValueChange = { textValue = it },
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
-                            color = primaryText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        cursorBrush = SolidColor(AccentSkyBlue),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                ViauraOutlinedTextField(
+                    value = textValue,
+                    onValueChange = { textValue = it },
+                    label = title,
+                    isDark = isDark,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
 

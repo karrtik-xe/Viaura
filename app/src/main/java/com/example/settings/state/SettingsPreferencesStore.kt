@@ -62,7 +62,6 @@ object SettingsPreferencesManager {
     private const val KEY_CUSTOM_THEME_GRADIENTS = "key_custom_theme_gradients"
     private const val KEY_AMOLED_BLACK_MODE = "key_amoled_black_mode"
     private const val KEY_LIQUID_GLASS_MODE = "key_liquid_glass_mode"
-    private const val KEY_LIQUID_GLASS_3D = "key_liquid_glass_3d"
     private const val KEY_LIQUID_GLASS_PARAMS = "key_liquid_glass_params"
     private const val KEY_LIQUID_GLASS_CONTROLS = "key_liquid_glass_controls"
     private const val KEY_USE_SYSTEM_FONT = "key_use_system_font"
@@ -97,6 +96,7 @@ object SettingsPreferencesManager {
     private const val KEY_SHOW_JELLYFIN_TAB = "key_show_jellyfin_tab"
     private const val KEY_SHOW_PLEX_TAB = "key_show_plex_tab"
     private const val KEY_SHOW_EMBY_TAB = "key_show_emby_tab"
+    private const val KEY_BOTTOM_TAB_ORDER = "key_bottom_tab_order"
 
     // Animations Keys
     private const val KEY_CONTROLS_ANIMATION_STYLE = "key_controls_animation_style"
@@ -255,7 +255,6 @@ object SettingsPreferencesManager {
         val customThemeGradients = decodeCustomThemeGradients(prefs.getString(KEY_CUSTOM_THEME_GRADIENTS, null))
         val amoledBlackMode = prefs.getBoolean(KEY_AMOLED_BLACK_MODE, false)
         val liquidGlassMode = prefs.getBoolean(KEY_LIQUID_GLASS_MODE, true)
-        val liquidGlass3d = prefs.getBoolean(KEY_LIQUID_GLASS_3D, false)
         val liquidGlassParams = com.example.ui.components.LiquidGlassParams.decode(prefs.getString(KEY_LIQUID_GLASS_PARAMS, null))
         val liquidGlassControls = prefs.getBoolean(KEY_LIQUID_GLASS_CONTROLS, true)
         val useSystemFont = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false)
@@ -301,6 +300,13 @@ object SettingsPreferencesManager {
         val showJellyfinTab = prefs.getBoolean(KEY_SHOW_JELLYFIN_TAB, false)
         val showPlexTab = prefs.getBoolean(KEY_SHOW_PLEX_TAB, false)
         val showEmbyTab = prefs.getBoolean(KEY_SHOW_EMBY_TAB, false)
+        val rawTabOrder = prefs.getString(KEY_BOTTOM_TAB_ORDER, null)
+        val bottomTabOrder = rawTabOrder
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_BOTTOM_TAB_ORDER
 
         // Animations
         val ctrlAnimStr = prefs.getString(KEY_CONTROLS_ANIMATION_STYLE, ControlsAnimationStyle.DEFAULT.name) ?: ControlsAnimationStyle.DEFAULT.name
@@ -386,7 +392,6 @@ object SettingsPreferencesManager {
             customThemeGradients = customThemeGradients,
             amoledBlackMode = amoledBlackMode,
             liquidGlassMode = liquidGlassMode,
-            liquidGlass3d = liquidGlass3d,
             liquidGlassParams = liquidGlassParams,
             liquidGlassControls = liquidGlassControls,
             useSystemFont = useSystemFont,
@@ -421,6 +426,7 @@ object SettingsPreferencesManager {
             showJellyfinTab = showJellyfinTab,
             showPlexTab = showPlexTab,
             showEmbyTab = showEmbyTab,
+            bottomTabOrder = bottomTabOrder,
 
             // Animations
             controlsAnimationStyle = controlsAnimationStyle,
@@ -548,7 +554,6 @@ object SettingsPreferencesManager {
             .putString(KEY_CUSTOM_THEME_GRADIENTS, encodeCustomThemeGradients(state.customThemeGradients))
             .putBoolean(KEY_AMOLED_BLACK_MODE, state.amoledBlackMode)
             .putBoolean(KEY_LIQUID_GLASS_MODE, state.liquidGlassMode)
-            .putBoolean(KEY_LIQUID_GLASS_3D, state.liquidGlass3d)
             .putString(KEY_LIQUID_GLASS_PARAMS, state.liquidGlassParams.encode())
             .putBoolean(KEY_LIQUID_GLASS_CONTROLS, state.liquidGlassControls)
             .putBoolean(KEY_USE_SYSTEM_FONT, state.useSystemFont)
@@ -583,6 +588,7 @@ object SettingsPreferencesManager {
             .putBoolean(KEY_SHOW_JELLYFIN_TAB, state.showJellyfinTab)
             .putBoolean(KEY_SHOW_PLEX_TAB, state.showPlexTab)
             .putBoolean(KEY_SHOW_EMBY_TAB, state.showEmbyTab)
+            .putString(KEY_BOTTOM_TAB_ORDER, state.bottomTabOrder.joinToString(","))
 
             // Animations
             .putString(KEY_CONTROLS_ANIMATION_STYLE, state.controlsAnimationStyle.name)

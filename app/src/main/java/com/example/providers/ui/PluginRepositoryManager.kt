@@ -251,7 +251,7 @@ fun MediaPluginManager(
                         value = repoUrl,
                         onValueChange = { repoUrl = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Normal),
+                        textStyle = TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, color = primaryText, fontSize = 15.sp, fontWeight = FontWeight.Normal),
                         cursorBrush = SolidColor(AccentSkyBlue),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { loadRepo() }),

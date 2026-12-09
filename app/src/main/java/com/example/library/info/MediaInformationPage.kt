@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.components.liquidSearchSurface
 import com.example.ui.theme.Neutral
 
@@ -139,7 +141,8 @@ fun MediaInformationScreen(
     uiState: com.example.ui.state.UiState,
     onBack: () -> Unit,
     onSettingsClick: () -> Unit = {},
-    isAudio: Boolean = false
+    isAudio: Boolean = false,
+    embeddedInSheet: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -489,29 +492,94 @@ fun MediaInformationScreen(
     androidx.compose.runtime.CompositionLocalProvider(
         com.example.ui.components.LocalExpressiveShapeEpoch provides infoShapeEpoch
     ) {
-    Box(Modifier.fillMaxSize().background(background)) {
-        // Settings > Appearance > Background: same page animation as Home plays behind this page too
-        com.example.background.PageBackdrop(uiState.themeMode)
+    Box(if (embeddedInSheet) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(background)) {
+        if (!embeddedInSheet) {
+            // Settings > Appearance > Background: same page animation as Home plays behind this page too
+            com.example.background.PageBackdrop(uiState.themeMode)
+        }
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(top = safeTopPadding + 8.dp)
+                .then(if (embeddedInSheet) Modifier else Modifier.padding(top = safeTopPadding + 8.dp))
                 .padding(horizontal = 16.dp)
         ) {
-            HeaderBar(
-                title = "Media Information & Extractor",
-                subtitle = video.displayName,
-                themeMode = uiState.themeMode,
-                onSettingsClick = null, // Settings button removed as requested
-                onBackClick = onBack,
-                onSearchClick = {
-                    isSearchActive = !isSearchActive
-                    if (!isSearchActive) searchQuery = ""
-                },
-                onSortClick = null,
-                onCopyClick = { copyText(infoText) },
-                onShareClick = { shareText(infoText) }
-            )
+            if (embeddedInSheet) {
+                ViauraSheetHeader(
+                    title = "Media Information",
+                    subtitle = video.displayName,
+                    isDark = isDark,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    isSearchActive = !isSearchActive
+                                    if (!isSearchActive) searchQuery = ""
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "Search",
+                                    tint = primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { copyText(infoText) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Copy",
+                                    tint = primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { shareText(infoText) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                StyledIcon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = "Share",
+                                    tint = primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_close_circle,
+                                    contentDescription = "Close",
+                                    tint = secondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            } else {
+                HeaderBar(
+                    title = "Media Information & Extractor",
+                    subtitle = video.displayName,
+                    themeMode = uiState.themeMode,
+                    onSettingsClick = null, // Settings button removed as requested
+                    onBackClick = onBack,
+                    onSearchClick = {
+                        isSearchActive = !isSearchActive
+                        if (!isSearchActive) searchQuery = ""
+                    },
+                    onSortClick = null,
+                    onCopyClick = { copyText(infoText) },
+                    onShareClick = { shareText(infoText) }
+                )
+            }
 
             // Sleek Search Bar for Media Information
             AnimatedVisibility(

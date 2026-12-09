@@ -22,9 +22,6 @@ val LocalPanelTransparency = compositionLocalOf { 85f }
 /** Settings > Interface Appearance > "Liquid Glass" (frosted translucent surfaces, specular white border, round shapes). Provided once by the app theme. */
 val LocalLiquidGlass = compositionLocalOf { false }
 
-/** Settings > Interface Appearance > "3D Liquid Glass" (Apple-style optical refraction, crystal-clear center, glossy curved edges). */
-val LocalLiquidGlass3d = compositionLocalOf { false }
-
 /**
  * Settings > Interface Appearance > Liquid Glass options (same option set as mpvRx, shown only while Liquid Glass is ON).
  * Percent values: 100 = default. [highlightStyle]: 0 Component, 1 Default, 2 Ambient, 3 Plain.
@@ -54,25 +51,6 @@ data class LiquidGlassParams(
     ).joinToString(",")
 
     companion object {
-        /** Max-level 3D Refractive Liquid Glass preset (balanced optical clarity, rich curved-edge lens refraction, glossy 3D speculars). */
-        fun preset3d(): LiquidGlassParams = LiquidGlassParams(
-            opacity = 100f,
-            blur = 26f,
-            tint = 16f,
-            refractionHeight = 180f,
-            refractionAmount = 195f,
-            depthEffect = true,
-            chromaticAberration = true,
-            vibrancy = true,
-            saturation = 145f,
-            brightness = 0f,
-            contrast = 114f,
-            highlightStyle = 0,
-            highlightStrength = 175f,
-            highlightWidth = 140f,
-            highlightBlur = 95f
-        )
-
         fun decode(raw: String?): LiquidGlassParams {
             val d = LiquidGlassParams()
             val v = raw?.split(",")?.mapNotNull { it.trim().toFloatOrNull() } ?: return d
@@ -133,8 +111,6 @@ object ViauraSurfaceStyle {
     var systemMode: Boolean by mutableStateOf(false)
     /** Liquid Glass setting (Settings > Interface Appearance). */
     var liquidGlass: Boolean by mutableStateOf(false)
-    /** 3D Refractive Liquid Glass mode (Settings > Interface Appearance). */
-    var liquidGlass3d: Boolean by mutableStateOf(false)
     /** AMOLED active (dark theme + AMOLED switch). */
     var amoled: Boolean by mutableStateOf(false)
     /** "UI Glass Blur & Opacity" slider (10..100), for code that has no composition (dialog window blur). */

@@ -337,7 +337,6 @@ fun SettingsSheet(
     onCustomThemeGradientChange: (String, List<Long>?) -> Unit = { _, _ -> },
     onAmoledBlackModeChange: (Boolean) -> Unit = {},
     onLiquidGlassModeChange: (Boolean) -> Unit = {},
-    onLiquidGlass3dChange: (Boolean) -> Unit = {},
     onLiquidGlassParamsChange: (LiquidGlassParams) -> Unit = {},
     onLiquidGlassControlsChange: (Boolean) -> Unit = {},
     onUseSystemFontChange: (Boolean) -> Unit = {},
@@ -1682,42 +1681,106 @@ fun SettingsSheet(
 
                         androidx.compose.animation.AnimatedVisibility(visible = uiState.showMediaServersTab) {
                             Column {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                GroupedGlassColumn(title = "MEDIA SERVER TABS", isDark = isDark) {
-                                    segment { pos ->
-                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                                            PlayerSwitchRow(
-                                                title = "Jellyfin",
-                                                description = "Add Jellyfin icon to the bottom bar & browse your server",
-                                                checked = uiState.showJellyfinTab,
-                                                primaryText = primaryText,
-                                                secondaryText = secondaryText,
-                                                onChange = { viewModel?.setShowJellyfinTab(it) }
-                                            )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                val serverOptions = listOf(
+                                    Triple("Jellyfin", R.drawable.ic_server_jellyfin, uiState.showJellyfinTab to { viewModel?.setShowJellyfinTab(!uiState.showJellyfinTab) }),
+                                    Triple("Plex", R.drawable.ic_server_plex, uiState.showPlexTab to { viewModel?.setShowPlexTab(!uiState.showPlexTab) }),
+                                    Triple("Emby", R.drawable.ic_server_emby, uiState.showEmbyTab to { viewModel?.setShowEmbyTab(!uiState.showEmbyTab) })
+                                )
+                                if (!LocalMaterial3Expressive.current) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(segmentedBg)
+                                            .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                                            .padding(4.dp)
+                                    ) {
+                                        serverOptions.forEach { (label, iconRes, stateAndToggle) ->
+                                            val isSelected = stateAndToggle.first
+                                            val onToggle = stateAndToggle.second
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(
+                                                        if (isSelected) AccentGradient
+                                                        else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                                                    )
+                                                    .clickable { onToggle() }
+                                                    .padding(vertical = 11.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    StyledIcon(
+                                                        drawableRes = iconRes,
+                                                        contentDescription = null,
+                                                        tint = if (isSelected) Color.White else secondaryText,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) Color.White else secondaryText,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                    segment { pos ->
-                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                                            PlayerSwitchRow(
-                                                title = "Plex",
-                                                description = "Add Plex icon to the bottom bar & stream your libraries",
-                                                checked = uiState.showPlexTab,
-                                                primaryText = primaryText,
-                                                secondaryText = secondaryText,
-                                                onChange = { viewModel?.setShowPlexTab(it) }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        serverOptions.forEachIndexed { index, (label, iconRes, stateAndToggle) ->
+                                            val isSelected = stateAndToggle.first
+                                            val onToggle = stateAndToggle.second
+                                            val segShape = rememberAnimatedConnectedTabShape(
+                                                index = index,
+                                                count = serverOptions.size,
+                                                isSelected = isSelected
                                             )
-                                        }
-                                    }
-                                    segment { pos ->
-                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                                            PlayerSwitchRow(
-                                                title = "Emby",
-                                                description = "Add Emby icon to the bottom bar & sync watch progress",
-                                                checked = uiState.showEmbyTab,
-                                                primaryText = primaryText,
-                                                secondaryText = secondaryText,
-                                                onChange = { viewModel?.setShowEmbyTab(it) }
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .then(
+                                                        if (isSelected) {
+                                                            Modifier
+                                                                .clip(segShape)
+                                                                .background(AccentGradient)
+                                                                .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark), segShape) else Modifier)
+                                                                .liquidGlassEdge(segShape, isDark)
+                                                        } else {
+                                                            Modifier.liquidGlassOr(segShape, isDark, elevation = 0.dp, backdropBlur = false) {
+                                                                clip(segShape).background(segmentedBg).border(1.dp, borderColor, segShape)
+                                                            }
+                                                        }
+                                                    )
+                                                    .clip(segShape)
+                                                    .clickable { onToggle() }
+                                                    .padding(vertical = 12.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    StyledIcon(
+                                                        drawableRes = iconRes,
+                                                        contentDescription = null,
+                                                        tint = if (isSelected) Color.White else secondaryText,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) Color.White else secondaryText,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1962,18 +2025,6 @@ fun SettingsSheet(
                             segment(visible = uiState.liquidGlassMode) { pos ->
                                 GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                                     PlayerSwitchRow(
-                                        title = "3D Liquid Glass",
-                                        description = "Apple-style crystal refractive glass with curved optical edge distortion, glossy highlights, and vivid background clarity",
-                                        checked = uiState.liquidGlass3d,
-                                        primaryText = primaryText,
-                                        secondaryText = secondaryText,
-                                        onChange = onLiquidGlass3dChange
-                                    )
-                                }
-                            }
-                            segment(visible = uiState.liquidGlassMode) { pos ->
-                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                                    PlayerSwitchRow(
                                         title = "Liquid Glass Sliders & Switches",
                                         description = "Sliders (video seek bar, audio seek bar, settings) and ON / OFF buttons become liquid glass. The filled part and the ON knob use your selected gradient colour",
                                         checked = uiState.liquidGlassControls,
@@ -2100,10 +2151,7 @@ fun SettingsSheet(
                                             offFill = cardBg,
                                             offBorderColor = borderColor,
                                             onClick = {
-                                                onLiquidGlassParamsChange(
-                                                    if (uiState.liquidGlass3d) com.example.ui.components.LiquidGlassParams.preset3d()
-                                                    else com.example.ui.components.LiquidGlassParams()
-                                                )
+                                                onLiquidGlassParamsChange(com.example.ui.components.LiquidGlassParams())
                                             }
                                         ) {
                                             Text(
@@ -2427,18 +2475,32 @@ fun SettingsSheet(
                                         OutlinedTextField(
                                             value = uiState.preferredAudioLanguages,
                                             onValueChange = onPreferredAudioLanguagesChange,
+                                            label = {
+                                                Text(
+                                                    text = "Audio language codes",
+                                                    fontFamily = com.example.ui.theme.LocalAppFontFamily.current
+                                                )
+                                            },
                                             placeholder = {
                                                 Text(
                                                     text = "e.g. hin, eng, jpn, spa",
                                                     fontSize = 13.sp,
+                                                    fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
                                                     color = secondaryText.copy(alpha = 0.6f)
                                                 )
                                             },
+                                            textStyle = androidx.compose.ui.text.TextStyle(
+                                                fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
+                                                fontSize = 14.sp,
+                                                color = primaryText
+                                            ),
                                             singleLine = true,
                                             shape = RoundedCornerShape(16.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 focusedBorderColor = AccentSkyBlue,
                                                 unfocusedBorderColor = borderColor,
+                                                focusedLabelColor = AccentSkyBlue,
+                                                unfocusedLabelColor = secondaryText,
                                                 focusedTextColor = primaryText,
                                                 unfocusedTextColor = primaryText,
                                                 focusedContainerColor = audioLangContainerColor,
@@ -3564,7 +3626,12 @@ fun SettingsSheet(
  */
 @Composable
 private fun ColumnScope.SettingsChunk(content: @Composable ColumnScope.() -> Unit) {
-    content()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { },
+        content = content
+    )
 }
 
 /** Chunk-by-chunk reveal of one settings page (one chunk per frame) so opening / swiping a heavy page never freezes the UI. */

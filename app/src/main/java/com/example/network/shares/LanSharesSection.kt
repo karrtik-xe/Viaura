@@ -27,27 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AudioFile
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Radar
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,7 +53,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.player.AudioPlaybackManager
+import com.example.ui.components.StyledIcon
+import com.example.ui.components.ViauraGlassBottomSheet
+import com.example.ui.components.ViauraOutlinedTextField
+import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.screens.AudioTrackItem
 import com.example.ui.screens.VideoItem
 import com.example.ui.screens.formatFileSize
@@ -235,7 +222,7 @@ fun LanSharesSection(
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                StyledIcon(drawableRes = R.drawable.viaura_add_square, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 Text("Add Share", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                             }
                         }
@@ -262,7 +249,7 @@ fun LanSharesSection(
                                 if (isScanningLan) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentSkyBlueStrong)
                                 } else {
-                                    Icon(Icons.Outlined.Radar, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(18.dp))
+                                    StyledIcon(drawableRes = R.drawable.viaura_lan, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(18.dp))
                                 }
                                 Text(if (isScanningLan) "Scanning…" else "Scan LAN", color = primaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                             }
@@ -296,7 +283,7 @@ fun LanSharesSection(
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.Lan, contentDescription = null, tint = AccentSkyBlueStrong)
+                            StyledIcon(drawableRes = R.drawable.viaura_lan, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(host.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
@@ -330,7 +317,7 @@ fun LanSharesSection(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Outlined.Lan, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(34.dp))
+                            StyledIcon(drawableRes = R.drawable.viaura_lan, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(34.dp))
                             Text("No Network Shares Yet", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryText)
                             Text(
                                 text = "Connect to Windows/Mac SMB folders, NAS WebDAV, FTP or SFTP servers and stream videos directly with instant seeking.",
@@ -399,10 +386,10 @@ fun LanSharesSection(
                                     showEditSheet = true
                                 }
                             ) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = secondaryText, modifier = Modifier.size(18.dp))
+                                StyledIcon(drawableRes = R.drawable.viaura_pen_2, contentDescription = "Edit", tint = secondaryText, modifier = Modifier.size(18.dp))
                             }
                             IconButton(onClick = { RemoteShareStore.delete(context, share.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = secondaryText, modifier = Modifier.size(18.dp))
+                                StyledIcon(drawableRes = R.drawable.viaura_trash_bin_2, contentDescription = "Delete", tint = secondaryText, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -431,14 +418,14 @@ fun LanSharesSection(
                             refreshFolder(currentShare, parent)
                         }
                     }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = primaryText)
+                        StyledIcon(drawableRes = R.drawable.viaura_arrow_back, contentDescription = "Back", tint = primaryText, modifier = Modifier.size(20.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(currentShare.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1)
                         Text(currentPath, fontSize = 11.5.sp, color = secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { refreshFolder(currentShare, currentPath) }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = primaryText)
+                        StyledIcon(drawableRes = R.drawable.viaura_refresh, contentDescription = "Refresh", tint = primaryText, modifier = Modifier.size(20.dp))
                     }
                 }
 
@@ -476,13 +463,13 @@ fun LanSharesSection(
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = when {
-                                        entry.isDirectory -> Icons.Outlined.Folder
-                                        entry.isVideo -> Icons.Outlined.Movie
-                                        entry.isAudio -> Icons.Outlined.AudioFile
-                                        entry.isSubtitle -> Icons.Outlined.Subtitles
-                                        else -> Icons.Outlined.InsertDriveFile
+                                StyledIcon(
+                                    drawableRes = when {
+                                        entry.isDirectory -> R.drawable.viaura_folder
+                                        entry.isVideo -> R.drawable.viaura_video
+                                        entry.isAudio -> R.drawable.viaura_song
+                                        entry.isSubtitle -> R.drawable.viaura_subtitles
+                                        else -> R.drawable.viaura_folder_with_files
                                     },
                                     contentDescription = null,
                                     tint = if (entry.isDirectory || entry.isVideo || entry.isAudio) AccentSkyBlueStrong else secondaryText,
@@ -538,7 +525,6 @@ private fun RemoteShareConfigBottomSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -556,47 +542,29 @@ private fun RemoteShareConfigBottomSheet(
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = primaryText,
-        unfocusedTextColor = primaryText,
-        focusedBorderColor = AccentSkyBlueStrong,
-        unfocusedBorderColor = borderColor,
-        focusedLabelColor = AccentSkyBlueStrong,
-        unfocusedLabelColor = secondaryText,
-        cursorColor = AccentSkyBlueStrong
-    )
-
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (initial != null) "Edit Network Share" else "Add Network Share",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primaryText
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
+            ViauraSheetHeader(
+                title = if (initial != null) "Edit Network Share" else "Add Network Share",
+                subtitle = "SMB / WebDAV / FTP / SFTP",
+                isDark = isDark,
+                trailing = {
+                    IconButton(onClick = onDismiss) {
+                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
+                    }
                 }
-            }
+            )
 
             // Protocol Chips
             Row(
@@ -625,62 +593,52 @@ private fun RemoteShareConfigBottomSheet(
                 }
             }
 
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Display Name") },
-                placeholder = { Text("Home NAS / PC") },
-                singleLine = true,
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
+                label = "Display Name",
+                placeholder = "Home NAS / PC",
+                isDark = isDark,
                 modifier = Modifier.fillMaxWidth()
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = host,
                     onValueChange = { host = it },
-                    label = { Text("Host / IP") },
-                    placeholder = { Text("192.168.1.50") },
-                    singleLine = true,
+                    label = "Host / IP",
+                    placeholder = "192.168.1.50",
+                    isDark = isDark,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = portText,
                     onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Port") },
-                    singleLine = true,
+                    label = "Port",
+                    isDark = isDark,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.width(96.dp)
                 )
             }
 
             if (protocol == ShareProtocol.SMB) {
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = shareName,
                     onValueChange = { shareName = it },
-                    label = { Text("SMB Share Name") },
-                    placeholder = { Text("Movies or Public") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    label = "SMB Share Name",
+                    placeholder = "Movies or Public",
+                    isDark = isDark,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = basePath,
                 onValueChange = { basePath = it },
-                label = { Text("Initial Folder Path") },
-                placeholder = { Text("/") },
-                singleLine = true,
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
+                label = "Initial Folder Path",
+                placeholder = "/",
+                isDark = isDark,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -711,23 +669,21 @@ private fun RemoteShareConfigBottomSheet(
 
             AnimatedVisibility(visible = !anonymous || protocol == ShareProtocol.SFTP) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    ViauraOutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text("Username") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        label = "Username",
+                        isDark = isDark,
+                        leadingIcon = { StyledIcon(drawableRes = R.drawable.viaura_user, contentDescription = null, tint = secondaryText, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    ViauraOutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
-                        singleLine = true,
+                        label = "Password",
+                        isDark = isDark,
+                        leadingIcon = { StyledIcon(drawableRes = R.drawable.viaura_lock, contentDescription = null, tint = secondaryText, modifier = Modifier.size(18.dp)) },
                         visualTransformation = PasswordVisualTransformation(),
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

@@ -322,7 +322,9 @@ object MediaServerApiClient {
                 plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
                 val authToken = httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext null
-                    JSONObject(resp.body?.string().orEmpty()).optString("authToken").takeIf { it.isNotBlank() }
+                    val jo = JSONObject(resp.body?.string().orEmpty())
+                    if (jo.isNull("authToken")) null
+                    else jo.optString("authToken").trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
                 } ?: return@withContext null
 
                 val resReq = Request.Builder()

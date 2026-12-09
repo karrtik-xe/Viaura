@@ -27,19 +27,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,10 +51,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.download.AudioTagger
 import com.example.domain.lyrics.Lyrics
 import com.example.domain.lyrics.SyncedLine
 import com.example.player.AudioPlaybackManager
+import com.example.ui.components.StyledIcon
+import com.example.ui.components.ViauraGlassBottomSheet
+import com.example.ui.components.ViauraOutlinedTextField
+import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.screens.AudioTrackItem
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlueStrong
@@ -97,7 +92,8 @@ fun AudioTagEditorSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
+    val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
+    val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -123,51 +119,29 @@ fun AudioTagEditorSheet(
         }
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = primaryText,
-        unfocusedTextColor = primaryText,
-        focusedBorderColor = AccentSkyBlueStrong,
-        unfocusedBorderColor = borderColor,
-        focusedLabelColor = AccentSkyBlueStrong,
-        unfocusedLabelColor = secondaryText,
-        cursorColor = AccentSkyBlueStrong
-    )
-
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Edit Audio Tags (ID3)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                    Text(
-                        text = track.path.substringAfterLast('/'),
-                        fontSize = 11.5.sp,
-                        color = secondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            ViauraSheetHeader(
+                title = "Edit Audio Tags (ID3)",
+                subtitle = track.path.substringAfterLast('/'),
+                isDark = isDark,
+                trailing = {
+                    IconButton(onClick = onDismiss) {
+                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
+                    }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
-                }
-            }
+            )
 
             // Cover Art Picker Row
             Row(
@@ -194,7 +168,7 @@ fun AudioTagEditorSheet(
                     if (bmp != null) {
                         Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(54.dp))
                     } else {
-                        Icon(Icons.Outlined.Image, contentDescription = null, tint = AccentSkyBlueStrong)
+                        StyledIcon(drawableRes = R.drawable.viaura_gallery, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(24.dp))
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -208,62 +182,55 @@ fun AudioTagEditorSheet(
                 }
             }
 
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Track Title") },
-                leadingIcon = { Icon(Icons.Outlined.MusicNote, contentDescription = null) },
-                singleLine = true,
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
+                label = "Track Title",
+                isDark = isDark,
+                leadingIcon = { StyledIcon(drawableRes = R.drawable.viaura_song, contentDescription = null, tint = secondaryText, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = artist,
                 onValueChange = { artist = it },
-                label = { Text("Artist") },
-                singleLine = true,
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
+                label = "Artist",
+                isDark = isDark,
+                leadingIcon = { StyledIcon(drawableRes = R.drawable.viaura_user, contentDescription = null, tint = secondaryText, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = album,
                 onValueChange = { album = it },
-                label = { Text("Album") },
-                leadingIcon = { Icon(Icons.Outlined.Album, contentDescription = null) },
-                singleLine = true,
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
+                label = "Album",
+                isDark = isDark,
+                leadingIcon = { StyledIcon(drawableRes = R.drawable.viaura_album, contentDescription = null, tint = secondaryText, modifier = Modifier.size(18.dp)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = year,
                     onValueChange = { year = it.take(10) },
-                    label = { Text("Year") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    label = "Year",
+                    isDark = isDark,
                     modifier = Modifier.weight(0.9f)
                 )
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = genre,
                     onValueChange = { genre = it },
-                    label = { Text("Genre") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    label = "Genre",
+                    isDark = isDark,
                     modifier = Modifier.weight(1.4f)
                 )
             }
-            OutlinedTextField(
+            ViauraOutlinedTextField(
                 value = lyricsText,
                 onValueChange = { lyricsText = it },
-                label = { Text("Embedded Lyrics (Plain or .lrc)") },
-                colors = fieldColors,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp)
+                label = "Embedded Lyrics (Plain or .lrc)",
+                isDark = isDark,
+                singleLine = false,
+                minLines = 3,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
             )
 
             Box(
@@ -344,7 +311,6 @@ fun LyricsSyncEditorSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -376,34 +342,28 @@ fun LyricsSyncEditorSheet(
         }
     }
 
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Lyrics Timing & LRC Editor", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                    Text("Shift all lines or tap Stamp to sync to playback", fontSize = 11.5.sp, color = secondaryText)
+            ViauraSheetHeader(
+                title = "Lyrics Timing & LRC Editor",
+                subtitle = "Shift all lines or tap Stamp to sync to playback",
+                isDark = isDark,
+                trailing = {
+                    IconButton(onClick = onDismiss) {
+                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
+                    }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
-                }
-            }
+            )
 
             // Global shift controls
             Row(
@@ -467,7 +427,7 @@ fun LyricsSyncEditorSheet(
                         androidx.compose.foundation.text.BasicTextField(
                             value = item.text,
                             onValueChange = { lines[idx] = item.copy(text = it) },
-                            textStyle = androidx.compose.ui.text.TextStyle(color = primaryText, fontSize = 13.sp),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, color = primaryText, fontSize = 13.sp),
                             cursorBrush = SolidColor(AccentSkyBlueStrong),
                             modifier = Modifier.weight(1f)
                         )
@@ -481,7 +441,7 @@ fun LyricsSyncEditorSheet(
                                 .padding(horizontal = 9.dp, vertical = 6.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                StyledIcon(drawableRes = R.drawable.viaura_clock_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                                 Text("Stamp", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }

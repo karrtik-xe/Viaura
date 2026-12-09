@@ -276,9 +276,8 @@ fun getEffectiveGlassBg(glassBg: Color? = null): Color {
     // Liquid Glass: one central branch, every player control follows it (slider still controls the opacity)
     if (LocalLiquidGlass.current) {
         val amoled = ViauraSurfaceStyle.amoled
-        val is3d = com.example.ui.components.LocalLiquidGlass3d.current
         val tint = com.example.ui.components.LocalLiquidGlassParams.current.tint
-        return remember(trans, isDark, amoled, is3d, tint) { liquidGlassPlayerFill(isDark, trans, tint) }
+        return remember(trans, isDark, amoled, tint) { liquidGlassPlayerFill(isDark, trans, tint) }
     }
     return remember(trans, isDark, settings.alwaysDarkPlayerButtonBackground) {
         val factor = (trans / 100f).coerceIn(0.05f, 1.0f)

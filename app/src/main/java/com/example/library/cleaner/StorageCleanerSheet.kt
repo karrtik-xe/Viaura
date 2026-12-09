@@ -18,20 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoDelete
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,6 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.components.StyledIcon
+import com.example.ui.components.ViauraGlassBottomSheet
+import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.screens.formatFileSize
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlueStrong
@@ -80,7 +76,6 @@ fun StorageCleanerSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -104,48 +99,42 @@ fun StorageCleanerSheet(
 
     val selectedBytes = selectedMap.values.sumOf { it.sizeBytes }
 
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 22.dp),
+                .padding(bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val sub = scanResult?.let {
+                "${it.totalFilesScanned} files · ${formatFileSize(it.totalRecoverableBytes)} duplicate space"
+            } ?: "Scanning media library…"
+            ViauraSheetHeader(
+                title = "Duplicate & Storage Cleaner",
+                subtitle = sub,
+                isDark = isDark,
+                leadingBadge = {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .background(AccentGradient),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.CleaningServices, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+                        StyledIcon(drawableRes = R.drawable.viaura_broom, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                    Column {
-                        Text("Duplicate & Storage Cleaner", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                        val sub = scanResult?.let {
-                            "${it.totalFilesScanned} files · ${formatFileSize(it.totalRecoverableBytes)} duplicate space"
-                        } ?: "Scanning media library…"
-                        Text(sub, fontSize = 11.5.sp, color = secondaryText)
+                },
+                trailing = {
+                    IconButton(onClick = onDismiss) {
+                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
                     }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
-                }
-            }
+            )
 
             // Category Pills
             val res = scanResult
@@ -202,7 +191,7 @@ fun StorageCleanerSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.AutoDelete, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(17.dp))
+                            StyledIcon(drawableRes = R.drawable.viaura_broom, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(17.dp))
                             Text("Smart Select Extra Copies (Keep Best)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = AccentSkyBlueStrong)
                         }
                     }
@@ -312,7 +301,7 @@ fun StorageCleanerSheet(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = Color.White)
+                            StyledIcon(drawableRes = R.drawable.viaura_trash_bin_2, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Text(
                                 "Delete ${selectedMap.size} File(s) · Free ${formatFileSize(selectedBytes)}",
                                 color = Color.White,
@@ -372,12 +361,21 @@ private fun CleanerFileRow(
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = if (checked) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (checked) AccentSkyBlueStrong else secondaryText,
-            modifier = Modifier.size(20.dp)
-        )
+        if (checked) {
+            StyledIcon(
+                drawableRes = R.drawable.viaura_check_circle,
+                contentDescription = null,
+                tint = AccentSkyBlueStrong,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(19.dp)
+                    .clip(CircleShape)
+                    .border(1.6.dp, secondaryText.copy(alpha = 0.65f), CircleShape)
+            )
+        }
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(file.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)

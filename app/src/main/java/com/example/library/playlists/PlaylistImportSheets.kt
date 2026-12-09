@@ -87,16 +87,17 @@ fun AddPlaylistFromUrlSheet(
             color = primaryText,
             modifier = Modifier.padding(top = 6.dp, bottom = 16.dp)
         )
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = url,
             onValueChange = {
                 url = it
                 onInputChanged()
             },
-            label = { Text("Playlist URL") },
+            label = "Playlist URL",
+            isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
@@ -106,16 +107,17 @@ fun AddPlaylistFromUrlSheet(
             color = secondaryText,
             modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 14.dp)
         )
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = userAgent,
             onValueChange = {
                 userAgent = it
                 onInputChanged()
             },
-            label = { Text("Custom User-Agent (optional)") },
+            label = "Custom User-Agent (optional)",
+            isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
                 if (url.isNotBlank() && !isImporting) onAddFromUrl(url, userAgent)
@@ -215,16 +217,17 @@ fun AddArchivePlaylistSheet(
             color = primaryText,
             modifier = Modifier.padding(top = 6.dp, bottom = 16.dp)
         )
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = url,
             onValueChange = {
                 url = it
                 onInputChanged()
             },
-            label = { Text("Archive link (ZIP / TAR)") },
+            label = "Archive link (ZIP / TAR)",
+            isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
@@ -234,30 +237,32 @@ fun AddArchivePlaylistSheet(
             color = secondaryText,
             modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 14.dp)
         )
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = playlistName,
             onValueChange = {
                 playlistName = it
                 onInputChanged()
             },
-            label = { Text("Playlist name (optional)") },
+            label = "Playlist name (optional)",
+            isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(14.dp))
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = userAgent,
             onValueChange = {
                 userAgent = it
                 onInputChanged()
             },
-            label = { Text("Custom User-Agent (optional)") },
+            label = "Custom User-Agent (optional)",
+            isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
                 if (url.isNotBlank() && !isImporting) onAddFromLink(url, playlistName, userAgent)

@@ -339,6 +339,7 @@ private fun PlayerGlassBottomSheet(
                     .fillMaxWidth()
                     .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                     .liquidGlassEdge(sheetShape, isDark)
+                    .viauraSheetSpringBounce()
                     .fillMaxHeight((heightFraction ?: 0.58f).coerceIn(0.35f, 0.95f))
                     .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
@@ -445,7 +446,6 @@ private fun PlayerGlassModalSheetContent(
 
     val isDark = isAppInDarkTheme()
     val liquidGlass = LocalLiquidGlass.current
-    val is3dGlass = LocalLiquidGlass3d.current
     // Liquid Glass keeps the text readable by tint (dark / light glass), so the old "low opacity = white text" switch is not used
     val isLowGlassOpacity = glassBlurTransparency < 25f && !liquidGlass && !appPanelGlass
     val sheetNormalTextColor = if (isDark || isLowGlassOpacity) Neutral.F8FAFC else Neutral.D1E293B
@@ -454,13 +454,8 @@ private fun PlayerGlassModalSheetContent(
     val alphaRatio = (glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
     // lighter than other panels: the blurred live video shows through (same glass as the player controls)
     val sheetGlassFraction = ((glassBlurTransparency - 10f) / 90f).coerceIn(0f, 1f)
-    val tintFactor = (LocalLiquidGlassParams.current.tint / 100f).coerceIn(0f, 1f)
     val liquidFill = if (liquidGlass) liquidGlassBase(isDark).copy(
-        alpha = if (is3dGlass) {
-            (if (isDark) 0.10f + 0.30f * tintFactor else 0.16f + 0.32f * tintFactor) * (0.6f + 0.4f * sheetGlassFraction)
-        } else {
-            if (isDark) 0.30f + 0.34f * sheetGlassFraction else 0.42f + 0.30f * sheetGlassFraction
-        }
+        alpha = if (isDark) 0.30f + 0.34f * sheetGlassFraction else 0.42f + 0.30f * sheetGlassFraction
     ) else null
     val dynamicGlassGradient = remember(alphaRatio, isLowGlassOpacity, isDark, liquidFill) {
         if (liquidFill != null) {

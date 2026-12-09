@@ -247,18 +247,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
-    fun setLiquidGlass3d(enabled: Boolean) {
-        val current = _uiState.value
-        val nextParams = if (enabled) {
-            com.example.ui.components.LiquidGlassParams.preset3d()
-        } else {
-            com.example.ui.components.LiquidGlassParams()
-        }
-        val newState = current.copy(liquidGlass3d = enabled, liquidGlassParams = nextParams)
-        _uiState.value = newState
-        SettingsPreferencesManager.saveSettings(appContext, newState)
-    }
-
     fun setLiquidGlassControls(enabled: Boolean) {
         val newState = _uiState.value.copy(liquidGlassControls = enabled)
         _uiState.value = newState
@@ -370,33 +358,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
+    private fun appendTabOrderIfEnabled(order: List<String>, tabId: String, show: Boolean): List<String> {
+        val base = order.ifEmpty { DEFAULT_BOTTOM_TAB_ORDER }
+        return if (show) base.filter { it != tabId } + tabId else base
+    }
+
     // Navigation Setters
     fun setShowHomeTab(show: Boolean) {
-        val newState = _uiState.value.copy(showHomeTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showHomeTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "home", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowMusicTab(show: Boolean) {
-        val newState = _uiState.value.copy(showMusicTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showMusicTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "music", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowRecentsTab(show: Boolean) {
-        val newState = _uiState.value.copy(showRecentsTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showRecentsTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "recents", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowNetworkTab(show: Boolean) {
-        val newState = _uiState.value.copy(showNetworkTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showNetworkTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "network", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowDownloadsTab(show: Boolean) {
-        val newState = _uiState.value.copy(showDownloadsTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showDownloadsTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "downloads", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
@@ -405,34 +418,60 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val current = _uiState.value
         val newState = if (show && !current.showJellyfinTab && !current.showPlexTab && !current.showEmbyTab) {
             // Turning Media Servers ON defaults Jellyfin on so at least one server icon appears immediately
-            current.copy(showMediaServersTab = true, showJellyfinTab = true)
+            current.copy(
+                showMediaServersTab = true,
+                showJellyfinTab = true,
+                bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "jellyfin", true)
+            )
+        } else if (show) {
+            var updatedOrder = current.bottomTabOrder
+            if (current.showJellyfinTab) updatedOrder = appendTabOrderIfEnabled(updatedOrder, "jellyfin", true)
+            if (current.showPlexTab) updatedOrder = appendTabOrderIfEnabled(updatedOrder, "plex", true)
+            if (current.showEmbyTab) updatedOrder = appendTabOrderIfEnabled(updatedOrder, "emby", true)
+            current.copy(showMediaServersTab = true, bottomTabOrder = updatedOrder)
         } else {
-            current.copy(showMediaServersTab = show)
+            current.copy(showMediaServersTab = false)
         }
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowJellyfinTab(show: Boolean) {
-        val newState = _uiState.value.copy(showJellyfinTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showJellyfinTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "jellyfin", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowPlexTab(show: Boolean) {
-        val newState = _uiState.value.copy(showPlexTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showPlexTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "plex", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowEmbyTab(show: Boolean) {
-        val newState = _uiState.value.copy(showEmbyTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showEmbyTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "emby", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
     fun setShowPlaylistsTab(show: Boolean) {
-        val newState = _uiState.value.copy(showPlaylistsTab = show)
+        val current = _uiState.value
+        val newState = current.copy(
+            showPlaylistsTab = show,
+            bottomTabOrder = appendTabOrderIfEnabled(current.bottomTabOrder, "playlists", show)
+        )
         _uiState.value = newState
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }

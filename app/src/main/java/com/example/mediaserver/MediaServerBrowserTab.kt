@@ -29,21 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -69,7 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.LinkThumbnail
+import com.example.ui.components.LocalPanelTransparency
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.ViauraGlassBottomSheet
+import com.example.ui.components.glassPanelColor
 import com.example.ui.screens.VideoItem
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
@@ -281,7 +273,7 @@ fun MediaServerBrowserTab(
                             )
                         }
                         IconButton(onClick = { refreshNonce++ }) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = primaryText)
+                            StyledIcon(drawableRes = R.drawable.viaura_refresh, contentDescription = "Refresh", tint = primaryText, modifier = Modifier.size(20.dp))
                         }
                         Box(
                             modifier = Modifier
@@ -292,7 +284,7 @@ fun MediaServerBrowserTab(
                                 .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(16.dp))
+                                StyledIcon(drawableRes = R.drawable.viaura_swap, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(16.dp))
                                 Text("Servers", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
                             }
                         }
@@ -338,7 +330,7 @@ fun MediaServerBrowserTab(
                                                         .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Icon(Icons.Outlined.Movie, contentDescription = null, tint = secondaryText)
+                                                    StyledIcon(drawableRes = R.drawable.viaura_video, contentDescription = null, tint = secondaryText, modifier = Modifier.size(24.dp))
                                                 }
                                             }
                                             Box(
@@ -352,7 +344,7 @@ fun MediaServerBrowserTab(
                                                 if (launchingPlayId == cw.id) {
                                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                                                 } else {
-                                                    Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White)
+                                                    StyledIcon(drawableRes = R.drawable.viaura_play_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                                                 }
                                             }
                                             if (cw.progressFraction > 0f) {
@@ -460,7 +452,7 @@ fun MediaServerBrowserTab(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Outlined.Dns, contentDescription = null, tint = secondaryText, modifier = Modifier.size(34.dp))
+                            StyledIcon(drawableRes = R.drawable.viaura_server, contentDescription = null, tint = secondaryText, modifier = Modifier.size(34.dp))
                             Text("No media items found", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = secondaryText)
                         }
                     }
@@ -489,7 +481,7 @@ fun MediaServerBrowserTab(
                                             .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Outlined.Movie, contentDescription = null, tint = secondaryText)
+                                        StyledIcon(drawableRes = R.drawable.viaura_video, contentDescription = null, tint = secondaryText, modifier = Modifier.size(26.dp))
                                     }
                                 }
 
@@ -507,8 +499,8 @@ fun MediaServerBrowserTab(
                                     }
                                 }
                                 if (item.watched) {
-                                    Icon(
-                                        Icons.Outlined.CheckCircle,
+                                    StyledIcon(
+                                        drawableRes = R.drawable.viaura_check_circle,
                                         contentDescription = "Watched",
                                         tint = Color(0xFF22C55E),
                                         modifier = Modifier
@@ -527,7 +519,7 @@ fun MediaServerBrowserTab(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Icon(Icons.Outlined.Star, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(11.dp))
+                                        StyledIcon(drawableRes = R.drawable.viaura_star, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(11.dp))
                                         Text("%.1f".format(item.rating), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                     }
                                 }
@@ -623,7 +615,7 @@ private fun MediaServerDetailBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
+    val containerBg = glassPanelColor(isDark, LocalPanelTransparency.current)
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -654,19 +646,17 @@ private fun MediaServerDetailBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        showDragHandle = false
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Backdrop Hero
@@ -698,7 +688,7 @@ private fun MediaServerDetailBottomSheet(
                         .clip(CircleShape)
                         .background(Color(0x88000000))
                 ) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
+                    StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
                 Column(
                     modifier = Modifier
@@ -736,7 +726,7 @@ private fun MediaServerDetailBottomSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White)
+                            StyledIcon(drawableRes = R.drawable.viaura_play_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                             val resumeText = if (item.resumePositionMs > 5_000L && !item.watched) {
                                 val min = (item.resumePositionMs / 60_000L)
                                 val sec = (item.resumePositionMs / 1000L) % 60L
@@ -822,7 +812,7 @@ private fun MediaServerDetailBottomSheet(
                                             .background(Color(0x88000000)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        StyledIcon(drawableRes = R.drawable.viaura_play_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                     if (ep.progressFraction > 0f) {
                                         LinearProgressIndicator(

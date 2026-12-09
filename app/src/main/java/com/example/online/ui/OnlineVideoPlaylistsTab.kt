@@ -166,7 +166,7 @@ internal fun OnlineVideoPlaylistsTab(
             onDismissRequest = { showCreate = false },
             title = { Text("New playlist") },
             text = {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true, placeholder = { Text("Playlist name") })
+                ViauraOutlinedTextField(value = newName, onValueChange = { newName = it }, label = "Playlist name", isDark = isDark, singleLine = true)
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -24,25 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -67,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.ViauraGlassBottomSheet
+import com.example.ui.components.ViauraOutlinedTextField
+import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.AccentSkyBlueStrong
@@ -99,7 +86,6 @@ fun MediaServerConnectBottomSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
@@ -126,54 +112,55 @@ fun MediaServerConnectBottomSheet(
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    // Quick Connect (Jellyfin) state
-    var qcChallenge by remember { mutableStateOf<QuickConnectChallenge?>(null) }
-    // Plex PIN state
-    var plexPin by remember { mutableStateOf<PlexPinChallenge?>(null) }
-    var plexServers by remember { mutableStateOf<List<PlexDiscoveredServer>>(emptyList()) }
+    // Persistent across browser switches & recompositions via MediaServerAuthSession
+    val qcKey = serverUrl.trim().lowercase()
+    val qcChallenge = MediaServerAuthSession.quickConnectByUrl[qcKey]
+    val plexPin = MediaServerAuthSession.plexPin
+    val plexServers = MediaServerAuthSession.plexServers
 
-    LaunchedEffect(qcChallenge) {
+    LaunchedEffect(qcChallenge?.secret, qcKey) {
         val ch = qcChallenge ?: return@LaunchedEffect
-        while (qcChallenge == ch) {
+        while (MediaServerAuthSession.quickConnectByUrl[qcKey]?.secret == ch.secret) {
             delay(2000L)
             val res = MediaServerApiClient.pollJellyfinQuickConnect(context, serverUrl, ch.secret, displayName)
             if (res != null) {
                 if (res.success && res.account != null) {
-                    qcChallenge = null
+                    MediaServerAuthSession.quickConnectByUrl.remove(qcKey)
                     Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
                     onConnected(res.account)
                     onDismiss()
                 } else if (res.error != null) {
                     errorMsg = res.error
-                    qcChallenge = null
+                    MediaServerAuthSession.quickConnectByUrl.remove(qcKey)
                 }
                 break
             }
         }
     }
 
-    LaunchedEffect(plexPin) {
+    LaunchedEffect(plexPin?.pinId) {
         val pin = plexPin ?: return@LaunchedEffect
-        while (plexPin == pin) {
+        while (MediaServerAuthSession.plexPin?.pinId == pin.pinId) {
             delay(2200L)
             val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId)
             if (servers != null) {
-                plexPin = null
+                MediaServerAuthSession.plexPin = null
                 if (servers.isEmpty()) {
                     errorMsg = "Plex signed in, but no Plex Media Server was found on this account."
                 } else if (servers.size == 1) {
                     val s = servers.first()
                     val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
                     if (res.success && res.account != null) {
+                        MediaServerAuthSession.plexServers = emptyList()
                         Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
                         onConnected(res.account)
                         onDismiss()
                     } else {
                         errorMsg = res.error ?: "Could not reach ${s.name}"
-                        plexServers = servers
+                        MediaServerAuthSession.plexServers = servers
                     }
                 } else {
-                    plexServers = servers
+                    MediaServerAuthSession.plexServers = servers
                 }
                 break
             }
@@ -186,43 +173,28 @@ fun MediaServerConnectBottomSheet(
         MediaServerType.EMBY -> R.drawable.ic_server_emby
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = primaryText,
-        unfocusedTextColor = primaryText,
-        focusedBorderColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
-        unfocusedBorderColor = borderColor,
-        focusedLabelColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
-        unfocusedLabelColor = secondaryText,
-        cursorColor = AccentSkyBlueStrong
-    )
-
-    ModalBottomSheet(
+    ViauraGlassBottomSheet(
+        isDark = isDark,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = containerBg,
-        contentColor = primaryText,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ViauraSheetHeader(
+                title = "Connect ${serverType.displayName}",
+                subtitle = "Stream movies, shows & sync watch progress",
+                isDark = isDark,
+                leadingBadge = {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(AccentGradient),
                         contentAlignment = Alignment.Center
                     ) {
@@ -230,27 +202,21 @@ fun MediaServerConnectBottomSheet(
                             drawableRes = iconRes,
                             contentDescription = serverType.displayName,
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                    Column {
-                        Text(
-                            text = "Connect ${serverType.displayName}",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText
-                        )
-                        Text(
-                            text = "Stream movies, shows & sync watch progress",
-                            fontSize = 12.sp,
-                            color = secondaryText
+                },
+                trailing = {
+                    IconButton(onClick = onDismiss) {
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_close_circle,
+                            contentDescription = "Close",
+                            tint = secondaryText,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
-                }
-            }
+            )
 
             // Saved Servers
             if (savedAccounts.isNotEmpty()) {
@@ -281,8 +247,8 @@ fun MediaServerConnectBottomSheet(
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (isActive) Icons.Outlined.CheckCircle else Icons.Outlined.Dns,
+                            StyledIcon(
+                                drawableRes = if (isActive) R.drawable.viaura_check_circle else R.drawable.viaura_server,
                                 contentDescription = null,
                                 tint = if (isActive) AccentSkyBlueStrong else secondaryText,
                                 modifier = Modifier.size(20.dp)
@@ -312,8 +278,8 @@ fun MediaServerConnectBottomSheet(
                                 onClick = { onRemoveAccount(acc) },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_trash_bin_2,
                                     contentDescription = "Remove",
                                     tint = secondaryText,
                                     modifier = Modifier.size(18.dp)
@@ -371,7 +337,7 @@ fun MediaServerConnectBottomSheet(
                     if (plexPin != null) {
                         Text("Enter this code at plex.tv/link", fontSize = 13.sp, color = secondaryText)
                         Text(
-                            text = plexPin!!.code,
+                            text = plexPin.code,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 6.sp,
@@ -384,20 +350,32 @@ fun MediaServerConnectBottomSheet(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentSkyBlueStrong)
                             Text("Waiting for authorization…", fontSize = 12.sp, color = secondaryText)
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AccentGradient)
-                                .clickable {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(plexPin!!.authUrl)))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AccentGradient)
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(plexPin.authUrl)))
+                                        }
                                     }
+                                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    StyledIcon(drawableRes = R.drawable.viaura_open_external, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Text("Open Plex Sign-In", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text("Open Plex Sign-In", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(cardBg)
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                    .clickable { MediaServerAuthSession.plexPin = null }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Text("Reset", color = secondaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
                         }
                     } else if (plexServers.isNotEmpty()) {
@@ -415,6 +393,7 @@ fun MediaServerConnectBottomSheet(
                                             val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
                                             isLoading = false
                                             if (res.success && res.account != null) {
+                                                MediaServerAuthSession.plexServers = emptyList()
                                                 onConnected(res.account)
                                                 onDismiss()
                                             } else {
@@ -425,7 +404,7 @@ fun MediaServerConnectBottomSheet(
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.Dns, contentDescription = null, tint = AccentSkyBlueStrong)
+                                StyledIcon(drawableRes = R.drawable.viaura_server, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(s.name, fontWeight = FontWeight.SemiBold, color = primaryText, fontSize = 14.sp)
@@ -434,7 +413,7 @@ fun MediaServerConnectBottomSheet(
                             }
                         }
                     } else {
-                        Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(36.dp))
+                        StyledIcon(drawableRes = R.drawable.viaura_qr_code, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(36.dp))
                         Text(
                             text = "Sign in with your Plex account to automatically discover all your Plex servers.",
                             fontSize = 13.sp,
@@ -451,7 +430,8 @@ fun MediaServerConnectBottomSheet(
                                         errorMsg = null
                                         val res = MediaServerApiClient.requestPlexPin(context)
                                         isLoading = false
-                                        res.onSuccess { plexPin = it }.onFailure { errorMsg = it.message }
+                                        res.onSuccess { MediaServerAuthSession.plexPin = it }
+                                            .onFailure { errorMsg = it.message }
                                     }
                                 }
                                 .padding(vertical = 13.dp),
@@ -467,16 +447,21 @@ fun MediaServerConnectBottomSheet(
                 }
             } else {
                 // Server URL + quick port helpers
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it; errorMsg = null },
-                    label = { Text("Server URL") },
-                    placeholder = { Text("http://192.168.1.10:${serverType.defaultPort}") },
-                    leadingIcon = { Icon(Icons.Outlined.Dns, contentDescription = null) },
-                    singleLine = true,
+                    label = "Server URL",
+                    placeholder = "http://192.168.1.10:${serverType.defaultPort}",
+                    isDark = isDark,
+                    leadingIcon = {
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_server,
+                            contentDescription = null,
+                            tint = secondaryText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -506,46 +491,56 @@ fun MediaServerConnectBottomSheet(
                     }
                 }
 
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it },
-                    label = { Text("Server Name (optional)") },
-                    placeholder = { Text("Home ${serverType.displayName}") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    label = "Server Name (optional)",
+                    placeholder = "Home ${serverType.displayName}",
+                    isDark = isDark,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 when (currentMethod) {
                     "Password" -> {
-                        OutlinedTextField(
+                        ViauraOutlinedTextField(
                             value = username,
                             onValueChange = { username = it; errorMsg = null },
-                            label = { Text("Username") },
-                            leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = RoundedCornerShape(14.dp),
+                            label = "Username",
+                            isDark = isDark,
+                            leadingIcon = {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_user,
+                                    contentDescription = null,
+                                    tint = secondaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
+                        ViauraOutlinedTextField(
                             value = password,
                             onValueChange = { password = it; errorMsg = null },
-                            label = { Text("Password") },
-                            leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                            label = "Password",
+                            isDark = isDark,
+                            leadingIcon = {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_lock,
+                                    contentDescription = null,
+                                    tint = secondaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             trailingIcon = {
                                 IconButton(onClick = { showPassword = !showPassword }) {
-                                    Icon(
-                                        if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = null
+                                    StyledIcon(
+                                        drawableRes = if (showPassword) R.drawable.viaura_eye_closed else R.drawable.viaura_eye,
+                                        contentDescription = null,
+                                        tint = secondaryText,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             },
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -563,7 +558,7 @@ fun MediaServerConnectBottomSheet(
                             if (qcChallenge != null) {
                                 Text("Approve this code in Jellyfin → Quick Connect", fontSize = 12.5.sp, color = secondaryText)
                                 Text(
-                                    text = qcChallenge!!.code,
+                                    text = qcChallenge.code,
                                     fontSize = 30.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 5.sp,
@@ -583,14 +578,19 @@ fun MediaServerConnectBottomSheet(
                         }
                     }
                     else -> {
-                        OutlinedTextField(
+                        ViauraOutlinedTextField(
                             value = apiToken,
                             onValueChange = { apiToken = it; errorMsg = null },
-                            label = { Text(if (serverType == MediaServerType.PLEX) "X-Plex-Token" else "API Key / Access Token") },
-                            leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
-                            singleLine = true,
-                            colors = fieldColors,
-                            shape = RoundedCornerShape(14.dp),
+                            label = if (serverType == MediaServerType.PLEX) "X-Plex-Token" else "API Key / Access Token",
+                            isDark = isDark,
+                            leadingIcon = {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_key,
+                                    contentDescription = null,
+                                    tint = secondaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -636,7 +636,8 @@ fun MediaServerConnectBottomSheet(
                                     "Quick Connect" -> {
                                         val res = MediaServerApiClient.initiateJellyfinQuickConnect(context, serverUrl)
                                         isLoading = false
-                                        res.onSuccess { qcChallenge = it }.onFailure { errorMsg = it.message }
+                                        res.onSuccess { MediaServerAuthSession.quickConnectByUrl[qcKey] = it }
+                                            .onFailure { errorMsg = it.message }
                                     }
                                     else -> {
                                         val res = MediaServerApiClient.authenticateWithToken(

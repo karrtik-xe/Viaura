@@ -1,5 +1,9 @@
 package com.example.mediaserver
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 enum class MediaServerType(val id: String, val displayName: String, val defaultPort: Int) {
@@ -134,3 +138,13 @@ data class PlexDiscoveredServer(
     val accessToken: String,
     val owned: Boolean
 )
+
+/**
+ * Process-scoped holder for in-flight Quick Connect & Plex PIN auth challenges so leaving the app
+ * for the browser (or recomposing/re-opening the sheet) never loses the generated PIN code.
+ */
+object MediaServerAuthSession {
+    var plexPin by mutableStateOf<PlexPinChallenge?>(null)
+    var plexServers by mutableStateOf<List<PlexDiscoveredServer>>(emptyList())
+    val quickConnectByUrl = mutableStateMapOf<String, QuickConnectChallenge>()
+}

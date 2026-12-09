@@ -722,7 +722,7 @@ fun GroupedGlassColumn(
     isDark: Boolean = isAppInDarkTheme(),
     titleColor: Color = if (isDark) DarkTextPrimary else LightTextPrimary,
     itemSpacing: Dp = 2.dp,
-    animateSizeChanges: Boolean = true,
+    animateSizeChanges: Boolean = false,
     unifiedInOriginal: Boolean = true,
     originalCorner: Dp = 24.dp,
     originalShowDividers: Boolean = true,
@@ -864,7 +864,7 @@ fun GlassSegment(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val effectivePressed = animateCorners && onClick != null && enabled && isPressed
-    val shape = if (animateCorners) {
+    val shape = if (animateCorners && onClick != null && enabled) {
         rememberAnimatedSegmentShape(
             position = position,
             pressed = effectivePressed,

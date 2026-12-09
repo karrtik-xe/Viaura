@@ -30,10 +30,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import com.example.ui.components.ViauraOutlinedTextField
+import com.example.ui.components.viauraSheetSpringBounce
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +98,7 @@ internal fun PlaylistBottomSheet(
                 .fillMaxWidth()
                 .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                 .liquidGlassEdge(sheetShape, isDark)
+                .viauraSheetSpringBounce()
         ) {
         Box(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
@@ -316,17 +318,18 @@ fun CreateEmptyPlaylistSheet(
             color = primaryText,
             modifier = Modifier.padding(top = 6.dp, bottom = 16.dp)
         )
-        OutlinedTextField(
+        ViauraOutlinedTextField(
             value = name,
             onValueChange = {
                 name = it
                 showError = false
             },
-            label = { Text("Playlist name") },
+            label = "Playlist name",
+            isDark = isDark,
             singleLine = true,
             isError = showError,
             supportingText = if (showError) { { Text("Enter a playlist name") } } else null,
-            shape = RoundedCornerShape(18.dp),
+            cornerRadius = 18.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             modifier = Modifier

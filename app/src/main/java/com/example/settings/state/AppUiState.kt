@@ -54,7 +54,6 @@ data class UiState(
     val customThemeGradients: Map<String, List<Long>> = emptyMap(),
     val amoledBlackMode: Boolean = false,
     val liquidGlassMode: Boolean = true,
-    val liquidGlass3d: Boolean = false,
     // Liquid Glass options (see LiquidGlassParams)
     val liquidGlassParams: com.example.ui.components.LiquidGlassParams = com.example.ui.components.LiquidGlassParams(),
     // Liquid Glass sliders (seek bars, settings sliders) and ON / OFF switches (only used while liquidGlassMode is ON)
@@ -92,6 +91,8 @@ data class UiState(
     val showJellyfinTab: Boolean = false,
     val showPlexTab: Boolean = false,
     val showEmbyTab: Boolean = false,
+    /** Explicit bottom-bar order of tab ids; toggling a tab ON appends its id to the end. */
+    val bottomTabOrder: List<String> = DEFAULT_BOTTOM_TAB_ORDER,
 
     // Animations
     val controlsAnimationStyle: ControlsAnimationStyle = ControlsAnimationStyle.DEFAULT,
@@ -118,3 +119,7 @@ data class UiState(
 }
 
 typealias AppConfig = SettingsPreferencesManager
+
+val DEFAULT_BOTTOM_TAB_ORDER: List<String> = listOf(
+    "home", "music", "recents", "playlists", "network", "downloads", "jellyfin", "plex", "emby"
+)

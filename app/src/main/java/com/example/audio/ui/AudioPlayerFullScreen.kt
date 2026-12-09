@@ -216,7 +216,9 @@ import com.example.ui.components.SleepTimerPanel
 import com.example.ui.components.InteractiveAudioScrubber
 import com.example.ui.components.StyledIcon
 import com.example.ui.components.SubtitleFileTreeDialog
+import com.example.ui.components.ViauraGlassBottomSheet
 import com.example.ui.components.hasNotificationPermission
+import com.example.ui.components.viauraSheetSpringBounce
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.DarkGlassBorder
@@ -2224,6 +2226,7 @@ fun AudioPlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
+                        .viauraSheetSpringBounce()
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
                 ) {
                     Text(
@@ -2291,6 +2294,7 @@ fun AudioPlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
+                        .viauraSheetSpringBounce()
                         .fillMaxHeight(0.75f)
                         .padding(start = 20.dp, end = 20.dp, top = 20.dp)
                 ) {
@@ -2788,42 +2792,43 @@ fun AudioPlayerScreen(
         }
         }
 
-        // 3. TRACK INFO DETAILS SHEET
+        // 3. TRACK INFO DETAILS SHEET (Full Media Information & Stream Inspector UI inside Liquid Glass Sheet)
         if (showInfoSheet) {
-            ModalBottomSheet(
+            val trackAsVideoItem = remember(track.id, track.path, track.uri, durationMs) {
+                val rawName = track.path.substringAfterLast('/').ifBlank {
+                    val ext = track.format.trim().lowercase()
+                    if (ext.isNotBlank()) "${track.title}.$ext" else track.title
+                }
+                VideoItem(
+                    id = track.id,
+                    uri = track.uri,
+                    displayName = rawName,
+                    path = track.path,
+                    sizeBytes = track.sizeBytes,
+                    durationMs = track.durationMs.takeIf { it > 0L } ?: durationMs,
+                    dateModified = 0L
+                )
+            }
+            val infoUiState = remember(isDark) {
+                com.example.ui.state.SettingsPreferencesManager.loadSettings(context)
+            }
+            ViauraGlassBottomSheet(
+                isDark = isDark,
                 onDismissRequest = { showInfoSheet = false },
-                containerColor = floatingSheetBg,
-                scrimColor = Color.Black.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                dragHandle = null
+                bottomPadding = 0.dp
             ) {
-        com.example.ui.components.EdgeToEdgeSheetWindowEffect()
-                // Liquid Glass: blurred app behind the sheet (no-op when the style is OFF)
-                LiquidDialogBlur()
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
+                        .fillMaxHeight(0.88f)
                 ) {
-                    Text(
-                        text = "Track Information",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryText
+                    MediaInformationScreen(
+                        video = trackAsVideoItem,
+                        uiState = infoUiState,
+                        onBack = { showInfoSheet = false },
+                        isAudio = true,
+                        embeddedInSheet = true
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    InfoRow(label = "Title", value = track.title, primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "Artist", value = track.artist, primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "Album", value = track.album, primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "Format", value = track.format, primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "Channels", value = track.audioType, primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "Duration", value = formatAudioTime(track.durationMs), primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "File Size", value = formatAudioFileSize(track.sizeBytes), primaryText = primaryText, secondaryText = secondaryText)
-                    InfoRow(label = "File Path", value = track.path, primaryText = primaryText, secondaryText = secondaryText)
-
-                    Spacer(modifier = Modifier.height(20.dp))
                 }
             }
         }
@@ -2844,6 +2849,7 @@ fun AudioPlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
+                        .viauraSheetSpringBounce()
                         .fillMaxHeight(0.7f)
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -3036,6 +3042,7 @@ fun AudioPlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
+                        .viauraSheetSpringBounce()
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
                 ) {
                     Row(

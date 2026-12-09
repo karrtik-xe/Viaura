@@ -66,7 +66,6 @@ object ViauraSettingsXmlManager {
         writeSetting("customThemeGradients", com.example.ui.state.encodeCustomThemeGradients(state.customThemeGradients))
         writeSetting("amoledBlackMode", state.amoledBlackMode)
         writeSetting("liquidGlassMode", state.liquidGlassMode)
-        writeSetting("liquidGlass3d", state.liquidGlass3d)
         writeSetting("liquidGlassParams", state.liquidGlassParams.encode())
         writeSetting("liquidGlassControls", state.liquidGlassControls)
         writeSetting("useSystemFont", state.useSystemFont)
@@ -332,6 +331,7 @@ object ViauraSettingsXmlManager {
         writeSetting("showJellyfinTab", state.showJellyfinTab)
         writeSetting("showPlexTab", state.showPlexTab)
         writeSetting("showEmbyTab", state.showEmbyTab)
+        writeSetting("bottomTabOrder", state.bottomTabOrder.joinToString(","))
         writeSetting("controlsAnimationStyle", state.controlsAnimationStyle.name)
         writeSetting("videoOpeningAnimation", state.videoOpeningAnimation.name)
         writeSetting("screenNavigationStyle", state.screenNavigationStyle.name)
@@ -502,7 +502,6 @@ object ViauraSettingsXmlManager {
                 val customThemeGradients = com.example.ui.state.decodeCustomThemeGradients(getStr("customThemeGradients", com.example.ui.state.encodeCustomThemeGradients(currentUiState.customThemeGradients)))
                 val amoledBlackMode = getBool("amoledBlackMode", currentUiState.amoledBlackMode)
                 val liquidGlassMode = getBool("liquidGlassMode", currentUiState.liquidGlassMode)
-                val liquidGlass3d = getBool("liquidGlass3d", currentUiState.liquidGlass3d)
                 val liquidGlassParams = com.example.ui.components.LiquidGlassParams.decode(getStr("liquidGlassParams", currentUiState.liquidGlassParams.encode()))
                 val liquidGlassControls = getBool("liquidGlassControls", currentUiState.liquidGlassControls)
                 val useSystemFont = getBool("useSystemFont", currentUiState.useSystemFont)
@@ -754,6 +753,8 @@ object ViauraSettingsXmlManager {
                 val showJellyfinTab = getBool("showJellyfinTab", currentUiState.showJellyfinTab)
                 val showPlexTab = getBool("showPlexTab", currentUiState.showPlexTab)
                 val showEmbyTab = getBool("showEmbyTab", currentUiState.showEmbyTab)
+                val rawOrder = getStr("bottomTabOrder", "")
+                val bottomTabOrder = rawOrder.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() } ?: currentUiState.bottomTabOrder
                 val controlsAnimationStyle = runCatching { ControlsAnimationStyle.valueOf(getStr("controlsAnimationStyle", currentUiState.controlsAnimationStyle.name)) }.getOrDefault(currentUiState.controlsAnimationStyle)
                 val videoOpeningAnimation = runCatching { VideoOpeningAnimation.valueOf(getStr("videoOpeningAnimation", currentUiState.videoOpeningAnimation.name)) }.getOrDefault(currentUiState.videoOpeningAnimation)
                 val screenNavigationStyle = runCatching { ScreenNavigationStyle.valueOf(getStr("screenNavigationStyle", currentUiState.screenNavigationStyle.name)) }.getOrDefault(currentUiState.screenNavigationStyle)
@@ -812,7 +813,6 @@ object ViauraSettingsXmlManager {
                     customThemeGradients = customThemeGradients,
                     amoledBlackMode = amoledBlackMode,
                     liquidGlassMode = liquidGlassMode,
-                    liquidGlass3d = liquidGlass3d,
                     liquidGlassParams = liquidGlassParams,
                     liquidGlassControls = liquidGlassControls,
                     useSystemFont = useSystemFont,
@@ -841,6 +841,7 @@ object ViauraSettingsXmlManager {
                     showJellyfinTab = showJellyfinTab,
                     showPlexTab = showPlexTab,
                     showEmbyTab = showEmbyTab,
+                    bottomTabOrder = bottomTabOrder,
                     controlsAnimationStyle = controlsAnimationStyle,
                     videoOpeningAnimation = videoOpeningAnimation,
                     screenNavigationStyle = screenNavigationStyle,

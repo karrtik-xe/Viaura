@@ -207,76 +207,6 @@ half4 main(float2 coord) {
 }
 """
 
-private const val LENS_3D_AGSL = """
-uniform shader content;
-uniform float2 size;
-uniform float radius;
-uniform float height;
-uniform float amount;
-uniform float ca;
-uniform float depth;
-half4 main(float2 coord) {
-    float2 c = size * 0.5;
-    float2 pc = coord - c;
-    float2 q = abs(pc) - (c - float2(radius));
-    float sd = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
-    float d = -sd;
-    if (d >= height) {
-        // Subtle convex center-dome optical magnification so the inner glass feels curved in 3D, not flat
-        float2 domeSrc = clamp(c + pc * 0.968, float2(0.5), size - float2(0.5));
-        half4 dome = content.eval(domeSrc);
-        // Gentle top-left dome reflection gradient
-        float2 nPos = pc / max(c, float2(1.0));
-        float domeSpec = clamp((-nPos.x - nPos.y) * 0.5, 0.0, 1.0);
-        dome.rgb = clamp(dome.rgb + half3(domeSpec * 0.035), half3(0.0), half3(1.0));
-        return dome;
-    }
-    float t = clamp(1.0 - max(d, 0.0) / height, 0.0, 1.0);
-    float2 s = float2(pc.x < 0.0 ? -1.0 : 1.0, pc.y < 0.0 ? -1.0 : 1.0);
-    float2 g;
-    if (q.x > 0.0 && q.y > 0.0) {
-        g = normalize(q) * s;
-    } else if (q.x > q.y) {
-        g = float2(s.x, 0.0);
-    } else {
-        g = float2(0.0, s.y);
-    }
-    // Smooth convex curved-glass meniscus: continuous transition from center dome into strong edge optical bending
-    float curve = t * t * (2.4 - 1.4 * t);
-    float shift = amount * curve * (1.0 + 0.42 * t);
-    float2 baseCoord = mix(c + pc * 0.968, coord, t);
-    float2 src = clamp(baseCoord - g * shift, float2(0.5), size - float2(0.5));
-    half4 outc;
-    if (ca > 0.001) {
-        float2 caVec = g * shift * (ca * 1.65);
-        half4 cr = content.eval(clamp(src - caVec, float2(0.5), size - float2(0.5)));
-        half4 cg = content.eval(src);
-        half4 cb = content.eval(clamp(src + caVec, float2(0.5), size - float2(0.5)));
-        outc = half4(cr.r, cg.g, cb.b, cg.a);
-    } else {
-        outc = content.eval(src);
-    }
-    // 3D Fresnel specular highlight from top-left + tight grazing catchlight + opposite inner caustic bounce
-    float t2 = t * t;
-    float t3 = t2 * t;
-    float t4 = t2 * t2;
-    float t5 = t4 * t;
-    float2 lightDir = float2(-0.7071, -0.7071);
-    float ndl = dot(g, lightDir);
-    float topLeftSpec = t3 * clamp(ndl, 0.0, 1.0) * 0.44 + t5 * clamp(ndl, 0.0, 1.0) * 0.24;
-    float innerCaustic = t2 * clamp(-ndl, 0.0, 1.0) * 0.20;
-    float rimGlow = t4 * 0.16;
-    outc.rgb = clamp(outc.rgb + half3(topLeftSpec + innerCaustic + rimGlow), half3(0.0), half3(1.0));
-    if (depth > 0.5) {
-        // Total-internal-reflection dark glass edge at outer bevel + soft inner thickness bevel
-        float outerEdge = smoothstep(0.82, 1.0, t);
-        float innerBevel = smoothstep(0.12, 0.52, t) * (1.0 - smoothstep(0.52, 0.88, t));
-        outc.rgb *= half(1.0 - 0.22 * outerEdge - 0.06 * innerBevel);
-    }
-    return outc;
-}
-"""
-
 /**
  * Shared RenderEffect chain (colour/vibrancy -> blur -> optical lens refraction) used by both
  * [videoGlassBackdrop] (player controls & Settings preview) and [Modifier.liquidGlass] (app bars & cards).
@@ -289,7 +219,6 @@ internal fun buildLiquidGlassRenderEffect(
     layoutDirection: androidx.compose.ui.unit.LayoutDirection,
     densityObj: androidx.compose.ui.unit.Density,
     params: LiquidGlassParams,
-    is3d: Boolean,
     blurScale: Float = 1f
 ): RenderEffect? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || w <= 0f || h <= 0f) return null
@@ -321,17 +250,15 @@ internal fun buildLiquidGlassRenderEffect(
     }
     // 3) lens refraction (Android 13+)
     val lens = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        if (is3d) sharedLens3dShader else sharedLensShader
+        sharedLensShader
     } else null
     if (lens != null && params.refractionHeight > 0f && params.refractionAmount > 0f &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     ) {
         val outline = shape.createOutline(androidx.compose.ui.geometry.Size(w, h), layoutDirection, densityObj)
         val corner = if (outline is Outline.Rounded) outline.roundRect.topLeftCornerRadius.x else 0f
-        val baseHeightDp = if (is3d) 16f else 12f
-        val baseAmountDp = if (is3d) 26f else 20f
-        val lensHeight = (baseHeightDp * density * params.refractionHeight / 100f).coerceAtMost(minOf(w, h) * 0.5f)
-        val lensAmount = (baseAmountDp * density * params.refractionAmount / 100f).coerceAtMost(minOf(w, h) * 0.48f)
+        val lensHeight = (12f * density * params.refractionHeight / 100f).coerceAtMost(minOf(w, h) * 0.5f)
+        val lensAmount = (20f * density * params.refractionAmount / 100f).coerceAtMost(minOf(w, h) * 0.48f)
         lens.setFloatUniform("size", w, h)
         lens.setFloatUniform("radius", corner.coerceAtMost(minOf(w, h) * 0.5f))
         lens.setFloatUniform("height", lensHeight)
@@ -353,16 +280,13 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
     val source = LocalVideoGlassSource.current ?: return this
     if (!LocalLiquidGlass.current || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val params = LocalLiquidGlassParams.current
-    val is3d = LocalLiquidGlass3d.current
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
 
     return this
         .onGloballyPositioned { origin = it.positionInWindow() }
         .drawWithCache {
-            // Downscale the offscreen blur/shader pass (0.65x for 3D, 0.5x for standard) so GPU work & battery drain drop 58-75%
-            // while keeping the blur creamy and Compose's specular borders/icons at full native resolution.
-            val renderScale = if (is3d) 0.65f else 0.5f
+            val renderScale = 0.5f
             val invScale = 1f / renderScale
             val scaledW = (size.width * renderScale).coerceAtLeast(1f)
             val scaledH = (size.height * renderScale).coerceAtLeast(1f)
@@ -376,8 +300,7 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
                     shape = shape,
                     layoutDirection = layoutDirection,
                     densityObj = scaledDensity,
-                    params = params,
-                    is3d = is3d
+                    params = params
                 )
             } catch (_: Throwable) {
                 null
@@ -484,7 +407,6 @@ fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
 }
 
 private val sharedLensShader: RuntimeShader? by lazy(LazyThreadSafetyMode.NONE) { createLensShader(LENS_AGSL) }
-private val sharedLens3dShader: RuntimeShader? by lazy(LazyThreadSafetyMode.NONE) { createLensShader(LENS_3D_AGSL) }
 
 private fun createLensShader(code: String): RuntimeShader? {
     return try {
