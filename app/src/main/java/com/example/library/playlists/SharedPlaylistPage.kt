@@ -77,38 +77,6 @@ fun SharedPlaylistScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    LaunchedEffect(
-        uiState.autoScrollToLastPlayed,
-        playlist.playlistUrl,
-        currentLayoutMode,
-        filteredAndSortedTracks.size
-    ) {
-        if (!uiState.autoScrollToLastPlayed || filteredAndSortedTracks.isEmpty()) return@LaunchedEffect
-        val scrollKey = "shared_playlist_${playlist.playlistUrl}"
-        if (SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
-        val idx = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            var found = -1
-            for (rec in AudioPlaybackHistoryManager.getAllHistory(context)) {
-                val i = filteredAndSortedTracks.indexOfFirst {
-                    (rec.path.isNotBlank() && it.path == rec.path) ||
-                        (rec.uriString.isNotBlank() && it.uri.toString() == rec.uriString) ||
-                        (rec.id > 0L && it.id == rec.id)
-                }
-                if (i >= 0) { found = i; break }
-            }
-            found
-        }
-        if (idx < 0) return@LaunchedEffect
-        SessionAutoScrollTracker.markScrolled(scrollKey)
-        if (idx > 0) {
-            androidx.compose.runtime.withFrameNanos { }
-            if (currentLayoutMode == LayoutMode.GRID) {
-                gridState.glideToItem(idx)
-            } else {
-                listState.glideToItem(idx)
-            }
-        }
-    }
 
     var showSaveDialog by remember { mutableStateOf(false) }
     var showSortAndViewDialog by remember { mutableStateOf(false) }
@@ -224,6 +192,39 @@ fun SharedPlaylistScreen(
                 filtered.sortedByDescending { it.dateModified }
             }
             else -> filtered
+        }
+    }
+
+    LaunchedEffect(
+        uiState.autoScrollToLastPlayed,
+        playlist.playlistUrl,
+        currentLayoutMode,
+        filteredAndSortedTracks.size
+    ) {
+        if (!uiState.autoScrollToLastPlayed || filteredAndSortedTracks.isEmpty()) return@LaunchedEffect
+        val scrollKey = "shared_playlist_${playlist.playlistUrl}"
+        if (SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
+        val idx = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            var found = -1
+            for (rec in AudioPlaybackHistoryManager.getAllHistory(context)) {
+                val i = filteredAndSortedTracks.indexOfFirst {
+                    (rec.path.isNotBlank() && it.path == rec.path) ||
+                        (rec.uriString.isNotBlank() && it.uri.toString() == rec.uriString) ||
+                        (rec.id > 0L && it.id == rec.id)
+                }
+                if (i >= 0) { found = i; break }
+            }
+            found
+        }
+        if (idx < 0) return@LaunchedEffect
+        SessionAutoScrollTracker.markScrolled(scrollKey)
+        if (idx > 0) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (currentLayoutMode == LayoutMode.GRID) {
+                gridState.glideToItem(idx)
+            } else {
+                listState.glideToItem(idx)
+            }
         }
     }
 
