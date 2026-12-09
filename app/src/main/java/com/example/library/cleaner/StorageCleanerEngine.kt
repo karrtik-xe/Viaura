@@ -57,7 +57,7 @@ object StorageCleanerEngine {
         for (folder in folders) {
             for (v in folder.videos) {
                 if (v.isOnline || v.path.isBlank() || !seenPaths.add(v.path)) continue
-                val progress = PlaybackHistoryManager.getProgressFraction(appCtx, v.id, v.path, v.uri.toString(), v.displayName)
+                val progress = PlaybackHistoryManager.getProgressFraction(appCtx, v.id, v.path, v.durationMs, v.uri.toString(), v.displayName)
                 allFiles.add(
                     CleanerMediaFile(
                         id = v.id,
@@ -209,8 +209,8 @@ object StorageCleanerEngine {
             }
         }
         if (deletedCount > 0) {
-            runCatching { VideoLibraryCache.invalidateCache(context) }
-            runCatching { AudioLibraryCache.invalidateCache(context) }
+            runCatching { VideoLibraryCache.clearCache(context) }
+            runCatching { AudioLibraryCache.invalidate() }
         }
         deletedCount to freedBytes
     }

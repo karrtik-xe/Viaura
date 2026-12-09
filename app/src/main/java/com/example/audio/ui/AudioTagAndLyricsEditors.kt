@@ -1,4 +1,4 @@
-package com.example.audio.ui
+package com.example.ui.screens
 
 import android.graphics.BitmapFactory
 import android.net.Uri

@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Base64
-import com.example.network.SharedOkHttpClient
+import okhttp3.OkHttpClient
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.mssmb2.SMB2CreateDisposition
@@ -37,6 +37,13 @@ import java.util.Properties
 import java.util.concurrent.TimeUnit
 
 object RemoteShareEngine {
+    private val webDavClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
     private val propfindBody = """
         <?xml version="1.0" encoding="utf-8" ?>
         <D:propfind xmlns:D="DAV:">
@@ -124,7 +131,7 @@ object RemoteShareEngine {
             .header("Depth", "1")
         webDavAuthHeader(config)?.let { rb.header("Authorization", it) }
 
-        SharedOkHttpClient.client.newCall(rb.build()).execute().use { resp ->
+        webDavClient.newCall(rb.build()).execute().use { resp ->
             val xml = resp.body?.string().orEmpty()
             check(resp.isSuccessful || resp.code == 207) { "WebDAV error HTTP ${resp.code}" }
             return parseWebDavMultiStatus(xml, path)
@@ -316,7 +323,7 @@ object RemoteShareEngine {
         val auth = webDavAuthHeader(config)
         val size = if (knownSize > 0L) knownSize else runCatching {
             val headReq = Request.Builder().url(url).head().apply { auth?.let { header("Authorization", it) } }.build()
-            SharedOkHttpClient.client.newCall(headReq).execute().use { it.header("Content-Length")?.toLongOrNull() ?: 0L }
+            webDavClient.newCall(headReq).execute().use { it.header("Content-Length")?.toLongOrNull() ?: 0L }
         }.getOrDefault(0L)
 
         return object : RemoteStreamHandle {
@@ -329,7 +336,7 @@ object RemoteShareEngine {
                     .header("Range", "bytes=$offset-$end")
                     .apply { auth?.let { header("Authorization", it) } }
                     .build()
-                SharedOkHttpClient.client.newCall(req).execute().use { resp ->
+                webDavClient.newCall(req).execute().use { resp ->
                     val stream = resp.body?.byteStream() ?: return -1
                     var total = 0
                     while (total < length) {

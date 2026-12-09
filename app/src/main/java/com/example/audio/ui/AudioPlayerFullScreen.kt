@@ -126,6 +126,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
@@ -771,7 +772,9 @@ fun AudioPlayerScreen(
                         }
 
                         // Edit ID3 Tags Button (local audio files)
-                        if (!isOnlineTrack) {
+                        val isOnlineAudio = track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX) ||
+                            track.uri.toString().startsWith("http")
+                        if (!isOnlineAudio) {
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
@@ -785,7 +788,7 @@ fun AudioPlayerScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 StyledIcon(
-                                    imageVector = androidx.compose.material.icons.Icons.Outlined.Edit,
+                                    imageVector = Icons.Outlined.Edit,
                                     contentDescription = "Edit Audio Tags",
                                     tint = primaryText,
                                     modifier = Modifier.size(19.dp)

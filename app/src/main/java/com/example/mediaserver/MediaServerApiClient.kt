@@ -2,7 +2,7 @@ package com.example.mediaserver
 
 import android.content.Context
 import android.net.Uri
-import com.example.network.SharedOkHttpClient
+import com.example.util.network.ViauraHttpClient
 import com.example.util.StreamEntryMeta
 import com.example.util.StreamEntryStore
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object MediaServerApiClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
-    private val client get() = SharedOkHttpClient.client
+    private fun httpClient(context: Context) = ViauraHttpClient.forContext(context)
 
     fun normalizeServerUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
@@ -82,7 +82,7 @@ object MediaServerApiClient {
                 .post(body)
                 .build()
 
-            client.newCall(req).execute().use { resp ->
+            httpClient(context).newCall(req).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     return@withContext MediaServerConnectResult(
@@ -100,7 +100,7 @@ object MediaServerApiClient {
                     return@withContext MediaServerConnectResult(false, error = "Server returned empty access token")
                 }
                 val serverName = customName.trim().ifBlank {
-                    fetchPublicServerName(baseUrl) ?: "${type.displayName} Server"
+                    fetchPublicServerName(context, baseUrl) ?: "${type.displayName} Server"
                 }
                 val account = MediaServerAccount(
                     id = "${type.id}_${serverId.ifBlank { baseUrl.hashCode().toString() }}_$userId",
@@ -136,7 +136,7 @@ object MediaServerApiClient {
             if (type == MediaServerType.PLEX) {
                 val reqBuilder = Request.Builder().url("$baseUrl/identity")
                 plexHeaders(deviceId, cleanToken).forEach { (k, v) -> reqBuilder.header(k, v) }
-                client.newCall(reqBuilder.build()).execute().use { resp ->
+                httpClient(context).newCall(reqBuilder.build()).execute().use { resp ->
                     if (!resp.isSuccessful) {
                         return@withContext MediaServerConnectResult(false, error = "Plex connection failed (HTTP ${resp.code})")
                     }
@@ -145,7 +145,7 @@ object MediaServerApiClient {
                         JSONObject(text).optJSONObject("MediaContainer")?.optString("machineIdentifier")
                     }.getOrNull().orEmpty()
                     val serverName = customName.trim().ifBlank {
-                        fetchPlexServerName(baseUrl, deviceId, cleanToken) ?: "Plex Server"
+                        fetchPlexServerName(context, baseUrl, deviceId, cleanToken) ?: "Plex Server"
                     }
                     val account = MediaServerAccount(
                         id = "plex_${machineId.ifBlank { baseUrl.hashCode().toString() }}",
@@ -165,7 +165,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId, cleanToken))
                     .get()
                     .build()
-                client.newCall(req).execute().use { resp ->
+                httpClient(context).newCall(req).execute().use { resp ->
                     val text = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
                         return@withContext MediaServerConnectResult(false, error = "Token rejected (HTTP ${resp.code})")
@@ -178,7 +178,7 @@ object MediaServerApiClient {
                         return@withContext MediaServerConnectResult(false, error = "No user found for this API key")
                     }
                     val serverName = customName.trim().ifBlank {
-                        fetchPublicServerName(baseUrl) ?: "${type.displayName} Server"
+                        fetchPublicServerName(context, baseUrl) ?: "${type.displayName} Server"
                     }
                     val account = MediaServerAccount(
                         id = "${type.id}_${baseUrl.hashCode()}_$userId",
@@ -198,18 +198,18 @@ object MediaServerApiClient {
         }
     }
 
-    private fun fetchPublicServerName(baseUrl: String): String? = runCatching {
+    private fun fetchPublicServerName(context: Context, baseUrl: String): String? = runCatching {
         val req = Request.Builder().url("$baseUrl/System/Info/Public").get().build()
-        client.newCall(req).execute().use { resp ->
+        httpClient(context).newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             JSONObject(resp.body?.string().orEmpty()).optString("ServerName").takeIf { it.isNotBlank() }
         }
     }.getOrNull()
 
-    private fun fetchPlexServerName(baseUrl: String, deviceId: String, token: String): String? = runCatching {
+    private fun fetchPlexServerName(context: Context, baseUrl: String, deviceId: String, token: String): String? = runCatching {
         val rb = Request.Builder().url(baseUrl)
         plexHeaders(deviceId, token).forEach { (k, v) -> rb.header(k, v) }
-        client.newCall(rb.build()).execute().use { resp ->
+        httpClient(context).newCall(rb.build()).execute().use { resp ->
             if (!resp.isSuccessful) return null
             JSONObject(resp.body?.string().orEmpty())
                 .optJSONObject("MediaContainer")
@@ -229,7 +229,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId))
                     .post("".toRequestBody(jsonMediaType))
                     .build()
-                client.newCall(req).execute().use { resp ->
+                httpClient(context).newCall(req).execute().use { resp ->
                     val text = resp.body?.string().orEmpty()
                     check(resp.isSuccessful) { "Quick Connect unavailable (HTTP ${resp.code})" }
                     val json = JSONObject(text)
@@ -255,7 +255,7 @@ object MediaServerApiClient {
                 .header("Authorization", embyAuthHeader(deviceId))
                 .get()
                 .build()
-            val authenticated = client.newCall(checkReq).execute().use { resp ->
+            val authenticated = httpClient(context).newCall(checkReq).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
                 JSONObject(resp.body?.string().orEmpty()).optBoolean("Authenticated", false)
             }
@@ -267,7 +267,7 @@ object MediaServerApiClient {
                 .header("Authorization", embyAuthHeader(deviceId))
                 .post(authBody)
                 .build()
-            client.newCall(authReq).execute().use { resp ->
+            httpClient(context).newCall(authReq).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) return@withContext MediaServerConnectResult(false, error = "Quick Connect failed (HTTP ${resp.code})")
                 val json = JSONObject(text)
@@ -276,7 +276,7 @@ object MediaServerApiClient {
                 val userId = userObj?.optString("Id").orEmpty()
                 val userName = userObj?.optString("Name").orEmpty()
                 val serverId = json.optString("ServerId")
-                val serverName = customName.trim().ifBlank { fetchPublicServerName(baseUrl) ?: "Jellyfin" }
+                val serverName = customName.trim().ifBlank { fetchPublicServerName(context, baseUrl) ?: "Jellyfin" }
                 val account = MediaServerAccount(
                     id = "jellyfin_${serverId.ifBlank { baseUrl.hashCode().toString() }}_$userId",
                     type = MediaServerType.JELLYFIN,
@@ -302,7 +302,7 @@ object MediaServerApiClient {
                 .url("https://plex.tv/api/v2/pins?strong=true")
                 .post("".toRequestBody(null))
             plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
-            client.newCall(rb.build()).execute().use { resp ->
+            httpClient(context).newCall(rb.build()).execute().use { resp ->
                 val text = resp.body?.string().orEmpty()
                 check(resp.isSuccessful) { "Plex PIN request failed (HTTP ${resp.code})" }
                 val json = JSONObject(text)
@@ -320,7 +320,7 @@ object MediaServerApiClient {
             try {
                 val rb = Request.Builder().url("https://plex.tv/api/v2/pins/$pinId").get()
                 plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
-                val authToken = client.newCall(rb.build()).execute().use { resp ->
+                val authToken = httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext null
                     JSONObject(resp.body?.string().orEmpty()).optString("authToken").takeIf { it.isNotBlank() }
                 } ?: return@withContext null
@@ -329,7 +329,7 @@ object MediaServerApiClient {
                     .url("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1")
                     .get()
                 plexHeaders(deviceId, authToken).forEach { (k, v) -> resReq.header(k, v) }
-                client.newCall(resReq.build()).execute().use { resp ->
+                httpClient(context).newCall(resReq.build()).execute().use { resp ->
                     val body = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) return@withContext emptyList()
                     parsePlexResources(body, authToken)
@@ -417,7 +417,7 @@ object MediaServerApiClient {
                 if (account.type == MediaServerType.PLEX) {
                     val rb = Request.Builder().url("${account.serverUrl}/library/sections")
                     plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                    client.newCall(rb.build()).execute().use { resp ->
+                    httpClient(context).newCall(rb.build()).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching emptyList()
                         val dirs = JSONObject(resp.body?.string().orEmpty())
                             .optJSONObject("MediaContainer")
@@ -438,7 +438,7 @@ object MediaServerApiClient {
                         .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                         .get()
                         .build()
-                    client.newCall(req).execute().use { resp ->
+                    httpClient(context).newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching emptyList()
                         val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray()
                         List(items.length()) { i ->
@@ -463,7 +463,7 @@ object MediaServerApiClient {
                 if (account.type == MediaServerType.PLEX) {
                     val rb = Request.Builder().url("${account.serverUrl}/library/onDeck")
                     plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                    client.newCall(rb.build()).execute().use { resp ->
+                    httpClient(context).newCall(rb.build()).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching emptyList()
                         parsePlexItems(account, JSONObject(resp.body?.string().orEmpty()))
                     }
@@ -476,7 +476,7 @@ object MediaServerApiClient {
                         .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                         .get()
                         .build()
-                    client.newCall(req).execute().use { resp ->
+                    httpClient(context).newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching emptyList()
                         parseEmbyItems(account, JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray())
                     }
@@ -503,7 +503,7 @@ object MediaServerApiClient {
                 }
                 val rb = Request.Builder().url(url)
                 plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                client.newCall(rb.build()).execute().use { resp ->
+                httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parsePlexItems(account, JSONObject(resp.body?.string().orEmpty()))
                 }
@@ -522,7 +522,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                     .get()
                     .build()
-                client.newCall(req).execute().use { resp ->
+                httpClient(context).newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parseEmbyItems(account, JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray())
                 }
@@ -540,7 +540,7 @@ object MediaServerApiClient {
             if (account.type == MediaServerType.PLEX) {
                 val rb = Request.Builder().url("${account.serverUrl}/library/metadata/$seriesId/children")
                 plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                client.newCall(rb.build()).execute().use { resp ->
+                httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parsePlexItems(account, JSONObject(resp.body?.string().orEmpty()))
                 }
@@ -551,7 +551,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                     .get()
                     .build()
-                client.newCall(req).execute().use { resp ->
+                httpClient(context).newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parseEmbyItems(account, JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray())
                 }
@@ -570,7 +570,7 @@ object MediaServerApiClient {
             if (account.type == MediaServerType.PLEX) {
                 val rb = Request.Builder().url("${account.serverUrl}/library/metadata/$seasonId/children")
                 plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                client.newCall(rb.build()).execute().use { resp ->
+                httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parsePlexItems(account, JSONObject(resp.body?.string().orEmpty()))
                 }
@@ -581,7 +581,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                     .get()
                     .build()
-                client.newCall(req).execute().use { resp ->
+                httpClient(context).newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching emptyList()
                     parseEmbyItems(account, JSONObject(resp.body?.string().orEmpty()).optJSONArray("Items") ?: JSONArray())
                 }
@@ -602,7 +602,7 @@ object MediaServerApiClient {
             runCatching {
                 val rb = Request.Builder().url("${account.serverUrl}/library/metadata/${item.id}")
                 plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                client.newCall(rb.build()).execute().use { resp ->
+                httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching null
                     val parsed = parsePlexItems(account, JSONObject(resp.body?.string().orEmpty())).firstOrNull()
                     parsed?.streamUrl?.let { it to parsed.streamHeaders }
@@ -819,7 +819,7 @@ object MediaServerApiClient {
                     "&state=$state&time=$positionMs&duration=$durationMs"
                 val rb = Request.Builder().url(url).get()
                 plexHeaders(deviceId, account.accessToken).forEach { (k, v) -> rb.header(k, v) }
-                client.newCall(rb.build()).execute().close()
+                httpClient(context).newCall(rb.build()).execute().close()
             } else {
                 val endpoint = if (isStopped) "/Sessions/Playing/Stopped" else "/Sessions/Playing/Progress"
                 val body = JSONObject().apply {
@@ -834,7 +834,7 @@ object MediaServerApiClient {
                     .header("Authorization", embyAuthHeader(deviceId, account.accessToken))
                     .post(body)
                     .build()
-                client.newCall(req).execute().close()
+                httpClient(context).newCall(req).execute().close()
             }
         }
     }

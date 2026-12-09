@@ -93,7 +93,7 @@ object AudioPlaybackManager {
     private var isHeadphoneSurroundEnabled: Boolean = false
 
     private var gaplessAttachedTrackId: Long? = null
-    private var crossfadeTriggeredGeneration: Int = -1
+    private var crossfadeTriggeredGeneration: Long = -1L
     private var eqLoadedOnce: Boolean = false
 
     // State Flows

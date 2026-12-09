@@ -1923,7 +1923,7 @@ fun AudioEqualizerPanel(
     val savedEq = remember { com.example.player.CustomEqStore.loadState(context) }
     var use10Band by remember { mutableStateOf(savedEq.use10Band) }
     val bands10 = remember {
-        mutableStateListOf<Float>().apply {
+        androidx.compose.runtime.mutableStateListOf<Float>().apply {
             val init = if (savedEq.gains10.size == 10) savedEq.gains10 else com.example.player.CustomEqStore.upsample5To10(listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz))
             addAll(init)
         }
