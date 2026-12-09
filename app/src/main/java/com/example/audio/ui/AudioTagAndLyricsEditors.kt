@@ -92,8 +92,6 @@ fun AudioTagEditorSheet(
 
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
-    val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 

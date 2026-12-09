@@ -141,7 +141,7 @@ fun Modifier.liquidGlassBorder(shape: Shape, isDark: Boolean, base: Dp = 1.dp): 
     val blur = (ViauraSurfaceStyle.highlightBlur / 100f).coerceIn(0f, 2f)
     var m = this
     if (blur > 0.05f && strength > 0f) {
-        m = m.border(width * (1f + (if (is3d) 1.9f else 1.6f) * blur), liquidGlassBorderBrush(isDark, strength * (if (is3d) 0.28f else 0.22f) * blur), shape)
+        m = m.border(width * (1f + 1.6f * blur), liquidGlassBorderBrush(isDark, strength * 0.22f * blur), shape)
     }
     if (width.value > 0.01f && strength > 0f) {
         m = m.border(width, liquidGlassBorderBrush(isDark, strength), shape)
