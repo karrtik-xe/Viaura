@@ -93,6 +93,10 @@ object SettingsPreferencesManager {
     private const val KEY_SHOW_PLAYLISTS_TAB = "key_show_playlists_tab"
     private const val KEY_SHOW_NETWORK_TAB = "key_show_network_tab"
     private const val KEY_SHOW_DOWNLOADS_TAB = "key_show_downloads_tab"
+    private const val KEY_SHOW_MEDIA_SERVERS_TAB = "key_show_media_servers_tab"
+    private const val KEY_SHOW_JELLYFIN_TAB = "key_show_jellyfin_tab"
+    private const val KEY_SHOW_PLEX_TAB = "key_show_plex_tab"
+    private const val KEY_SHOW_EMBY_TAB = "key_show_emby_tab"
 
     // Animations Keys
     private const val KEY_CONTROLS_ANIMATION_STYLE = "key_controls_animation_style"
@@ -112,6 +116,8 @@ object SettingsPreferencesManager {
     private const val KEY_AUDIO_CHANNEL_MODE = "key_audio_channel_mode"
     private const val KEY_VOLUME_BOOST_CAP = "key_volume_boost_cap"
     private const val KEY_REMEMBER_SELECTED_AUDIO_TRACK = "key_remember_selected_audio_track"
+    private const val KEY_GAPLESS_PLAYBACK_ENABLED = "key_gapless_playback_enabled"
+    private const val KEY_CROSSFADE_DURATION_SEC = "key_crossfade_duration_sec"
 
     // Sort & View Options Keys
     private const val KEY_SORT_FIELD = "key_sort_field"
@@ -291,6 +297,10 @@ object SettingsPreferencesManager {
         val showPlaylistsTab = prefs.getBoolean(KEY_SHOW_PLAYLISTS_TAB, true)
         val showNetworkTab = prefs.getBoolean(KEY_SHOW_NETWORK_TAB, true)
         val showDownloadsTab = prefs.getBoolean(KEY_SHOW_DOWNLOADS_TAB, true)
+        val showMediaServersTab = prefs.getBoolean(KEY_SHOW_MEDIA_SERVERS_TAB, false)
+        val showJellyfinTab = prefs.getBoolean(KEY_SHOW_JELLYFIN_TAB, false)
+        val showPlexTab = prefs.getBoolean(KEY_SHOW_PLEX_TAB, false)
+        val showEmbyTab = prefs.getBoolean(KEY_SHOW_EMBY_TAB, false)
 
         // Animations
         val ctrlAnimStr = prefs.getString(KEY_CONTROLS_ANIMATION_STYLE, ControlsAnimationStyle.DEFAULT.name) ?: ControlsAnimationStyle.DEFAULT.name
@@ -335,6 +345,8 @@ object SettingsPreferencesManager {
         }
         val volumeBoostCap = prefs.getInt(KEY_VOLUME_BOOST_CAP, 150).coerceIn(100, 200)
         val rememberSelectedAudioTrack = prefs.getBoolean(KEY_REMEMBER_SELECTED_AUDIO_TRACK, true)
+        val gaplessPlaybackEnabled = prefs.getBoolean(KEY_GAPLESS_PLAYBACK_ENABLED, true)
+        val crossfadeDurationSec = prefs.getInt(KEY_CROSSFADE_DURATION_SEC, 0).coerceIn(0, 12)
 
         return UiState(
             themeMode = themeMode,
@@ -405,6 +417,10 @@ object SettingsPreferencesManager {
             showPlaylistsTab = showPlaylistsTab,
             showNetworkTab = showNetworkTab,
             showDownloadsTab = showDownloadsTab,
+            showMediaServersTab = showMediaServersTab,
+            showJellyfinTab = showJellyfinTab,
+            showPlexTab = showPlexTab,
+            showEmbyTab = showEmbyTab,
 
             // Animations
             controlsAnimationStyle = controlsAnimationStyle,
@@ -423,7 +439,9 @@ object SettingsPreferencesManager {
             backgroundPlayback = backgroundPlayback,
             audioChannelMode = audioChannelMode,
             volumeBoostCap = volumeBoostCap,
-            rememberSelectedAudioTrack = rememberSelectedAudioTrack
+            rememberSelectedAudioTrack = rememberSelectedAudioTrack,
+            gaplessPlaybackEnabled = gaplessPlaybackEnabled,
+            crossfadeDurationSec = crossfadeDurationSec
         )
     }
 
@@ -561,6 +579,10 @@ object SettingsPreferencesManager {
             .putBoolean(KEY_SHOW_PLAYLISTS_TAB, state.showPlaylistsTab)
             .putBoolean(KEY_SHOW_NETWORK_TAB, state.showNetworkTab)
             .putBoolean(KEY_SHOW_DOWNLOADS_TAB, state.showDownloadsTab)
+            .putBoolean(KEY_SHOW_MEDIA_SERVERS_TAB, state.showMediaServersTab)
+            .putBoolean(KEY_SHOW_JELLYFIN_TAB, state.showJellyfinTab)
+            .putBoolean(KEY_SHOW_PLEX_TAB, state.showPlexTab)
+            .putBoolean(KEY_SHOW_EMBY_TAB, state.showEmbyTab)
 
             // Animations
             .putString(KEY_CONTROLS_ANIMATION_STYLE, state.controlsAnimationStyle.name)
@@ -580,6 +602,8 @@ object SettingsPreferencesManager {
             .putString(KEY_AUDIO_CHANNEL_MODE, state.audioChannelMode.name)
             .putInt(KEY_VOLUME_BOOST_CAP, state.volumeBoostCap)
             .putBoolean(KEY_REMEMBER_SELECTED_AUDIO_TRACK, state.rememberSelectedAudioTrack)
+            .putBoolean(KEY_GAPLESS_PLAYBACK_ENABLED, state.gaplessPlaybackEnabled)
+            .putInt(KEY_CROSSFADE_DURATION_SEC, state.crossfadeDurationSec.coerceIn(0, 12))
             .apply()
         PlayerSettings.save(context, state.playerSettings)
         // Settings > Advanced > Auto backup

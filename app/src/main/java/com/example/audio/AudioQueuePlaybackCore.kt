@@ -87,8 +87,14 @@ object AudioPlaybackManager {
     private var eqGain910: Float = 0f
     private var eqGain3600: Float = 0f
     private var eqGain14000: Float = 0f
+    private var eqUse10Band: Boolean = false
+    private var eqGains10: FloatArray = FloatArray(10)
     private var eqVolumeBoostDb: Float = 0f
     private var isHeadphoneSurroundEnabled: Boolean = false
+
+    private var gaplessAttachedTrackId: Long? = null
+    private var crossfadeTriggeredGeneration: Int = -1
+    private var eqLoadedOnce: Boolean = false
 
     // State Flows
     private val _currentTrack = MutableStateFlow<AudioTrackItem?>(null)
@@ -458,6 +464,47 @@ object AudioPlaybackManager {
         _queue.value = _queue.value.map { if (it.id == id) transform(it) else it }
         if (originalQueue.isNotEmpty()) {
             originalQueue = originalQueue.map { if (it.id == id) transform(it) else it }
+        }
+    }
+
+    fun applyEditedTrackMetadata(
+        context: Context,
+        trackId: Long,
+        title: String,
+        artist: String,
+        album: String,
+        lyricsText: String
+    ) {
+        applyTrackUpdate(trackId) { t ->
+            t.copy(
+                title = title.ifBlank { t.title },
+                artist = artist.ifBlank { t.artist },
+                album = album.ifBlank { t.album },
+                hasLyrics = lyricsText.isNotBlank() || t.hasLyrics,
+                lyricsText = lyricsText.ifBlank { t.lyricsText }
+            )
+        }
+        val updated = _currentTrack.value
+        if (updated != null && updated.id == trackId) {
+            if (lyricsText.isNotBlank()) {
+                applyEditedLyrics(updated, lyricsText)
+            }
+            updateNotification(context, updated, _isPlaying.value, _isBuffering.value)
+        }
+    }
+
+    fun applyEditedLyrics(track: AudioTrackItem, lrcText: String) {
+        val parsed = LyricsUtils.parseLyrics(lrcText, LyricsSourceType.LOCAL)
+        if (parsed.isValid()) {
+            embeddedLyricsByPath[track.path] = parsed
+            onlineLyricsByPath.remove(track.path)
+            if (_currentTrack.value?.id == track.id) {
+                _lyricsModel.value = parsed
+                _lyricsSourceType.value = LyricsSourceType.LOCAL
+            }
+        }
+        applyTrackUpdate(track.id) { t ->
+            t.copy(hasLyrics = lrcText.isNotBlank(), lyricsText = lrcText)
         }
     }
 
@@ -887,8 +934,24 @@ object AudioPlaybackManager {
         context: Context,
         track: AudioTrackItem,
         startPositionMs: Long = 0L,
-        seamless: Boolean = false
+        seamless: Boolean = false,
+        crossfadeMs: Long = 0L
     ) {
+        if (!eqLoadedOnce) {
+            eqLoadedOnce = true
+            runCatching {
+                val saved = CustomEqStore.loadState(context)
+                isEqEnabled = saved.enabled
+                eqUse10Band = saved.use10Band
+                eqGain60 = saved.gains5.getOrElse(0) { 0f }
+                eqGain230 = saved.gains5.getOrElse(1) { 0f }
+                eqGain910 = saved.gains5.getOrElse(2) { 0f }
+                eqGain3600 = saved.gains5.getOrElse(3) { 0f }
+                eqGain14000 = saved.gains5.getOrElse(4) { 0f }
+                for (i in 0 until 10) eqGains10[i] = saved.gains10.getOrElse(i) { 0f }
+                eqVolumeBoostDb = saved.volumeBoostDb
+            }
+        }
         val generation = playbackGeneration
         val uriStr = track.uri.toString()
         val isOnlineTrack = track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
@@ -901,14 +964,15 @@ object AudioPlaybackManager {
             startToken++
             stopProgressTracker()
             mediaPlayerPrepared = false
+            gaplessAttachedTrackId = null
 
             // Cancel previous stream resolution job if running
             streamResolutionJob?.cancel()
             streamResolutionJob = null
 
-            // Retire the previous player: a track that is playing is faded out in a few milliseconds (a hard stop in the
-            // middle of a wave is an audible click); its effects stay until the fade finishes.
-            retireCurrentPlayer()
+            // Retire the previous player: a track that is playing is faded out (crossfadeMs or 48ms);
+            // its effects stay until the fade finishes.
+            retireCurrentPlayer(fadeDurationMs = if (crossfadeMs > 0L) crossfadeMs else 48L)
 
             // A pre-buffered next track starts instantly, so no buffering state is shown for it.
             val standbyWaiting = isOnlineTrack && standbyMatches(track.id)
@@ -989,7 +1053,9 @@ object AudioPlaybackManager {
 
         // Pre-buffered (already prepared) player for this exact track, if one is waiting.
         val standby: MediaPlayer? =
-            if (isOnlineTrack && uriStr.startsWith("file:") && !seamless) takeStandbyPlayer(track.id) else null
+            if (!seamless && (uriStr.startsWith("file:") || uriStr.startsWith("content:") || track.path.startsWith("/"))) {
+                takeStandbyPlayer(track.id)
+            } else null
         val player: MediaPlayer = standby ?: MediaPlayer()
         if (!seamless) mediaPlayer = player
 
@@ -1014,13 +1080,14 @@ object AudioPlaybackManager {
             val dur = mp.duration.toLong().coerceAtLeast(0L)
             _durationMs.value = if (dur > 0L) dur else track.durationMs
             applyPlaybackSpeed(_playbackSpeed.value)
-            if (!seamless) {
+            val alreadyGaplessPlaying = (mp === standby) && runCatching { mp.isPlaying }.getOrDefault(false)
+            if (!seamless && !alreadyGaplessPlaying) {
                 // Mute BEFORE audio effects and BEFORE mp.start(): prevents initial AudioTrack/offload burst.
                 startFadePlayer = mp
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
             }
             setupAudioEffects(mp.audioSessionId)
-            val shaper = if (!seamless && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val shaper = if (!seamless && !alreadyGaplessPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 runCatching {
                     val cfg = VolumeShaper.Configuration.Builder()
                         .setDuration(150L)
@@ -1030,12 +1097,12 @@ object AudioPlaybackManager {
                     mp.createVolumeShaper(cfg)
                 }.getOrNull()
             } else null
-            if (!seamless) {
+            if (!seamless && !alreadyGaplessPlaying) {
                 runCatching { activeVolumeShaper?.close() }
                 activeVolumeShaper = shaper
             }
-            mp.start()
-            if (!seamless) {
+            if (!alreadyGaplessPlaying) mp.start()
+            if (!seamless && !alreadyGaplessPlaying) {
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
                 if (shaper != null) {
                     runCatching { shaper.apply(VolumeShaper.Operation.PLAY) }
@@ -1043,7 +1110,13 @@ object AudioPlaybackManager {
             }
             // A new MediaPlayer always starts at 1.0x: the chosen speed is applied while the player is still muted.
             applySpeedTo(mp, _playbackSpeed.value)
-            if (!seamless) fadeInPlayer(mp, durationMs = if (shaper != null) 140L else 190L, preWaitMs = 26L)
+            val fadeInDur = when {
+                crossfadeMs > 0L -> crossfadeMs
+                shaper != null -> 140L
+                else -> 190L
+            }
+            if (!seamless && !alreadyGaplessPlaying) fadeInPlayer(mp, durationMs = fadeInDur, preWaitMs = if (crossfadeMs > 0L) 0L else 26L)
+            else if (alreadyGaplessPlaying) applyOutputVolume()
             if (seamless) {
                 try {
                     previousPlayer?.let { old ->
@@ -1058,10 +1131,7 @@ object AudioPlaybackManager {
             updateNotification(context, track, true, isBuffering = false)
             preloadUpcomingOnlineStreams()
             prefetchUpcomingLyrics()
-            if (isOnlineTrack) {
-                // Online tracks remain stream-based; there is no full-track cache or download queue.
-                prepareStandbyForUpcoming(context)
-            }
+            prepareStandbyForUpcoming(context)
         }
 
         val onPrepared: (MediaPlayer) -> Unit = prepared@{ mp ->
@@ -1322,19 +1392,28 @@ object AudioPlaybackManager {
         }
     }
 
-    /** Main thread only. Prepares a player for the track skipNext() would play next (if cached). */
+    /** Main thread only. Prepares a standby player for the next track (cached online or local) for instant/gapless transition. */
     private fun prepareStandbyForUpcoming(context: Context) {
         if (!mediaPlayerPrepared) return
-        val next = upcomingOnlineTrack(1)
+        val next = upcomingTrack(1)
         if (next == null) {
             releaseStandby()
             return
         }
-        if (standbyPlayer != null && standbyTrackId == next.id) return
-        val videoUrl = next.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
-        val file = OnlineAudioCache.cachedFile(context, videoUrl)
+        if (standbyPlayer != null && standbyTrackId == next.id) {
+            if (standbyPrepared) attachGaplessIfEnabled(context, next)
+            return
+        }
+        val isOnline = next.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+        val localFile = if (isOnline) {
+            val videoUrl = next.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+            OnlineAudioCache.cachedFile(context, videoUrl)
+        } else null
+        if (isOnline && localFile == null) {
+            releaseStandby()
+            return
+        }
         releaseStandby()
-        if (file == null) return
         val mp = MediaPlayer()
         try {
             runCatching { mp.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK) }
@@ -1344,7 +1423,16 @@ object AudioPlaybackManager {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .build()
             )
-            mp.setDataSource(file.absolutePath)
+            if (localFile != null) {
+                mp.setDataSource(localFile.absolutePath)
+            } else if (next.uri != Uri.EMPTY) {
+                mp.setDataSource(context, next.uri)
+            } else if (next.path.isNotBlank()) {
+                mp.setDataSource(next.path)
+            } else {
+                runCatching { mp.release() }
+                return
+            }
             try { mp.setVolume(0f, 0f) } catch (_: Throwable) {}
             standbyPlayer = mp
             standbyTrackId = next.id
@@ -1352,13 +1440,16 @@ object AudioPlaybackManager {
             mp.setOnPreparedListener { p ->
                 if (standbyPlayer === p) {
                     standbyPrepared = true
+                    attachGaplessIfEnabled(context, next)
                 } else {
                     runCatching { p.release() }
                 }
             }
             mp.setOnErrorListener { p, _, _ ->
                 if (standbyPlayer === p) {
-                    OnlineAudioCache.delete(context, videoUrl)
+                    if (isOnline) {
+                        OnlineAudioCache.delete(context, next.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX))
+                    }
                     releaseStandby()
                 } else {
                     runCatching { p.release() }
@@ -1369,6 +1460,33 @@ object AudioPlaybackManager {
         } catch (t: Throwable) {
             Log.w(TAG, "Standby prepare failed: ${t.message}")
             if (standbyPlayer === mp) releaseStandby() else runCatching { mp.release() }
+        }
+    }
+
+    private fun upcomingTrack(offset: Int): AudioTrackItem? {
+        if (_repeatMode.value == AudioRepeatMode.ONE) return null
+        val q = _queue.value
+        if (q.size < 2) return null
+        val idx = _currentIndex.value
+        val i = idx + offset
+        val candidate = q.getOrNull(i)
+            ?: if (_repeatMode.value == AudioRepeatMode.ALL) q[i % q.size] else null
+        return candidate?.takeIf { it.id != _currentTrack.value?.id }
+    }
+
+    private fun attachGaplessIfEnabled(context: Context, next: AudioTrackItem) {
+        val current = mediaPlayer ?: return
+        val sp = standbyPlayer ?: return
+        if (!mediaPlayerPrepared || !standbyPrepared || standbyTrackId != next.id) return
+        if (_repeatMode.value == AudioRepeatMode.ONE || _loopPointA.value != null) return
+        val settings = runCatching { com.example.ui.state.SettingsPreferencesManager.loadSettings(context) }.getOrNull() ?: return
+        if (settings.gaplessPlaybackEnabled && settings.crossfadeDurationSec == 0 && gaplessAttachedTrackId != next.id) {
+            runCatching {
+                val vol = targetOutputVolume()
+                sp.setVolume(vol, vol)
+                current.setNextMediaPlayer(sp)
+                gaplessAttachedTrackId = next.id
+            }
         }
     }
 
@@ -1601,6 +1719,7 @@ object AudioPlaybackManager {
             playbackSpeed = _playbackSpeed.value,
             isBuffering = isBuffering
         )
+        runCatching { com.example.system.widgets.MusicPlayerAppWidgetProvider.updateAll(targetContext) }
     }
 
     private fun handleTrackCompletion(context: Context) {
@@ -1757,7 +1876,7 @@ object AudioPlaybackManager {
         seekTo(newPos)
     }
 
-    fun skipNext(context: Context? = null) {
+    fun skipNext(context: Context? = null, crossfadeMs: Long = 0L) {
         val targetContext = context ?: applicationContext
         playbackGeneration++
         mediaPlayerPrepared = false
@@ -1766,7 +1885,7 @@ object AudioPlaybackManager {
 
         streamResolutionJob?.cancel()
         streamResolutionJob = null
-        retireCurrentPlayer()
+        retireCurrentPlayer(fadeDurationMs = if (crossfadeMs > 0L) crossfadeMs else 48L)
         _isPlaying.value = false
         _isBuffering.value = true
         _currentPositionMs.value = 0L
@@ -1793,7 +1912,7 @@ object AudioPlaybackManager {
 
         if (targetContext != null) {
             updateNotification(targetContext, nextTrack, playing = false, isBuffering = !nextIsPrebuffered)
-            startMediaPlayer(targetContext, nextTrack, startPositionMs = 0L)
+            startMediaPlayer(targetContext, nextTrack, startPositionMs = 0L, crossfadeMs = crossfadeMs)
         }
     }
 
@@ -1949,7 +2068,10 @@ object AudioPlaybackManager {
     }
 
     private fun hasActiveEqualizerBands(): Boolean =
-        isEqEnabled && (eqGain60 != 0f || eqGain230 != 0f || eqGain910 != 0f || eqGain3600 != 0f || eqGain14000 != 0f)
+        isEqEnabled && (
+            if (eqUse10Band) eqGains10.any { it != 0f }
+            else (eqGain60 != 0f || eqGain230 != 0f || eqGain910 != 0f || eqGain3600 != 0f || eqGain14000 != 0f)
+        )
 
     private fun hasActiveBassBoost(): Boolean =
         isEqEnabled && (eqVolumeBoostDb > 0.05f)
@@ -2054,11 +2176,33 @@ object AudioPlaybackManager {
         volumeBoostDb: Float
     ) {
         isEqEnabled = enabled
+        eqUse10Band = false
         eqGain60 = eq60.coerceIn(-12f, 12f)
         eqGain230 = eq230.coerceIn(-12f, 12f)
         eqGain910 = eq910.coerceIn(-12f, 12f)
         eqGain3600 = eq3600.coerceIn(-12f, 12f)
         eqGain14000 = eq14000.coerceIn(-12f, 12f)
+        eqVolumeBoostDb = volumeBoostDb.coerceIn(0f, 10f)
+
+        applyAudioFxImmediately()
+    }
+
+    fun updateEqualizer10(
+        enabled: Boolean,
+        gains10: List<Float>,
+        volumeBoostDb: Float
+    ) {
+        isEqEnabled = enabled
+        eqUse10Band = true
+        for (i in 0 until 10) {
+            eqGains10[i] = gains10.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
+        }
+        val d5 = CustomEqStore.downsample10To5(gains10)
+        eqGain60 = d5.getOrElse(0) { 0f }
+        eqGain230 = d5.getOrElse(1) { 0f }
+        eqGain910 = d5.getOrElse(2) { 0f }
+        eqGain3600 = d5.getOrElse(3) { 0f }
+        eqGain14000 = d5.getOrElse(4) { 0f }
         eqVolumeBoostDb = volumeBoostDb.coerceIn(0f, 10f)
 
         applyAudioFxImmediately()
@@ -2079,7 +2223,11 @@ object AudioPlaybackManager {
         }
         try {
             equalizer?.let { eq ->
-                val eqKey = "$isEqEnabled|$eqGain60|$eqGain230|$eqGain910|$eqGain3600|$eqGain14000"
+                val eqKey = if (eqUse10Band) {
+                    "$isEqEnabled|10|" + eqGains10.joinToString(",") { "%.1f".format(it) }
+                } else {
+                    "$isEqEnabled|5|$eqGain60|$eqGain230|$eqGain910|$eqGain3600|$eqGain14000"
+                }
                 if (eqKey == fxAppliedEqKey) return@let
                 fxAppliedEqKey = eqKey
                 eq.enabled = isEqEnabled
@@ -2087,21 +2235,30 @@ object AudioPlaybackManager {
                     val minLevel = eq.bandLevelRange?.getOrNull(0) ?: -1500
                     val maxLevel = eq.bandLevelRange?.getOrNull(1) ?: 1500
                     val numBands = eq.numberOfBands.toInt()
-                    val uiGains = floatArrayOf(eqGain60, eqGain230, eqGain910, eqGain3600, eqGain14000)
-                    val uiFreqs = intArrayOf(60, 230, 910, 3600, 14000)
+                    val uiGains = if (eqUse10Band) eqGains10 else floatArrayOf(eqGain60, eqGain230, eqGain910, eqGain3600, eqGain14000)
+                    val uiFreqs = if (eqUse10Band) {
+                        intArrayOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+                    } else {
+                        intArrayOf(60, 230, 910, 3600, 14000)
+                    }
 
                     for (band in 0 until numBands) {
                         val centerFreqHz = try { eq.getCenterFreq(band.toShort()) / 1000 } catch (_: Exception) { 0 }
-                        var closestIdx = 0
-                        var minDiff = Int.MAX_VALUE
-                        for (i in uiFreqs.indices) {
-                            val diff = kotlin.math.abs(uiFreqs[i] - centerFreqHz)
-                            if (diff < minDiff) {
-                                minDiff = diff
-                                closestIdx = i
+                        val gainDb = if (!eqUse10Band && numBands == 5 && band < 5) {
+                            uiGains[band]
+                        } else {
+                            // Interpolate / pick nearest weighted gain across the active curve
+                            var bestIdx = 0
+                            var minDiff = Int.MAX_VALUE
+                            for (i in uiFreqs.indices) {
+                                val diff = kotlin.math.abs(uiFreqs[i] - centerFreqHz)
+                                if (diff < minDiff) {
+                                    minDiff = diff
+                                    bestIdx = i
+                                }
                             }
+                            uiGains[bestIdx]
                         }
-                        val gainDb = if (numBands == 5 && band < 5) uiGains[band] else uiGains[closestIdx]
                         val millibels = (gainDb * 100f).toInt().coerceIn(minLevel.toInt(), maxLevel.toInt())
                         eq.setBandLevel(band.toShort(), millibels.toShort())
                     }
@@ -2222,6 +2379,22 @@ object AudioPlaybackManager {
                             if (ptA != null && ptB != null && ptB > ptA) {
                                 if (pos >= ptB) {
                                     seekTo(ptA)
+                                }
+                            } else if (_repeatMode.value != AudioRepeatMode.ONE && dur > 3500L) {
+                                val ctx = applicationContext
+                                if (ctx != null && crossfadeTriggeredGeneration != playbackGeneration) {
+                                    val cfSec = runCatching {
+                                        com.example.ui.state.SettingsPreferencesManager.loadSettings(ctx).crossfadeDurationSec
+                                    }.getOrDefault(0)
+                                    val cfMs = cfSec.coerceIn(0, 12) * 1000L
+                                    if (cfMs > 0L && dur > (cfMs + 2500L) && (dur - pos) <= cfMs) {
+                                        val canAdvance = _repeatMode.value == AudioRepeatMode.ALL || _currentIndex.value < _queue.value.size - 1
+                                        if (canAdvance && _queue.value.size > 1) {
+                                            crossfadeTriggeredGeneration = playbackGeneration
+                                            skipNext(ctx, crossfadeMs = cfMs)
+                                            return@launch
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2361,7 +2534,7 @@ object AudioPlaybackManager {
      * Detaches the active MediaPlayer and its AudioEffects and fades them cleanly to silence before
      * stopping & releasing off the main thread, preventing clicks/pops when tapping or skipping tracks.
      */
-    private fun retireCurrentPlayer() {
+    private fun retireCurrentPlayer(fadeDurationMs: Long = 48L) {
         volumeRampJob?.cancel()
         volumeRampJob = null
         startFadePlayer = null
@@ -2399,17 +2572,18 @@ object AudioPlaybackManager {
         }
 
         val wasPlaying = runCatching { old.isPlaying }.getOrDefault(false)
-        fadeOutAndRelease(old, wasPlaying, prevVol, oldEq, oldBass, oldVirt)
+        fadeOutAndRelease(old, wasPlaying, prevVol, oldEq, oldBass, oldVirt, fadeDurationMs = fadeDurationMs)
     }
 
-    /** Takes a replaced player away: a playing one is faded to silence first (~48 ms), then stopped and released on IO. */
+    /** Takes a replaced player away: a playing one is faded to silence first (~48 ms or crossfadeMs), then stopped and released on IO. */
     private fun fadeOutAndRelease(
         old: MediaPlayer,
         wasPlaying: Boolean,
         fromVolume: Float = 1f,
         oldEq: Equalizer? = null,
         oldBass: BassBoost? = null,
-        oldVirt: Virtualizer? = null
+        oldVirt: Virtualizer? = null,
+        fadeDurationMs: Long = 48L
     ) {
         // If an earlier retiring player is still fading out from a rapid tap, release it immediately first.
         retiringFadeJob?.cancel()
@@ -2442,11 +2616,14 @@ object AudioPlaybackManager {
         retiringEffectsRef = Triple(oldEq, oldBass, oldVirt)
         retiringFadeJob = scope.launch {
             try {
-                val steps = 4
+                val totalMs = fadeDurationMs.coerceAtLeast(48L)
+                val stepMs = if (totalMs > 200L) 30L else 12L
+                val steps = (totalMs / stepMs).toInt().coerceAtLeast(4)
                 for (i in 1..steps) {
-                    val v = from * (1f - i / steps.toFloat())
+                    val t = i / steps.toFloat()
+                    val v = from * (1f - t)
                     try { old.setVolume(v, v) } catch (_: Throwable) { break }
-                    delay(12L)
+                    delay(stepMs)
                 }
             } finally {
                 if (retiringPlayerRef === old) {

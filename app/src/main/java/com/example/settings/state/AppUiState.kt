@@ -88,6 +88,10 @@ data class UiState(
     /** Optional "Network" bottom tab (play a pasted link). Off by default. */
     val showNetworkTab: Boolean = true,
     val showDownloadsTab: Boolean = true,
+    val showMediaServersTab: Boolean = false,
+    val showJellyfinTab: Boolean = false,
+    val showPlexTab: Boolean = false,
+    val showEmbyTab: Boolean = false,
 
     // Animations
     val controlsAnimationStyle: ControlsAnimationStyle = ControlsAnimationStyle.DEFAULT,
@@ -106,7 +110,9 @@ data class UiState(
     val backgroundPlayback: Boolean = false,
     val audioChannelMode: AudioChannelMode = AudioChannelMode.AUTO,
     val volumeBoostCap: Int = 150,
-    val rememberSelectedAudioTrack: Boolean = true
+    val rememberSelectedAudioTrack: Boolean = true,
+    val gaplessPlaybackEnabled: Boolean = true,
+    val crossfadeDurationSec: Int = 0
 ) {
     val isSystemFontEnabled: Boolean get() = useSystemFont
 }

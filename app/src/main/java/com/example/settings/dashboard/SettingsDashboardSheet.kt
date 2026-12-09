@@ -1666,6 +1666,62 @@ fun SettingsSheet(
                                     )
                                 }
                             }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Media Servers (Jellyfin / Plex / Emby)",
+                                        description = "Show personal media server tabs on the home bottom bar",
+                                        checked = uiState.showMediaServersTab,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = { viewModel?.setShowMediaServersTab(it) }
+                                    )
+                                }
+                            }
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(visible = uiState.showMediaServersTab) {
+                            Column {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                GroupedGlassColumn(title = "MEDIA SERVER TABS", isDark = isDark) {
+                                    segment { pos ->
+                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                            PlayerSwitchRow(
+                                                title = "Jellyfin",
+                                                description = "Add Jellyfin icon to the bottom bar & browse your server",
+                                                checked = uiState.showJellyfinTab,
+                                                primaryText = primaryText,
+                                                secondaryText = secondaryText,
+                                                onChange = { viewModel?.setShowJellyfinTab(it) }
+                                            )
+                                        }
+                                    }
+                                    segment { pos ->
+                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                            PlayerSwitchRow(
+                                                title = "Plex",
+                                                description = "Add Plex icon to the bottom bar & stream your libraries",
+                                                checked = uiState.showPlexTab,
+                                                primaryText = primaryText,
+                                                secondaryText = secondaryText,
+                                                onChange = { viewModel?.setShowPlexTab(it) }
+                                            )
+                                        }
+                                    }
+                                    segment { pos ->
+                                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                            PlayerSwitchRow(
+                                                title = "Emby",
+                                                description = "Add Emby icon to the bottom bar & sync watch progress",
+                                                checked = uiState.showEmbyTab,
+                                                primaryText = primaryText,
+                                                secondaryText = secondaryText,
+                                                onChange = { viewModel?.setShowEmbyTab(it) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(24.dp))
@@ -2797,6 +2853,41 @@ fun SettingsSheet(
                                         primaryText = primaryText,
                                         secondaryText = secondaryText,
                                         onChange = onBackgroundPlaybackChange
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // SECTION 3b: GAPLESS & CROSSFADE
+                        GroupedGlassColumn(title = "GAPLESS & CROSSFADE", isDark = isDark, unifiedInOriginal = false) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Gapless Playback",
+                                        description = "Transition seamlessly between adjacent audio tracks with zero pause",
+                                        checked = uiState.gaplessPlaybackEnabled,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = { viewModel?.setGaplessPlaybackEnabled(it) }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                                    PlayerSliderRow(
+                                        title = "Crossfade Duration",
+                                        description = "Smoothly fade out the ending track into the next (0s = Off)",
+                                        value = uiState.crossfadeDurationSec,
+                                        min = 0,
+                                        max = 12,
+                                        unit = "s",
+                                        presets = listOf(0, 2, 4, 6, 8, 10, 12),
+                                        isDark = isDark,
+                                        primaryText = primaryText,
+                                        secondaryText = secondaryText,
+                                        onChange = { viewModel?.setCrossfadeDurationSec(it) }
                                     )
                                 }
                             }

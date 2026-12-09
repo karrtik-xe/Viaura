@@ -206,6 +206,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
+    fun setGaplessPlaybackEnabled(enabled: Boolean) {
+        val newState = _uiState.value.copy(gaplessPlaybackEnabled = enabled)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
+    fun setCrossfadeDurationSec(seconds: Int) {
+        val newState = _uiState.value.copy(crossfadeDurationSec = seconds.coerceIn(0, 12))
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
     // Appearance Setters
     fun setAppTheme(theme: AppThemeVariant) {
         val newState = _uiState.value.copy(appTheme = theme)
@@ -389,6 +401,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         SettingsPreferencesManager.saveSettings(appContext, newState)
     }
 
+    fun setShowMediaServersTab(show: Boolean) {
+        val current = _uiState.value
+        val newState = if (show && !current.showJellyfinTab && !current.showPlexTab && !current.showEmbyTab) {
+            // Turning Media Servers ON defaults Jellyfin on so at least one server icon appears immediately
+            current.copy(showMediaServersTab = true, showJellyfinTab = true)
+        } else {
+            current.copy(showMediaServersTab = show)
+        }
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
+    fun setShowJellyfinTab(show: Boolean) {
+        val newState = _uiState.value.copy(showJellyfinTab = show)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
+    fun setShowPlexTab(show: Boolean) {
+        val newState = _uiState.value.copy(showPlexTab = show)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
+    fun setShowEmbyTab(show: Boolean) {
+        val newState = _uiState.value.copy(showEmbyTab = show)
+        _uiState.value = newState
+        SettingsPreferencesManager.saveSettings(appContext, newState)
+    }
+
     fun setShowPlaylistsTab(show: Boolean) {
         val newState = _uiState.value.copy(showPlaylistsTab = show)
         _uiState.value = newState
@@ -449,6 +491,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // Last bottom tab and opened playlist of the Home screen, so Back from the player returns to the same place.
     var lastBottomTabName: String? = null
+    val shortcutTabRequest = MutableStateFlow<String?>(null)
+    val shortcutSearchRequest = MutableStateFlow(false)
     /** Keeps the Downloads sub-page when returning from the video player. */
     var isDownloadsPageOpen: Boolean = false
 

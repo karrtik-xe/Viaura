@@ -166,6 +166,17 @@ object PlaybackHistoryManager {
             } catch (_: Throwable) {}
         }
 
+        // Sync progress back to Jellyfin / Plex / Emby if this stream came from a media server
+        try {
+            com.example.mediaserver.MediaServerSyncBridge.onPlaybackPosition(
+                context = context,
+                path = path,
+                positionMs = safePos,
+                durationMs = validDur,
+                isStopped = forceDiskWrite || isFinished
+            )
+        } catch (_: Throwable) {}
+
         // Protection against spurious 0L ticks overwriting valid resume position (> 1000ms) during initialization or rapid exit
         if (finalPos <= 1000L && !isFinished) {
             val existingPos = getSavedPosition(context, videoId, path, uriString, title)
@@ -220,6 +231,10 @@ object PlaybackHistoryManager {
                 // Always apply() (async disk write): the in-memory caches above are already updated, and a blocking
                 // commit() on the main thread froze the screen for a moment right when Back was pressed.
                 editor.apply()
+                if (forceDiskWrite) {
+                    com.example.system.widgets.ContinueWatchingAppWidgetProvider.updateAll(context)
+                    com.example.system.shortcuts.ViauraShortcuts.updateResumeShortcut(context, record)
+                }
             } catch (_: Throwable) {
                 // Ignore background disk write failures gracefully
             }

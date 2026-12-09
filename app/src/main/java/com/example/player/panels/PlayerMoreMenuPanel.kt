@@ -1917,6 +1917,20 @@ fun AudioEqualizerPanel(
     val actualLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val appGlass = fullScreenPortrait || audioPlayerSide
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val eqStoreVersion by com.example.player.CustomEqStore.version.collectAsState()
+    val customPresets = remember(eqStoreVersion) { com.example.player.CustomEqStore.getCustomPresets(context) }
+    val savedEq = remember { com.example.player.CustomEqStore.loadState(context) }
+    var use10Band by remember { mutableStateOf(savedEq.use10Band) }
+    val bands10 = remember {
+        mutableStateListOf<Float>().apply {
+            val init = if (savedEq.gains10.size == 10) savedEq.gains10 else com.example.player.CustomEqStore.upsample5To10(listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz))
+            addAll(init)
+        }
+    }
+    var showSavePresetRow by remember { mutableStateOf(false) }
+    var newPresetName by remember { mutableStateOf("") }
+    var activeCustomId by remember { mutableStateOf<String?>(savedEq.presetId.takeIf { it.startsWith("custom_") }) }
     // Audio player: portrait = full-width bottom sheet (no empty strip on the left); landscape keeps the side panel.
     val fullWidthSheet = fullScreenPortrait || (audioPlayerSide && !actualLandscape)
     // Dark sheet (dark app theme OR very transparent glass): the sheet text is light, so fields,
@@ -1936,13 +1950,55 @@ fun AudioEqualizerPanel(
         appPanelGlass = appGlass,
         onDismissRequest = onDismissRequest,
         headerStartContent = {
-            Text(
-                text = "EQUALIZER",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                color = if (isLowGlassOpacity) Neutral.F8FAFC else Neutral.D1E293B
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "EQUALIZER",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = if (isLowGlassOpacity) Neutral.F8FAFC else Neutral.D1E293B
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (use10Band) AccentGradient else if (isLowGlassOpacity) SolidColor(Color(0x1FFFFFFF)) else SolidColor(sheetWhite(Neutral.F1F5F9)))
+                        .border(1.dp, if (use10Band) Color.Transparent else if (isLowGlassOpacity) Color(0x33FFFFFF) else Neutral.CBD5E1, RoundedCornerShape(50))
+                        .clickable {
+                            use10Band = !use10Band
+                            if (use10Band) {
+                                val up = com.example.player.CustomEqStore.upsample5To10(listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz))
+                                for (i in 0 until 10) bands10[i] = up[i]
+                                if (audioPlayerSide) {
+                                    com.example.player.AudioPlaybackManager.updateEqualizer10(equalizerEnabled, bands10.toList(), volumeBoostDb)
+                                }
+                            } else {
+                                val d5 = com.example.player.CustomEqStore.downsample10To5(bands10.toList())
+                                onEq60HzChange(d5[0]); onEq230HzChange(d5[1]); onEq910HzChange(d5[2]); onEq3600HzChange(d5[3]); onEq14000HzChange(d5[4])
+                            }
+                            if (audioPlayerSide) {
+                                com.example.player.CustomEqStore.saveState(
+                                    context,
+                                    com.example.player.SavedEqState(
+                                        enabled = equalizerEnabled,
+                                        presetId = activeCustomId ?: currentPreset,
+                                        use10Band = use10Band,
+                                        gains5 = listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz),
+                                        gains10 = bands10.toList(),
+                                        volumeBoostDb = volumeBoostDb
+                                    )
+                                )
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (use10Band) "10-Band" else "5-Band",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (use10Band) Color.White else if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B
+                    )
+                }
+            }
         },
         headerEndContent = {
             ViauraSwitch(
@@ -1973,7 +2029,7 @@ fun AudioEqualizerPanel(
                     fontSize = 12.sp
                 )
             }
-            // 1. Presets Chip Row (Horizontally Scrollable Pill Chips)
+            // 1. Presets Chip Row (Horizontally Scrollable Pill Chips: + Save, Custom Presets, Built-in Presets)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1982,9 +2038,75 @@ fun AudioEqualizerPanel(
                 horizontalArrangement = Arrangement.spacedBy(if (LocalMaterial3Expressive.current) 3.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isLowGlassOpacity) Color(0x22FFFFFF) else sheetWhite(Neutral.F1F5F9))
+                        .border(1.dp, ActiveHighlightColor.copy(alpha = 0.6f), RoundedCornerShape(50))
+                        .clickable(enabled = equalizerEnabled) { showSavePresetRow = !showSavePresetRow }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+ Save", color = ActiveHighlightColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+
+                customPresets.forEach { cp ->
+                    val isSel = activeCustomId == cp.id
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isSel) AccentGradient
+                                else if (isLowGlassOpacity) SolidColor(Color(0x1AFFFFFF)) else SolidColor(sheetWhite(Neutral.F1F5F9))
+                            )
+                            .border(1.dp, if (isSel) Color(0x40FFFFFF) else if (isLowGlassOpacity) Color(0x33FFFFFF) else Neutral.CBD5E1, RoundedCornerShape(50))
+                            .clickable(enabled = equalizerEnabled) {
+                                activeCustomId = cp.id
+                                use10Band = cp.use10Band
+                                onEq60HzChange(cp.gains5.getOrElse(0) { 0f })
+                                onEq230HzChange(cp.gains5.getOrElse(1) { 0f })
+                                onEq910HzChange(cp.gains5.getOrElse(2) { 0f })
+                                onEq3600HzChange(cp.gains5.getOrElse(3) { 0f })
+                                onEq14000HzChange(cp.gains5.getOrElse(4) { 0f })
+                                for (i in 0 until 10) bands10[i] = cp.gains10.getOrElse(i) { 0f }
+                                if (audioPlayerSide) {
+                                    if (cp.use10Band) {
+                                        com.example.player.AudioPlaybackManager.updateEqualizer10(equalizerEnabled, bands10.toList(), volumeBoostDb)
+                                    }
+                                    com.example.player.CustomEqStore.saveState(
+                                        context,
+                                        com.example.player.SavedEqState(equalizerEnabled, cp.id, cp.use10Band, cp.gains5, cp.gains10, volumeBoostDb)
+                                    )
+                                }
+                                onShowNotification("Custom Preset: ${cp.name}")
+                            }
+                            .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = cp.name,
+                            color = if (isSel) Color.White else if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Delete preset",
+                            tint = if (isSel) Color.White else if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B,
+                            modifier = Modifier
+                                .size(15.dp)
+                                .clickable {
+                                    com.example.player.CustomEqStore.deleteCustomPreset(context, cp.id)
+                                    if (activeCustomId == cp.id) activeCustomId = null
+                                }
+                        )
+                    }
+                }
+
                 EqualizerPreset.entries.forEachIndexed { presetIndex, preset ->
                     val presetShape = presetChipShape(presetIndex, EqualizerPreset.entries.size)
-                    val isSelected = currentPreset.equals(preset.id, ignoreCase = true)
+                    val isSelected = activeCustomId == null && currentPreset.equals(preset.id, ignoreCase = true)
                     Box(
                         modifier = Modifier
                             .clip(presetShape)
@@ -2005,7 +2127,19 @@ fun AudioEqualizerPanel(
                                 shape = presetShape
                             )
                             .clickable(enabled = equalizerEnabled) {
+                                activeCustomId = null
                                 onSelectPreset(preset)
+                                val up = com.example.player.CustomEqStore.upsample5To10(preset.gains)
+                                for (i in 0 until 10) bands10[i] = up[i]
+                                if (audioPlayerSide) {
+                                    if (use10Band) {
+                                        com.example.player.AudioPlaybackManager.updateEqualizer10(equalizerEnabled, bands10.toList(), volumeBoostDb)
+                                    }
+                                    com.example.player.CustomEqStore.saveState(
+                                        context,
+                                        com.example.player.SavedEqState(equalizerEnabled, preset.id, use10Band, preset.gains, bands10.toList(), volumeBoostDb)
+                                    )
+                                }
                                 onShowNotification("Preset: ${preset.displayName}")
                             }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -2021,7 +2155,78 @@ fun AudioEqualizerPanel(
                 }
             }
 
-            // 2. 5-Band Vertical Equalizer Section
+            if (showSavePresetRow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = newPresetName,
+                        onValueChange = { newPresetName = it },
+                        placeholder = { Text("Preset name…", fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AccentGradient)
+                            .clickable {
+                                val g5 = listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz)
+                                val saved = com.example.player.CustomEqStore.saveCustomPreset(
+                                    context,
+                                    newPresetName,
+                                    g5,
+                                    bands10.toList(),
+                                    use10Band
+                                )
+                                activeCustomId = saved.id
+                                newPresetName = ""
+                                showSavePresetRow = false
+                                onShowNotification("Saved preset: ${saved.name}")
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            // 2. Vertical Equalizer Sliders (5-Band or 10-Band)
+            if (use10Band) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.example.player.CustomEqStore.TEN_BAND_LABELS.forEachIndexed { idx, label ->
+                        ChunkyEqBandColumn(
+                            freqLabel = label,
+                            gain = bands10.getOrElse(idx) { 0f },
+                            onGainChange = { v ->
+                                activeCustomId = null
+                                bands10[idx] = v
+                                val d5 = com.example.player.CustomEqStore.downsample10To5(bands10.toList())
+                                onEq60HzChange(d5[0]); onEq230HzChange(d5[1]); onEq910HzChange(d5[2]); onEq3600HzChange(d5[3]); onEq14000HzChange(d5[4])
+                                if (audioPlayerSide) {
+                                    com.example.player.AudioPlaybackManager.updateEqualizer10(equalizerEnabled, bands10.toList(), volumeBoostDb)
+                                    com.example.player.CustomEqStore.saveState(
+                                        context,
+                                        com.example.player.SavedEqState(equalizerEnabled, "custom", true, d5, bands10.toList(), volumeBoostDb)
+                                    )
+                                }
+                            },
+                            enabled = equalizerEnabled,
+                            isLowGlassOpacity = isLowGlassOpacity,
+                            sliderHeight = if (isLandscape) 105.dp else 135.dp
+                        )
+                    }
+                }
+            } else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2078,6 +2283,7 @@ fun AudioEqualizerPanel(
                     isLowGlassOpacity = isLowGlassOpacity,
                     sliderHeight = if (isLandscape) 105.dp else 135.dp
                 )
+            }
             }
 
             // Subtle Divider

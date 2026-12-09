@@ -3073,25 +3073,36 @@ private fun VideoPlayerScreenImpl(
     val toneMappingControl by controller.toneMappingControlAvailable.collectAsState()
     val smoothMotionOn by controller.smoothMotionActive.collectAsState()
 
-    // ---- Cast (DLNA): the TV follows play / pause / seek of this player; the phone keeps a muted copy as the clock ----
+    // ---- Cast (DLNA & Chromecast): the TV follows play / pause / seek of this player; the phone keeps a muted copy as the clock ----
     DisposableEffect(controller) {
         com.example.ui.screens.DlnaCast.onEnded = { controller.setCastMirrorMuted(false) }
+        com.example.ui.screens.GoogleCastClient.onEnded = { controller.setCastMirrorMuted(false) }
         com.example.ui.screens.DlnaCast.onRemotePlayState = { playing ->
             if (playing != controller.isPlaying.value) {
                 com.example.ui.screens.DlnaCast.suppressEcho = true
                 try { if (playing) controller.play() else controller.pause() } finally { com.example.ui.screens.DlnaCast.suppressEcho = false }
             }
         }
+        com.example.ui.screens.GoogleCastClient.onRemotePlayState = { playing ->
+            if (playing != controller.isPlaying.value) {
+                com.example.ui.screens.GoogleCastClient.suppressEcho = true
+                try { if (playing) controller.play() else controller.pause() } finally { com.example.ui.screens.GoogleCastClient.suppressEcho = false }
+            }
+        }
         onDispose {
             com.example.ui.screens.DlnaCast.onRemotePlayState = null
             com.example.ui.screens.DlnaCast.onEnded = null
+            com.example.ui.screens.GoogleCastClient.onRemotePlayState = null
+            com.example.ui.screens.GoogleCastClient.onEnded = null
             if (com.example.ui.screens.DlnaCast.active != null) com.example.ui.screens.DlnaCast.stop()
+            if (com.example.ui.screens.GoogleCastClient.active != null) com.example.ui.screens.GoogleCastClient.stop()
         }
     }
     val castMediaPath = currentVideo?.let { v -> v.path.ifBlank { v.uri.toString() } }
     LaunchedEffect(castMediaPath) {
         // a different video was opened: the old one is not cast any more
         if (com.example.ui.screens.DlnaCast.active != null) com.example.ui.screens.DlnaCast.stop()
+        if (com.example.ui.screens.GoogleCastClient.active != null) com.example.ui.screens.GoogleCastClient.stop()
     }
 
     // Smart Auto Playback: tell the person when a video is demanding for this device or a fallback was used.

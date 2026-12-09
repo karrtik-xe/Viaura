@@ -50,6 +50,15 @@
 -dontwarn org.brotli.dec.**
 -dontwarn java.lang.management.**
 -dontwarn javax.naming.**
+-dontwarn javax.security.auth.**
+-dontwarn org.ietf.jgss.**
+-dontwarn java.rmi.**
+-dontwarn com.hierynomus.**
+-keep class com.hierynomus.** { *; }
+-dontwarn com.jcraft.jsch.**
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn org.apache.commons.net.**
+-keep class org.apache.commons.net.** { *; }
 
 # Media plugins (Network > Media): WebView JavaScript bridge methods are called by name from provider_js_runtime.js
 -keepattributes JavascriptInterface

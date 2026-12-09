@@ -780,6 +780,48 @@ class MainActivity : ComponentActivity() {
             com.example.player.AudioPlaybackManager.openFullScreen()
         }
         val action = intent.action ?: return
+        when (action) {
+            "com.example.viaura.ACTION_SHORTCUT_MUSIC" -> {
+                viewModel.lastBottomTabName = "MUSIC"
+                viewModel.shortcutTabRequest.value = "MUSIC"
+                return
+            }
+            "com.example.viaura.ACTION_SHORTCUT_SEARCH" -> {
+                viewModel.lastBottomTabName = "HOME"
+                viewModel.homeSearchActive = true
+                viewModel.shortcutTabRequest.value = "HOME"
+                viewModel.shortcutSearchRequest.value = true
+                return
+            }
+            "com.example.viaura.ACTION_SHORTCUT_NETWORK" -> {
+                viewModel.lastBottomTabName = "NETWORK"
+                viewModel.shortcutTabRequest.value = "NETWORK"
+                return
+            }
+            "com.example.viaura.ACTION_RESUME_VIDEO" -> {
+                val rPath = intent.getStringExtra("EXTRA_RESUME_VIDEO_PATH").orEmpty()
+                val rUriStr = intent.getStringExtra("EXTRA_RESUME_VIDEO_URI").orEmpty()
+                val rTitle = intent.getStringExtra("EXTRA_RESUME_VIDEO_TITLE").orEmpty()
+                val rId = intent.getLongExtra("EXTRA_RESUME_VIDEO_ID", 0L)
+                if (rPath.isNotBlank() || rUriStr.isNotBlank()) {
+                    val uri = if (rUriStr.isNotBlank()) Uri.parse(rUriStr) else Uri.fromFile(java.io.File(rPath))
+                    val isNet = rPath.startsWith("http")
+                    val video = com.example.ui.screens.VideoItem(
+                        id = rId,
+                        uri = uri,
+                        displayName = rTitle.ifBlank { rPath.substringAfterLast('/') },
+                        path = rPath,
+                        sizeBytes = 0L,
+                        durationMs = 0L,
+                        dateModified = System.currentTimeMillis() / 1000L,
+                        isOnline = isNet,
+                        isDirectStream = isNet
+                    )
+                    viewModel.startPlaying(video, listOf(video))
+                    return
+                }
+            }
+        }
         if (action != Intent.ACTION_VIEW && action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) {
             return
         }

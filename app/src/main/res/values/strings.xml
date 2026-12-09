@@ -1,4 +1,14 @@
 <resources>
     <string name="app_name">Viaura</string>
     <string name="quick_download_label">Quick download</string>
+    <string name="widget_music_label">Viaura Music Player</string>
+    <string name="widget_music_desc">Liquid Glass music controls for Viaura</string>
+    <string name="widget_continue_label">Viaura Continue Watching</string>
+    <string name="widget_continue_desc">Quickly resume your recently watched videos</string>
+    <string name="shortcut_music_short">Music</string>
+    <string name="shortcut_music_long">Open Music Player</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search Library</string>
+    <string name="shortcut_network_short">Network</string>
+    <string name="shortcut_network_long">Network &amp; Media Servers</string>
 </resources>

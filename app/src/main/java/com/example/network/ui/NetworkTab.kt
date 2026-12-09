@@ -107,8 +107,8 @@ fun NetworkTabContent(
     var section by rememberSaveable { mutableStateOf(MediaDetailState.lastSection) }
     val mediaTick by MediaPluginStore.changes.collectAsState()
     val mediaPlugins = remember(mediaTick) { MediaPluginStore.getInstalled(context) }
-    // only two sections now (Local Network, Media); a downloaded provider opens as a page from the Media list
-    val safeSection = section.coerceIn(0, 1)
+    // three sections: Local Network, LAN Shares (SMB/WebDAV/FTP/SFTP), Media
+    val safeSection = section.coerceIn(0, 2)
     var url by rememberSaveable { mutableStateOf("") }
     var isResolving by remember { mutableStateOf(false) }
     var downloadLink by remember { mutableStateOf<String?>(null) }
@@ -257,7 +257,7 @@ fun NetworkTabContent(
     Column(modifier = modifier.fillMaxSize()) {
         // Same gradient "liquid" underline + slide animation as the Saved / Favourite tabs of a playlist.
         PlaylistFilterTabs(
-            tabs = listOf("Local Network", "Media"),
+            tabs = listOf("Local Network", "LAN Shares", "Media"),
             selectedIndex = safeSection,
             isDark = isDark,
             onSelect = { section = it; MediaDetailState.lastSection = it },
@@ -494,6 +494,12 @@ fun NetworkTabContent(
                         }
                     }
                 }
+            } else if (current == 1) {
+                com.example.network.shares.LanSharesSection(
+                    isDark = isDark,
+                    onPlayVideo = onPlayVideo,
+                    modifier = Modifier.fillMaxSize()
+                )
             } else {
                 MediaPluginManager(
                     isDark = isDark,

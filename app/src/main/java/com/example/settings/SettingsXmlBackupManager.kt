@@ -173,6 +173,8 @@ object ViauraSettingsXmlManager {
         writeSetting("audioPlayerAutoOpenLyrics", p.audioPlayerAutoOpenLyrics)
         writeSetting("audioPlayerInstantPreviousTrack", p.audioPlayerInstantPreviousTrack)
         writeSetting("audioPlayerKeepScreenOn", p.audioPlayerKeepScreenOn)
+        writeSetting("gaplessPlaybackEnabled", state.gaplessPlaybackEnabled)
+        writeSetting("crossfadeDurationSec", state.crossfadeDurationSec)
         serializer.endTag(null, "Audio")
 
         // 4. SUBTITLES
@@ -326,6 +328,10 @@ object ViauraSettingsXmlManager {
         writeSetting("showPlaylistsTab", state.showPlaylistsTab)
         writeSetting("showNetworkTab", state.showNetworkTab)
         writeSetting("showDownloadsTab", state.showDownloadsTab)
+        writeSetting("showMediaServersTab", state.showMediaServersTab)
+        writeSetting("showJellyfinTab", state.showJellyfinTab)
+        writeSetting("showPlexTab", state.showPlexTab)
+        writeSetting("showEmbyTab", state.showEmbyTab)
         writeSetting("controlsAnimationStyle", state.controlsAnimationStyle.name)
         writeSetting("videoOpeningAnimation", state.videoOpeningAnimation.name)
         writeSetting("screenNavigationStyle", state.screenNavigationStyle.name)
@@ -689,6 +695,8 @@ object ViauraSettingsXmlManager {
                 val audioChannelMode = runCatching { AudioChannelMode.valueOf(getStr("audioChannelMode", currentUiState.audioChannelMode.name)) }.getOrDefault(currentUiState.audioChannelMode)
                 val volumeBoostCap = getInt("volumeBoostCap", currentUiState.volumeBoostCap, 100, 300)
                 val rememberSelectedAudioTrack = getBool("rememberSelectedAudioTrack", currentUiState.rememberSelectedAudioTrack)
+                val gaplessPlaybackEnabled = getBool("gaplessPlaybackEnabled", currentUiState.gaplessPlaybackEnabled)
+                val crossfadeDurationSec = getInt("crossfadeDurationSec", currentUiState.crossfadeDurationSec, 0, 12)
 
                 // 4. Decoder UI State
                 val hwAccelMode = runCatching { HwAccelMode.valueOf(getStr("hwAccelMode", currentUiState.hwAccelMode.name)) }.getOrDefault(currentUiState.hwAccelMode)
@@ -742,6 +750,10 @@ object ViauraSettingsXmlManager {
                 val showPlaylistsTab = getBool("showPlaylistsTab", currentUiState.showPlaylistsTab)
                 val showNetworkTab = getBool("showNetworkTab", currentUiState.showNetworkTab)
                 val showDownloadsTab = getBool("showDownloadsTab", currentUiState.showDownloadsTab)
+                val showMediaServersTab = getBool("showMediaServersTab", currentUiState.showMediaServersTab)
+                val showJellyfinTab = getBool("showJellyfinTab", currentUiState.showJellyfinTab)
+                val showPlexTab = getBool("showPlexTab", currentUiState.showPlexTab)
+                val showEmbyTab = getBool("showEmbyTab", currentUiState.showEmbyTab)
                 val controlsAnimationStyle = runCatching { ControlsAnimationStyle.valueOf(getStr("controlsAnimationStyle", currentUiState.controlsAnimationStyle.name)) }.getOrDefault(currentUiState.controlsAnimationStyle)
                 val videoOpeningAnimation = runCatching { VideoOpeningAnimation.valueOf(getStr("videoOpeningAnimation", currentUiState.videoOpeningAnimation.name)) }.getOrDefault(currentUiState.videoOpeningAnimation)
                 val screenNavigationStyle = runCatching { ScreenNavigationStyle.valueOf(getStr("screenNavigationStyle", currentUiState.screenNavigationStyle.name)) }.getOrDefault(currentUiState.screenNavigationStyle)
@@ -825,6 +837,10 @@ object ViauraSettingsXmlManager {
                     showPlaylistsTab = showPlaylistsTab,
                     showNetworkTab = showNetworkTab,
                     showDownloadsTab = showDownloadsTab,
+                    showMediaServersTab = showMediaServersTab,
+                    showJellyfinTab = showJellyfinTab,
+                    showPlexTab = showPlexTab,
+                    showEmbyTab = showEmbyTab,
                     controlsAnimationStyle = controlsAnimationStyle,
                     videoOpeningAnimation = videoOpeningAnimation,
                     screenNavigationStyle = screenNavigationStyle,
@@ -840,6 +856,8 @@ object ViauraSettingsXmlManager {
                     audioChannelMode = audioChannelMode,
                     volumeBoostCap = volumeBoostCap,
                     rememberSelectedAudioTrack = rememberSelectedAudioTrack,
+                    gaplessPlaybackEnabled = gaplessPlaybackEnabled,
+                    crossfadeDurationSec = crossfadeDurationSec,
                     playerSettings = playerSettings
                 )
 

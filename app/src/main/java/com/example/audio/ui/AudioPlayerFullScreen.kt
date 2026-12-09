@@ -306,6 +306,8 @@ fun AudioPlayerScreen(
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    var showTagEditorSheet by remember { mutableStateOf(false) }
+    var showLyricsSyncEditorSheet by remember { mutableStateOf(false) }
     var statusToastMessage by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
@@ -334,28 +336,47 @@ fun AudioPlayerScreen(
         }
     }
 
-    // Equalizer & Headphone Audio States
-    var equalizerEnabled by remember { mutableStateOf(true) }
-    var eq60Hz by remember { mutableFloatStateOf(0f) }
-    var eq230Hz by remember { mutableFloatStateOf(0f) }
-    var eq910Hz by remember { mutableFloatStateOf(0f) }
-    var eq3600Hz by remember { mutableFloatStateOf(0f) }
-    var eq14000Hz by remember { mutableFloatStateOf(0f) }
-    var volumeBoostDb by remember { mutableFloatStateOf(0f) }
-    var currentEqPreset by remember { mutableStateOf("FLAT") }
+    // Equalizer & Headphone Audio States (persisted via CustomEqStore)
+    val initialEqState = remember { com.example.player.CustomEqStore.loadState(context) }
+    var equalizerEnabled by remember { mutableStateOf(initialEqState.enabled) }
+    var eq60Hz by remember { mutableFloatStateOf(initialEqState.gains5.getOrElse(0) { 0f }) }
+    var eq230Hz by remember { mutableFloatStateOf(initialEqState.gains5.getOrElse(1) { 0f }) }
+    var eq910Hz by remember { mutableFloatStateOf(initialEqState.gains5.getOrElse(2) { 0f }) }
+    var eq3600Hz by remember { mutableFloatStateOf(initialEqState.gains5.getOrElse(3) { 0f }) }
+    var eq14000Hz by remember { mutableFloatStateOf(initialEqState.gains5.getOrElse(4) { 0f }) }
+    var volumeBoostDb by remember { mutableFloatStateOf(initialEqState.volumeBoostDb) }
+    var currentEqPreset by remember { mutableStateOf(initialEqState.presetId) }
     var isHeadphoneSurroundActive by remember { mutableStateOf(false) }
 
-    // Real-Time Audio FX synchronization to hardware engine
+    // Real-Time Audio FX synchronization to hardware engine + persistence
     LaunchedEffect(equalizerEnabled, eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz, volumeBoostDb) {
-        AudioPlaybackManager.updateEqualizer(
-            enabled = equalizerEnabled,
-            eq60 = eq60Hz,
-            eq230 = eq230Hz,
-            eq910 = eq910Hz,
-            eq3600 = eq3600Hz,
-            eq14000 = eq14000Hz,
-            volumeBoostDb = volumeBoostDb
-        )
+        val currentSaved = com.example.player.CustomEqStore.loadState(context)
+        if (currentSaved.use10Band) {
+            AudioPlaybackManager.updateEqualizer10(
+                enabled = equalizerEnabled,
+                gains10 = currentSaved.gains10,
+                volumeBoostDb = volumeBoostDb
+            )
+        } else {
+            AudioPlaybackManager.updateEqualizer(
+                enabled = equalizerEnabled,
+                eq60 = eq60Hz,
+                eq230 = eq230Hz,
+                eq910 = eq910Hz,
+                eq3600 = eq3600Hz,
+                eq14000 = eq14000Hz,
+                volumeBoostDb = volumeBoostDb
+            )
+            com.example.player.CustomEqStore.saveState(
+                context,
+                currentSaved.copy(
+                    enabled = equalizerEnabled,
+                    presetId = currentEqPreset,
+                    gains5 = listOf(eq60Hz, eq230Hz, eq910Hz, eq3600Hz, eq14000Hz),
+                    volumeBoostDb = volumeBoostDb
+                )
+            )
+        }
     }
 
     LaunchedEffect(isHeadphoneSurroundActive) {
@@ -745,6 +766,29 @@ fun AudioPlayerScreen(
                                     contentDescription = "Enable Notification",
                                     tint = AccentSkyBlue,
                                     modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        // Edit ID3 Tags Button (local audio files)
+                        if (!isOnlineTrack) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) {
+                                        this
+                                            .clip(CircleShape)
+                                            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.85f))
+                                            .border(1.dp, borderColor, CircleShape)
+                                    }
+                                    .clickable { showTagEditorSheet = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                StyledIcon(
+                                    imageVector = androidx.compose.material.icons.Icons.Outlined.Edit,
+                                    contentDescription = "Edit Audio Tags",
+                                    tint = primaryText,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -2828,6 +2872,23 @@ fun AudioPlayerScreen(
                                 )
                             }
                         }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(AccentSkyBlue.copy(alpha = 0.16f))
+                                .clickable {
+                                    showLyricsSheet = false
+                                    showLyricsSyncEditorSheet = true
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Edit / Sync",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentSkyBlue
+                            )
+                        }
 
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -3198,6 +3259,26 @@ fun AudioPlayerScreen(
                     statusToastMessage = msg
                 },
                 onDismissRequest = { showEqualizerSheet = false }
+            )
+        }
+
+        if (showTagEditorSheet) {
+            AudioTagEditorSheet(
+                track = track,
+                isDark = isDark,
+                onSaved = { statusToastMessage = "Tags saved" },
+                onDismiss = { showTagEditorSheet = false }
+            )
+        }
+
+        if (showLyricsSyncEditorSheet) {
+            LyricsSyncEditorSheet(
+                track = track,
+                lyricsModel = lyricsModel,
+                currentPositionMs = positionMs,
+                isDark = isDark,
+                onSaved = { statusToastMessage = "Lyrics updated" },
+                onDismiss = { showLyricsSyncEditorSheet = false }
             )
         }
 

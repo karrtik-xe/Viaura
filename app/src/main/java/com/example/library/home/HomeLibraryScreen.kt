@@ -401,13 +401,31 @@ fun HomeScreen(
     }
     LaunchedEffect(currentBottomTab) { viewModel?.lastBottomTabName = currentBottomTab.name }
 
+    val shortcutTabReq by (viewModel?.shortcutTabRequest?.collectAsState() ?: remember { mutableStateOf(null) })
+    LaunchedEffect(shortcutTabReq) {
+        val req = shortcutTabReq ?: return@LaunchedEffect
+        NavigationTab.values().firstOrNull { it.name == req }?.let { currentBottomTab = it }
+        viewModel?.shortcutTabRequest?.value = null
+    }
+    val shortcutSearchReq by (viewModel?.shortcutSearchRequest?.collectAsState() ?: remember { mutableStateOf(false) })
+    LaunchedEffect(shortcutSearchReq) {
+        if (shortcutSearchReq) {
+            isSearchActive = true
+            viewModel?.shortcutSearchRequest?.value = false
+        }
+    }
+
     val activeTabs = remember(
         uiState.showHomeTab,
         uiState.showMusicTab,
         uiState.showRecentsTab,
         uiState.showPlaylistsTab,
         uiState.showNetworkTab,
-        uiState.showDownloadsTab
+        uiState.showDownloadsTab,
+        uiState.showMediaServersTab,
+        uiState.showJellyfinTab,
+        uiState.showPlexTab,
+        uiState.showEmbyTab
     ) {
         val list = mutableListOf<NavigationTab>()
         if (uiState.showHomeTab) list.add(NavigationTab.HOME)
@@ -416,6 +434,11 @@ fun HomeScreen(
         if (uiState.showPlaylistsTab) list.add(NavigationTab.PLAYLISTS)
         if (uiState.showNetworkTab) list.add(NavigationTab.NETWORK)
         if (uiState.showDownloadsTab) list.add(NavigationTab.DOWNLOADS)
+        if (uiState.showMediaServersTab) {
+            if (uiState.showJellyfinTab) list.add(NavigationTab.JELLYFIN)
+            if (uiState.showPlexTab) list.add(NavigationTab.PLEX)
+            if (uiState.showEmbyTab) list.add(NavigationTab.EMBY)
+        }
         list
     }
 
@@ -697,7 +720,8 @@ fun HomeScreen(
         NavigationTab.HOME -> currentFolder != null || homeViewMode == ViewMode.LIBRARY
         NavigationTab.MUSIC -> isInsideMusicFolder || musicViewMode == ViewMode.LIBRARY
         NavigationTab.RECENTS -> isInsideRecentsFolder || recentsViewMode == ViewMode.LIBRARY
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> false
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> false
         NavigationTab.PLAYLISTS -> isInsidePlaylistDetail
     }
 
@@ -705,28 +729,32 @@ fun HomeScreen(
         NavigationTab.HOME -> homeFolderSortField
         NavigationTab.MUSIC -> musicFolderSortField
         NavigationTab.RECENTS -> recentsFolderSortField
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsFolderSortField
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsFolderSortField
         NavigationTab.PLAYLISTS -> playlistsFolderSortField
     }
     val activeFolderSortDirection = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeFolderSortDirection
         NavigationTab.MUSIC -> musicFolderSortDirection
         NavigationTab.RECENTS -> recentsFolderSortDirection
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsFolderSortDirection
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsFolderSortDirection
         NavigationTab.PLAYLISTS -> playlistsFolderSortDirection
     }
     val activeFolderLayoutMode = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeFolderLayoutMode
         NavigationTab.MUSIC -> musicFolderLayoutMode
         NavigationTab.RECENTS -> recentsFolderLayoutMode
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsFolderLayoutMode
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsFolderLayoutMode
         NavigationTab.PLAYLISTS -> playlistsFolderLayoutMode
     }
     val activeFolderVisibleFields = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeFolderVisibleFields
         NavigationTab.MUSIC -> musicFolderVisibleFields
         NavigationTab.RECENTS -> recentsFolderVisibleFields
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsFolderVisibleFields
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsFolderVisibleFields
         NavigationTab.PLAYLISTS -> playlistsFolderVisibleFields
     }
 
@@ -734,28 +762,32 @@ fun HomeScreen(
         NavigationTab.HOME -> homeContentSortField
         NavigationTab.MUSIC -> musicContentSortField
         NavigationTab.RECENTS -> recentsContentSortField
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsContentSortField
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsContentSortField
         NavigationTab.PLAYLISTS -> playlistsContentSortField
     }
     val activeContentSortDirection = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeContentSortDirection
         NavigationTab.MUSIC -> musicContentSortDirection
         NavigationTab.RECENTS -> recentsContentSortDirection
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsContentSortDirection
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsContentSortDirection
         NavigationTab.PLAYLISTS -> playlistsContentSortDirection
     }
     val activeContentLayoutMode = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeContentLayoutMode
         NavigationTab.MUSIC -> musicContentLayoutMode
         NavigationTab.RECENTS -> recentsContentLayoutMode
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsContentLayoutMode
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsContentLayoutMode
         NavigationTab.PLAYLISTS -> playlistsContentLayoutMode
     }
     val activeContentVisibleFields = when (effectiveSelectedTab) {
         NavigationTab.HOME -> homeContentVisibleFields
         NavigationTab.MUSIC -> musicContentVisibleFields
         NavigationTab.RECENTS -> recentsContentVisibleFields
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsContentVisibleFields
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsContentVisibleFields
         NavigationTab.PLAYLISTS -> playlistsContentVisibleFields
     }
 
@@ -767,7 +799,8 @@ fun HomeScreen(
         NavigationTab.HOME -> homeViewMode
         NavigationTab.MUSIC -> musicViewMode
         NavigationTab.RECENTS -> recentsViewMode
-        NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> playlistsViewMode
+        NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+        NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> playlistsViewMode
         NavigationTab.PLAYLISTS -> playlistsViewMode
     }
 
@@ -1873,6 +1906,9 @@ fun HomeScreen(
                         NavigationTab.RECENTS -> selectedRecentsFolder?.name ?: "Recently Played"
                         NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> if (showDownloads) "Downloads" else (MediaDetailState.provider?.name ?: "Network")
                         NavigationTab.PLAYLISTS -> selectedPlaylist?.name ?: "Playlists"
+                        NavigationTab.JELLYFIN -> "Jellyfin"
+                        NavigationTab.PLEX -> "Plex"
+                        NavigationTab.EMBY -> "Emby"
                     }
                     val headerSubtitle = when (effectiveSelectedTab) {
                         NavigationTab.HOME -> if (isOnlineVideoOpen) null else currentFolder?.let { folder ->
@@ -1909,6 +1945,9 @@ fun HomeScreen(
                             val type = if (it.isAudio) "Audio" else "Video"
                             "$count $type${if (count != 1) "s" else ""} • Created ${it.formattedDate}"
                         } ?: "Your custom media collections"
+                        NavigationTab.JELLYFIN -> "Personal Jellyfin Media Server"
+                        NavigationTab.PLEX -> "Personal Plex Media Server"
+                        NavigationTab.EMBY -> "Personal Emby Media Server"
                     }
 
                     HeaderBar(
@@ -1953,6 +1992,7 @@ fun HomeScreen(
                                     selectedPlaylist = null
                                 }
                             } else null
+                            NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> null
                         },
                         themeMode = uiState.themeMode,
                         onSearchClick = {
@@ -1961,6 +2001,9 @@ fun HomeScreen(
                         },
                         // no Sort & View in Otube (online music has its own home) or Vitube (locked to Feed); search and settings stay
                         onSortClick = if ((effectiveSelectedTab == NavigationTab.NETWORK && !showDownloads) ||
+                            effectiveSelectedTab == NavigationTab.JELLYFIN ||
+                            effectiveSelectedTab == NavigationTab.PLEX ||
+                            effectiveSelectedTab == NavigationTab.EMBY ||
                             (effectiveSelectedTab == NavigationTab.MUSIC && selectedMusicFolder?.path == com.example.ui.screens.ONLINE_FOLDER_SENTINEL_PATH) ||
                             (effectiveSelectedTab == NavigationTab.HOME && isOnlineVideoOpen)
                         ) null else { { showSortAndViewDialog = true } },
@@ -2009,6 +2052,9 @@ fun HomeScreen(
                         NavigationTab.RECENTS -> "Search watch history..."
                         NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> if (showDownloads) "Search downloads..." else if (MediaDetailState.plugin != null) "Search episodes or movies in this title..." else if (MediaDetailState.provider != null) "Search movies & series in ${MediaDetailState.provider?.name}..." else "Enter stream URL..."
                         NavigationTab.PLAYLISTS -> selectedPlaylist?.let { "Search in ${it.name}..." } ?: "Search playlists..."
+                        NavigationTab.JELLYFIN -> "Search Jellyfin library..."
+                        NavigationTab.PLEX -> "Search Plex library..."
+                        NavigationTab.EMBY -> "Search Emby library..."
                     }
                     Box(
                         modifier = Modifier
@@ -2230,6 +2276,33 @@ fun HomeScreen(
                                 }
                             )
                         }
+                    }
+                    NavigationTab.JELLYFIN -> {
+                        com.example.mediaserver.MediaServerBrowserTab(
+                            serverType = com.example.mediaserver.MediaServerType.JELLYFIN,
+                            isDark = isDark,
+                            searchQuery = searchQuery,
+                            onPlayVideo = onPlayVideo,
+                            modifier = Modifier.fillMaxWidth().weight(1f)
+                        )
+                    }
+                    NavigationTab.PLEX -> {
+                        com.example.mediaserver.MediaServerBrowserTab(
+                            serverType = com.example.mediaserver.MediaServerType.PLEX,
+                            isDark = isDark,
+                            searchQuery = searchQuery,
+                            onPlayVideo = onPlayVideo,
+                            modifier = Modifier.fillMaxWidth().weight(1f)
+                        )
+                    }
+                    NavigationTab.EMBY -> {
+                        com.example.mediaserver.MediaServerBrowserTab(
+                            serverType = com.example.mediaserver.MediaServerType.EMBY,
+                            isDark = isDark,
+                            searchQuery = searchQuery,
+                            onPlayVideo = onPlayVideo,
+                            modifier = Modifier.fillMaxWidth().weight(1f)
+                        )
                     }
                     NavigationTab.PLAYLISTS -> {
                         val plOnlineInside = isInsidePlaylistDetail && selectedPlaylist?.isOnlineFolder == true
@@ -3484,6 +3557,10 @@ fun HomeScreen(
                     showPlaylistsTab = uiState.showPlaylistsTab,
                     showNetworkTab = uiState.showNetworkTab,
                     showDownloadsTab = uiState.showDownloadsTab,
+                    showMediaServersTab = uiState.showMediaServersTab,
+                    showJellyfinTab = uiState.showJellyfinTab,
+                    showPlexTab = uiState.showPlexTab,
+                    showEmbyTab = uiState.showEmbyTab,
                     isDark = isDark,
                     glassBlurTransparency = uiState.glassBlurTransparency,
                     tabNavigationStyle = uiState.tabNavigationStyle,
@@ -3849,7 +3926,8 @@ fun HomeScreen(
                     NavigationTab.HOME -> currentFolder != null || activeViewMode == ViewMode.LIBRARY
                     NavigationTab.MUSIC -> isInsideMusicFolder || activeViewMode == ViewMode.LIBRARY
                     NavigationTab.RECENTS -> isInsideRecentsFolder || activeViewMode == ViewMode.LIBRARY
-                    NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> false
+                    NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                    NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> false
                     NavigationTab.PLAYLISTS -> isInsidePlaylistDetail
                 }
                 val isOnlineAudioFolder = (effectiveSelectedTab == NavigationTab.MUSIC && selectedMusicFolder?.path == com.example.ui.screens.ONLINE_FOLDER_SENTINEL_PATH)
@@ -3914,7 +3992,8 @@ fun HomeScreen(
                                 NavigationTab.RECENTS -> {
                                     if (isCurrentInsideFolder) recentsContentSortField = newField else recentsFolderSortField = newField
                                 }
-                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> {}
+                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                                NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> {}
                                 NavigationTab.PLAYLISTS -> {
                                     if (isCurrentInsideFolder) playlistsContentSortField = newField else playlistsFolderSortField = newField
                                 }
@@ -3953,7 +4032,8 @@ fun HomeScreen(
                                 NavigationTab.RECENTS -> {
                                     if (isCurrentInsideFolder) recentsContentSortDirection = newDir else recentsFolderSortDirection = newDir
                                 }
-                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> {}
+                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                                NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> {}
                                 NavigationTab.PLAYLISTS -> {
                                     if (isCurrentInsideFolder) playlistsContentSortDirection = newDir else playlistsFolderSortDirection = newDir
                                 }
@@ -3969,7 +4049,8 @@ fun HomeScreen(
                                 NavigationTab.HOME -> homeViewMode = newMode
                                 NavigationTab.MUSIC -> musicViewMode = newMode
                                 NavigationTab.RECENTS -> {}
-                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> {}
+                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                                NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> {}
                                 NavigationTab.PLAYLISTS -> playlistsViewMode = newMode
                             }
                             SettingsPreferencesManager.saveViewMode(context, newMode, effectiveSelectedTab.id)
@@ -4002,7 +4083,8 @@ fun HomeScreen(
                                 NavigationTab.RECENTS -> {
                                     if (isCurrentInsideFolder) recentsContentLayoutMode = newLayout else recentsFolderLayoutMode = newLayout
                                 }
-                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> {}
+                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                                NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> {}
                                 NavigationTab.PLAYLISTS -> {
                                     if (isCurrentInsideFolder) playlistsContentLayoutMode = newLayout else playlistsFolderLayoutMode = newLayout
                                 }
@@ -4051,7 +4133,8 @@ fun HomeScreen(
                                 NavigationTab.RECENTS -> {
                                     if (isCurrentInsideFolder) recentsContentVisibleFields = newFields else recentsFolderVisibleFields = newFields
                                 }
-                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> {}
+                                NavigationTab.NETWORK, NavigationTab.DOWNLOADS,
+                                NavigationTab.JELLYFIN, NavigationTab.PLEX, NavigationTab.EMBY -> {}
                                 NavigationTab.PLAYLISTS -> {
                                     if (isCurrentInsideFolder) playlistsContentVisibleFields = newFields else playlistsFolderVisibleFields = newFields
                                 }

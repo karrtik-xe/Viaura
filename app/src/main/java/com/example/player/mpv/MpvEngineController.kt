@@ -2997,6 +2997,7 @@ class MpvPlayerController {
     fun play() {
         _isPlaying.value = true
         com.example.ui.screens.DlnaCast.onLocalPlayPause(true)
+        com.example.ui.screens.GoogleCastClient.onLocalPlayPause(true)
         try {
             mpvView?.mpv?.setPropertyBoolean("pause", false)
         } catch (t: Throwable) {
@@ -3007,6 +3008,7 @@ class MpvPlayerController {
     fun pause() {
         _isPlaying.value = false
         com.example.ui.screens.DlnaCast.onLocalPlayPause(false)
+        com.example.ui.screens.GoogleCastClient.onLocalPlayPause(false)
         try {
             mpvView?.mpv?.setPropertyBoolean("pause", true)
         } catch (t: Throwable) {
@@ -3021,6 +3023,7 @@ class MpvPlayerController {
     fun seekTo(timeMs: Long) {
         val target = liveAdjustedSeek(timeMs) ?: return
         com.example.ui.screens.DlnaCast.onLocalSeek(target)
+        com.example.ui.screens.GoogleCastClient.onLocalSeek(target)
         seekToInternal(target)
     }
 

@@ -190,9 +190,10 @@ fun FoldersSettingsTabContent(
     var isBlockListExpanded by remember { mutableStateOf(false) }
     var isPrivateVaultExpanded by remember { mutableStateOf(false) }
 
-    // Bottom Sheet States for Vault
+    // Bottom Sheet States for Vault & Storage Cleaner
     var showVaultSetupSheet by remember { mutableStateOf(false) }
     var showVaultUnlockSheet by remember { mutableStateOf(false) }
+    var showStorageCleanerSheet by remember { mutableStateOf(false) }
 
     // Bottom Processing Progress States (Identical to Home Screen)
     var isOperating by remember { mutableStateOf(false) }
@@ -713,7 +714,68 @@ fun FoldersSettingsTabContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ================= SECTION 2b: DUPLICATE & STORAGE CLEANER ================= //
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = RoundedCornerShape(if (expressiveFolders) 24.dp else 22.dp),
+                        fallbackBg = cardBg,
+                        fallbackBorder = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+                        borderColor = borderColor,
+                        isDark = isDark
+                    )
+                    .clickable { showStorageCleanerSheet = true }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(com.example.ui.components.expressiveIconShape(CircleShape))
+                                .background(AccentSkyBlue.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.example.ui.components.StyledIcon(
+                                drawableRes = com.example.R.drawable.ic_storage_cleaner,
+                                contentDescription = "Storage Cleaner",
+                                tint = AccentSkyBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Duplicate & Storage Cleaner",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                            Text(
+                                text = "Find duplicate, similar, or large watched files & free space",
+                                fontSize = 11.5.sp,
+                                color = secondaryText
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Scan",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentSkyBlue
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             // ================= SECTION 3: BLOCK LIST CARD (M3E GLASS) ================= //
             Box(
@@ -1683,5 +1745,12 @@ ModalBottomSheet(
             }
         }
 }
+        if (showStorageCleanerSheet) {
+            com.example.library.cleaner.StorageCleanerSheet(
+                isDark = isDark,
+                onFilesDeleted = { refreshFolderLists() },
+                onDismiss = { showStorageCleanerSheet = false }
+            )
+        }
     }
 }

@@ -222,6 +222,10 @@ dependencies {
   implementation(libs.libtorrent4j.android.x8664)
   // CloudStream extension runtime (.cs3 providers, Network > Media > CloudStream repositories)
   implementation(project(":cloudstream-lib"))
+  // LAN & Remote Shares (SMB2/SMB3, SFTP, FTP/FTPS)
+  implementation(libs.smbj)
+  implementation(libs.jsch)
+  implementation(libs.commons.net)
   // media3-exoplayer / media3-ui removed: not used anywhere in the code — the app
   // plays everything through mpv-android-lib. Keeping them only added unused APK
   // weight and a second, unused player stack.

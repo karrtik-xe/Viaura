@@ -1,0 +1,673 @@
+package com.example.mediaserver
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.components.StyledIcon
+import com.example.ui.theme.AccentGradient
+import com.example.ui.theme.AccentSkyBlue
+import com.example.ui.theme.AccentSkyBlueStrong
+import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkTextPrimary
+import com.example.ui.theme.DarkTextSecondary
+import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightTextPrimary
+import com.example.ui.theme.LightTextSecondary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MediaServerConnectBottomSheet(
+    serverType: MediaServerType,
+    isDark: Boolean,
+    savedAccounts: List<MediaServerAccount>,
+    activeAccountId: String?,
+    onConnected: (MediaServerAccount) -> Unit,
+    onSwitchAccount: (MediaServerAccount) -> Unit,
+    onRemoveAccount: (MediaServerAccount) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
+    val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
+    val containerBg = if (isDark) Color(0xFF0E1526) else Color(0xFFF6F9FF)
+    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+
+    val authMethods = remember(serverType) {
+        when (serverType) {
+            MediaServerType.JELLYFIN -> listOf("Password", "Quick Connect", "API Key")
+            MediaServerType.PLEX -> listOf("Plex PIN", "URL + Token")
+            MediaServerType.EMBY -> listOf("Password", "API Key")
+        }
+    }
+    var selectedAuthIdx by remember(serverType) { mutableIntStateOf(0) }
+
+    var serverUrl by remember(serverType) {
+        mutableStateOf(
+            savedAccounts.firstOrNull { it.id == activeAccountId }?.serverUrl ?: ""
+        )
+    }
+    var displayName by remember(serverType) { mutableStateOf("") }
+    var username by remember(serverType) { mutableStateOf("") }
+    var password by remember(serverType) { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var apiToken by remember(serverType) { mutableStateOf("") }
+
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    // Quick Connect (Jellyfin) state
+    var qcChallenge by remember { mutableStateOf<QuickConnectChallenge?>(null) }
+    // Plex PIN state
+    var plexPin by remember { mutableStateOf<PlexPinChallenge?>(null) }
+    var plexServers by remember { mutableStateOf<List<PlexDiscoveredServer>>(emptyList()) }
+
+    LaunchedEffect(qcChallenge) {
+        val ch = qcChallenge ?: return@LaunchedEffect
+        while (qcChallenge == ch) {
+            delay(2000L)
+            val res = MediaServerApiClient.pollJellyfinQuickConnect(context, serverUrl, ch.secret, displayName)
+            if (res != null) {
+                if (res.success && res.account != null) {
+                    qcChallenge = null
+                    Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
+                    onConnected(res.account)
+                    onDismiss()
+                } else if (res.error != null) {
+                    errorMsg = res.error
+                    qcChallenge = null
+                }
+                break
+            }
+        }
+    }
+
+    LaunchedEffect(plexPin) {
+        val pin = plexPin ?: return@LaunchedEffect
+        while (plexPin == pin) {
+            delay(2200L)
+            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId)
+            if (servers != null) {
+                plexPin = null
+                if (servers.isEmpty()) {
+                    errorMsg = "Plex signed in, but no Plex Media Server was found on this account."
+                } else if (servers.size == 1) {
+                    val s = servers.first()
+                    val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
+                    if (res.success && res.account != null) {
+                        Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
+                        onConnected(res.account)
+                        onDismiss()
+                    } else {
+                        errorMsg = res.error ?: "Could not reach ${s.name}"
+                        plexServers = servers
+                    }
+                } else {
+                    plexServers = servers
+                }
+                break
+            }
+        }
+    }
+
+    val iconRes = when (serverType) {
+        MediaServerType.JELLYFIN -> R.drawable.ic_server_jellyfin
+        MediaServerType.PLEX -> R.drawable.ic_server_plex
+        MediaServerType.EMBY -> R.drawable.ic_server_emby
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = primaryText,
+        unfocusedTextColor = primaryText,
+        focusedBorderColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
+        unfocusedBorderColor = borderColor,
+        focusedLabelColor = if (isDark) AccentSkyBlueStrong else AccentSkyBlue,
+        unfocusedLabelColor = secondaryText,
+        cursorColor = AccentSkyBlueStrong
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = containerBg,
+        contentColor = primaryText,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AccentGradient),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            drawableRes = iconRes,
+                            contentDescription = serverType.displayName,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Connect ${serverType.displayName}",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryText
+                        )
+                        Text(
+                            text = "Stream movies, shows & sync watch progress",
+                            fontSize = 12.sp,
+                            color = secondaryText
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = secondaryText)
+                }
+            }
+
+            // Saved Servers
+            if (savedAccounts.isNotEmpty()) {
+                Text(
+                    text = "SAVED SERVERS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = secondaryText
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savedAccounts.forEach { acc ->
+                        val isActive = acc.id == activeAccountId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isActive) AccentSkyBlue.copy(alpha = 0.14f) else cardBg)
+                                .border(
+                                    1.dp,
+                                    if (isActive) AccentSkyBlueStrong else borderColor,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    onSwitchAccount(acc)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (isActive) Icons.Outlined.CheckCircle else Icons.Outlined.Dns,
+                                contentDescription = null,
+                                tint = if (isActive) AccentSkyBlueStrong else secondaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = acc.name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(acc.serverUrl)
+                                        if (acc.username.isNotBlank()) append(" · ").append(acc.username)
+                                    },
+                                    fontSize = 11.5.sp,
+                                    color = secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(
+                                onClick = { onRemoveAccount(acc) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Remove",
+                                    tint = secondaryText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Auth Method Tabs
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                authMethods.forEachIndexed { idx, label ->
+                    val selected = idx == selectedAuthIdx
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) AccentGradient else androidx.compose.ui.graphics.SolidColor(cardBg))
+                            .border(1.dp, if (selected) Color.Transparent else borderColor, RoundedCornerShape(50))
+                            .clickable {
+                                selectedAuthIdx = idx
+                                errorMsg = null
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) Color.White else primaryText
+                        )
+                    }
+                }
+            }
+
+            val currentMethod = authMethods.getOrElse(selectedAuthIdx) { authMethods.first() }
+
+            if (currentMethod == "Plex PIN") {
+                // Plex PIN Auth UI
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(cardBg)
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (plexPin != null) {
+                        Text("Enter this code at plex.tv/link", fontSize = 13.sp, color = secondaryText)
+                        Text(
+                            text = plexPin!!.code,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 6.sp,
+                            color = AccentSkyBlueStrong
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentSkyBlueStrong)
+                            Text("Waiting for authorization…", fontSize = 12.sp, color = secondaryText)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AccentGradient)
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(plexPin!!.authUrl)))
+                                    }
+                                }
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Text("Open Plex Sign-In", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    } else if (plexServers.isNotEmpty()) {
+                        Text("Select a Plex Server", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                        plexServers.forEach { s ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isDark) Color(0x18FFFFFF) else Color(0x0D000000))
+                                    .clickable {
+                                        scope.launch {
+                                            isLoading = true
+                                            errorMsg = null
+                                            val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
+                                            isLoading = false
+                                            if (res.success && res.account != null) {
+                                                onConnected(res.account)
+                                                onDismiss()
+                                            } else {
+                                                errorMsg = res.error ?: "Could not connect to ${s.name}"
+                                            }
+                                        }
+                                    }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.Dns, contentDescription = null, tint = AccentSkyBlueStrong)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(s.name, fontWeight = FontWeight.SemiBold, color = primaryText, fontSize = 14.sp)
+                                    Text(s.url, color = secondaryText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    } else {
+                        Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = AccentSkyBlueStrong, modifier = Modifier.size(36.dp))
+                        Text(
+                            text = "Sign in with your Plex account to automatically discover all your Plex servers.",
+                            fontSize = 13.sp,
+                            color = secondaryText
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(AccentGradient)
+                                .clickable(enabled = !isLoading) {
+                                    scope.launch {
+                                        isLoading = true
+                                        errorMsg = null
+                                        val res = MediaServerApiClient.requestPlexPin(context)
+                                        isLoading = false
+                                        res.onSuccess { plexPin = it }.onFailure { errorMsg = it.message }
+                                    }
+                                }
+                                .padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                            } else {
+                                Text("Get Plex Link Code", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Server URL + quick port helpers
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it; errorMsg = null },
+                    label = { Text("Server URL") },
+                    placeholder = { Text("http://192.168.1.10:${serverType.defaultPort}") },
+                    leadingIcon = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("http://", "https://", ":${serverType.defaultPort}").forEach { snippet ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(cardBg)
+                                .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    serverUrl = if (snippet.startsWith(":")) {
+                                        val clean = serverUrl.trimEnd('/')
+                                        if (clean.contains(Regex(":\\d+$"))) clean else "$clean$snippet"
+                                    } else {
+                                        val stripped = serverUrl.removePrefix("http://").removePrefix("https://")
+                                        "$snippet$stripped"
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(snippet, fontSize = 11.5.sp, color = secondaryText, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    label = { Text("Server Name (optional)") },
+                    placeholder = { Text("Home ${serverType.displayName}") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                when (currentMethod) {
+                    "Password" -> {
+                        OutlinedTextField(
+                            value = username,
+                            onValueChange = { username = it; errorMsg = null },
+                            label = { Text("Username") },
+                            leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it; errorMsg = null },
+                            label = { Text("Password") },
+                            leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(
+                                        if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    "Quick Connect" -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(cardBg)
+                                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (qcChallenge != null) {
+                                Text("Approve this code in Jellyfin → Quick Connect", fontSize = 12.5.sp, color = secondaryText)
+                                Text(
+                                    text = qcChallenge!!.code,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 5.sp,
+                                    color = AccentSkyBlueStrong
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentSkyBlueStrong)
+                                    Text("Waiting for approval…", fontSize = 12.sp, color = secondaryText)
+                                }
+                            } else {
+                                Text(
+                                    text = "Enter your Jellyfin URL above, then tap Generate Code to pair without typing your password.",
+                                    fontSize = 12.5.sp,
+                                    color = secondaryText
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        OutlinedTextField(
+                            value = apiToken,
+                            onValueChange = { apiToken = it; errorMsg = null },
+                            label = { Text(if (serverType == MediaServerType.PLEX) "X-Plex-Token" else "API Key / Access Token") },
+                            leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = !errorMsg.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x26EF4444))
+                            .border(1.dp, Color(0x66EF4444), RoundedCornerShape(12.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(errorMsg.orEmpty(), fontSize = 12.5.sp, color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C))
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(AccentGradient)
+                        .clickable(enabled = !isLoading) {
+                            scope.launch {
+                                errorMsg = null
+                                isLoading = true
+                                when (currentMethod) {
+                                    "Password" -> {
+                                        val res = MediaServerApiClient.authenticateByPassword(
+                                            context, serverType, serverUrl, username, password, displayName
+                                        )
+                                        isLoading = false
+                                        if (res.success && res.account != null) {
+                                            Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
+                                            onConnected(res.account)
+                                            onDismiss()
+                                        } else {
+                                            errorMsg = res.error ?: "Connection failed"
+                                        }
+                                    }
+                                    "Quick Connect" -> {
+                                        val res = MediaServerApiClient.initiateJellyfinQuickConnect(context, serverUrl)
+                                        isLoading = false
+                                        res.onSuccess { qcChallenge = it }.onFailure { errorMsg = it.message }
+                                    }
+                                    else -> {
+                                        val res = MediaServerApiClient.authenticateWithToken(
+                                            context, serverType, serverUrl, apiToken, displayName
+                                        )
+                                        isLoading = false
+                                        if (res.success && res.account != null) {
+                                            Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
+                                            onConnected(res.account)
+                                            onDismiss()
+                                        } else {
+                                            errorMsg = res.error ?: "Connection failed"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.4.dp, color = Color.White)
+                    } else {
+                        Text(
+                            text = if (currentMethod == "Quick Connect") "Generate Quick Connect Code" else "Connect to ${serverType.displayName}",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

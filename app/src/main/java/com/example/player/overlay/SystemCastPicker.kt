@@ -363,7 +363,7 @@ object DlnaCast {
         false
     }
 
-    private fun lanAddress(context: Context): String? = try {
+    internal fun lanAddress(context: Context): String? = try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         cm.getLinkProperties(cm.activeNetwork)?.linkAddresses
             ?.map { it.address }
@@ -711,17 +711,24 @@ fun CastDeviceSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val devices = DlnaCast.devices
-    val searching = DlnaCast.searching
-    val active = DlnaCast.active
+    val dlnaDevices = DlnaCast.devices
+    val gcastDevices = GoogleCastClient.devices
+    val searching = DlnaCast.searching || GoogleCastClient.searching
+    val activeDlna = DlnaCast.active
+    val activeGcast = GoogleCastClient.active
     var error by remember { mutableStateOf<String?>(null) }
     var connecting by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { if (DlnaCast.active == null) DlnaCast.discover(context) }
+    LaunchedEffect(Unit) {
+        if (DlnaCast.active == null && GoogleCastClient.active == null) {
+            DlnaCast.discover(context)
+            GoogleCastClient.discover(context)
+        }
+    }
 
     PlayerGlassModalSheet(
         panelKey = "cast_devices",
         isLandscape = isLandscape,
-        heightFraction = 0.56f,
+        heightFraction = 0.62f,
         glassBlurTransparency = glassBlurTransparency,
         onDismissRequest = onDismiss,
         headerStartContent = {
@@ -730,7 +737,7 @@ fun CastDeviceSheet(
         headerEndContent = {
             if (searching) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ActiveHighlightColor)
-            } else if (active == null) {
+            } else if (activeDlna == null && activeGcast == null) {
                 Text(
                     text = "Search again",
                     fontSize = 13.sp,
@@ -738,7 +745,11 @@ fun CastDeviceSheet(
                     color = ActiveHighlightColor,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { error = null; DlnaCast.discover(context) }
+                        .clickable {
+                            error = null
+                            DlnaCast.discover(context)
+                            GoogleCastClient.discover(context)
+                        }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
@@ -751,14 +762,88 @@ fun CastDeviceSheet(
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (active != null) {
-                CastSheetRow("Casting to ${active.name}", "Tap to stop casting", true) {
+            if (activeGcast != null) {
+                CastSheetRow("Chromecast: ${activeGcast.name}", "Tap to stop casting", true) {
+                    GoogleCastClient.stop()
+                    onDismiss()
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CastSheetRow(
+                        if (GoogleCastClient.remotePlaying) "Pause on TV" else "Play on TV",
+                        "Toggle Chromecast playback",
+                        false
+                    ) {
+                        GoogleCastClient.onLocalPlayPause(!GoogleCastClient.remotePlaying)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CastSheetRow("-15s", "Seek backward", false) {
+                            GoogleCastClient.onLocalSeek((GoogleCastClient.remotePositionMs - 15_000L).coerceAtLeast(0L))
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CastSheetRow("+15s", "Seek forward", false) {
+                            GoogleCastClient.onLocalSeek(GoogleCastClient.remotePositionMs + 15_000L)
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CastSheetRow(
+                            if (GoogleCastClient.subtitlesActive) "CC: On" else "CC: Off",
+                            "Subtitles",
+                            GoogleCastClient.subtitlesActive
+                        ) {
+                            GoogleCastClient.toggleSubtitles(!GoogleCastClient.subtitlesActive)
+                        }
+                    }
+                }
+                androidx.compose.material3.Slider(
+                    value = GoogleCastClient.remoteVolume,
+                    onValueChange = { GoogleCastClient.setVolume(it) }
+                )
+            } else if (activeDlna != null) {
+                CastSheetRow("DLNA: ${activeDlna.name}", "Tap to stop casting", true) {
                     DlnaCast.stop()
                     onDismiss()
                 }
             } else {
-                devices.forEach { d ->
-                    CastSheetRow(d.name, if (connecting == d.id) "Connecting…" else "Tap to cast", false) {
+                gcastDevices.forEach { gc ->
+                    CastSheetRow(
+                        "${gc.name} (Chromecast)",
+                        if (connecting == gc.id) "Connecting…" else gc.model.ifBlank { "Google Cast · Tap to cast with subtitles" },
+                        false
+                    ) {
+                        val path = mediaPath
+                        if (connecting != null) return@CastSheetRow
+                        if (path.isNullOrBlank()) {
+                            error = "This video cannot be cast"
+                            return@CastSheetRow
+                        }
+                        error = null
+                        connecting = gc.id
+                        GoogleCastClient.start(context, gc, path, mediaTitle, positionProvider()) { ok, msg ->
+                            connecting = null
+                            if (ok) {
+                                onCastStarted()
+                                onDismiss()
+                            } else {
+                                error = msg
+                            }
+                        }
+                    }
+                }
+                dlnaDevices.forEach { d ->
+                    CastSheetRow(
+                        "${d.name} (DLNA)",
+                        if (connecting == d.id) "Connecting…" else "UPnP / Smart TV · Tap to cast",
+                        false
+                    ) {
                         val path = mediaPath
                         if (connecting != null) return@CastSheetRow
                         if (path.isNullOrBlank()) {
@@ -778,8 +863,8 @@ fun CastDeviceSheet(
                         }
                     }
                 }
-                if (devices.isEmpty() && !searching) {
-                    Text(text = "No TV found on this Wi-Fi network.", color = Neutral.S475569, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                if (gcastDevices.isEmpty() && dlnaDevices.isEmpty() && !searching) {
+                    Text(text = "No Chromecast or DLNA TV found on this Wi-Fi network.", color = Neutral.S475569, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
             error?.let { Text(text = it, color = Neutral.S475569, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp)) }

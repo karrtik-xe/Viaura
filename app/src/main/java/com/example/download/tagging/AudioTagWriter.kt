@@ -15,7 +15,16 @@ object AudioTagger {
 
     private fun dataBox(flags: Int, payload: ByteArray): ByteArray = box("data", be32(flags) + be32(0) + payload)
 
-    fun tagM4a(file: File, title: String, artist: String, lyrics: String, cover: ByteArray?): Boolean {
+    fun tagM4a(
+        file: File,
+        title: String,
+        artist: String,
+        lyrics: String,
+        cover: ByteArray?,
+        album: String = "",
+        year: String = "",
+        genre: String = ""
+    ): Boolean {
         return try {
             val raf = RandomAccessFile(file, "r")
             val len = raf.length()
@@ -59,6 +68,9 @@ object AudioTagger {
             }
             text(COPY + "nam".toByteArray(), title)
             text(COPY + "ART".toByteArray(), artist)
+            text(COPY + "alb".toByteArray(), album)
+            text(COPY + "day".toByteArray(), year)
+            text(COPY + "gen".toByteArray(), genre)
             text(COPY + "lyr".toByteArray(), lyrics)
             if (cover != null && cover.isNotEmpty()) items.write(box("covr", dataBox(13, cover)))
             if (items.size() == 0) { raf.close(); return false }
@@ -94,7 +106,16 @@ object AudioTagger {
 
 
     /** Adds native FLAC Vorbis-comment tags and a front-cover picture without re-encoding the audio frames. */
-    fun tagFlac(file: File, title: String, artist: String, lyrics: String, cover: ByteArray?): Boolean {
+    fun tagFlac(
+        file: File,
+        title: String,
+        artist: String,
+        lyrics: String,
+        cover: ByteArray?,
+        album: String = "",
+        year: String = "",
+        genre: String = ""
+    ): Boolean {
         return try {
             data class MetadataBlock(val type: Int, val payload: ByteArray)
             val raf = RandomAccessFile(file, "r")
@@ -158,10 +179,13 @@ object AudioTagger {
             val oldComments = blocks.firstOrNull { it.type == 4 }?.let { parseComments(it.payload) }.orEmpty()
             val comments = oldComments.filterNot {
                 val key = it.substringBefore('=').uppercase(Locale.ROOT)
-                key in setOf("TITLE", "ARTIST", "LYRICS", "UNSYNCEDLYRICS")
+                key in setOf("TITLE", "ARTIST", "ALBUM", "DATE", "YEAR", "GENRE", "LYRICS", "UNSYNCEDLYRICS")
             }.toMutableList()
             if (title.isNotBlank()) comments.add("TITLE=$title")
             if (artist.isNotBlank()) comments.add("ARTIST=$artist")
+            if (album.isNotBlank()) comments.add("ALBUM=$album")
+            if (year.isNotBlank()) comments.add("DATE=$year")
+            if (genre.isNotBlank()) comments.add("GENRE=$genre")
             if (lyrics.isNotBlank()) {
                 comments.add("LYRICS=$lyrics")
                 comments.add("UNSYNCEDLYRICS=$lyrics")
@@ -269,11 +293,23 @@ object AudioTagger {
 
     private fun frame(id: String, body: ByteArray): ByteArray = id.toByteArray() + be32(body.size) + byteArrayOf(0, 0) + body
 
-    fun tagMp3(file: File, title: String, artist: String, lyrics: String, cover: ByteArray?): Boolean {
+    fun tagMp3(
+        file: File,
+        title: String,
+        artist: String,
+        lyrics: String,
+        cover: ByteArray?,
+        album: String = "",
+        year: String = "",
+        genre: String = ""
+    ): Boolean {
         return try {
             val frames = ByteArrayOutputStream()
             if (title.isNotBlank()) frames.write(frame("TIT2", byteArrayOf(1) + utf16(title)))
             if (artist.isNotBlank()) frames.write(frame("TPE1", byteArrayOf(1) + utf16(artist)))
+            if (album.isNotBlank()) frames.write(frame("TALB", byteArrayOf(1) + utf16(album)))
+            if (year.isNotBlank()) frames.write(frame("TYER", byteArrayOf(1) + utf16(year)))
+            if (genre.isNotBlank()) frames.write(frame("TCON", byteArrayOf(1) + utf16(genre)))
             if (lyrics.isNotBlank()) frames.write(frame("USLT", byteArrayOf(1) + "eng".toByteArray() + utf16("") + byteArrayOf(0, 0) + utf16(lyrics)))
             if (cover != null && cover.isNotEmpty()) {
                 frames.write(frame("APIC", byteArrayOf(0) + "image/jpeg".toByteArray() + byteArrayOf(0, 3, 0) + cover))
@@ -303,5 +339,52 @@ object AudioTagger {
             File(file.path + ".tag").delete()
             false
         }
+    }
+
+    /**
+     * Writes metadata tags to a local audio file (MP3, M4A/MP4, FLAC), using a temp copy + ContentResolver
+     * fallback when direct File write is restricted, then refreshes Android MediaStore.
+     */
+    fun writeTagsSafely(
+        context: android.content.Context,
+        filePath: String,
+        uri: android.net.Uri,
+        title: String,
+        artist: String,
+        album: String,
+        year: String,
+        genre: String,
+        lyrics: String,
+        cover: ByteArray?
+    ): Boolean {
+        val ext = filePath.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        fun applyTo(target: File): Boolean = when (ext) {
+            "mp3" -> tagMp3(target, title, artist, lyrics, cover, album, year, genre)
+            "m4a", "mp4", "aac" -> tagM4a(target, title, artist, lyrics, cover, album, year, genre)
+            "flac" -> tagFlac(target, title, artist, lyrics, cover, album, year, genre)
+            else -> false
+        }
+        val direct = File(filePath)
+        var ok = if (direct.isFile && direct.canWrite()) applyTo(direct) else false
+        if (!ok && uri != android.net.Uri.EMPTY) {
+            val temp = File(context.cacheDir, "tag_edit_${System.currentTimeMillis()}.$ext")
+            ok = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (!applyTo(temp)) return@runCatching false
+                context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    temp.inputStream().use { input -> input.copyTo(out) }
+                } ?: return@runCatching false
+                true
+            }.getOrDefault(false)
+            runCatching { temp.delete() }
+        }
+        if (ok && filePath.isNotBlank()) {
+            runCatching {
+                android.media.MediaScannerConnection.scanFile(context.applicationContext, arrayOf(filePath), null, null)
+            }
+        }
+        return ok
     }
 }
