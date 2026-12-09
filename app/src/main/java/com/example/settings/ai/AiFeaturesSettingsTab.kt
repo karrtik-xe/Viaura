@@ -234,43 +234,35 @@ fun AiFeaturesSettingsPanel(
                                         )
                                     }
 
-                                    // API Key field (whole box is the touch area; the caret scrolls the long key into view)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.40f) else Neutral.F1F5F9.copy(alpha = 0.70f))
-                                            .border(1.dp, AccentSkyBlue.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            FollowCursorTextField(
-                                                value = apiKeyText,
-                                                onValueChange = { apiKeyText = it },
-                                                modifier = Modifier.weight(1f),
-                                                contentPadding = PaddingValues(start = 14.dp, end = 6.dp),
-                                                minHeight = 50.dp,
-                                                placeholder = "API Key",
-                                                placeholderColor = secondaryText,
-                                                visualTransformation = if (apiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, color = primaryText, fontSize = 14.sp)
+                                    // API Key field with Viaura floating outline label & transparent glass fill
+                                    ViauraOutlinedTextField(
+                                        value = apiKeyText,
+                                        onValueChange = { apiKeyText = it },
+                                        label = "API Key",
+                                        isDark = isDark,
+                                        cornerRadius = 22.dp,
+                                        leadingIcon = {
+                                            StyledIcon(
+                                                drawableRes = com.example.R.drawable.viaura_key,
+                                                contentDescription = null,
+                                                tint = secondaryText,
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable { apiKeyVisible = !apiKeyVisible },
-                                                contentAlignment = Alignment.Center
-                                            ) {
+                                        },
+                                        trailingIcon = {
+                                            androidx.compose.material3.IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
                                                 StyledIcon(
-                                                    imageVector = if (apiKeyVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                    drawableRes = if (apiKeyVisible) com.example.R.drawable.viaura_eye_closed else com.example.R.drawable.viaura_eye,
                                                     contentDescription = "Toggle API key visibility",
                                                     tint = secondaryText,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(19.dp)
                                                 )
                                             }
-                                        }
-                                    }
+                                        },
+                                        visualTransformation = if (apiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
 
                                     // Verify Key button
                                     Box(
@@ -897,37 +889,17 @@ fun AiFeaturesSettingsPanel(
                                     Text("Leave blank for automatic default translation", fontSize = 11.5.sp, color = secondaryText)
                                     Spacer(Modifier.height(8.dp))
 
-                                    val promptFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                                    val promptKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(120.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isDark) Color(0x14FFFFFF) else Color(0x08000000))
-                                            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-                                            .verticalScroll(rememberScrollState())
-                                            .pointerInput(Unit) {
-                                                detectTapGestures {
-                                                    try { promptFocus.requestFocus() } catch (_: Throwable) {}
-                                                    promptKeyboard?.show()
-                                                }
-                                            }
-                                            .padding(14.dp)
-                                    ) {
-                                        if (customPromptText.isEmpty()) {
-                                            Text("Custom Prompt (Optional)", color = secondaryText, fontSize = 13.sp)
-                                        }
-                                        BasicTextField(
-                                            value = customPromptText,
-                                            onValueChange = { customPromptText = it },
-                                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, color = primaryText, fontSize = 13.sp, lineHeight = 18.sp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 92.dp)
-                                                .focusRequester(promptFocus)
-                                        )
-                                    }
+                                    ViauraOutlinedTextField(
+                                        value = customPromptText,
+                                        onValueChange = { customPromptText = it },
+                                        label = "Custom Prompt (Optional)",
+                                        isDark = isDark,
+                                        singleLine = false,
+                                        minLines = 3,
+                                        maxLines = 5,
+                                        cornerRadius = 22.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
 
                                     Spacer(Modifier.height(8.dp))
 

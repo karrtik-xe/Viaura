@@ -342,13 +342,15 @@ fun SheetTextField(label: String, value: String, onValueChange: (String) -> Unit
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(label, fontFamily = com.example.ui.theme.LocalAppFontFamily.current) },
         singleLine = true,
         shape = RoundedCornerShape(24.dp),
         textStyle = TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, fontSize = 17.sp, fontWeight = FontWeight.Medium),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = primary,
             unfocusedTextColor = primary,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
             focusedBorderColor = AccentSkyBlue,
             unfocusedBorderColor = secondary.copy(alpha = 0.6f),
             focusedLabelColor = AccentSkyBlue,

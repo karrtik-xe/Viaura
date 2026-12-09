@@ -456,22 +456,36 @@ fun SubtitlesTab(
                         OutlinedTextField(
                             value = settings.preferredSubtitleLanguages,
                             onValueChange = { onSettingsChange(settings.copy(preferredSubtitleLanguages = it)) },
+                            label = {
+                                Text(
+                                    text = "Subtitle language codes",
+                                    fontFamily = com.example.ui.theme.LocalAppFontFamily.current
+                                )
+                            },
                             placeholder = {
                                 Text(
                                     text = "e.g. eng, hin, jpn, spa",
                                     fontSize = 13.sp,
+                                    fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
                                     color = secondaryText.copy(alpha = 0.6f)
                                 )
                             },
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
+                                fontSize = 14.sp,
+                                color = primaryText
+                            ),
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(22.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = AccentSkyBlue,
                                 unfocusedBorderColor = borderColor,
+                                focusedLabelColor = AccentSkyBlue,
+                                unfocusedLabelColor = secondaryText,
                                 focusedTextColor = primaryText,
                                 unfocusedTextColor = primaryText,
-                                focusedContainerColor = subLangContainerColor,
-                                unfocusedContainerColor = subLangContainerColor,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
                                 cursorColor = AccentSkyBlue
                             ),
                             trailingIcon = {
@@ -2995,18 +3009,38 @@ private fun PlayerTextRow(
                 text = it
                 onChange(it)
             },
+            label = {
+                Text(
+                    text = title,
+                    fontFamily = com.example.ui.theme.LocalAppFontFamily.current
+                )
+            },
             placeholder = if (placeholder.isNotBlank()) {
-                { Text(placeholder, fontSize = 13.sp, color = secondaryText.copy(alpha = 0.6f)) }
+                {
+                    Text(
+                        placeholder,
+                        fontSize = 13.sp,
+                        fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
+                        color = secondaryText.copy(alpha = 0.6f)
+                    )
+                }
             } else null,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontFamily = com.example.ui.theme.LocalAppFontFamily.current,
+                fontSize = 14.sp,
+                color = primaryText
+            ),
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AccentSkyBlue,
                 unfocusedBorderColor = borderColor,
+                focusedLabelColor = AccentSkyBlue,
+                unfocusedLabelColor = secondaryText,
                 focusedTextColor = primaryText,
                 unfocusedTextColor = primaryText,
-                focusedContainerColor = textFieldContainerColor,
-                unfocusedContainerColor = textFieldContainerColor,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
                 cursorColor = AccentSkyBlue
             ),
             modifier = Modifier.fillMaxWidth()

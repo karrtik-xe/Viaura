@@ -328,24 +328,14 @@ internal fun OutlinedFieldLike(
     primaryText: Color,
     secondaryText: Color
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.40f) else Neutral.F1F5F9.copy(alpha = 0.70f))
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-    ) {
-        FollowCursorTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            minHeight = 50.dp,
-            placeholder = label,
-            placeholderColor = secondaryText,
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, color = primaryText, fontSize = 13.sp)
-        )
-    }
+    ViauraOutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        isDark = isDark,
+        cornerRadius = 22.dp,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

@@ -142,7 +142,8 @@ fun MediaInformationScreen(
     onBack: () -> Unit,
     onSettingsClick: () -> Unit = {},
     isAudio: Boolean = false,
-    embeddedInSheet: Boolean = false
+    embeddedInSheet: Boolean = false,
+    onEditClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -550,16 +551,18 @@ fun MediaInformationScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            androidx.compose.material3.IconButton(
-                                onClick = onBack,
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_close_circle,
-                                    contentDescription = "Close",
-                                    tint = secondary,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                            if (onEditClick != null) {
+                                androidx.compose.material3.IconButton(
+                                    onClick = onEditClick,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    StyledIcon(
+                                        drawableRes = R.drawable.viaura_pen_2,
+                                        contentDescription = "Edit Audio Tags",
+                                        tint = primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

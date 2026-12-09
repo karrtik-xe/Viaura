@@ -1,8 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -30,13 +38,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -44,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.AccentSkyBlueStrong
@@ -244,12 +260,11 @@ fun ViauraOutlinedTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    cornerRadius: Dp = 16.dp
+    cornerRadius: Dp = 22.dp
 ) {
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val containerColor = (if (isDark) DarkGlassSurface else LightGlassSurface).copy(alpha = if (isDark) 0.42f else 0.65f)
     val accent = if (isDark) AccentSkyBlueStrong else AccentSkyBlue
     val font = LocalAppFontFamily.current
 
@@ -296,8 +311,9 @@ fun ViauraOutlinedTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = primaryText,
             unfocusedTextColor = primaryText,
-            focusedContainerColor = containerColor,
-            unfocusedContainerColor = containerColor.copy(alpha = containerColor.alpha * 0.8f),
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
             focusedBorderColor = accent,
             unfocusedBorderColor = borderColor,
             focusedLabelColor = accent,
@@ -310,4 +326,97 @@ fun ViauraOutlinedTextField(
         ),
         modifier = modifier
     )
+}
+
+/**
+ * Original full-brand-colored Media Server logo (Jellyfin purple-cyan, Plex gold/dark, Emby green)
+ * with Viaura's animated shining sweep effect.
+ */
+@Composable
+fun ViauraServerBrandIcon(
+    serverTypeId: String,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 34.dp
+) {
+    val (drawableRes, brandGradient, badgeBg) = when (serverTypeId.lowercase()) {
+        "plex" -> Triple(
+            R.drawable.ic_server_plex,
+            listOf(Color(0xFFFFB72B), Color(0xFFE5A00D), Color(0xFFCC7B19), Color(0xFFFFB72B)),
+            Color(0xFF282A2D)
+        )
+        "emby" -> Triple(
+            R.drawable.ic_server_emby,
+            listOf(Color(0xFF66D15E), Color(0xFF52B54B), Color(0xFF2E8B57), Color(0xFF66D15E)),
+            null
+        )
+        else -> Triple(
+            R.drawable.ic_server_jellyfin,
+            listOf(Color(0xFFAA5CC3), Color(0xFF6B7CE5), Color(0xFF00A4DC), Color(0xFFAA5CC3)),
+            null
+        )
+    }
+
+    val transition = rememberInfiniteTransition(label = "serverBrandShine")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "serverBrandGradientPhase"
+    )
+    val sweep by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "serverBrandSweep"
+    )
+
+    Box(
+        modifier = modifier.size(iconSize),
+        contentAlignment = Alignment.Center
+    ) {
+        if (badgeBg != null) {
+            Box(
+                modifier = Modifier
+                    .size(iconSize * 0.86f)
+                    .clip(CircleShape)
+                    .background(badgeBg)
+            )
+        }
+        Icon(
+            painter = painterResource(drawableRes),
+            contentDescription = serverTypeId,
+            tint = Color.Black,
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val w = size.width
+                    val h = size.height
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = brandGradient,
+                            start = Offset(-w * phase, 0f),
+                            end = Offset(w * (2f - phase), h)
+                        ),
+                        blendMode = BlendMode.SrcIn
+                    )
+                    val bandX = -w + sweep * w * 3f
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.85f), Color.Transparent),
+                            start = Offset(bandX, 0f),
+                            end = Offset(bandX + w * 0.9f, h)
+                        ),
+                        blendMode = BlendMode.SrcAtop
+                    )
+                }
+        )
+    }
 }

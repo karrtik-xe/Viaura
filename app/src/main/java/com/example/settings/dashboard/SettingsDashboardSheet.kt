@@ -2495,7 +2495,7 @@ fun SettingsSheet(
                                                 color = primaryText
                                             ),
                                             singleLine = true,
-                                            shape = RoundedCornerShape(16.dp),
+                                            shape = RoundedCornerShape(22.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 focusedBorderColor = AccentSkyBlue,
                                                 unfocusedBorderColor = borderColor,
@@ -2503,8 +2503,8 @@ fun SettingsSheet(
                                                 unfocusedLabelColor = secondaryText,
                                                 focusedTextColor = primaryText,
                                                 unfocusedTextColor = primaryText,
-                                                focusedContainerColor = audioLangContainerColor,
-                                                unfocusedContainerColor = audioLangContainerColor,
+                                                focusedContainerColor = Color.Transparent,
+                                                unfocusedContainerColor = Color.Transparent,
                                                 cursorColor = AccentSkyBlue
                                             ),
                                             trailingIcon = {

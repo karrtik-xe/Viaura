@@ -1,8 +1,15 @@
 package com.example.mediaserver
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +60,7 @@ import com.example.R
 import com.example.ui.components.StyledIcon
 import com.example.ui.components.ViauraGlassBottomSheet
 import com.example.ui.components.ViauraOutlinedTextField
+import com.example.ui.components.ViauraServerBrandIcon
 import com.example.ui.components.ViauraSheetHeader
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
@@ -138,39 +146,52 @@ fun MediaServerConnectBottomSheet(
         }
     }
 
+    suspend fun handlePlexServersResult(servers: List<PlexDiscoveredServer>) {
+        MediaServerAuthSession.plexPin = null
+        if (servers.isEmpty()) {
+            errorMsg = "Plex signed in, but no Plex Media Server was found on this account."
+        } else if (servers.size == 1) {
+            val s = servers.first()
+            val res = MediaServerApiClient.connectDiscoveredPlexServer(context, s)
+            if (res.success && res.account != null) {
+                MediaServerAuthSession.plexServers = emptyList()
+                Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
+                onConnected(res.account)
+                onDismiss()
+            } else {
+                errorMsg = res.error ?: "Could not reach ${s.name}"
+                MediaServerAuthSession.plexServers = servers
+            }
+        } else {
+            MediaServerAuthSession.plexServers = servers
+        }
+    }
+
     LaunchedEffect(plexPin?.pinId) {
         val pin = plexPin ?: return@LaunchedEffect
         while (MediaServerAuthSession.plexPin?.pinId == pin.pinId) {
-            delay(2200L)
-            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId)
+            delay(2000L)
+            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId, pin.code)
             if (servers != null) {
-                MediaServerAuthSession.plexPin = null
-                if (servers.isEmpty()) {
-                    errorMsg = "Plex signed in, but no Plex Media Server was found on this account."
-                } else if (servers.size == 1) {
-                    val s = servers.first()
-                    val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
-                    if (res.success && res.account != null) {
-                        MediaServerAuthSession.plexServers = emptyList()
-                        Toast.makeText(context, "Connected to ${res.account.name}", Toast.LENGTH_SHORT).show()
-                        onConnected(res.account)
-                        onDismiss()
-                    } else {
-                        errorMsg = res.error ?: "Could not reach ${s.name}"
-                        MediaServerAuthSession.plexServers = servers
-                    }
-                } else {
-                    MediaServerAuthSession.plexServers = servers
-                }
+                handlePlexServersResult(servers)
                 break
             }
         }
     }
 
-    val iconRes = when (serverType) {
-        MediaServerType.JELLYFIN -> R.drawable.ic_server_jellyfin
-        MediaServerType.PLEX -> R.drawable.ic_server_plex
-        MediaServerType.EMBY -> R.drawable.ic_server_emby
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, plexPin?.pinId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val pin = MediaServerAuthSession.plexPin ?: return@LifecycleEventObserver
+                scope.launch {
+                    val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, pin.pinId, pin.code)
+                    if (servers != null) handlePlexServersResult(servers)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     ViauraGlassBottomSheet(
@@ -191,30 +212,10 @@ fun MediaServerConnectBottomSheet(
                 subtitle = "Stream movies, shows & sync watch progress",
                 isDark = isDark,
                 leadingBadge = {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(AccentGradient),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        StyledIcon(
-                            drawableRes = iconRes,
-                            contentDescription = serverType.displayName,
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                },
-                trailing = {
-                    IconButton(onClick = onDismiss) {
-                        StyledIcon(
-                            drawableRes = R.drawable.viaura_close_circle,
-                            contentDescription = "Close",
-                            tint = secondaryText,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    ViauraServerBrandIcon(
+                        serverTypeId = serverType.id,
+                        iconSize = 38.dp
+                    )
                 }
             )
 
@@ -335,12 +336,13 @@ fun MediaServerConnectBottomSheet(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (plexPin != null) {
-                        Text("Enter this code at plex.tv/link", fontSize = 13.sp, color = secondaryText)
+                        Text("Enter this 4-character code at plex.tv/link", fontSize = 13.sp, color = secondaryText)
                         Text(
-                            text = plexPin.code,
-                            fontSize = 32.sp,
+                            text = plexPin.code.uppercase(),
+                            fontSize = 34.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 6.sp,
+                            letterSpacing = 8.sp,
+                            maxLines = 1,
                             color = AccentSkyBlueStrong
                         )
                         Row(
@@ -357,14 +359,17 @@ fun MediaServerConnectBottomSheet(
                                     .background(AccentGradient)
                                     .clickable {
                                         runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(plexPin.authUrl)))
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cm?.setPrimaryClip(ClipData.newPlainText("Plex Link Code", plexPin.code))
+                                            Toast.makeText(context, "Code ${plexPin.code} copied — paste at plex.tv/link", Toast.LENGTH_SHORT).show()
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://plex.tv/link")))
                                         }
                                     }
-                                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     StyledIcon(drawableRes = R.drawable.viaura_open_external, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Text("Open Plex Sign-In", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Open plex.tv/link", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                             }
                             Box(
@@ -372,8 +377,24 @@ fun MediaServerConnectBottomSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(cardBg)
                                     .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        scope.launch {
+                                            val servers = MediaServerApiClient.pollPlexPinAndDiscoverServers(context, plexPin.pinId, plexPin.code)
+                                            if (servers != null) handlePlexServersResult(servers)
+                                            else Toast.makeText(context, "Not linked yet — authorize the code at plex.tv/link first", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Text("Check", color = primaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(cardBg)
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
                                     .clickable { MediaServerAuthSession.plexPin = null }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Text("Reset", color = secondaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
@@ -390,7 +411,7 @@ fun MediaServerConnectBottomSheet(
                                         scope.launch {
                                             isLoading = true
                                             errorMsg = null
-                                            val res = MediaServerApiClient.authenticateWithToken(context, MediaServerType.PLEX, s.url, s.accessToken, s.name)
+                                            val res = MediaServerApiClient.connectDiscoveredPlexServer(context, s)
                                             isLoading = false
                                             if (res.success && res.account != null) {
                                                 MediaServerAuthSession.plexServers = emptyList()

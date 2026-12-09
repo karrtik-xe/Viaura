@@ -133,12 +133,7 @@ fun AudioTagEditorSheet(
             ViauraSheetHeader(
                 title = "Edit Audio Tags (ID3)",
                 subtitle = track.path.substringAfterLast('/'),
-                isDark = isDark,
-                trailing = {
-                    IconButton(onClick = onDismiss) {
-                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
-                    }
-                }
+                isDark = isDark
             )
 
             // Cover Art Picker Row
@@ -355,12 +350,7 @@ fun LyricsSyncEditorSheet(
             ViauraSheetHeader(
                 title = "Lyrics Timing & LRC Editor",
                 subtitle = "Shift all lines or tap Stamp to sync to playback",
-                isDark = isDark,
-                trailing = {
-                    IconButton(onClick = onDismiss) {
-                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
-                    }
-                }
+                isDark = isDark
             )
 
             // Global shift controls

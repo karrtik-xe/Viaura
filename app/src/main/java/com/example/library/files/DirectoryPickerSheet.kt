@@ -742,18 +742,13 @@ fun FloatingDirectoryPickerSheet(
                         color = secondaryText
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedTextField(
+                    ViauraOutlinedTextField(
                         value = newDirName,
                         onValueChange = { newDirName = it },
+                        label = "Folder Name",
+                        isDark = isDark,
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        placeholder = { Text("Folder Name", color = secondaryText) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentSkyBlue,
-                            unfocusedBorderColor = borderColor,
-                            focusedTextColor = primaryText,
-                            unfocusedTextColor = primaryText
-                        ),
+                        cornerRadius = 22.dp,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(18.dp))

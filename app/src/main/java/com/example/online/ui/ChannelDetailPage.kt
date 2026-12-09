@@ -1177,7 +1177,7 @@ private fun ChannelProfileCard(
  * left/right (animated) to the selected tab.
  */
 @Composable
-internal fun ChannelTabsRow(
+fun ChannelTabsRow(
     tabs: List<Pair<String, String>>,
     selectedId: String,
     onSelect: (String) -> Unit,

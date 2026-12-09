@@ -97,7 +97,7 @@ fun AddPlaylistFromUrlSheet(
             isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
@@ -117,7 +117,7 @@ fun AddPlaylistFromUrlSheet(
             isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
                 if (url.isNotBlank() && !isImporting) onAddFromUrl(url, userAgent)
@@ -227,7 +227,7 @@ fun AddArchivePlaylistSheet(
             isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
@@ -247,7 +247,7 @@ fun AddArchivePlaylistSheet(
             isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
@@ -262,7 +262,7 @@ fun AddArchivePlaylistSheet(
             isDark = isDark,
             singleLine = true,
             enabled = !isImporting,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
                 if (url.isNotBlank() && !isImporting) onAddFromLink(url, playlistName, userAgent)

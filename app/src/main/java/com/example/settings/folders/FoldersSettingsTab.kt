@@ -117,6 +117,41 @@ enum class FolderSettingsSelectionMode {
     PRIVATE_VAULT
 }
 
+/**
+ * Process-scoped snapshot so opening or swiping to Settings -> Folders is instant and only
+ * re-scans storage once per app launch or when MediaStore file counts/timestamps change.
+ */
+private object FoldersSettingsCache {
+    var videoFolders by mutableStateOf<List<VideoFolder>>(emptyList())
+    var audioFolders by mutableStateOf<List<AudioFolderItem>>(emptyList())
+    var initialized by mutableStateOf(false)
+    var lastSignature: String = ""
+
+    fun queryMediaSignature(context: android.content.Context): String {
+        return runCatching {
+            val cr = context.contentResolver
+            fun sigFor(uri: android.net.Uri): String {
+                var count = 0
+                var maxMod = 0L
+                cr.query(
+                    uri,
+                    arrayOf(android.provider.MediaStore.MediaColumns.DATE_MODIFIED),
+                    null,
+                    null,
+                    "${android.provider.MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+                )?.use { c ->
+                    count = c.count
+                    if (c.moveToFirst()) maxMod = c.getLong(0)
+                }
+                return "$count:$maxMod"
+            }
+            val v = sigFor(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+            val a = sigFor(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+            "$v|$a"
+        }.getOrDefault("")
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoldersSettingsTabContent(
@@ -142,13 +177,14 @@ fun FoldersSettingsTabContent(
     val privateFolders by PrivateVaultManager.privateFolders
     val isVaultAuthenticated by PrivateVaultManager.isSessionAuthenticated
 
-    var videoFolders by remember { mutableStateOf<List<VideoFolder>>(emptyList()) }
-    var audioFolders by remember { mutableStateOf<List<AudioFolderItem>>(emptyList()) }
-    var isLoadingFolders by remember { mutableStateOf(true) }
+    var videoFolders by remember { mutableStateOf(FoldersSettingsCache.videoFolders) }
+    var audioFolders by remember { mutableStateOf(FoldersSettingsCache.audioFolders) }
+    var isLoadingFolders by remember { mutableStateOf(!FoldersSettingsCache.initialized) }
 
     // Refresh folders asynchronously without UI stutter
     fun refreshFolderLists() {
         coroutineScope.launch(Dispatchers.IO) {
+            val sig = FoldersSettingsCache.queryMediaSignature(context)
             val vFolders = VideoFolderScanner.scanVideoFolders(context)
             val aTracks = AudioLibraryCache.getOrScanAudio(context, force = false)
             val aFolders = aTracks.groupBy { track ->
@@ -167,6 +203,10 @@ fun FoldersSettingsTabContent(
                 )
             }
             withContext(Dispatchers.Main) {
+                FoldersSettingsCache.videoFolders = vFolders
+                FoldersSettingsCache.audioFolders = aFolders
+                FoldersSettingsCache.lastSignature = sig
+                FoldersSettingsCache.initialized = true
                 videoFolders = vFolders
                 audioFolders = aFolders
                 isLoadingFolders = false
@@ -175,7 +215,16 @@ fun FoldersSettingsTabContent(
     }
 
     LaunchedEffect(Unit) {
-        refreshFolderLists()
+        if (!FoldersSettingsCache.initialized) {
+            refreshFolderLists()
+        } else {
+            val currentSig = withContext(Dispatchers.IO) { FoldersSettingsCache.queryMediaSignature(context) }
+            if (currentSig.isNotEmpty() && currentSig != FoldersSettingsCache.lastSignature) {
+                refreshFolderLists()
+            } else {
+                isLoadingFolders = false
+            }
+        }
     }
 
     // Selection Mode States

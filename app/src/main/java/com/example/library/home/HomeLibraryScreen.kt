@@ -1902,15 +1902,25 @@ fun HomeScreen(
                         onInfo = { onDownloadsInfoCallback?.invoke() }
                     )
                 } else {
+                    val mediaServerStoreVersion by com.example.mediaserver.MediaServerStore.version.collectAsState()
+                    val activeMediaServerType = when (effectiveSelectedTab) {
+                        NavigationTab.JELLYFIN -> com.example.mediaserver.MediaServerType.JELLYFIN
+                        NavigationTab.PLEX -> com.example.mediaserver.MediaServerType.PLEX
+                        NavigationTab.EMBY -> com.example.mediaserver.MediaServerType.EMBY
+                        else -> null
+                    }
+                    val activeMediaServerAccount = remember(activeMediaServerType, mediaServerStoreVersion) {
+                        activeMediaServerType?.let { com.example.mediaserver.MediaServerStore.getActiveAccount(context, it) }
+                    }
                     val headerTitle = when (effectiveSelectedTab) {
                         NavigationTab.HOME -> if (isOnlineVideoOpen) "Vitube" else (currentFolder?.name ?: AppStrings.getTitle(lang))
                         NavigationTab.MUSIC -> if (selectedMusicFolder?.path == com.example.ui.screens.ONLINE_FOLDER_SENTINEL_PATH) "Otube" else (selectedMusicFolder?.name ?: "Music & Audio")
                         NavigationTab.RECENTS -> selectedRecentsFolder?.name ?: "Recently Played"
                         NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> if (showDownloads) "Downloads" else (MediaDetailState.provider?.name ?: "Network")
                         NavigationTab.PLAYLISTS -> selectedPlaylist?.name ?: "Playlists"
-                        NavigationTab.JELLYFIN -> "Jellyfin"
-                        NavigationTab.PLEX -> "Plex"
-                        NavigationTab.EMBY -> "Emby"
+                        NavigationTab.JELLYFIN -> activeMediaServerAccount?.name?.takeIf { it.isNotBlank() } ?: "Jellyfin"
+                        NavigationTab.PLEX -> activeMediaServerAccount?.name?.takeIf { it.isNotBlank() } ?: "Plex"
+                        NavigationTab.EMBY -> activeMediaServerAccount?.name?.takeIf { it.isNotBlank() } ?: "Emby"
                     }
                     val headerSubtitle = when (effectiveSelectedTab) {
                         NavigationTab.HOME -> if (isOnlineVideoOpen) null else currentFolder?.let { folder ->
@@ -1947,9 +1957,9 @@ fun HomeScreen(
                             val type = if (it.isAudio) "Audio" else "Video"
                             "$count $type${if (count != 1) "s" else ""} • Created ${it.formattedDate}"
                         } ?: "Your custom media collections"
-                        NavigationTab.JELLYFIN -> "Personal Jellyfin Media Server"
-                        NavigationTab.PLEX -> "Personal Plex Media Server"
-                        NavigationTab.EMBY -> "Personal Emby Media Server"
+                        NavigationTab.JELLYFIN -> activeMediaServerAccount?.serverUrl ?: "Tap icon to connect server"
+                        NavigationTab.PLEX -> activeMediaServerAccount?.serverUrl ?: "Tap icon to connect server"
+                        NavigationTab.EMBY -> activeMediaServerAccount?.serverUrl ?: "Tap icon to connect server"
                     }
 
                     HeaderBar(
@@ -2016,8 +2026,13 @@ fun HomeScreen(
                                 showDownloads = true
                             }
                         } else null,
-                        // a media provider page shows the provider's own icon in place of the app icon
+                        // a media provider page shows the provider's own icon in place of the app icon;
+                        // a media server tab shows its brand-colored animated icon and opens server connect/switch on tap
                         leadingIconUrl = if (effectiveSelectedTab == NavigationTab.NETWORK && !showDownloads) MediaDetailState.provider?.icon else null,
+                        serverBrandId = activeMediaServerType?.id,
+                        onLeadingClick = activeMediaServerType?.let { srv ->
+                            { com.example.mediaserver.MediaServerAuthSession.openConnectSheetFor = srv }
+                        },
                         onSettingsClick = { showSettingsSheetState.value = true }
                     )
                 }

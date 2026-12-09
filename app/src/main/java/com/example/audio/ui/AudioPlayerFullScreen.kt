@@ -773,32 +773,7 @@ fun AudioPlayerScreen(
                             }
                         }
 
-                        // Edit ID3 Tags Button (local audio files)
-                        val isOnlineAudio = track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX) ||
-                            track.uri.toString().startsWith("http")
-                        if (!isOnlineAudio) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .liquidGlassOr(CircleShape, isDark, elevation = 6.dp) {
-                                        this
-                                            .clip(CircleShape)
-                                            .background(if (isDark) Neutral.D1E293B.copy(alpha = 0.7f) else Neutral.E2E8F0.copy(alpha = 0.85f))
-                                            .border(1.dp, borderColor, CircleShape)
-                                    }
-                                    .clickable { showTagEditorSheet = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                StyledIcon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Edit Audio Tags",
-                                    tint = primaryText,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-
-                        // Info Button
+                        // Info Button (includes Edit ID3 Tags inside Media Info sheet for offline tracks)
                         Box(
                             modifier = Modifier
                                 .testTag("audio_player_info_button")
@@ -2794,6 +2769,8 @@ fun AudioPlayerScreen(
 
         // 3. TRACK INFO DETAILS SHEET (Full Media Information & Stream Inspector UI inside Liquid Glass Sheet)
         if (showInfoSheet) {
+            val isOnlineAudio = track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX) ||
+                track.uri.toString().startsWith("http")
             val trackAsVideoItem = remember(track.id, track.path, track.uri, durationMs) {
                 val rawName = track.path.substringAfterLast('/').ifBlank {
                     val ext = track.format.trim().lowercase()
@@ -2827,7 +2804,13 @@ fun AudioPlayerScreen(
                         uiState = infoUiState,
                         onBack = { showInfoSheet = false },
                         isAudio = true,
-                        embeddedInSheet = true
+                        embeddedInSheet = true,
+                        onEditClick = if (!isOnlineAudio) {
+                            {
+                                showInfoSheet = false
+                                showTagEditorSheet = true
+                            }
+                        } else null
                     )
                 }
             }

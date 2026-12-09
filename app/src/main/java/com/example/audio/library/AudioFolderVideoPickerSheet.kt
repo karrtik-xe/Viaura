@@ -330,19 +330,15 @@ fun AudioFolderVideoSelectorSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
+                ViauraOutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = if (currentFolder == null) "Search folders..." else "Search videos in ${currentFolder!!.name}...",
-                            fontSize = 12.5.sp,
-                            color = secondaryTextColor.copy(alpha = 0.6f)
-                        )
-                    },
+                    label = if (currentFolder == null) "Search folders" else "Search in ${currentFolder!!.name}",
+                    isDark = isDark,
+                    cornerRadius = 22.dp,
                     leadingIcon = {
                         StyledIcon(
-                                imageVector = Icons.Outlined.Search,
+                            imageVector = Icons.Outlined.Search,
                             contentDescription = null,
                             tint = secondaryTextColor,
                             modifier = Modifier.size(17.dp)
@@ -352,7 +348,7 @@ fun AudioFolderVideoSelectorSheet(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
                                 StyledIcon(
-                                imageVector = Icons.Outlined.Close,
+                                    imageVector = Icons.Outlined.Close,
                                     contentDescription = "Clear",
                                     tint = secondaryTextColor,
                                     modifier = Modifier.size(15.dp)
@@ -360,18 +356,7 @@ fun AudioFolderVideoSelectorSheet(
                             }
                         }
                     },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentSkyBlue,
-                        unfocusedBorderColor = normalBorder,
-                        focusedTextColor = primaryTextColor,
-                        unfocusedTextColor = primaryTextColor,
-                        cursorColor = AccentSkyBlue
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
+                    modifier = Modifier.weight(1f)
                 )
 
                 // "Select All" button inside folder view

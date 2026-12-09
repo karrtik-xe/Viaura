@@ -558,12 +558,7 @@ private fun RemoteShareConfigBottomSheet(
             ViauraSheetHeader(
                 title = if (initial != null) "Edit Network Share" else "Add Network Share",
                 subtitle = "SMB / WebDAV / FTP / SFTP",
-                isDark = isDark,
-                trailing = {
-                    IconButton(onClick = onDismiss) {
-                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
-                    }
-                }
+                isDark = isDark
             )
 
             // Protocol Chips

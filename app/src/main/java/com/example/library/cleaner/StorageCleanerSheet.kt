@@ -128,11 +128,6 @@ fun StorageCleanerSheet(
                     ) {
                         StyledIcon(drawableRes = R.drawable.viaura_broom, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                },
-                trailing = {
-                    IconButton(onClick = onDismiss) {
-                        StyledIcon(drawableRes = R.drawable.viaura_close_circle, contentDescription = "Close", tint = secondaryText, modifier = Modifier.size(22.dp))
-                    }
                 }
             )
 

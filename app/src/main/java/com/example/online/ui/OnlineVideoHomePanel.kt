@@ -1154,7 +1154,7 @@ private fun SubsChannelHeader(name: String, avatarUrl: String?, isDark: Boolean,
 
 /** Shared sweeping shine/shimmer brush for Vitube and Otube feed loading skeletons. */
 @Composable
-internal fun rememberSkeletonShimmerBrush(isDark: Boolean): Brush {
+fun rememberSkeletonShimmerBrush(isDark: Boolean): Brush {
     val transition = rememberInfiniteTransition(label = "feed-skeleton-shimmer")
     val shift by transition.animateFloat(
         initialValue = -600f,

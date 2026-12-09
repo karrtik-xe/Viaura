@@ -1374,8 +1374,23 @@ fun OnlineSubtitleSectionContent(
             }
         }
         if (showKeys) {
-            SearchTextField(state.wyzieKey, { state.updateWyzieKey(it) }, "Wyzie API key (free at sub.wyzie.io/redeem)", Modifier.fillMaxWidth())
-            SearchTextField(state.subdlKey, { state.updateSubdlKey(it) }, "SubDL API key (free at subdl.com)", Modifier.fillMaxWidth())
+            val darkKeys = isAppInDarkTheme()
+            ViauraOutlinedTextField(
+                value = state.wyzieKey,
+                onValueChange = { state.updateWyzieKey(it) },
+                label = "Wyzie API Key (sub.wyzie.io/redeem)",
+                isDark = darkKeys,
+                cornerRadius = 22.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+            ViauraOutlinedTextField(
+                value = state.subdlKey,
+                onValueChange = { state.updateSubdlKey(it) },
+                label = "SubDL API Key (subdl.com)",
+                isDark = darkKeys,
+                cornerRadius = 22.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         when {

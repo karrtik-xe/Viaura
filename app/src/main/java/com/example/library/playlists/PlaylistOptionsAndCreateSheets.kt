@@ -329,7 +329,7 @@ fun CreateEmptyPlaylistSheet(
             singleLine = true,
             isError = showError,
             supportingText = if (showError) { { Text("Enter a playlist name") } } else null,
-            cornerRadius = 18.dp,
+            cornerRadius = 22.dp,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             modifier = Modifier

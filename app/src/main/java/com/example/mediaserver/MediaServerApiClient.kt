@@ -298,8 +298,9 @@ object MediaServerApiClient {
     suspend fun requestPlexPin(context: Context): Result<PlexPinChallenge> = withContext(Dispatchers.IO) {
         runCatching {
             val deviceId = MediaServerStore.getOrCreateDeviceId(context)
+            // Request standard 4-character link PIN (without strong=true) so users can enter it directly at plex.tv/link
             val rb = Request.Builder()
-                .url("https://plex.tv/api/v2/pins?strong=true")
+                .url("https://plex.tv/api/v2/pins")
                 .post("".toRequestBody(null))
             plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
             httpClient(context).newCall(rb.build()).execute().use { resp ->
@@ -307,18 +308,27 @@ object MediaServerApiClient {
                 check(resp.isSuccessful) { "Plex PIN request failed (HTTP ${resp.code})" }
                 val json = JSONObject(text)
                 val id = json.getLong("id")
-                val code = json.getString("code")
-                val authUrl = "https://app.plex.tv/auth#?clientID=${URLEncoder.encode(deviceId, "UTF-8")}&code=${URLEncoder.encode(code, "UTF-8")}&context%5Bdevice%5D%5Bproduct%5D=Viaura"
+                val code = json.getString("code").trim()
+                val authUrl = "https://plex.tv/link"
                 PlexPinChallenge(pinId = id, code = code, authUrl = authUrl)
             }
         }
     }
 
-    suspend fun pollPlexPinAndDiscoverServers(context: Context, pinId: Long): List<PlexDiscoveredServer>? =
+    suspend fun pollPlexPinAndDiscoverServers(
+        context: Context,
+        pinId: Long,
+        code: String = ""
+    ): List<PlexDiscoveredServer>? =
         withContext(Dispatchers.IO) {
             val deviceId = MediaServerStore.getOrCreateDeviceId(context)
             try {
-                val rb = Request.Builder().url("https://plex.tv/api/v2/pins/$pinId").get()
+                val url = if (code.isNotBlank()) {
+                    "https://plex.tv/api/v2/pins/$pinId?code=${URLEncoder.encode(code.trim(), "UTF-8")}"
+                } else {
+                    "https://plex.tv/api/v2/pins/$pinId"
+                }
+                val rb = Request.Builder().url(url).get()
                 plexHeaders(deviceId).forEach { (k, v) -> rb.header(k, v) }
                 val authToken = httpClient(context).newCall(rb.build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext null
@@ -341,6 +351,29 @@ object MediaServerApiClient {
             }
         }
 
+    suspend fun connectDiscoveredPlexServer(
+        context: Context,
+        server: PlexDiscoveredServer
+    ): MediaServerConnectResult = withContext(Dispatchers.IO) {
+        val urls = (server.candidateUrls + server.url)
+            .map { it.trim().trimEnd('/') }
+            .filter { it.isNotBlank() }
+            .distinct()
+        var lastError: String? = null
+        for (candidate in urls) {
+            val res = authenticateWithToken(
+                context = context,
+                type = MediaServerType.PLEX,
+                rawUrl = candidate,
+                token = server.accessToken,
+                customName = server.name
+            )
+            if (res.success && res.account != null) return@withContext res
+            lastError = res.error
+        }
+        MediaServerConnectResult(false, error = lastError ?: "Could not reach ${server.name}")
+    }
+
     private fun parsePlexResources(raw: String, fallbackToken: String): List<PlexDiscoveredServer> {
         val out = ArrayList<PlexDiscoveredServer>()
         val trimmed = raw.trim()
@@ -353,16 +386,37 @@ object MediaServerApiClient {
                 val token = r.optString("accessToken").ifBlank { fallbackToken }
                 val owned = r.optBoolean("owned", true)
                 val conns = r.optJSONArray("connections") ?: continue
-                // Prefer local non-relay connection first, then remote
-                val candidates = mutableListOf<Pair<Boolean, String>>()
+                data class Conn(val uri: String, val local: Boolean, val relay: Boolean, val https: Boolean)
+                val candidates = mutableListOf<Conn>()
                 for (c in 0 until conns.length()) {
                     val co = conns.optJSONObject(c) ?: continue
-                    val uri = co.optString("uri")
-                    if (uri.isNotBlank()) candidates.add(co.optBoolean("local", false) to uri.trimEnd('/'))
+                    val uri = co.optString("uri").trim().trimEnd('/')
+                    if (uri.isNotBlank()) {
+                        candidates.add(
+                            Conn(
+                                uri = uri,
+                                local = co.optBoolean("local", false),
+                                relay = co.optBoolean("relay", false),
+                                https = uri.startsWith("https://", ignoreCase = true)
+                            )
+                        )
+                    }
                 }
-                val best = candidates.firstOrNull { it.first }?.second ?: candidates.firstOrNull()?.second
+                val sorted = candidates
+                    .sortedWith(compareBy<Conn>({ it.relay }, { !it.local }, { !it.https }))
+                    .map { it.uri }
+                    .distinct()
+                val best = sorted.firstOrNull()
                 if (!best.isNullOrBlank()) {
-                    out.add(PlexDiscoveredServer(name = name, url = best, accessToken = token, owned = owned))
+                    out.add(
+                        PlexDiscoveredServer(
+                            name = name,
+                            url = best,
+                            accessToken = token,
+                            owned = owned,
+                            candidateUrls = sorted
+                        )
+                    )
                 }
             }
             return out

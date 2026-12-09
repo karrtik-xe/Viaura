@@ -696,18 +696,13 @@ fun AddToPlaylistDialog(
                         color = secondaryText
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedTextField(
+                    ViauraOutlinedTextField(
                         value = newPlaylistTitle,
                         onValueChange = { newPlaylistTitle = it },
+                        label = if (isAudio) "Audio Playlist Name" else "Playlist Name",
+                        isDark = isDark,
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        placeholder = { Text(if (isAudio) "Audio Playlist Name" else "Playlist Name", color = secondaryText) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AccentSkyBlue,
-                            unfocusedBorderColor = borderColor,
-                            focusedTextColor = primaryText,
-                            unfocusedTextColor = primaryText
-                        ),
+                        cornerRadius = 22.dp,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(20.dp))

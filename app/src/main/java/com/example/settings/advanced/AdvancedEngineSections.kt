@@ -520,14 +520,14 @@ private fun ConfigEditorDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
-                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = primary),
+                    textStyle = TextStyle(fontFamily = com.example.ui.theme.LocalAppFontFamily.current, fontSize = 12.sp, color = primary),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = AccentSkyBlue,
                         unfocusedBorderColor = border,
-                        focusedContainerColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f),
-                        unfocusedContainerColor = Color.Black.copy(alpha = if (isDark) 0.14f else 0.03f),
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
                         cursorColor = AccentSkyBlue
                     )
                 )

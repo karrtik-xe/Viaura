@@ -2161,11 +2161,13 @@ fun AudioEqualizerPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    androidx.compose.material3.OutlinedTextField(
+                    ViauraOutlinedTextField(
                         value = newPresetName,
                         onValueChange = { newPresetName = it },
-                        placeholder = { Text("Preset name…", fontSize = 13.sp) },
+                        label = "Preset name",
+                        isDark = com.example.ui.theme.isAppInDarkTheme(),
                         singleLine = true,
+                        cornerRadius = 22.dp,
                         modifier = Modifier.weight(1f)
                     )
                     Box(
