@@ -1221,7 +1221,7 @@ fun ChannelTabsRow(
                 .onSizeChanged { stripWidthPx = it.width }
                 .horizontalScroll(stripScroll)
         ) {
-            Row {
+            Row(modifier = Modifier.padding(horizontal = 8.dp)) {
                 tabs.forEach { (id, label) ->
                     val isSelected = id == selectedId
                     Box(

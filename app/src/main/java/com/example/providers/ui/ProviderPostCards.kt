@@ -38,7 +38,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import com.example.ui.components.rememberSkeletonShimmerBrush
+import com.example.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -365,34 +366,79 @@ internal fun MediaPostGrid(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(items, key = { it.link + "|" + it.title }) { post ->
-                MediaPostCard(post, isDark, primaryText, borderColor, onClick = { onOpenPost(post) })
-            }
-            item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
-                // Composed when the end of the grid is reached -> loads the next page.
-                LaunchedEffect(identity, page, ended, error) {
-                    if (!ended && error == null) loadNext()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(items, key = { it.link + "|" + it.title }) { post ->
+                    MediaPostCard(post, isDark, primaryText, borderColor, onClick = { onOpenPost(post) })
                 }
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        loading -> CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentSkyBlue, strokeWidth = 2.4.dp)
-                        error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = error.orEmpty(), fontSize = 12.sp, color = secondaryText, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                            Spacer(modifier = Modifier.width(10.dp))
-                            RetryPill(primaryText, surfaceColor, borderColor) { error = null; ended = false }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
+                    // Composed when the end of the grid is reached -> loads the next page.
+                    LaunchedEffect(identity, page, ended, error) {
+                        if (!ended && error == null) loadNext()
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            loading && items.isNotEmpty() -> CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentSkyBlue, strokeWidth = 2.4.dp)
+                            loading -> Spacer(modifier = Modifier.height(1.dp))
+                            error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = error.orEmpty(), fontSize = 12.sp, color = secondaryText, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                RetryPill(primaryText, surfaceColor, borderColor) { error = null; ended = false }
+                            }
+                            ended && items.isEmpty() -> Text(text = "Nothing found", fontSize = 12.5.sp, color = secondaryText)
+                            else -> Spacer(modifier = Modifier.height(1.dp))
                         }
-                        ended && items.isEmpty() -> Text(text = "Nothing found", fontSize = 12.5.sp, color = secondaryText)
-                        else -> Spacer(modifier = Modifier.height(1.dp))
                     }
                 }
+            }
+            if (loading && items.isEmpty()) {
+                MediaPostGridSkeleton(isDark = isDark, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/** 3-column shimmering poster skeleton matching [MediaPostGrid]. */
+@Composable
+internal fun MediaPostGridSkeleton(
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val shimmer = rememberSkeletonShimmerBrush(isDark)
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        userScrollEnabled = false
+    ) {
+        items(9) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(shimmer)
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.78f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(shimmer)
+                )
             }
         }
     }

@@ -14,6 +14,7 @@ class AudioNotificationReceiver : BroadcastReceiver() {
         const val ACTION_PREV = "com.example.player.ACTION_PREV"
         const val ACTION_NEXT = "com.example.player.ACTION_NEXT"
         const val ACTION_STOP = "com.example.player.ACTION_STOP"
+        const val ACTION_REPEAT = "com.example.player.ACTION_REPEAT"
         private const val TAG = "AudioNotifReceiver"
     }
 
@@ -32,6 +33,10 @@ class AudioNotificationReceiver : BroadcastReceiver() {
             }
             ACTION_STOP -> {
                 AudioPlaybackManager.closeAndStop(context)
+            }
+            ACTION_REPEAT -> {
+                AudioPlaybackManager.toggleRepeat()
+                com.example.system.widgets.MusicPlayerAppWidgetProvider.updateAll(context)
             }
         }
     }

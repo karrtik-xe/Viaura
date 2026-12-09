@@ -34,7 +34,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import com.example.ui.components.LocalLiquidGlass
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -107,7 +109,7 @@ fun NetworkTabContent(
     var section by rememberSaveable { mutableStateOf(MediaDetailState.lastSection) }
     val mediaTick by MediaPluginStore.changes.collectAsState()
     val mediaPlugins = remember(mediaTick) { MediaPluginStore.getInstalled(context) }
-    // three sections: Local Network, LAN Shares (SMB/WebDAV/FTP/SFTP), Media
+    // three sections: Local Network, Media, LAN Shares (SMB/WebDAV/FTP/SFTP)
     val safeSection = section.coerceIn(0, 2)
     var url by rememberSaveable { mutableStateOf("") }
     var isResolving by remember { mutableStateOf(false) }
@@ -257,7 +259,7 @@ fun NetworkTabContent(
     Column(modifier = modifier.fillMaxSize()) {
         // Same gradient "liquid" underline + slide animation as the Saved / Favourite tabs of a playlist.
         PlaylistFilterTabs(
-            tabs = listOf("Local Network", "LAN Shares", "Media"),
+            tabs = listOf("Local Network", "Media", "LAN Shares"),
             selectedIndex = safeSection,
             isDark = isDark,
             onSelect = { section = it; MediaDetailState.lastSection = it },
@@ -286,14 +288,23 @@ fun NetworkTabContent(
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // URL field: link icon + hint + paste button
+                        // URL field: link icon + hint + paste button + clear (X) button
+                        val fieldShape = RoundedCornerShape(22.dp)
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(surfaceColor)
-                                .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                                .clip(fieldShape)
+                                .liquidGlassOr(
+                                    enabled = LocalLiquidGlass.current,
+                                    shape = fieldShape,
+                                    fallbackBg = surfaceColor,
+                                    borderColor = borderColor,
+                                    isDark = isDark,
+                                    elevation = 8.dp,
+                                    backdropBlur = false,
+                                    expressiveOnly = false
+                                )
                                 .padding(start = 16.dp, end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -335,7 +346,7 @@ fun NetworkTabContent(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(42.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -355,8 +366,30 @@ fun NetworkTabContent(
                                     drawableRes = if (pasteFlash) R.drawable.viaura_pasted else R.drawable.viaura_paste,
                                     contentDescription = "Paste link",
                                     tint = if (pasteFlash) AccentSkyBlue else primaryText.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
+                            }
+                            if (url.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            url = ""
+                                            pasteFlash = false
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    StyledIcon(
+                                        drawableRes = R.drawable.viaura_close_circle,
+                                        contentDescription = "Clear link",
+                                        tint = secondaryText.copy(alpha = 0.9f),
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -495,15 +528,15 @@ fun NetworkTabContent(
                     }
                 }
             } else if (current == 1) {
+                MediaPluginManager(
+                    isDark = isDark,
+                    onOpenPlugin = { MediaDetailState.provider = it }
+                )
+            } else {
                 com.example.network.shares.LanSharesSection(
                     isDark = isDark,
                     onPlayVideo = onPlayVideo,
                     modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                MediaPluginManager(
-                    isDark = isDark,
-                    onOpenPlugin = { MediaDetailState.provider = it }
                 )
             }
         }

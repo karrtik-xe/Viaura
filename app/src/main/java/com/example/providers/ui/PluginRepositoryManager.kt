@@ -44,7 +44,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import com.example.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -220,13 +220,22 @@ fun MediaPluginManager(
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val fieldShape = RoundedCornerShape(22.dp)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(56.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(surfaceColor)
-                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                    .clip(fieldShape)
+                    .liquidGlassOr(
+                        enabled = LocalLiquidGlass.current,
+                        shape = fieldShape,
+                        fallbackBg = surfaceColor,
+                        borderColor = borderColor,
+                        isDark = isDark,
+                        elevation = 8.dp,
+                        backdropBlur = false,
+                        expressiveOnly = false
+                    )
                     .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -258,32 +267,9 @@ fun MediaPluginManager(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                if (repoUrl.isNotEmpty()) {
-                    // cancel: removes the text from the retained repository input
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                repoUrl = ""
-                                pasteFlash = false
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        StyledIcon(
-                            drawableRes = R.drawable.viaura_close_circle,
-                            contentDescription = "Clear link",
-                            tint = secondaryText.copy(alpha = 0.9f),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(42.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -303,8 +289,31 @@ fun MediaPluginManager(
                         drawableRes = if (pasteFlash) R.drawable.viaura_pasted else R.drawable.viaura_paste,
                         contentDescription = "Paste URL",
                         tint = if (pasteFlash) AccentSkyBlue else primaryText.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
+                }
+                if (repoUrl.isNotEmpty()) {
+                    // cancel: removes the text from the retained repository input
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                repoUrl = ""
+                                pasteFlash = false
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_close_circle,
+                            contentDescription = "Clear link",
+                            tint = secondaryText.copy(alpha = 0.9f),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(10.dp))

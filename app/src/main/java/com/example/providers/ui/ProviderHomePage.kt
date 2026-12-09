@@ -83,6 +83,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import com.example.ui.components.LinkThumbnail
 import com.example.ui.components.StyledIcon
+import com.example.ui.components.rememberSkeletonShimmerBrush
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.DarkGlassBorder
@@ -249,16 +250,7 @@ fun MediaPluginPage(
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (activeQuery.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.padding(top = 40.dp).size(28.dp),
-                        color = AccentSkyBlue,
-                        strokeWidth = 2.6.dp
-                    )
-                }
+                MediaPostGridSkeleton(isDark = isDark, modifier = Modifier.fillMaxSize())
             } else {
                 val searchIdentity = plugin.value + "|search|" + activeQuery + "|" + gridReloadKey
                 key(searchIdentity) {
@@ -312,13 +304,7 @@ fun MediaPluginPage(
             }
         }
         cat == null -> {
-            Box(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(top = 40.dp).size(28.dp),
-                    color = AccentSkyBlue,
-                    strokeWidth = 2.6.dp
-                )
-            }
+            ProviderCatalogSkeleton(isDark = isDark, modifier = modifier)
         }
         cat.categories.isEmpty() && cat.genres.isEmpty() -> {
             Box(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -439,17 +425,16 @@ private fun MediaHeroSlider(
     }
     val placeholderBg = if (isDark) Neutral.D111827 else Neutral.E2E8F0
     if (loaded == null) {
+        val shimmer = rememberSkeletonShimmerBrush(isDark)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
                 .height(210.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(placeholderBg),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentSkyBlue, strokeWidth = 2.4.dp)
-        }
+                .background(shimmer)
+                .border(1.dp, borderColor, RoundedCornerShape(26.dp))
+        )
         return
     }
     if (slides.isEmpty()) return
@@ -760,8 +745,94 @@ private fun MediaCategoryRow(
                 }
             }
             else -> {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AccentSkyBlue, strokeWidth = 2.4.dp)
+                val shimmer = rememberSkeletonShimmerBrush(isDark)
+                LazyRow(
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    userScrollEnabled = false
+                ) {
+                    items(4) {
+                        Column(modifier = Modifier.width(126.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(2f / 3f)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(shimmer)
+                                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.78f)
+                                    .height(13.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(shimmer)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderCatalogSkeleton(isDark: Boolean, modifier: Modifier = Modifier) {
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val shimmer = rememberSkeletonShimmerBrush(isDark)
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+        userScrollEnabled = false
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(shimmer)
+                    .border(1.dp, borderColor, RoundedCornerShape(26.dp))
+            )
+        }
+        items(2) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 18.dp)
+                        .width(140.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(shimmer)
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    userScrollEnabled = false
+                ) {
+                    items(4) {
+                        Column(modifier = Modifier.width(126.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(2f / 3f)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(shimmer)
+                                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.78f)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(shimmer)
+                            )
+                        }
+                    }
                 }
             }
         }

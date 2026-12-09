@@ -289,6 +289,18 @@
         </receiver>
 
         <receiver
+            android:name="com.example.system.widgets.CompactMusicWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_music_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_compact_info" />
+        </receiver>
+
+        <receiver
             android:name="com.example.system.widgets.ContinueWatchingAppWidgetProvider"
             android:exported="true"
             android:label="@string/widget_continue_label">

@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +63,7 @@ import com.example.ui.components.cardSurface
 import com.example.ui.components.glassPanelColor
 import com.example.ui.components.liquidGlassOr
 import com.example.ui.components.rememberSkeletonShimmerBrush
+import com.example.ui.i18n.Text
 import com.example.ui.screens.ChannelTabsRow
 import com.example.ui.screens.VideoItem
 import com.example.ui.theme.AccentGradient
@@ -115,7 +115,6 @@ fun MediaServerBrowserTab(
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
-    // Open Connect / Account Switcher sheet whenever user taps the top HeaderBar server icon
     LaunchedEffect(MediaServerAuthSession.openConnectSheetFor) {
         if (MediaServerAuthSession.openConnectSheetFor == serverType) {
             showConnectSheet = true
@@ -170,7 +169,6 @@ fun MediaServerBrowserTab(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (activeAccount == null) {
-            // Empty / Not Connected state with full-color shining brand icon
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -215,7 +213,7 @@ fun MediaServerBrowserTab(
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top sliding line tab strip matching Online Videos (Home | Subs | Live | Playlists)
+                // Full-width sliding underline tab bar (no outer inset so tabs reach screen edge cleanly)
                 val tabPairs = remember(libraries) {
                     buildList {
                         add("all" to "All")
@@ -224,41 +222,38 @@ fun MediaServerBrowserTab(
                 }
                 val activeTabId = selectedLibraryId ?: "all"
                 if (tabPairs.size > 1) {
-                    Box(modifier = Modifier.padding(horizontal = 12.dp)) {
-                        ChannelTabsRow(
-                            tabs = tabPairs,
-                            selectedId = activeTabId,
-                            onSelect = { id ->
-                                val nextLib = if (id == "all") null else id
-                                if (nextLib != selectedLibraryId) {
-                                    items = emptyList()
-                                    selectedLibraryId = nextLib
-                                }
-                            },
-                            isDark = isDark,
-                            centerSelected = true
-                        )
-                    }
+                    ChannelTabsRow(
+                        tabs = tabPairs,
+                        selectedId = activeTabId,
+                        onSelect = { id ->
+                            val nextLib = if (id == "all") null else id
+                            if (nextLib != selectedLibraryId) {
+                                items = emptyList()
+                                selectedLibraryId = nextLib
+                            }
+                        },
+                        isDark = isDark,
+                        centerSelected = true
+                    )
                 }
 
                 if ((isLoading || isItemsLoading) && items.isEmpty()) {
                     MediaServerSkeleton(isDark = isDark)
                 } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 156.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 120.dp),
+                    val itemRows = remember(items) { items.chunked(3) }
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        // Continue Watching Horizontal Row (Provider-style wide cards)
+                        // Full-bleed Continue watching strip (no outer grid side clipping)
                         if (continueWatching.isNotEmpty() && searchQuery.isBlank() && selectedLibraryId == null) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(key = "cw_section") {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(top = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
                                     ) {
                                         StyledIcon(
                                             drawableRes = R.drawable.viaura_recent,
@@ -275,13 +270,13 @@ fun MediaServerBrowserTab(
                                     }
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 2.dp)
+                                        contentPadding = PaddingValues(horizontal = 14.dp)
                                     ) {
                                         items(continueWatching, key = { "cw_${it.id}" }) { cw ->
                                             val cwShape = RoundedCornerShape(18.dp)
                                             Column(
                                                 modifier = Modifier
-                                                    .width(214.dp)
+                                                    .width(198.dp)
                                                     .cardSurface {
                                                         this.liquidGlassOr(
                                                             cwShape,
@@ -307,7 +302,7 @@ fun MediaServerBrowserTab(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .height(118.dp)
+                                                        .height(112.dp)
                                                 ) {
                                                     LinkThumbnail(
                                                         thumbnail = cw.backdropUrl ?: cw.posterUrl,
@@ -330,7 +325,7 @@ fun MediaServerBrowserTab(
                                                     Box(
                                                         modifier = Modifier
                                                             .align(Alignment.Center)
-                                                            .size(38.dp)
+                                                            .size(36.dp)
                                                             .clip(CircleShape)
                                                             .background(Color(0x99000000)),
                                                         contentAlignment = Alignment.Center
@@ -338,7 +333,7 @@ fun MediaServerBrowserTab(
                                                         if (launchingPlayId == cw.id) {
                                                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                                                         } else {
-                                                            StyledIcon(drawableRes = R.drawable.viaura_play_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                                            StyledIcon(drawableRes = R.drawable.viaura_play_circle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                                                         }
                                                     }
                                                     if (cw.progressFraction > 0f) {
@@ -353,10 +348,10 @@ fun MediaServerBrowserTab(
                                                         )
                                                     }
                                                 }
-                                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
                                                     Text(
                                                         text = cw.title,
-                                                        fontSize = 13.5.sp,
+                                                        fontSize = 13.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = primaryText,
                                                         maxLines = 1,
@@ -366,7 +361,7 @@ fun MediaServerBrowserTab(
                                                         Spacer(modifier = Modifier.height(2.dp))
                                                         Text(
                                                             text = cw.subtitle,
-                                                            fontSize = 11.5.sp,
+                                                            fontSize = 11.sp,
                                                             color = secondaryText,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -376,13 +371,13 @@ fun MediaServerBrowserTab(
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                 }
                             }
                         }
 
                         if (items.isEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            item(key = "empty") {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -395,141 +390,28 @@ fun MediaServerBrowserTab(
                                 }
                             }
                         } else {
-                            items(items, key = { it.id }) { item ->
-                                val posterShape = RoundedCornerShape(18.dp)
-                                val aspect = if (item.kind == MediaServerItemKind.AUDIO) 1f else (2f / 3f)
-                                Column(
+                            // Exact Provider 3-column poster grid style (12dp edge padding, 10dp spacing)
+                            items(itemRows, key = { row -> row.joinToString("|") { it.id } }) { rowItems ->
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(posterShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { selectedItem = item }
+                                        .padding(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(aspect)
-                                            .cardSurface {
-                                                this.liquidGlassOr(
-                                                    posterShape,
-                                                    isDark,
-                                                    LocalPanelTransparency.current,
-                                                    elevation = 3.dp,
-                                                    backdropBlur = false
-                                                ) {
-                                                    this
-                                                        .clip(posterShape)
-                                                        .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0)
-                                                        .border(1.dp, borderColor, posterShape)
-                                                }
-                                            }
-                                            .clip(posterShape)
-                                    ) {
-                                        LinkThumbnail(
-                                            thumbnail = item.posterUrl ?: item.backdropUrl,
-                                            modifier = Modifier.fillMaxSize()
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                StyledIcon(
-                                                    drawableRes = if (item.kind == MediaServerItemKind.AUDIO) R.drawable.viaura_song else R.drawable.viaura_video,
-                                                    contentDescription = null,
-                                                    tint = primaryText.copy(alpha = 0.35f),
-                                                    modifier = Modifier.size(30.dp)
-                                                )
-                                            }
-                                        }
-
-                                        if (item.resolutionBadge.isNotBlank()) {
-                                            Text(
-                                                text = item.resolutionBadge,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color.White,
-                                                maxLines = 1,
-                                                modifier = Modifier
-                                                    .align(Alignment.TopStart)
-                                                    .padding(7.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.Black.copy(alpha = 0.62f))
-                                                    .padding(horizontal = 7.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                        if (item.watched) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .padding(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color.Black.copy(alpha = 0.55f))
-                                                    .padding(4.dp)
-                                            ) {
-                                                StyledIcon(
-                                                    drawableRes = R.drawable.viaura_check_circle,
-                                                    contentDescription = "Watched",
-                                                    tint = Color(0xFF22C55E),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                        } else if (item.rating != null && item.rating > 0f) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .padding(7.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.Black.copy(alpha = 0.62f))
-                                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                StyledIcon(drawableRes = R.drawable.viaura_star, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(11.dp))
-                                                Text("%.1f".format(item.rating), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                            }
-                                        }
-
-                                        if (item.progressFraction > 0f && !item.watched) {
-                                            LinearProgressIndicator(
-                                                progress = { item.progressFraction },
-                                                color = AccentSkyBlueStrong,
-                                                trackColor = Color(0x66000000),
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomCenter)
-                                                    .fillMaxWidth()
-                                                    .height(3.dp)
-                                            )
-                                        }
+                                    rowItems.forEach { item ->
+                                        MediaServerPosterCard(
+                                            item = item,
+                                            isDark = isDark,
+                                            primaryText = primaryText,
+                                            secondaryText = secondaryText,
+                                            borderColor = borderColor,
+                                            onClick = { selectedItem = item },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = item.title,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = primaryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 3.dp)
-                                    )
-                                    Text(
-                                        text = item.subtitle.ifBlank {
-                                            when (item.kind) {
-                                                MediaServerItemKind.SERIES -> "Series"
-                                                MediaServerItemKind.AUDIO -> "Audio"
-                                                else -> "Movie"
-                                            }
-                                        },
-                                        fontSize = 11.5.sp,
-                                        color = secondaryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 3.dp)
-                                    )
+                                    repeat(3 - rowItems.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -579,7 +461,154 @@ fun MediaServerBrowserTab(
     }
 }
 
-/** Shining Online-Videos-style Skeleton placeholder while server libraries/items load. */
+@Composable
+private fun MediaServerPosterCard(
+    item: MediaServerItem,
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
+    borderColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val posterShape = RoundedCornerShape(18.dp)
+    val aspect = if (item.kind == MediaServerItemKind.AUDIO) 1f else (2f / 3f)
+    Column(
+        modifier = modifier
+            .clip(posterShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(aspect)
+                .cardSurface {
+                    this.liquidGlassOr(
+                        posterShape,
+                        isDark,
+                        LocalPanelTransparency.current,
+                        elevation = 3.dp,
+                        backdropBlur = false
+                    ) {
+                        this
+                            .clip(posterShape)
+                            .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0)
+                            .border(1.dp, borderColor, posterShape)
+                    }
+                }
+                .clip(posterShape)
+        ) {
+            LinkThumbnail(
+                thumbnail = item.posterUrl ?: item.backdropUrl,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StyledIcon(
+                        drawableRes = if (item.kind == MediaServerItemKind.AUDIO) R.drawable.viaura_song else R.drawable.viaura_video,
+                        contentDescription = null,
+                        tint = primaryText.copy(alpha = 0.35f),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+
+            if (item.resolutionBadge.isNotBlank()) {
+                Text(
+                    text = item.resolutionBadge,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+            if (item.watched) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(3.dp)
+                ) {
+                    StyledIcon(
+                        drawableRes = R.drawable.viaura_check_circle,
+                        contentDescription = "Watched",
+                        tint = Color(0xFF22C55E),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            } else if (item.rating != null && item.rating > 0f) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    StyledIcon(drawableRes = R.drawable.viaura_star, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(10.dp))
+                    Text("%.1f".format(item.rating), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+
+            if (item.progressFraction > 0f && !item.watched) {
+                LinearProgressIndicator(
+                    progress = { item.progressFraction },
+                    color = AccentSkyBlueStrong,
+                    trackColor = Color(0x66000000),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(7.dp))
+        Text(
+            text = item.title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = primaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
+        Text(
+            text = item.subtitle.ifBlank {
+                when (item.kind) {
+                    MediaServerItemKind.SERIES -> "Series"
+                    MediaServerItemKind.AUDIO -> "Audio"
+                    else -> "Movie"
+                }
+            },
+            fontSize = 11.sp,
+            color = secondaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
+    }
+}
+
+/** Shining Online-Videos / Provider-style Skeleton placeholder while server libraries/items load. */
 @Composable
 private fun MediaServerSkeleton(isDark: Boolean) {
     val surfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
@@ -587,31 +616,31 @@ private fun MediaServerSkeleton(isDark: Boolean) {
     val shimmer = rememberSkeletonShimmerBrush(isDark)
     val posterShape = RoundedCornerShape(18.dp)
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 156.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    LazyColumn(
+        contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         userScrollEnabled = false,
         modifier = Modifier.fillMaxSize()
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     modifier = Modifier
-                        .width(150.dp)
+                        .padding(horizontal = 14.dp)
+                        .width(145.dp)
                         .height(16.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(shimmer)
                 )
                 LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     userScrollEnabled = false
                 ) {
                     items(3) {
                         Column(
                             modifier = Modifier
-                                .width(214.dp)
+                                .width(198.dp)
                                 .clip(posterShape)
                                 .background(surfaceColor)
                                 .border(1.dp, borderColor, posterShape)
@@ -619,34 +648,41 @@ private fun MediaServerSkeleton(isDark: Boolean) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(118.dp)
+                                    .height(112.dp)
                                     .background(shimmer)
                             )
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(modifier = Modifier.fillMaxWidth(0.8f).height(13.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
-                                Box(modifier = Modifier.fillMaxWidth(0.5f).height(11.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
+                                Box(modifier = Modifier.fillMaxWidth(0.8f).height(12.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
+                                Box(modifier = Modifier.fillMaxWidth(0.5f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
                             }
                         }
                     }
                 }
             }
         }
-        items(6) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(2f / 3f)
-                        .clip(posterShape)
-                        .background(surfaceColor)
-                        .border(1.dp, borderColor, posterShape)
-                ) {
-                    Box(modifier = Modifier.fillMaxSize().background(shimmer))
+        items(3) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(3) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f)
+                                .clip(posterShape)
+                                .background(shimmer)
+                                .border(1.dp, borderColor, posterShape)
+                        )
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Box(modifier = Modifier.fillMaxWidth(0.82f).height(12.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(modifier = Modifier.fillMaxWidth(0.45f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(modifier = Modifier.fillMaxWidth(0.82f).height(13.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
-                Spacer(modifier = Modifier.height(5.dp))
-                Box(modifier = Modifier.fillMaxWidth(0.45f).height(11.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
             }
         }
     }
@@ -710,7 +746,6 @@ private fun MediaServerDetailBottomSheet(
                 .padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Backdrop Hero (no redundant close X icon)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -3425,7 +3425,7 @@ internal fun NetworkSettingsPanel(
                 GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                     PlayerChoiceRow(
                         title = "Download quality variant",
-                        description = "When a title has several files of the same quality (for example 1080p x264, 1080p HEVC, 1080p 10Bit HEVC), this variant is selected first. You can still change every episode in the download sheet.",
+                        description = "Preferred codec format (HEVC, x264, 10Bit) auto-picked first.",
                         value = mediaDownloadVariant,
                         options = listOf(
                             "" to "Any (no preference)",

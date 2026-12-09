@@ -11,6 +11,7 @@ import android.media.PlaybackParams
 import android.media.VolumeShaper
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Build
@@ -74,12 +75,13 @@ object AudioPlaybackManager {
     // Real-Time Hardware-Accelerated Audio Effects (Zero-glitch live equalizer)
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var virtualizer: Virtualizer? = null
     private var activeAudioSessionId: Int = 0
     private var activeVolumeShaper: VolumeShaper? = null
     private var retiringFadeJob: Job? = null
     private var retiringPlayerRef: MediaPlayer? = null
-    private var retiringEffectsRef: Triple<Equalizer?, BassBoost?, Virtualizer?>? = null
+    private var retiringEffectsRef: List<android.media.audiofx.AudioEffect>? = null
 
     private var isEqEnabled: Boolean = true
     private var eqGain60: Float = 0f
@@ -725,6 +727,7 @@ object AudioPlaybackManager {
             }
             _lyricsModel.value = chosen.copy(sourceType = sourceType)
             _lyricsSourceType.value = sourceType
+            applicationContext?.let { ctx -> runCatching { com.example.system.widgets.MusicPlayerAppWidgetProvider.updateLyricTick(ctx) } }
         }
     }
 
@@ -1079,19 +1082,20 @@ object AudioPlaybackManager {
             _isBuffering.value = false
             val dur = mp.duration.toLong().coerceAtLeast(0L)
             _durationMs.value = if (dur > 0L) dur else track.durationMs
-            applyPlaybackSpeed(_playbackSpeed.value)
             val alreadyGaplessPlaying = (mp === standby) && runCatching { mp.isPlaying }.getOrDefault(false)
             if (!seamless && !alreadyGaplessPlaying) {
-                // Mute BEFORE audio effects and BEFORE mp.start(): prevents initial AudioTrack/offload burst.
+                // Mute BEFORE audio effects, playbackParams, and mp.start(): prevents initial AudioTrack/DSP burst.
                 startFadePlayer = mp
                 try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
+            } else if (alreadyGaplessPlaying) {
+                applyPlaybackSpeed(_playbackSpeed.value)
             }
             setupAudioEffects(mp.audioSessionId)
             val shaper = if (!seamless && !alreadyGaplessPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 runCatching {
                     val cfg = VolumeShaper.Configuration.Builder()
-                        .setDuration(150L)
-                        .setCurve(floatArrayOf(0f, 0.16f, 1f), floatArrayOf(0f, 0f, 1f))
+                        .setDuration(210L)
+                        .setCurve(floatArrayOf(0f, 0.26f, 1f), floatArrayOf(0f, 0f, 1f))
                         .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_CUBIC)
                         .build()
                     mp.createVolumeShaper(cfg)
@@ -1100,6 +1104,7 @@ object AudioPlaybackManager {
             if (!seamless && !alreadyGaplessPlaying) {
                 runCatching { activeVolumeShaper?.close() }
                 activeVolumeShaper = shaper
+                try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
             }
             if (!alreadyGaplessPlaying) mp.start()
             if (!seamless && !alreadyGaplessPlaying) {
@@ -1108,14 +1113,19 @@ object AudioPlaybackManager {
                     runCatching { shaper.apply(VolumeShaper.Operation.PLAY) }
                 }
             }
-            // A new MediaPlayer always starts at 1.0x: the chosen speed is applied while the player is still muted.
-            applySpeedTo(mp, _playbackSpeed.value)
+            // A fresh MediaPlayer always starts at 1.0x; only touch PlaybackParams while still muted if non-1.0x.
+            if (!alreadyGaplessPlaying) {
+                applySpeedTo(mp, _playbackSpeed.value)
+                if (!seamless) {
+                    try { mp.setVolume(0f, 0f); volumeAppliedTo = mp; volumeApplied = 0f } catch (_: Throwable) {}
+                }
+            }
             val fadeInDur = when {
                 crossfadeMs > 0L -> crossfadeMs
-                shaper != null -> 140L
-                else -> 190L
+                shaper != null -> 155L
+                else -> 195L
             }
-            if (!seamless && !alreadyGaplessPlaying) fadeInPlayer(mp, durationMs = fadeInDur, preWaitMs = if (crossfadeMs > 0L) 0L else 26L)
+            if (!seamless && !alreadyGaplessPlaying) fadeInPlayer(mp, durationMs = fadeInDur, preWaitMs = if (crossfadeMs > 0L) 0L else 55L)
             else if (alreadyGaplessPlaying) applyOutputVolume()
             if (seamless) {
                 try {
@@ -1479,6 +1489,10 @@ object AudioPlaybackManager {
         val sp = standbyPlayer ?: return
         if (!mediaPlayerPrepared || !standbyPrepared || standbyTrackId != next.id) return
         if (_repeatMode.value == AudioRepeatMode.ONE || _loopPointA.value != null) return
+        // When custom DSP (EQ / BassBoost / Virtualizer) is active, transitioning on a new session via
+        // setNextMediaPlayer bypasses DSP for the initial buffer; keeping standby ready without chaining
+        // ensures DSP attaches cleanly before the first sample while keeping switches near-instant.
+        if (hasActiveEqualizerBands() || hasActiveBassBoost() || isHeadphoneSurroundEnabled) return
         val settings = runCatching { com.example.ui.state.SettingsPreferencesManager.loadSettings(context) }.getOrNull() ?: return
         if (settings.gaplessPlaybackEnabled && settings.crossfadeDurationSec == 0 && gaplessAttachedTrackId != next.id) {
             runCatching {
@@ -1790,10 +1804,10 @@ object AudioPlaybackManager {
                 requestAudioFocus()
                 startFadePlayer = player
                 try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
-                applyPlaybackSpeed(_playbackSpeed.value)
                 player.start()
+                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
                 applySpeedTo(player, _playbackSpeed.value)
-                fadeInPlayer(player, durationMs = 75L, preWaitMs = 0L)
+                fadeInPlayer(player, durationMs = 110L, preWaitMs = 28L)
                 _isPlaying.value = true
                 _isBuffering.value = false
                 startProgressTracker()
@@ -1834,10 +1848,10 @@ object AudioPlaybackManager {
                 requestAudioFocus()
                 startFadePlayer = player
                 try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
-                applyPlaybackSpeed(_playbackSpeed.value)
                 player.start()
+                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
                 applySpeedTo(player, _playbackSpeed.value)
-                fadeInPlayer(player, durationMs = 75L, preWaitMs = 0L)
+                fadeInPlayer(player, durationMs = 110L, preWaitMs = 28L)
                 _isPlaying.value = true
                 startProgressTracker()
                 targetContext?.let { updateNotification(it, _currentTrack.value, true) }
@@ -2005,6 +2019,9 @@ object AudioPlaybackManager {
             AudioRepeatMode.OFF -> AudioRepeatMode.ALL
         }
         onQueueOrderChanged()
+        applicationContext?.let { ctx ->
+            runCatching { com.example.system.widgets.MusicPlayerAppWidgetProvider.updateAll(ctx) }
+        }
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -2049,9 +2066,10 @@ object AudioPlaybackManager {
             scope.launch(Dispatchers.IO) {
                 runCatching { prev.stop() }
                 runCatching { prev.release() }
-                runCatching { prevFx?.first?.release() }
-                runCatching { prevFx?.second?.release() }
-                runCatching { prevFx?.third?.release() }
+                prevFx?.forEach { fx ->
+                    runCatching { fx.enabled = false }
+                    runCatching { fx.release() }
+                }
             }
         }
         releaseAudioEffects()
@@ -2077,23 +2095,24 @@ object AudioPlaybackManager {
         isEqEnabled && (eqVolumeBoostDb > 0.05f)
 
     private fun setupAudioEffects(sessionId: Int) {
-        // Detach any lingering effect refs (old retiring effects are released after fadeOutAndRelease finishes).
-        val oldEq = equalizer
-        val oldBass = bassBoost
-        val oldVirt = virtualizer
+        // Detach any lingering effect refs (old retiring effects are released cleanly after audio settles).
+        val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
         equalizer = null
         bassBoost = null
+        loudnessEnhancer = null
         virtualizer = null
         fxAppliedEqKey = null
         fxAppliedBassKey = null
+        fxAppliedLoudnessKey = null
         fxAppliedVirtKey = null
         activeAudioSessionId = sessionId
-        if (oldEq != null || oldBass != null || oldVirt != null) {
+        if (oldFx.isNotEmpty()) {
             scope.launch(Dispatchers.IO) {
                 delay(120L)
-                try { oldEq?.release() } catch (_: Exception) {}
-                try { oldBass?.release() } catch (_: Exception) {}
-                try { oldVirt?.release() } catch (_: Exception) {}
+                oldFx.forEach { fx ->
+                    try { fx.enabled = false } catch (_: Exception) {}
+                    try { fx.release() } catch (_: Exception) {}
+                }
             }
         }
         if (sessionId <= 0) return
@@ -2102,15 +2121,14 @@ object AudioPlaybackManager {
     }
 
     /**
-     * Only creates native AudioEffect objects when non-neutral DSP settings are active.
-     * Keeping flat/default playback free of unnecessary Equalizer/BassBoost/Virtualizer chains
-     * avoids AudioFlinger offload teardowns and start-of-track DSP transients.
+     * Only creates native AudioEffect objects when non-neutral DSP settings are active, and leaves them
+     * disabled until [applyAudioFxImmediately] configures all bands/gains first (prevents initial DSP pop).
      */
     private fun ensureAudioEffectsCreated(sessionId: Int) {
         if (sessionId <= 0) return
         if (equalizer == null && hasActiveEqualizerBands()) {
             try {
-                equalizer = Equalizer(0, sessionId).apply { enabled = true }
+                equalizer = Equalizer(0, sessionId).apply { enabled = false }
                 fxAppliedEqKey = null
             } catch (e: Exception) {
                 Log.w(TAG, "Equalizer init error: ${e.message}")
@@ -2118,15 +2136,23 @@ object AudioPlaybackManager {
         }
         if (bassBoost == null && hasActiveBassBoost()) {
             try {
-                bassBoost = BassBoost(0, sessionId).apply { enabled = true }
+                bassBoost = BassBoost(0, sessionId).apply { enabled = false }
                 fxAppliedBassKey = null
             } catch (e: Exception) {
                 Log.w(TAG, "BassBoost init error: ${e.message}")
             }
         }
+        if (loudnessEnhancer == null && hasActiveBassBoost()) {
+            try {
+                loudnessEnhancer = LoudnessEnhancer(sessionId).apply { enabled = false }
+                fxAppliedLoudnessKey = null
+            } catch (e: Exception) {
+                Log.w(TAG, "LoudnessEnhancer init error: ${e.message}")
+            }
+        }
         if (virtualizer == null && isHeadphoneSurroundEnabled) {
             try {
-                virtualizer = Virtualizer(0, sessionId).apply { enabled = true }
+                virtualizer = Virtualizer(0, sessionId).apply { enabled = false }
                 fxAppliedVirtKey = null
             } catch (e: Exception) {
                 Log.w(TAG, "Virtualizer init error: ${e.message}")
@@ -2138,26 +2164,28 @@ object AudioPlaybackManager {
     // re-configure (an audible tick / crack), so only real changes are sent.
     private var fxAppliedEqKey: String? = null
     private var fxAppliedBassKey: String? = null
+    private var fxAppliedLoudnessKey: String? = null
     private var fxAppliedVirtKey: String? = null
 
     private fun releaseAudioEffects() {
         fxAppliedEqKey = null
         fxAppliedBassKey = null
+        fxAppliedLoudnessKey = null
         fxAppliedVirtKey = null
         activeAudioSessionId = 0
         runCatching { activeVolumeShaper?.close() }
         activeVolumeShaper = null
-        val oldEq = equalizer
-        val oldBass = bassBoost
-        val oldVirt = virtualizer
+        val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
         equalizer = null
         bassBoost = null
+        loudnessEnhancer = null
         virtualizer = null
-        if (oldEq != null || oldBass != null || oldVirt != null) {
+        if (oldFx.isNotEmpty()) {
             scope.launch(Dispatchers.IO) {
-                try { oldEq?.release() } catch (_: Exception) {}
-                try { oldBass?.release() } catch (_: Exception) {}
-                try { oldVirt?.release() } catch (_: Exception) {}
+                oldFx.forEach { fx ->
+                    try { fx.enabled = false } catch (_: Exception) {}
+                    try { fx.release() } catch (_: Exception) {}
+                }
             }
         }
     }
@@ -2230,7 +2258,6 @@ object AudioPlaybackManager {
                 }
                 if (eqKey == fxAppliedEqKey) return@let
                 fxAppliedEqKey = eqKey
-                eq.enabled = isEqEnabled
                 if (isEqEnabled) {
                     val minLevel = eq.bandLevelRange?.getOrNull(0) ?: -1500
                     val maxLevel = eq.bandLevelRange?.getOrNull(1) ?: 1500
@@ -2263,6 +2290,7 @@ object AudioPlaybackManager {
                         eq.setBandLevel(band.toShort(), millibels.toShort())
                     }
                 }
+                eq.enabled = isEqEnabled
             }
         } catch (e: Exception) {
             Log.w(TAG, "Error applying equalizer bands: ${e.message}")
@@ -2274,11 +2302,25 @@ object AudioPlaybackManager {
                 val bbKey = if (active) "on|${(eqVolumeBoostDb * 100f).toInt()}" else "off"
                 if (bbKey == fxAppliedBassKey) return@let
                 fxAppliedBassKey = bbKey
-                bb.enabled = active
                 if (active) {
                     val strength = (eqVolumeBoostDb * 100f).toInt().coerceIn(0, 1000)
                     bb.setStrength(strength.toShort())
                 }
+                bb.enabled = active
+            }
+        } catch (_: Exception) {}
+
+        try {
+            loudnessEnhancer?.let { le ->
+                val active = isEqEnabled && (eqVolumeBoostDb > 0.05f)
+                val targetMb = if (active) (eqVolumeBoostDb * 70f).toInt().coerceIn(0, 700) else 0
+                val leKey = if (active) "on|$targetMb" else "off"
+                if (leKey == fxAppliedLoudnessKey) return@let
+                fxAppliedLoudnessKey = leKey
+                if (active) {
+                    le.setTargetGain(targetMb)
+                }
+                le.enabled = active
             }
         } catch (_: Exception) {}
 
@@ -2287,10 +2329,10 @@ object AudioPlaybackManager {
                 val vKey = isHeadphoneSurroundEnabled.toString()
                 if (vKey == fxAppliedVirtKey) return@let
                 fxAppliedVirtKey = vKey
-                v.enabled = isHeadphoneSurroundEnabled
                 if (isHeadphoneSurroundEnabled) {
                     v.setStrength(1000.toShort())
                 }
+                v.enabled = isHeadphoneSurroundEnabled
             }
         } catch (_: Exception) {}
 
@@ -2339,6 +2381,7 @@ object AudioPlaybackManager {
                             }
                             applicationContext?.let { ctx ->
                                 AudioPlaybackHistoryManager.savePosition(ctx, _currentTrack.value, pos, _durationMs.value)
+                                com.example.system.widgets.MusicPlayerAppWidgetProvider.updateLyricTick(ctx)
                             }
 
                             // Buffer & network stall watchdog for online tracks
@@ -2501,7 +2544,7 @@ object AudioPlaybackManager {
      * while the audio sink settles (and VolumeShaper holds sample-0 at 0), then smoothly ramps to
      * targetOutputVolume() using a smoothstep curve so there is zero loud burst, click, or stutter.
      */
-    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 160L, preWaitMs: Long = 26L) {
+    private fun fadeInPlayer(player: MediaPlayer, durationMs: Long = 160L, preWaitMs: Long = 55L) {
         volumeRampJob?.cancel()
         startFadePlayer = player
         volumeRampJob = scope.launch {
@@ -2549,30 +2592,31 @@ object AudioPlaybackManager {
         speedAppliedTo = null
         speedApplied = 1.0f
 
-        val oldEq = equalizer
-        val oldBass = bassBoost
-        val oldVirt = virtualizer
+        val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
         equalizer = null
         bassBoost = null
+        loudnessEnhancer = null
         virtualizer = null
         fxAppliedEqKey = null
         fxAppliedBassKey = null
+        fxAppliedLoudnessKey = null
         fxAppliedVirtKey = null
         activeAudioSessionId = 0
 
         if (old == null) {
-            if (oldEq != null || oldBass != null || oldVirt != null) {
+            if (oldFx.isNotEmpty()) {
                 scope.launch(Dispatchers.IO) {
-                    try { oldEq?.release() } catch (_: Throwable) {}
-                    try { oldBass?.release() } catch (_: Throwable) {}
-                    try { oldVirt?.release() } catch (_: Throwable) {}
+                    oldFx.forEach { fx ->
+                        try { fx.enabled = false } catch (_: Throwable) {}
+                        try { fx.release() } catch (_: Throwable) {}
+                    }
                 }
             }
             return
         }
 
         val wasPlaying = runCatching { old.isPlaying }.getOrDefault(false)
-        fadeOutAndRelease(old, wasPlaying, prevVol, oldEq, oldBass, oldVirt, fadeDurationMs = fadeDurationMs)
+        fadeOutAndRelease(old, wasPlaying, prevVol, oldFx, fadeDurationMs = fadeDurationMs)
     }
 
     /** Takes a replaced player away: a playing one is faded to silence first (~48 ms or crossfadeMs), then stopped and released on IO. */
@@ -2580,9 +2624,7 @@ object AudioPlaybackManager {
         old: MediaPlayer,
         wasPlaying: Boolean,
         fromVolume: Float = 1f,
-        oldEq: Equalizer? = null,
-        oldBass: BassBoost? = null,
-        oldVirt: Virtualizer? = null,
+        oldFx: List<android.media.audiofx.AudioEffect> = emptyList(),
         fadeDurationMs: Long = 48L
     ) {
         // If an earlier retiring player is still fading out from a rapid tap, release it immediately first.
@@ -2595,25 +2637,27 @@ object AudioPlaybackManager {
             scope.launch(Dispatchers.IO) {
                 runCatching { prev.stop() }
                 runCatching { prev.release() }
-                runCatching { prevFx?.first?.release() }
-                runCatching { prevFx?.second?.release() }
-                runCatching { prevFx?.third?.release() }
+                prevFx?.forEach { fx ->
+                    runCatching { fx.enabled = false }
+                    runCatching { fx.release() }
+                }
             }
         }
 
         if (!wasPlaying) {
             scope.launch(Dispatchers.IO) {
                 runCatching { old.release() }
-                runCatching { oldEq?.release() }
-                runCatching { oldBass?.release() }
-                runCatching { oldVirt?.release() }
+                oldFx.forEach { fx ->
+                    runCatching { fx.enabled = false }
+                    runCatching { fx.release() }
+                }
             }
             return
         }
 
-        val from = fromVolume.coerceIn(0f, 2f)
+        val from = fromVolume.coerceIn(0f, 1f)
         retiringPlayerRef = old
-        retiringEffectsRef = Triple(oldEq, oldBass, oldVirt)
+        retiringEffectsRef = oldFx
         retiringFadeJob = scope.launch {
             try {
                 val totalMs = fadeDurationMs.coerceAtLeast(48L)
@@ -2633,21 +2677,21 @@ object AudioPlaybackManager {
                 withContext(Dispatchers.IO) {
                     runCatching { old.stop() }
                     runCatching { old.release() }
-                    runCatching { oldEq?.release() }
-                    runCatching { oldBass?.release() }
-                    runCatching { oldVirt?.release() }
+                    oldFx.forEach { fx ->
+                        runCatching { fx.enabled = false }
+                        runCatching { fx.release() }
+                    }
                 }
             }
         }
     }
 
     private fun targetOutputVolume(): Float {
-        val base = if (eqVolumeBoostDb > 0.05f) {
-            Math.pow(10.0, (eqVolumeBoostDb / 25.0)).toFloat().coerceIn(1.0f, 2.0f)
-        } else 1.0f
+        // Always clamp MediaPlayer.setVolume to [0f, 1f] so HAL/offload mixers never clip on > 1f volume;
+        // gain boost is handled cleanly by LoudnessEnhancer + BassBoost on the session.
         val limitScale = (_audioVolumeLimit.value / 100f).coerceIn(0.05f, 1.0f)
-        val scaled = base * limitScale
-        return if (duckedForFocus) scaled * 0.2f else scaled
+        val scaled = if (duckedForFocus) limitScale * 0.2f else limitScale
+        return scaled.coerceIn(0f, 1f)
     }
 
     /** Moves the volume to the wanted level in small steps (no jump = no click) when another app starts / stops its sound. */

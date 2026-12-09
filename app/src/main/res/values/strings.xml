@@ -2,7 +2,9 @@
     <string name="app_name">Viaura</string>
     <string name="quick_download_label">Quick download</string>
     <string name="widget_music_label">Viaura Music Player</string>
-    <string name="widget_music_desc">Liquid Glass music controls for Viaura</string>
+    <string name="widget_music_desc">Liquid Glass music controls with live lyrics</string>
+    <string name="widget_music_compact_label">Viaura Circle Player</string>
+    <string name="widget_music_compact_desc">Compact circular Liquid Glass music widget</string>
     <string name="widget_continue_label">Viaura Continue Watching</string>
     <string name="widget_continue_desc">Quickly resume your recently watched videos</string>
     <string name="shortcut_music_short">Music</string>
