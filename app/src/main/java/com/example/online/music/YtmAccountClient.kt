@@ -361,4 +361,55 @@ object YtmAccountClient {
         val p = s.split(':').mapNotNull { it.toLongOrNull() }
         return when (p.size) { 2 -> p[0] * 60 + p[1]; 3 -> p[0] * 3600 + p[1] * 60 + p[2]; else -> 0L }
     }
+
+    /** Personalised YouTube Music "Up next" mix for [videoId] when account is connected. */
+    suspend fun watchNext(videoId: String): List<OnlineTrackResult> = withContext(Dispatchers.IO) {
+        if (videoId.isBlank()) return@withContext emptyList()
+        try {
+            val endpoint = "$ORIGIN/youtubei/v1/next?prettyPrint=false"
+            val body = JSONObject()
+                .put("videoId", videoId)
+                .put("playlistId", "RD$videoId")
+                .put("enablePersistentPlaylistPanel", true)
+                .put("isAudioOnly", true)
+            val root = post(body, endpoint) ?: return@withContext emptyList()
+            val tabs = root.optJSONObject("contents")
+                ?.optJSONObject("singleColumnMusicWatchNextResultsRenderer")
+                ?.optJSONObject("tabbedRenderer")
+                ?.optJSONObject("watchNextTabbedResultsRenderer")
+                ?.optJSONArray("tabs") ?: return@withContext emptyList()
+            val queueContents = tabs.optJSONObject(0)
+                ?.optJSONObject("tabRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicQueueRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("playlistPanelRenderer")
+                ?.optJSONArray("contents") ?: return@withContext emptyList()
+            val out = ArrayList<OnlineTrackResult>()
+            for (i in 0 until queueContents.length()) {
+                val r = queueContents.optJSONObject(i)?.optJSONObject("playlistPanelVideoRenderer") ?: continue
+                val vid = r.optString("videoId").takeIf { it.isNotBlank() && it != videoId } ?: continue
+                val title = r.optJSONObject("title")?.let { runsText(it) }.orEmpty().ifBlank { continue }
+                val artist = r.optJSONObject("shortBylineText")?.let { runsText(it) }
+                    ?.split(" • ")?.firstOrNull()?.trim().orEmpty()
+                val durText = r.optJSONObject("lengthText")?.let { runsText(it) }.orEmpty().trim()
+                val durSec = if (durText.isNotBlank()) parseDuration(durText) else 0L
+                val thumbs = r.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                val thumb = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url")
+                    ?.takeIf { it.isNotBlank() }
+                out += OnlineTrackResult(
+                    videoUrl = "https://www.youtube.com/watch?v=$vid",
+                    title = title,
+                    artist = artist,
+                    durationSec = durSec,
+                    thumbnailUrl = thumb
+                )
+            }
+            out
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
 }

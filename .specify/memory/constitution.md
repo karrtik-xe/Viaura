@@ -12,7 +12,7 @@ All changes MUST stay strictly within Viaura's existing Jetpack Compose Liquid G
 - **R8**: Add any new user-visible UI strings to all three language files (`lang_english.json`, `lang_hinglish.json`, `lang_hindi_devanagari.json`) and use `com.example.ui.i18n.Text` in settings/UI where localized.
 
 ### III. Scope Discipline
-Focus Network > Media provider upgrades strictly on the `Network` tab's `Media` providers, provider detail/playback/error reporting, provider download extraction, and the online video download size-stability / finishing-speed pipeline (`providers/`, `cloudstream-lib`, `network/`, `player/` session/error/chapters wiring, `download/`, and the Network > Media download option in `settings/`). Leave unrelated tabs and features untouched.
+Every change MUST stay strictly within the requested feature scope (`providers/`, `cloudstream-lib`, `network/`, `download/`, `online/`, `audio/`, `library/info/`, `player/`, `settings/`, `theme/`, `res/font/`, and repo docs). Leave unrelated tabs and features untouched.
 
 ### IV. Engine Parity Under Viaura's Surface
 Under the hood, CloudStream (`.cs3`) and Vega (`JS`) providers MUST share Viaura's resilient networking (DoH via `ViauraDns`, AntiDPI/bypass via `NetworkBypass`, cookies/WAF/WebView session headers, proper HTTP headers/Referer/UA), full metadata/chapters/skip-marker extraction, smart stream failover, clear failure diagnostics, and fast, stable downloads.

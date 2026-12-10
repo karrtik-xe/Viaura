@@ -43,9 +43,13 @@ object OnlineVideoRecommender {
     private const val IGNORE_AFTER = 3
     private const val IGNORE_CHANNEL_AFTER = 10             // shown this often and never opened -> stop showing the channel
     private const val CHANNEL_CAP = 2                       // videos of one creator in a batch / on screen
+    private const val MAX_CONSECUTIVE_CHANNEL = 2           // max consecutive videos from same channel
+    private const val MIN_RECOMMENDED_VIDEO_SEC = 60L       // filter unrequested ultra-short clips / shorts
+    private const val MAX_RECOMMENDED_VIDEO_SEC = 4 * 3600L
     private const val LIKED_CHANNEL_VIDEOS = 3              // latest videos of the creator whose video was watched half or more
     private const val TAP_WEIGHT = 1.0                      // a tap alone is a weak signal
     private const val WATCH_WEIGHT = 3.0                    // watching half or more is the strong one
+    private const val COMPLETED_TOPIC_WEIGHT = 4.0          // completed videos strongly reinforce topic & channel
     private const val LIKE_SCORE = 3.0
     private const val CHANNEL_FADE = 0.8
     private const val MIN_LIKE_SCORE = 0.9
@@ -107,13 +111,18 @@ object OnlineVideoRecommender {
         }
     }
 
-    /** Marks an online video as watched to the end; it is not recommended again afterwards. */
+    /** Marks an online video as watched to the end; reinforces its topic/channel weight and keeps it from reappearing. */
     fun recordCompleted(c: Context, videoUrl: String) {
         if (videoUrl.isBlank()) return
         synchronized(this) {
             val set = completedSet(c)
             if (!set.add(videoUrl)) return
-            VideoRecoEngine.addEngagement(c, videoUrl, 1.5)
+            VideoRecoEngine.addEngagement(c, videoUrl, 2.0)
+            val meta = readObj(c, KEY_META).optJSONObject(videoUrl)
+            val title = meta?.optString("t").orEmpty()
+            val channel = meta?.optString("c").orEmpty()
+            if (title.isNotBlank()) OnlineInterestProfile.record(c, OnlineInterestProfile.KIND_VIDEO, title, COMPLETED_TOPIC_WEIGHT)
+            if (channel.isNotBlank()) likeChannel(c, channel)
             while (set.size > MAX_COMPLETED) set.remove(set.first())
             prefs(c).edit().putString(KEY_COMPLETED, JSONArray(set.toList()).toString()).apply()
         }
@@ -286,13 +295,23 @@ object OnlineVideoRecommender {
             .sortedByDescending { it.second }.map { it.first }.take(limit).toList()
     }
 
-    /** Creators that were put on screen many times but never opened: not recommended any more (subscribed ones excepted). */
+    /** Creators that were blocked via Video "Not interested" OR shown many times without ever being opened. */
     private fun ignoredChannels(c: Context): Set<String> {
+        val blocked = OnlineMediaLibrary.blockedChannels(c, OnlineMediaLibrary.KIND_VIDEO)
         val shownCh = readObj(c, KEY_SHOWN_CH)
         val watched = readObj(c, KEY_WATCHED)
-        return shownCh.keys().asSequence()
+        val stale = shownCh.keys().asSequence()
             .filter { shownCh.optInt(it, 0) >= IGNORE_CHANNEL_AFTER && watched.optInt(it, 0) == 0 }
-            .map { it.lowercase(Locale.ROOT) }.toSet()
+            .map { it.lowercase(Locale.ROOT) }
+        return blocked + stale
+    }
+
+    private fun isSpamOrShortOrLive(r: OnlineTrackResult): Boolean {
+        if (r.isLive) return true
+        if (r.durationSec in 1L until MIN_RECOMMENDED_VIDEO_SEC || r.durationSec > MAX_RECOMMENDED_VIDEO_SEC) return true
+        val low = r.title.lowercase(Locale.ROOT)
+        if (low.contains("#shorts") || low.contains("#short") || low.contains("free followers") || low.contains("free uc")) return true
+        return false
     }
 
     /** Channel page url of a creator name: subscriptions first, then a remembered one, else found once by searching the name. */
@@ -351,13 +370,16 @@ object OnlineVideoRecommender {
         val similarRaw = run(similarQueries)
         val discoveryRaw = run(discoveryQueries)
 
-        fun ok(r: OnlineTrackResult): Boolean =
-            r.videoUrl.isNotBlank() && r.title.isNotBlank() &&
+        fun ok(r: OnlineTrackResult): Boolean {
+            val ch = r.artist.lowercase(Locale.ROOT)
+            return r.videoUrl.isNotBlank() && r.title.isNotBlank() &&
                 r.videoUrl !in excludeUrls &&
-                r.durationSec >= 60L && r.durationSec <= 4 * 3600L &&
+                !isSpamOrShortOrLive(r) &&
                 !isCompleted(context, r.videoUrl) &&
+                ch !in ignoredChannels(context) &&
                 !(shown.optInt(r.videoUrl, 0) >= IGNORE_AFTER && r.videoUrl !in opened) &&
-                onScreenChannels.getOrDefault(r.artist.lowercase(Locale.ROOT), 0) < CHANNEL_CAP
+                onScreenChannels.getOrDefault(ch, 0) < CHANNEL_CAP
+        }
 
         // per query: drop bad ones, cap each channel to 2 so one channel cannot flood a query's results
         fun clean(lists: List<List<OnlineTrackResult>>): List<List<OnlineTrackResult>> = lists.map { l ->
@@ -494,10 +516,12 @@ object OnlineVideoRecommender {
 
         fun ok(r: OnlineTrackResult): Boolean {
             val ch = r.artist.lowercase(Locale.ROOT)
+            val explicitlyBlocked = ch in OnlineMediaLibrary.blockedChannels(context, OnlineMediaLibrary.KIND_VIDEO)
             return r.videoUrl.isNotBlank() && r.title.isNotBlank() &&
                 r.videoUrl !in excludeUrls &&
-                r.durationSec >= 60L && r.durationSec <= 4 * 3600L &&
+                !isSpamOrShortOrLive(r) &&
                 !isCompleted(context, r.videoUrl) &&
+                !explicitlyBlocked &&
                 !(shown.optInt(r.videoUrl, 0) >= IGNORE_AFTER && r.videoUrl !in opened) &&
                 onScreenChannels.getOrDefault(ch, 0) < CHANNEL_CAP &&
                 (ch !in ignored || ch in subscribedNames)
@@ -609,18 +633,84 @@ object OnlineVideoRecommender {
             .take(SUBSCRIBED_QUOTA)
     }
 
-    /** Re-orders so the same channel is never shown twice in a row (and rarely close together). */
+    /** Re-orders so the same channel never appears > [MAX_CONSECUTIVE_CHANNEL] (2) times in a row, preferring other creators first. */
     fun spreadChannels(items: List<OnlineTrackResult>): List<OnlineTrackResult> {
         val pending = items.toMutableList()
         val out = ArrayList<OnlineTrackResult>(items.size)
+        var lastCh = ""
+        var runCount = 0
         while (pending.isNotEmpty()) {
             val recent = out.takeLast(3).map { it.artist.lowercase(Locale.ROOT) }
             val idx = pending.indexOfFirst { it.artist.lowercase(Locale.ROOT) !in recent }
-                .takeIf { it >= 0 } ?: pending.indexOfFirst { it.artist.lowercase(Locale.ROOT) != recent.lastOrNull() }
-                .takeIf { it >= 0 } ?: 0
-            out.add(pending.removeAt(idx))
+                .takeIf { it >= 0 }
+                ?: pending.indexOfFirst { it.artist.lowercase(Locale.ROOT) != lastCh }
+                    .takeIf { it >= 0 }
+                ?: pending.indexOfFirst { runCount < MAX_CONSECUTIVE_CHANNEL }
+                    .takeIf { it >= 0 }
+                ?: 0
+            val item = pending.removeAt(idx)
+            val ch = item.artist.lowercase(Locale.ROOT)
+            if (ch == lastCh) runCount++ else { lastCh = ch; runCount = 1 }
+            out.add(item)
         }
         return out
+    }
+
+    /**
+     * Endless player recommendations pulling from:
+     * (a) current video related items
+     * (b) related chain of last 2-3 watched videos
+     * (c) latest/popular videos from the current channel
+     * (d) keyword search on current title/topic
+     */
+    suspend fun fetchMorePlayerRecommendations(
+        context: Context,
+        seedUrl: String,
+        seedTitle: String,
+        seedChannel: String,
+        seedChannelUrl: String?,
+        excludeUrls: Set<String>,
+        batchCount: Int = 18
+    ): List<OnlineTrackResult> = coroutineScope {
+        val ignored = ignoredChannels(context)
+        val hidden = OnlineMediaLibrary.notInterestedSet(context, OnlineMediaLibrary.KIND_VIDEO)
+        val opened = readArr(context, KEY_OPENED).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
+        val aff = readObj(context, KEY_WATCHED).let { o -> o.keys().asSequence().associate { it.lowercase(Locale.ROOT) to o.optDouble(it, 0.0) } }
+
+        val recentSeeds = VideoRecoEngine.recentSeeds(context, 3).filter { it != seedUrl }.take(3)
+        val topics = OnlineInterestProfile.extractTopics(seedTitle, 2)
+        val kwQuery = topics.firstOrNull()?.let { OnlineInterestProfile.videoQueryFor(it.name) }
+            ?: seedTitle.replace(Regex("[^\\p{L}\\p{N} ]"), " ").trim().split(Regex("\\s+")).filter { it.length >= 3 }.take(3).joinToString(" ")
+
+        val jobCurrentRelated = async(Dispatchers.IO) { relatedOf(seedUrl) }
+        val jobChainRelated = async(Dispatchers.IO) {
+            recentSeeds.map { u -> async { relatedOf(u) } }.awaitAll().flatten()
+        }
+        val jobChannelLatest = async(Dispatchers.IO) {
+            val chUrl = seedChannelUrl?.takeIf { it.isNotBlank() } ?: resolveChannelUrl(context, seedChannel)
+            if (chUrl.isNullOrBlank()) emptyList()
+            else try { OnlineMusicService.fetchChannelLatestVideos(chUrl, 10) } catch (_: Throwable) { emptyList() }
+        }
+        val jobKeywordSearch = async(Dispatchers.IO) {
+            if (kwQuery.isBlank()) emptyList()
+            else try { OnlineMusicService.search(kwQuery).take(14) } catch (_: Throwable) { emptyList() }
+        }
+
+        val combined = (jobCurrentRelated.await() + jobChainRelated.await() + jobChannelLatest.await() + jobKeywordSearch.await())
+            .distinctBy { it.videoUrl }
+            .filter { r ->
+                val ch = r.artist.lowercase(Locale.ROOT)
+                r.videoUrl.isNotBlank() &&
+                    r.videoUrl != seedUrl &&
+                    r.videoUrl !in excludeUrls &&
+                    r.videoUrl !in hidden &&
+                    ch !in ignored &&
+                    !isSpamOrShortOrLive(r) &&
+                    !isCompleted(context, r.videoUrl)
+            }
+        val seed = VideoRecoEngine.Seed(seedTitle, seedChannel, "", VideoRecoEngine.seedSentiment(context, seedUrl))
+        val ranked = VideoRecoEngine.rank(context, combined, seed, { isCompleted(context, it) }, opened, ignored, aff)
+        spreadChannels(ranked).take(batchCount)
     }
 }
 

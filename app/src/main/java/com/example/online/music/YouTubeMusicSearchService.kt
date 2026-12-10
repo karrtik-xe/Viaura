@@ -114,6 +114,20 @@ object OnlineMusicService {
         }
     }
 
+    data class ResolvedAudioStreamMeta(
+        val watchUrl: String,
+        val streamUrl: String,
+        val title: String,
+        val uploader: String,
+        val format: String,
+        val codec: String,
+        val bitrateBps: Long,
+        val channels: Int,
+        val channelsLabel: String,
+        val durationSec: Long,
+        val sizeBytes: Long
+    )
+
     data class OnlineMusicPage(
         val items: List<OnlineTrackResult>,
         val nextPage: Page?,
@@ -163,8 +177,140 @@ object OnlineMusicService {
         return 0L
     }
 
-    /** Search YouTube for music with pagination support. */
+    private fun StreamInfoItem.toOnlineTrackResult(fallbackTitle: String = "Audio Track", fromMusicSongs: Boolean = false): OnlineTrackResult {
+        val uploadEpoch = parseUploadDate(
+            try { this.uploadDate } catch (_: Throwable) { null },
+            try { this.textualUploadDate } catch (_: Throwable) { null }
+        )
+        val textual = try { this.textualUploadDate } catch (_: Throwable) { null }
+        return OnlineTrackResult(
+            videoUrl = this.url,
+            title = this.name?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+            artist = (this.uploaderName ?: "").cleanUploaderName(),
+            durationSec = this.duration.coerceAtLeast(0L),
+            thumbnailUrl = extractBestThumbnailUrl(this.thumbnails, this.url),
+            uploadDateText = textual,
+            uploadDateEpochMs = uploadEpoch.takeIf { it > 0L },
+            viewCount = this.viewCount.coerceAtLeast(0L),
+            channelUrl = this.channelUrlOrNull(),
+            channelAvatarUrl = this.channelAvatarOrNull(),
+            isLive = try {
+                this.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM ||
+                    this.streamType == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM
+            } catch (_: Throwable) { false },
+            isOfficialSource = this.isOfficialSourceOrFalse(),
+            isTopicChannel = this.isTopicChannelOrFalse(),
+            thumbnailIsSquare = this.hasSquareThumbnail(),
+            fromMusicSongsFilter = fromMusicSongs
+        )
+    }
+
+    /** Safe YouTube Music `music_songs` search with fallback to empty list if filter unavailable. */
+    suspend fun searchMusicSongs(query: String, limit: Int = 20): List<OnlineTrackResult> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        ensureInit()
+        val service = ServiceList.YouTube
+        val songsItems = try {
+            val handler = service.searchQHFactory.fromQuery(query, listOf("music_songs"), "")
+            val ex = service.getSearchExtractor(handler)
+            ex.fetchPage()
+            ex.initialPage.items.filterIsInstance<StreamInfoItem>().take(limit).map {
+                it.toOnlineTrackResult(query, fromMusicSongs = true)
+            }
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            Log.w(TAG, "MUSIC_SONGS filter unavailable, falling back: ${t.message}")
+            emptyList()
+        }
+        if (songsItems.isNotEmpty()) return@withContext songsItems
+        return@withContext search(query).take(limit)
+    }
+
+    /** Search YouTube for Online Music (Otube): runs MUSIC_SONGS first, merges normal search, ranks originals on top. */
     suspend fun searchMusicPage(query: String): Pair<SearchExtractor, OnlineMusicPage> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) {
+            val dummyExtractor = ServiceList.YouTube.getSearchExtractor(ServiceList.YouTube.searchQHFactory.fromQuery(""))
+            return@withContext Pair(dummyExtractor, OnlineMusicPage(emptyList(), null, false))
+        }
+        ensureInit()
+        val service = ServiceList.YouTube
+        coroutineScope {
+            val songsJob = async {
+                try {
+                    val handler = service.searchQHFactory.fromQuery(query, listOf("music_songs"), "")
+                    val ex = service.getSearchExtractor(handler)
+                    ex.fetchPage()
+                    ex.initialPage.items.filterIsInstance<StreamInfoItem>().map {
+                        it.toOnlineTrackResult(query, fromMusicSongs = true)
+                    }
+                } catch (t: CancellationException) {
+                    throw t
+                } catch (t: Throwable) {
+                    Log.w(TAG, "MUSIC_SONGS fallback in searchMusicPage: ${t.message}")
+                    emptyList()
+                }
+            }
+            val normalJob = async {
+                val queryHandler = service.searchQHFactory.fromQuery(query)
+                val extractor: SearchExtractor = service.getSearchExtractor(queryHandler)
+                extractor.fetchPage()
+                extractor to extractor.initialPage
+            }
+
+            val songsResults = songsJob.await()
+            val (extractor, initialPage) = normalJob.await()
+            val normalResults = initialPage.items
+                .filterIsInstance<StreamInfoItem>()
+                .map { it.toOnlineTrackResult(query, fromMusicSongs = false) }
+
+            // Merge Songs-filter first, then normal search (keeping fromMusicSongsFilter = true when in Songs results)
+            val byUrl = LinkedHashMap<String, OnlineTrackResult>()
+            for (r in songsResults) byUrl.putIfAbsent(r.videoUrl, r)
+            for (r in normalResults) {
+                val prev = byUrl[r.videoUrl]
+                if (prev == null) byUrl[r.videoUrl] = r
+                else if (prev.viewCount == 0L && r.viewCount > 0L) {
+                    byUrl[r.videoUrl] = r.copy(fromMusicSongsFilter = true, isTopicChannel = r.isTopicChannel || prev.isTopicChannel)
+                }
+            }
+
+            val channelResults = OnlineSearchRanker.relevantChannels(
+                query,
+                initialPage.items.filterIsInstance<ChannelInfoItem>().map { it.toOnlineChannelResult() }
+            )
+            val searchSuggestion = try { extractor.searchSuggestion } catch (_: Throwable) { null }
+            val isCorrected = try { extractor.isCorrectedSearch } catch (_: Throwable) { false }
+            var ranked = OnlineSearchRanker.rankAudio(query, byUrl.values.toList())
+            if (ranked.take(6).none { it.isOfficialSource || it.isTopicChannel } && query.trim().length >= 3) {
+                val extra = try {
+                    kotlinx.coroutines.withTimeoutOrNull(4500L) {
+                        val ex = service.getSearchExtractor(service.searchQHFactory.fromQuery(query.trim() + " official audio"))
+                        ex.fetchPage()
+                        ex.initialPage.items.filterIsInstance<StreamInfoItem>()
+                            .map { it.toOnlineTrackResult(query, fromMusicSongs = false) }
+                            .filter { it.isOfficialSource || it.isTopicChannel }
+                    }
+                } catch (t: CancellationException) { throw t } catch (_: Throwable) { null }
+                if (!extra.isNullOrEmpty()) {
+                    val have = ranked.map { it.videoUrl }.toSet()
+                    ranked = OnlineSearchRanker.rankAudio(query, ranked + extra.filter { it.videoUrl !in have })
+                }
+            }
+            val page = OnlineMusicPage(
+                items = ranked,
+                nextPage = if (initialPage.hasNextPage()) initialPage.nextPage else null,
+                hasNextPage = initialPage.hasNextPage(),
+                searchSuggestion = searchSuggestion,
+                isCorrectedSearch = isCorrected,
+                channelResults = channelResults
+            )
+            Pair(extractor, page)
+        }
+    }
+
+    /** Search YouTube for Online Video (Vitube): puts original/verified creator & popular originals first, with channel fallback. */
+    suspend fun searchVideoPage(query: String): Pair<SearchExtractor, OnlineMusicPage> = withContext(Dispatchers.IO) {
         if (query.isBlank()) {
             val dummyExtractor = ServiceList.YouTube.getSearchExtractor(ServiceList.YouTube.searchQHFactory.fromQuery(""))
             return@withContext Pair(dummyExtractor, OnlineMusicPage(emptyList(), null, false))
@@ -177,59 +323,45 @@ object OnlineMusicService {
         val initialPage = extractor.initialPage
         val results = initialPage.items
             .filterIsInstance<StreamInfoItem>()
-            .map { item ->
-                val uploadEpoch = parseUploadDate(item.uploadDate, item.textualUploadDate)
-                OnlineTrackResult(
-                    videoUrl = item.url,
-                    title = item.name?.takeIf { it.isNotBlank() } ?: query,
-                    artist = (item.uploaderName ?: "").cleanUploaderName(),
-                    durationSec = item.duration.coerceAtLeast(0L),
-                    thumbnailUrl = extractBestThumbnailUrl(item.thumbnails, item.url),
-                    uploadDateText = item.textualUploadDate,
-                    uploadDateEpochMs = uploadEpoch,
-                    viewCount = item.viewCount.coerceAtLeast(0L),
-                    channelUrl = item.channelUrlOrNull(),
-                    channelAvatarUrl = item.channelAvatarOrNull(),
-                    isOfficialSource = item.isOfficialSourceOrFalse()
-                )
-            }
+            .map { it.toOnlineTrackResult(query, fromMusicSongs = false) }
         val channelResults = OnlineSearchRanker.relevantChannels(
             query,
             initialPage.items.filterIsInstance<ChannelInfoItem>().map { it.toOnlineChannelResult() }
         )
         val searchSuggestion = try { extractor.searchSuggestion } catch (_: Throwable) { null }
         val isCorrected = try { extractor.isCorrectedSearch } catch (_: Throwable) { false }
-        var ranked = OnlineSearchRanker.rank(query, results)
-        // No official upload (artist / label / "- Topic" art track) among the first results: search the original once more and merge it
-        if (ranked.take(6).none { it.isOfficialSource } && query.trim().length >= 3) {
-            val extra = try {
+
+        var ranked = try {
+            OnlineSearchRanker.rankVideos(query, results)
+        } catch (_: Throwable) {
+            results
+        }
+
+        // If no matching official/creator channel upload appeared in the first batch, merge top/popular videos from matching channel
+        if (query.trim().length >= 3 && ranked.take(5).none { it.isOfficialSource }) {
+            val mergedExtra = try {
                 kotlinx.coroutines.withTimeoutOrNull(4500L) {
-                    val ex = service.getSearchExtractor(service.searchQHFactory.fromQuery(query.trim() + " official audio"))
-                    ex.fetchPage()
-                    ex.initialPage.items.filterIsInstance<StreamInfoItem>().map { item ->
-                        OnlineTrackResult(
-                            videoUrl = item.url,
-                            title = item.name?.takeIf { it.isNotBlank() } ?: query,
-                            artist = (item.uploaderName ?: "").cleanUploaderName(),
-                            durationSec = item.duration.coerceAtLeast(0L),
-                            thumbnailUrl = extractBestThumbnailUrl(item.thumbnails, item.url),
-                            uploadDateText = item.textualUploadDate,
-                            uploadDateEpochMs = parseUploadDate(item.uploadDate, item.textualUploadDate),
-                            viewCount = item.viewCount.coerceAtLeast(0L),
-                            channelUrl = item.channelUrlOrNull(),
-                            channelAvatarUrl = item.channelAvatarOrNull(),
-                            isOfficialSource = item.isOfficialSourceOrFalse()
-                        )
-                    }.filter { it.isOfficialSource }
+                    val ch = channelResults.firstOrNull() ?: searchArtistChannel(query.trim())
+                    if (ch != null) {
+                        val det = fetchChannelDetail(ch.channelUrl)
+                        det?.initialTracks?.items.orEmpty().take(6)
+                    } else emptyList()
                 }
-            } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { null }
-            if (!extra.isNullOrEmpty()) {
+            } catch (t: CancellationException) {
+                throw t
+            } catch (_: Throwable) {
+                null
+            }
+            if (!mergedExtra.isNullOrEmpty()) {
                 val have = ranked.map { it.videoUrl }.toSet()
-                ranked = OnlineSearchRanker.rank(query, ranked + extra.filter { it.videoUrl !in have })
+                ranked = try {
+                    OnlineSearchRanker.rankVideos(query, ranked + mergedExtra.filter { it.videoUrl !in have })
+                } catch (_: Throwable) {
+                    ranked
+                }
             }
         }
         val page = OnlineMusicPage(
-            // the original / most played upload of what was typed goes first (covers, remixes, clips go below it)
             items = ranked,
             nextPage = if (initialPage.hasNextPage()) initialPage.nextPage else null,
             hasNextPage = initialPage.hasNextPage(),
@@ -364,10 +496,13 @@ object OnlineMusicService {
             val targetUrl = videoUrl.replace("music.youtube.com", "www.youtube.com")
             val info = StreamInfo.getInfo(ServiceList.YouTube, targetUrl)
             val audioStreams: List<AudioStream> = info.audioStreams ?: emptyList()
-            audioStreams
+            val bestAudio = audioStreams
                 .filter { it.isUrl }
                 .maxByOrNull { it.averageBitrate }
-                ?.content
+            if (bestAudio != null) {
+                recordResolvedAudioStream(targetUrl, info, bestAudio)
+            }
+            bestAudio?.content
         } catch (e: Exception) {
             Log.e(TAG, "resolveStreamUrl('$videoUrl') failed: ${e.message}", e)
             null
@@ -458,38 +593,11 @@ object OnlineMusicService {
                     isAudioOrMusicContent(item.name ?: "", item.uploaderName ?: info.uploaderName ?: "", item.duration)
                 }
                 .distinctBy { it.url }
-                .map { item ->
-                    OnlineTrackResult(
-                        videoUrl = item.url,
-                        title = item.name?.takeIf { it.isNotBlank() } ?: "Recommended Track",
-                        artist = (item.uploaderName ?: info.uploaderName ?: "").cleanUploaderName(),
-                        durationSec = item.duration.coerceAtLeast(0L),
-                        thumbnailUrl = extractBestThumbnailUrl(item.thumbnails, item.url)
-                    )
-                }
+                .map { item -> item.toOnlineTrackResult("Recommended Track") }
 
             val bestAudioForMeta = audioStreams.filter { it.isUrl }.maxByOrNull { it.averageBitrate } ?: audioStreams.firstOrNull()
             if (bestAudioForMeta != null) {
-                val suffix = try { bestAudioForMeta.format?.suffix?.uppercase(Locale.ROOT) } catch (_: Throwable) { null }
-                val name = try { bestAudioForMeta.format?.name?.uppercase(Locale.ROOT) } catch (_: Throwable) { null }
-                val codec = try { bestAudioForMeta.codec?.uppercase(Locale.ROOT) } catch (_: Throwable) { null }
-                val fmt = when {
-                    suffix?.isNotBlank() == true -> if (suffix == "WEBMA") "OPUS" else suffix
-                    name?.isNotBlank() == true -> if (name.contains("OPUS")) "OPUS" else name
-                    codec?.contains("MP4A") == true -> "M4A"
-                    codec?.contains("OPUS") == true -> "OPUS"
-                    else -> "M4A"
-                }
-                val itag = try { bestAudioForMeta.itagItem } catch (_: Throwable) { null }
-                val channels = itag?.audioChannels ?: 2
-                val aType = when (channels) {
-                    1 -> "Mono"
-                    2 -> "Stereo"
-                    6 -> "5.1 Surround"
-                    8 -> "7.1 Surround"
-                    else -> if (channels > 0) "Stereo" else ""
-                }
-                setCachedAudioMeta(videoUrl, fmt, aType)
+                recordResolvedAudioStream(videoUrl, info, bestAudioForMeta)
             }
 
             StreamInfoWithRelated(streamUrl = streamUrl, relatedTracks = relatedItems)
@@ -500,6 +608,61 @@ object OnlineMusicService {
     }
 
     private val detectedAudioMetaCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private val resolvedStreamMetaCache = java.util.concurrent.ConcurrentHashMap<String, ResolvedAudioStreamMeta>()
+
+    private fun recordResolvedAudioStream(watchUrl: String, info: StreamInfo, stream: AudioStream) {
+        try {
+            val suffix = try { stream.format?.suffix?.uppercase(Locale.ROOT) } catch (_: Throwable) { null }
+            val name = try { stream.format?.name?.uppercase(Locale.ROOT) } catch (_: Throwable) { null }
+            val codecRaw = try { stream.codec } catch (_: Throwable) { null }.orEmpty()
+            val codecUpper = codecRaw.uppercase(Locale.ROOT)
+            val fmt = when {
+                suffix?.isNotBlank() == true -> if (suffix == "WEBMA") "OPUS" else suffix
+                name?.isNotBlank() == true -> if (name.contains("OPUS")) "OPUS" else name
+                codecUpper.contains("MP4A") -> "M4A"
+                codecUpper.contains("OPUS") -> "OPUS"
+                else -> "M4A"
+            }
+            val itag = try { stream.itagItem } catch (_: Throwable) { null }
+            val channels = itag?.audioChannels ?: 2
+            val aType = when (channels) {
+                1 -> "Mono"
+                2 -> "Stereo"
+                6 -> "5.1 Surround"
+                8 -> "7.1 Surround"
+                else -> if (channels > 0) "Stereo" else "Stereo"
+            }
+            val bitrateKbps = try { stream.averageBitrate } catch (_: Throwable) { 0 }.coerceAtLeast(0)
+            val bitrateBps = bitrateKbps * 1000L
+            val durSec = try { info.duration } catch (_: Throwable) { 0L }.coerceAtLeast(0L)
+            val estSize = try {
+                val cl = itag?.contentLength ?: -1L
+                if (cl > 0L) cl else if (bitrateBps > 0L && durSec > 0L) (bitrateBps / 8L) * durSec else 0L
+            } catch (_: Throwable) { 0L }
+            val meta = ResolvedAudioStreamMeta(
+                watchUrl = watchUrl,
+                streamUrl = stream.content.orEmpty(),
+                title = try { info.name } catch (_: Throwable) { null }.orEmpty(),
+                uploader = try { info.uploaderName } catch (_: Throwable) { null }.orEmpty().cleanUploaderName(),
+                format = fmt,
+                codec = codecRaw.ifBlank { fmt },
+                bitrateBps = bitrateBps,
+                channels = channels,
+                channelsLabel = aType,
+                durationSec = durSec,
+                sizeBytes = estSize
+            )
+            val clean = watchUrl.removePrefix("online://")
+            resolvedStreamMetaCache[watchUrl] = meta
+            resolvedStreamMetaCache[clean] = meta
+            setCachedAudioMeta(watchUrl, fmt, aType)
+        } catch (_: Throwable) {}
+    }
+
+    fun getResolvedAudioStreamMeta(url: String): ResolvedAudioStreamMeta? {
+        val clean = url.removePrefix("online://")
+        return resolvedStreamMetaCache[url] ?: resolvedStreamMetaCache[clean]
+    }
 
     fun getCachedAudioMeta(url: String): Pair<String, String>? {
         val clean = url.removePrefix("online://")
@@ -612,9 +775,26 @@ object OnlineMusicService {
             viewCount = this.viewCount.coerceAtLeast(0L),
             channelUrl = this.channelUrlOrNull(),
             channelAvatarUrl = this.channelAvatarOrNull(),
-            isLive = this.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
+            isLive = this.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM,
+            isOfficialSource = this.isOfficialSourceOrFalse(),
+            isTopicChannel = this.isTopicChannelOrFalse(),
+            thumbnailIsSquare = this.hasSquareThumbnail()
         )
     }
+
+    private fun StreamInfoItem.isTopicChannelOrFalse(): Boolean = try {
+        (this.uploaderName ?: "").trim().lowercase(Locale.ROOT).endsWith("- topic")
+    } catch (_: Throwable) { false }
+
+    private fun StreamInfoItem.hasSquareThumbnail(): Boolean? = try {
+        val thumbs = this.thumbnails ?: emptyList()
+        val sized = thumbs.filter { it.width > 0 && it.height > 0 }
+        when {
+            sized.isEmpty() -> null // width/height is -1/unknown -> ignore in scoring
+            sized.any { it.width == it.height } -> true
+            else -> false
+        }
+    } catch (_: Throwable) { null }
 
     private fun StreamInfoItem.channelUrlOrNull(): String? =
         try { this.uploaderUrl?.takeIf { it.isNotBlank() } } catch (_: Throwable) { null }

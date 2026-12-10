@@ -53,7 +53,13 @@ data class OnlineTrackResult(
     /** A live stream (no duration): shown with a LIVE tag. */
     val isLive: Boolean = false,
     /** Uploaded by the artist / label / a "- Topic" art-track channel / a verified channel (the original song, not a re-upload). */
-    val isOfficialSource: Boolean = false
+    val isOfficialSource: Boolean = false,
+    /** Raw channel/uploader name ended with "- Topic" (even after display cleanup). */
+    val isTopicChannel: Boolean = false,
+    /** True if thumbnail width == height (> 0), false if non-square, null if unknown (-1). */
+    val thumbnailIsSquare: Boolean? = null,
+    /** True when returned from YouTube Music's `MUSIC_SONGS` filter. */
+    val fromMusicSongsFilter: Boolean = false
 )
 
 /**

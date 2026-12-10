@@ -89,6 +89,7 @@ object OnlineVideoFeedState {
     var channelResults by mutableStateOf<List<OnlineChannelResult>>(emptyList())
     var isSearching by mutableStateOf(false)
     var isLoadingMore by mutableStateOf(false)
+    var loadMoreFailed by mutableStateOf(false)
     var isRefreshing by mutableStateOf(false)
     var refreshRequest by mutableIntStateOf(0)
     /** True once the user changed Sort & View sorting; until then the feed keeps its recommendation order. */

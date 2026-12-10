@@ -98,7 +98,7 @@ private fun isLosslessAudio(track: MkvTrackInfo?, ext: String): Boolean {
 }
 
 private fun audioFileExtension(video: VideoItem): String =
-    video.path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    if (isOnlineAudioPath(video.path)) "" else video.path.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
 /** Real stream values of the audio file, taken from the file's own track and tags. */
 private data class AudioStreamFacts(
@@ -156,11 +156,12 @@ internal fun buildAudioQualityBadges(data: MediaInfoData, video: VideoItem, extr
 private fun audioGeneralRows(data: MediaInfoData, video: VideoItem, extras: AudioInfoExtras?): List<Pair<String, String>> {
     val meta = data.metadata
     val f = audioStreamFacts(data, video, extras)
-    val ext = audioFileExtension(video)
-    val fileName = if (video.path.isNotBlank()) File(video.path).name else meta.fileName
+    val ext = audioFileExtension(video).ifBlank { meta.containerFormat }
+    val online = isOnlineAudioPath(video.path)
+    val fileName = if (online) meta.title.ifBlank { video.displayName } else if (video.path.isNotBlank()) File(video.path).name else meta.fileName
     val channelsText = if (f.channels > 0) channelLabel(f.channels) else ""
     val rows = ArrayList<Pair<String, String>>()
-    rows += "File Name" to fileName
+    rows += (if (online) "Song Name" else "File Name") to fileName
     rows += (extras?.tagRows ?: emptyList())
     rows += "Audio Type" to listOf(f.codec, if (f.codec.isBlank()) "" else if (f.lossless) "Lossless" else "Lossy")
         .filter { it.isNotBlank() }.joinToString(" • ")
@@ -244,7 +245,8 @@ internal fun AudioOverviewCard(
     surface: Color,
     border: Color,
     onCopy: (String) -> Unit,
-    onExtractCover: (() -> Unit)? = null
+    onExtractCover: (() -> Unit)? = null,
+    onlineStreamUrl: String? = null
 ) {
     val q = searchQuery.trim().lowercase(Locale.ROOT)
     val rows = audioGeneralRows(data, video, extras).let { all ->
@@ -295,6 +297,16 @@ internal fun AudioOverviewCard(
                 }
             }
             AudioInfoRows(rows, isDark, primary, secondary, surface, border)
+            if (!onlineStreamUrl.isNullOrBlank()) {
+                OnlineStreamLinkRow(
+                    streamUrl = onlineStreamUrl,
+                    isDark = isDark,
+                    primary = primary,
+                    secondary = secondary,
+                    border = border,
+                    onCopy = onCopy
+                )
+            }
         } else if (q.isNotBlank()) {
             EmptyInfo("No overview properties matching \"$searchQuery\".", primary, secondary, surface, border)
         }

@@ -154,7 +154,8 @@ internal fun OverviewCard(
     surface: Color,
     border: Color,
     onCopy: (String) -> Unit,
-    onExtractThumbnail: (() -> Unit)? = null
+    onExtractThumbnail: (() -> Unit)? = null,
+    onlineStreamUrl: String? = null
 ) {
     val meta = data.metadata
     val all = data.tracks
@@ -270,6 +271,17 @@ internal fun OverviewCard(
                     if (filteredGeneral.isNotEmpty()) {
                         InfoTileGrid(filteredGeneral, isDark = isDark, primary = primary, secondary = secondary, border = border)
                     }
+                    if (!onlineStreamUrl.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        OnlineStreamLinkRow(
+                            streamUrl = onlineStreamUrl,
+                            isDark = isDark,
+                            primary = primary,
+                            secondary = secondary,
+                            border = border,
+                            onCopy = onCopy
+                        )
+                    }
                 }
             }
 
@@ -357,6 +369,17 @@ internal fun OverviewCard(
                     surface = surface,
                     border = border
                 )
+                if (!onlineStreamUrl.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    OnlineStreamLinkRow(
+                        streamUrl = onlineStreamUrl,
+                        isDark = isDark,
+                        primary = primary,
+                        secondary = secondary,
+                        border = border,
+                        onCopy = onCopy
+                    )
+                }
             }
         }
 
@@ -486,6 +509,52 @@ private fun OverviewGroupedRows(
 }
 
 @Composable
+internal fun OnlineStreamLinkRow(
+    streamUrl: String,
+    isDark: Boolean,
+    primary: Color,
+    secondary: Color,
+    border: Color,
+    onCopy: (String) -> Unit
+) {
+    if (streamUrl.isBlank()) return
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(AccentSkyBlue.copy(alpha = if (isDark) 0.14f else 0.10f))
+            .border(1.dp, AccentSkyBlue.copy(alpha = 0.35f), shape)
+            .clickable { onCopy(streamUrl) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Direct Online Stream Link (Tap to copy)",
+                color = AccentSkyBlue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = streamUrl,
+                color = primary,
+                fontSize = 11.5.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        StyledIcon(
+            imageVector = Icons.Outlined.ContentCopy,
+            contentDescription = "Copy link",
+            tint = AccentSkyBlue,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
 internal fun TrackCard(
     track: MkvTrackInfo,
     type: MkvTrackType,
@@ -497,6 +566,7 @@ internal fun TrackCard(
     border: Color,
     fileSizeBytes: Long = 0L,
     onCopy: (() -> Unit)? = null,
+    extractLabel: String? = null,
     onExtract: () -> Unit
 ) {
     val isVideo = type == MkvTrackType.VIDEO
@@ -600,7 +670,7 @@ internal fun TrackCard(
         }
         Spacer(Modifier.height(12.dp))
         ExtractButton(
-            text = if (isVideo) "Extract Video Stream" else "Extract Audio Stream",
+            text = extractLabel ?: if (isVideo) "Extract Video Stream" else "Extract Audio Stream",
             onClick = onExtract
         )
     }

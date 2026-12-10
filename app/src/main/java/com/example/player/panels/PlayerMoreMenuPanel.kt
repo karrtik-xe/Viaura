@@ -147,6 +147,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Memory
@@ -269,6 +270,7 @@ fun MoreMenuSelectionPanel(
     onOpenAudioDelay: (() -> Unit)? = null,
     onOpenEqualizer: (() -> Unit)? = null,
     onOpenSleepTimer: (() -> Unit)? = null,
+    onOpenMediaInfo: (() -> Unit)? = null,
     isLandscape: Boolean,
     glassBlurTransparency: Float = 85f,
     onDismissRequest: () -> Unit
@@ -463,6 +465,15 @@ fun MoreMenuSelectionPanel(
                     badgeValue = if (sleepTimerActive) com.example.util.SleepTimerManager.formatCountdown(sleepTimerRemainingMs) else null,
                     isActive = sleepTimerActive,
                     onClick = { onOpenSleepTimer() }
+                ))
+            }
+            if (onOpenMediaInfo != null) {
+                add(MoreMenuEntry(
+                    icon = Icons.Outlined.Info,
+                    title = "Information",
+                    subtitle = "Media details, codec & stream info",
+                    badgeValue = null,
+                    onClick = { onOpenMediaInfo() }
                 ))
             }
         }

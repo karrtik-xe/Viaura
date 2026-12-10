@@ -651,7 +651,8 @@ object MusicTaste {
             frac >= 0.8 -> {
                 e.put("comp", e.optInt("comp") + 1)
                 listOf("g:" + e.optString("g"), "s:" + e.optString("s")).forEach { bump(c, it, 0.8) }
-                bump(c, artistKey, 0.8)
+                listOf("l:" + e.optString("l"), "e:" + e.optString("e"), "m:" + e.optString("m")).forEach { bump(c, it, 0.5) }
+                bump(c, artistKey, 0.9)
             }
             frac >= 0.3 -> {
                 listOf("g:" + e.optString("g"), "s:" + e.optString("s")).forEach { bump(c, it, frac * 0.6) }
@@ -671,13 +672,16 @@ object MusicTaste {
         if (qualified(e)) changes.value = changes.value + 1
     }
 
-    /** "Not interested": the song is never recommended again and its artist loses weight. */
+    /** "Not interested": the song is never recommended again and its artist is blocked for Audio ONLY. */
     fun markRejected(c: Context, url: String, artist: String = "") {
         val e = track(c, url) ?: JSONObject().put("artist", artist).put("last", System.currentTimeMillis())
         e.put("skips", maxOf(3, e.optInt("skips") + 1)).put("comp", 0)
         store.put(c, "t:$url", e)
         val a = e.optString("artist").ifBlank { artist }
-        if (a.isNotBlank()) bump(c, "a:" + MusicText.artistKey(a), -1.0)
+        if (a.isNotBlank()) {
+            bump(c, "a:" + MusicText.artistKey(a), -1.0)
+            OnlineMediaLibrary.blockChannel(c, OnlineMediaLibrary.KIND_AUDIO, a)
+        }
         changes.value = changes.value + 1
     }
 
@@ -931,11 +935,15 @@ private object MusicSources {
             "jazz" to "Jazz", "classical" to "Classical", "country" to "Folk", "folk" to "Folk").firstOrNull { low.contains(it.first) }?.second ?: "Pop"
     }
 
-    /** YouTube Music search: already playable, with view counts as popularity. */
+    /** YouTube Music Songs-filtered search (`music_songs` with safe fallback): already playable, scored by `audioTrackScore`. */
     suspend fun youtube(c: Context, query: String, genre: String, sub: String, relatedTo: String?, n: Int): List<MusicCandidate> = withContext(Dispatchers.IO) {
         try {
-            OnlineMusicService.search(query)
-                .filter { OnlineMusicService.isAudioOrMusicContent(it.title, it.artist, it.durationSec) && it.durationSec in 60L..720L }
+            OnlineMusicService.searchMusicSongs(query, limit = (n * 2).coerceAtLeast(16))
+                .filter {
+                    OnlineMusicService.isAudioOrMusicContent(it.title, it.artist, it.durationSec) &&
+                        it.durationSec in 60L..720L &&
+                        OnlineSearchRanker.isQualifiedAudioTrack(it)
+                }
                 .take(n).map { t ->
                     MusicCandidate(t.title, t.artist, t.thumbnailUrl, (ln(t.viewCount + 1.0) / ln(1e9)).toFloat().coerceIn(0f, 1f),
                         t.uploadDateEpochMs ?: 0L, genre, sub, false, relatedTo, "youtube", ready = t)
@@ -946,21 +954,26 @@ private object MusicSources {
     private val radioCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<OnlineTrackResult>>>()
 
     /**
-     * What YouTube Music itself plays after a song: the "radio" mix YouTube builds from it plus the watch page's related list, in
-     * YouTube's own order (same sound, language and mood: a Bhojpuri phonk song gets Bhojpuri phonk songs). The first item is the most
-     * relevant, so [MusicCandidate.popularity] carries the position (1.0 = first).
+     * What YouTube Music itself plays after a song: the YouTube Mix (`RD<videoId>`) playlist filtered strictly
+     * by `audioTrackScore >= 30` ("asli gaana" quality score), falling back cleanly on network errors.
      */
     suspend fun radio(c: Context, seedUrl: String, genre: String, sub: String, seedArtist: String?): List<MusicCandidate> = withContext(Dispatchers.IO) {
         val id = OnlineMusicService.extractVideoId(seedUrl) ?: return@withContext emptyList()
         val hit = radioCache[id]
         val tracks = if (hit != null && System.currentTimeMillis() - hit.first < 30 * 60_000L) hit.second else {
-            val mix = try { OnlineMusicService.fetchPlaylistTracks("https://www.youtube.com/watch?v=$id&list=RD$id") } catch (t: CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-            val rel = try { OnlineMusicService.resolveStreamWithRelated(seedUrl).relatedTracks } catch (t: CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-            val merged = (mix + rel)
-                .filter { it.videoUrl != seedUrl && it.durationSec in 60L..720L && OnlineMusicService.isAudioOrMusicContent(it.title, it.artist, it.durationSec) }
+            val mix = try {
+                OnlineMusicService.fetchPlaylistTracks("https://www.youtube.com/watch?v=$id&list=RD$id")
+            } catch (t: CancellationException) { throw t } catch (_: Throwable) { emptyList() }
+            val filtered = mix
+                .filter {
+                    it.videoUrl != seedUrl &&
+                        it.durationSec in 60L..720L &&
+                        OnlineMusicService.isAudioOrMusicContent(it.title, it.artist, it.durationSec) &&
+                        OnlineSearchRanker.isQualifiedAudioTrack(it)
+                }
                 .distinctBy { MusicText.songKey(it.artist, it.title) }
-            if (merged.isNotEmpty()) radioCache[id] = System.currentTimeMillis() to merged
-            merged
+            if (filtered.isNotEmpty()) radioCache[id] = System.currentTimeMillis() to filtered
+            filtered
         }
         tracks.mapIndexed { i, t ->
             MusicCandidate(t.title, t.artist, t.thumbnailUrl, 1f - i.toFloat() / tracks.size.coerceAtLeast(1), t.uploadDateEpochMs ?: 0L,
@@ -1099,9 +1112,14 @@ object MusicRecoEngine {
 
     private suspend fun resolveAll(c: Context, picked: List<MusicCandidate>, limit: Int): List<OnlineTrackResult> = coroutineScope {
         val hidden = OnlineMediaLibrary.notInterestedSet(c, OnlineMediaLibrary.KIND_AUDIO)
+        val blockedArtists = OnlineMediaLibrary.blockedChannels(c, OnlineMediaLibrary.KIND_AUDIO)
         picked.map { cand -> async { cand to MusicSources.playable(c, cand) } }.awaitAll()
-            .mapNotNull { (cand, t) -> t }
-            .filter { it.videoUrl !in hidden }
+            .mapNotNull { (_, t) -> t }
+            .filter {
+                it.videoUrl !in hidden &&
+                    it.artist.lowercase(Locale.ROOT) !in blockedArtists &&
+                    OnlineSearchRanker.isQualifiedAudioTrack(it)
+            }
             .distinctBy { it.videoUrl }.take(limit)
     }
 
@@ -1250,52 +1268,85 @@ object MusicRecoEngine {
         out
     }
 
+    private const val MAX_CONSECUTIVE_SAME_ARTIST = 2
+    private const val MAX_ARTIST_QUEUE_CAP = 3
+
     /**
-     * The queue that follows a played song, like YouTube Music's "Up next": YouTube's own radio of that song (so a phonk song is
-     * followed by phonk songs, a Bhojpuri song by Bhojpuri songs), kept in YouTube's order. The listener's taste only moves things
-     * a little: not-interested and skipped songs are removed, an artist appears at most twice and never twice in a row, songs heard
-     * very recently go later. When the radio is thin, searches of the same artist / sub-genre fill the rest.
+     * Category-aware (language/genre/mood/era) Up Next queue built from `RD<videoId>` + Songs-filter category searches.
+     * Enforces audioTrackScore >= 30, removes active song remix/cover/duplicate versions, filters Audio-blocked channels,
+     * and caps consecutive same-artist tracks to <= 2 and total share to <= 3.
      */
     suspend fun queueAfterPlay(c: Context, seed: OnlineTrackResult, count: Int = 30): List<OnlineTrackResult> = withContext(Dispatchers.Default) {
         val hidden = OnlineMediaLibrary.notInterestedSet(c, OnlineMediaLibrary.KIND_AUDIO)
+        val blockedArtists = OnlineMediaLibrary.blockedChannels(c, OnlineMediaLibrary.KIND_AUDIO)
         val p = profile(c)
-        var cands = MusicSources.radio(c, seed.videoUrl, "", "", seed.artist)
-        if (cands.size < 14) {
-            val meta = withTimeoutOrNull(3000L) { MusicMetadataResolver.resolve(c, seed.artist, seed.title) } ?: MusicMeta.UNKNOWN
-            val kind = meta.subgenre.ifBlank { meta.genre }
-            cands = cands + MusicSources.youtube(c, "${seed.artist} songs", meta.genre, meta.subgenre, seed.artist, 8) +
-                (if (kind.isNotBlank()) MusicSources.youtube(c, "$kind songs", meta.genre, meta.subgenre, null, 10) else emptyList())
+        val meta = withTimeoutOrNull(3000L) { MusicMetadataResolver.resolve(c, seed.artist, seed.title) } ?: MusicMeta.UNKNOWN
+        val radioCands = MusicSources.radio(c, seed.videoUrl, meta.genre, meta.subgenre, seed.artist)
+        val categoryLabel = listOf(meta.language, meta.mood, meta.subgenre.ifBlank { meta.genre }, meta.era)
+            .filter { it.isNotBlank() }.joinToString(" ")
+        val extraJobs = coroutineScope {
+            val artistSongs = async {
+                if (seed.artist.isNotBlank()) MusicSources.youtube(c, "${seed.artist} songs", meta.genre, meta.subgenre, seed.artist, 8)
+                else emptyList()
+            }
+            val catSongs = async {
+                if (categoryLabel.isNotBlank()) MusicSources.youtube(c, "$categoryLabel songs", meta.genre, meta.subgenre, null, 14)
+                else emptyList()
+            }
+            val diffArtistCat = async {
+                val g = meta.genre.ifBlank { p.topGenres.firstOrNull().orEmpty() }
+                if (g.isNotBlank()) MusicSources.youtube(c, "best $g hits", g, meta.subgenre, null, 12)
+                else emptyList()
+            }
+            artistSongs.await() + catSongs.await() + diffArtistCat.await()
         }
+        val cands = radioCands + extraJobs
         val seedKey = MusicText.songKey(seed.artist, seed.title)
+        val seedBase = OnlineSearchRanker.normalizedBaseTitle(seed.title)
         val seedArtist = MusicText.artistKey(seed.artist)
         val scored = cands.mapNotNull { cand ->
             val t = cand.ready ?: return@mapNotNull null
+            if (!OnlineSearchRanker.isQualifiedAudioTrack(t)) return@mapNotNull null
+            if (t.artist.lowercase(Locale.ROOT) in blockedArtists) return@mapNotNull null
             val key = MusicText.songKey(t.artist, t.title)
-            if (t.videoUrl in hidden || key == seedKey || key in p.rejected) return@mapNotNull null
-            val order = if (cand.source == "radio") cand.popularity.toDouble() else cand.popularity * 0.5
+            val candBase = OnlineSearchRanker.normalizedBaseTitle(t.title)
+            val sameSongVariant = (key == seedKey) ||
+                (seedBase.length >= 4 && candBase.isNotBlank() && (candBase == seedBase || candBase.contains(seedBase) || seedBase.contains(candBase)))
+            if (t.videoUrl in hidden || sameSongVariant || key in p.rejected) return@mapNotNull null
+            val order = if (cand.source == "radio") cand.popularity.toDouble() else cand.popularity * 0.55
             val affinity = p.artists[MusicText.artistKey(t.artist)] ?: 0.0
             val heardPenalty = if (key in p.heardKeys) 0.25 else 0.0
-            Triple(t, key, order * 0.75 + affinity * 0.2 - heardPenalty)
+            Triple(t, key, order * 0.72 + affinity * 0.22 - heardPenalty)
         }.sortedByDescending { it.third }
         val taken = HashSet<String>()
         val perArtist = HashMap<String, Int>()
         val chosen = ArrayList<OnlineTrackResult>()
+        val queueShareCap = minOf(MAX_ARTIST_QUEUE_CAP, (count / 5).coerceAtLeast(2))
         for ((t, key, _) in scored) {
             if (chosen.size >= count) break
             val ak = MusicText.artistKey(t.artist)
-            if (!taken.add(key) || (perArtist[ak] ?: 0) >= 2) continue
+            if (!taken.add(key) || (perArtist[ak] ?: 0) >= queueShareCap) continue
             perArtist[ak] = (perArtist[ak] ?: 0) + 1
             chosen.add(t)
         }
-        // never the same artist twice in a row (the seed's artist counts as the previous one)
+        // Max 2 consecutive songs from the same artist, preferring diverse artists in between
         val spaced = ArrayList<OnlineTrackResult>()
         val rest = chosen.toMutableList()
-        var prev = seedArtist
+        var prevArtist = seedArtist
+        var runCount = 1
         while (rest.isNotEmpty()) {
-            val idx = rest.indexOfFirst { MusicText.artistKey(it.artist) != prev }.let { if (it < 0) 0 else it }
-            val t = rest.removeAt(idx)
+            val pickIdx = rest.indexOfFirst {
+                val ak = MusicText.artistKey(it.artist)
+                ak != prevArtist || runCount < MAX_CONSECUTIVE_SAME_ARTIST
+            }.let { idx ->
+                // Prefer switching artist whenever possible; fallback only if forced
+                val diffIdx = rest.indexOfFirst { MusicText.artistKey(it.artist) != prevArtist }
+                if (diffIdx >= 0) diffIdx else if (idx >= 0) idx else 0
+            }
+            val t = rest.removeAt(pickIdx)
+            val ak = MusicText.artistKey(t.artist)
+            if (ak == prevArtist) runCount++ else { prevArtist = ak; runCount = 1 }
             spaced.add(t)
-            prev = MusicText.artistKey(t.artist)
         }
         spaced
     }
@@ -1304,13 +1355,16 @@ object MusicRecoEngine {
     suspend fun speedDialExtras(c: Context, count: Int = 2): List<OnlineTrackResult> = withContext(Dispatchers.Default) {
         val p = profile(c)
         val hidden = OnlineMediaLibrary.notInterestedSet(c, OnlineMediaLibrary.KIND_AUDIO)
+        val blockedArtists = OnlineMediaLibrary.blockedChannels(c, OnlineMediaLibrary.KIND_AUDIO)
         val out = ArrayList<OnlineTrackResult>()
         val taken = HashSet<String>()
-        // the first song of the radio of each of the last played songs (different artists): "what comes next" for him
         for (r in p.recent.distinctBy { MusicText.artistKey(it.artist) }.take(count + 1)) {
             if (out.size >= count) break
             val first = MusicSources.radio(c, r.url, "", "", r.artist).mapNotNull { it.ready }.firstOrNull {
-                it.videoUrl !in hidden && MusicText.songKey(it.artist, it.title) !in p.heardKeys && MusicText.songKey(it.artist, it.title) !in p.rejected &&
+                it.videoUrl !in hidden &&
+                    it.artist.lowercase(Locale.ROOT) !in blockedArtists &&
+                    OnlineSearchRanker.isQualifiedAudioTrack(it) &&
+                    MusicText.songKey(it.artist, it.title) !in p.heardKeys && MusicText.songKey(it.artist, it.title) !in p.rejected &&
                     MusicText.artistKey(it.artist) != MusicText.artistKey(r.artist)
             } ?: continue
             if (taken.add(MusicText.songKey(first.artist, first.title))) out.add(first)

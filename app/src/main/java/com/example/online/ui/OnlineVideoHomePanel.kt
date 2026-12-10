@@ -151,6 +151,9 @@ fun OnlineVideoPanel(
     val hidden = remember(st.hiddenVersion) {
         OnlineMediaLibrary.notInterestedSet(context, OnlineMediaLibrary.KIND_VIDEO)
     }
+    val blockedChannels = remember(st.hiddenVersion) {
+        OnlineMediaLibrary.blockedChannels(context, OnlineMediaLibrary.KIND_VIDEO)
+    }
     BackHandler(enabled = actionTarget != null) { actionTarget = null }
 
     LaunchedEffect(listState) {
@@ -228,7 +231,9 @@ fun OnlineVideoPanel(
         val token = st.token
         val shown = st.results.map { it.videoUrl }.toSet()
         st.isLoadingMore = true
+        st.loadMoreFailed = false
         scope.launch(Dispatchers.IO) {
+            var failed = false
             val batch = try {
                 OnlineVideoRecommender.fetchFeedBatch(
                     context, shown, st.usedQueries,
@@ -237,14 +242,22 @@ fun OnlineVideoPanel(
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (_: Throwable) {
+                failed = true
                 emptyList()
             }
             withContext(Dispatchers.Main) {
-                if (token == st.token && batch.isNotEmpty()) {
-                    val already = st.results.map { it.videoUrl }.toSet()
-                    val fresh = batch.filter { it.videoUrl !in already }
-                    st.results = st.results + fresh
-                    OnlineVideoRecommender.recordShownResults(context, fresh)
+                if (token == st.token) {
+                    if (batch.isNotEmpty()) {
+                        val already = st.results.map { it.videoUrl }.toSet()
+                        val fresh = batch.filter { it.videoUrl !in already }
+                        if (fresh.isNotEmpty()) {
+                            st.results = st.results + fresh
+                            OnlineVideoRecommender.recordShownResults(context, fresh)
+                        }
+                        st.loadMoreFailed = false
+                    } else if (failed) {
+                        st.loadMoreFailed = true
+                    }
                 }
                 st.isLoadingMore = false
             }
@@ -286,7 +299,7 @@ fun OnlineVideoPanel(
         st.isSearching = true
         job = scope.launch(Dispatchers.IO) {
             try {
-                val (extractor, page) = OnlineMusicService.searchMusicPage(trimmed)
+                val (extractor, page) = OnlineMusicService.searchVideoPage(trimmed)
                 withContext(Dispatchers.Main) {
                     if (token == st.token) {
                         st.extractor = extractor
@@ -421,7 +434,7 @@ fun OnlineVideoPanel(
         }
     }
     LaunchedEffect(nearEnd, st.results.size) {
-        if (nearEnd && !st.isLoadingMore && !st.isSearching) {
+        if (nearEnd && !st.isLoadingMore && !st.isSearching && !st.loadMoreFailed) {
             if (st.lastQuery.isBlank()) loadMoreFeed() else loadMoreSearch()
         }
     }
@@ -494,13 +507,15 @@ fun OnlineVideoPanel(
         }.toMap()
         if (subs.isNotEmpty()) channelSubs = channelSubs + subs
     }
-    // Order: unfinished video(s) first, then Watch-later, then the recommendations; hidden ones never show.
-    val shown = remember(sorted, isFeedMode, st.watchLater, hidden, resumeItems) {
-        val resume = if (isFeedMode) resumeItems.filter { it.videoUrl !in hidden } else emptyList()
+    // Order: unfinished video(s) first, then Watch-later, then the recommendations; hidden/blocked ones never show.
+    val shown = remember(sorted, isFeedMode, st.watchLater, hidden, blockedChannels, resumeItems) {
+        fun isAllowed(r: OnlineTrackResult) =
+            r.videoUrl !in hidden && (!isFeedMode || r.artist.lowercase(Locale.ROOT) !in blockedChannels)
+        val resume = if (isFeedMode) resumeItems.filter { isAllowed(it) } else emptyList()
         val resumeUrls = resume.map { it.videoUrl }.toSet()
-        val pinned = if (isFeedMode) st.watchLater.filter { it.videoUrl !in hidden && it.videoUrl !in resumeUrls } else emptyList()
+        val pinned = if (isFeedMode) st.watchLater.filter { isAllowed(it) && it.videoUrl !in resumeUrls } else emptyList()
         val pinnedUrls = resumeUrls + pinned.map { it.videoUrl }.toSet()
-        resume + pinned + sorted.filter { it.videoUrl !in pinnedUrls && it.videoUrl !in hidden }
+        resume + pinned + sorted.filter { it.videoUrl !in pinnedUrls && isAllowed(it) }
     }
     val cardFields = visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false, showNewBadge = true)
 
@@ -753,6 +768,18 @@ fun OnlineVideoPanel(
                                 ViauraExpressiveLoadingIndicator(size = 36.dp, isDark = isDark)
                             }
                         }
+                    } else if (st.loadMoreFailed && isFeedMode) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(AccentGradient)
+                                        .clickable { loadMoreFeed() }
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                                ) { Text("Retry", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                            }
+                        }
                     }
                 }
             }
@@ -782,6 +809,18 @@ fun OnlineVideoPanel(
                                 ViauraExpressiveLoadingIndicator(size = 36.dp, isDark = isDark)
                             }
                         }
+                    } else if (st.loadMoreFailed && isFeedMode) {
+                        item(span = { GridItemSpan(2) }) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(AccentGradient)
+                                        .clickable { loadMoreFeed() }
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                                ) { Text("Retry", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                            }
+                        }
                     }
                 }
             }
@@ -807,6 +846,18 @@ fun OnlineVideoPanel(
                         item {
                             Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                                 ViauraExpressiveLoadingIndicator(size = 36.dp, isDark = isDark)
+                            }
+                        }
+                    } else if (st.loadMoreFailed && isFeedMode) {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(AccentGradient)
+                                        .clickable { loadMoreFeed() }
+                                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                                ) { Text("Retry", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                             }
                         }
                     }
@@ -896,7 +947,7 @@ fun OnlineVideoPanel(
                     },
                     onNotInterested = {
                         picks.forEach { v ->
-                            OnlineMediaLibrary.markNotInterested(context, kind, v.videoUrl)
+                            OnlineMediaLibrary.markNotInterested(context, kind, v.videoUrl, blockChannelName = v.artist)
                             OnlineVideoQueue.remove(v.videoUrl)
                         }
                         st.watchLater = OnlineMediaLibrary.watchLater(context, kind)

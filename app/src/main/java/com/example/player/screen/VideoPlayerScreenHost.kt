@@ -4283,7 +4283,24 @@ private fun VideoPlayerScreenImpl(
                 onResetPlayerLayoutConfig = onResetPlayerLayoutConfig,
                 playerSettings = uiState.playerSettings,
                 videoWidth = realVideoWidth,
-                videoHeight = realVideoHeight
+                videoHeight = realVideoHeight,
+                mediaInfoVideo = currentVideo,
+                onlineDirectStreamUrl = remember(currentVideo, onlinePlayback, selectedOnlineQuality, pluginSession) {
+                    when {
+                        currentVideo?.isOnline == true -> {
+                            onlinePlayback?.qualities?.firstOrNull { it.label == selectedOnlineQuality }?.url
+                                ?: onlinePlayback?.qualities?.firstOrNull()?.url
+                                ?: OnlineVideoService.toWatchUrl(currentVideo.path)
+                        }
+                        currentVideo?.isDirectStream == true -> {
+                            pluginSession?.let { s -> s.servers.getOrNull(s.selectedServer)?.link }
+                                ?: currentVideo.path
+                        }
+                        currentVideo?.isNetworkStream == true -> currentVideo.path
+                        else -> null
+                    }
+                },
+                onlinePlaybackInfo = onlinePlayback
             )
         }
 
@@ -5360,8 +5377,68 @@ private fun ChannelPlayerSection(
         list.distinctBy { it.path }
     }
 
+    var extraRecommendedTracks by remember(watchUrl) { mutableStateOf<List<OnlineTrackResult>>(emptyList()) }
+    var recLoadingMore by remember(watchUrl) { mutableStateOf(false) }
+    var recLoadMoreFailed by remember(watchUrl) { mutableStateOf(false) }
+    val blockedVideoChannels = remember(watchUrl, disliked) {
+        com.example.util.OnlineMediaLibrary.blockedChannels(context, com.example.util.OnlineMediaLibrary.KIND_VIDEO)
+    }
+    val effectiveRelTrackByUrl = remember(relTrackByUrl, extraRecommendedTracks) {
+        if (extraRecommendedTracks.isEmpty()) relTrackByUrl
+        else relTrackByUrl + extraRecommendedTracks.associateBy { it.videoUrl }
+    }
+    val effectiveRecommended = remember(recommended, extraRecommendedTracks, blockedVideoChannels) {
+        (recommended + extraRecommendedTracks.map { it.toOnlineVideoItem() })
+            .distinctBy { it.path }
+            .filter { item ->
+                val t = effectiveRelTrackByUrl[OnlineVideoService.toWatchUrl(item.path)]
+                val ch = t?.artist ?: item.channelName.orEmpty()
+                ch.isBlank() || ch.trim().lowercase(java.util.Locale.ROOT) !in blockedVideoChannels
+            }
+    }
+    val recListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val loadMoreRecs: () -> Unit = {
+        val u = watchUrl
+        if (u != null && !recLoadingMore) {
+            recLoadingMore = true
+            recLoadMoreFailed = false
+            scope.launch {
+                try {
+                    val more = com.example.util.OnlineVideoRecommender.fetchMorePlayerRecommendations(
+                        context = context,
+                        seedUrl = u,
+                        seedTitle = details?.title ?: video?.displayName.orEmpty(),
+                        seedChannel = details?.uploader ?: video?.channelName.orEmpty(),
+                        seedChannelUrl = details?.uploaderUrl,
+                        excludeUrls = effectiveRecommended.map { OnlineVideoService.toWatchUrl(it.path) }.toSet()
+                    )
+                    if (more.isNotEmpty()) {
+                        extraRecommendedTracks = (extraRecommendedTracks + more).distinctBy { it.videoUrl }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    recLoadMoreFailed = true
+                } finally {
+                    recLoadingMore = false
+                }
+            }
+        }
+    }
+    LaunchedEffect(recListState, effectiveRecommended.size, watchUrl) {
+        if (watchUrl == null) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            recListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to recListState.layoutInfo.totalItemsCount
+        }.collect { (last, total) ->
+            if (total > 0 && last != null && last >= total - 4 && !recLoadingMore && !recLoadMoreFailed && effectiveRecommended.isNotEmpty()) {
+                loadMoreRecs()
+            }
+        }
+    }
+
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
+        state = recListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = navBottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -5524,6 +5601,12 @@ private fun ChannelPlayerSection(
                             if (disliked) {
                                 liked = false
                                 com.example.util.OnlineVideoRecommender.recordDisliked(context, t.videoUrl)
+                                com.example.util.OnlineMediaLibrary.markNotInterested(
+                                    context,
+                                    com.example.util.OnlineMediaLibrary.KIND_VIDEO,
+                                    t.videoUrl,
+                                    blockChannelName = t.artist
+                                )
                             }
                             prefs.edit().putBoolean("like_${t.videoUrl}", liked).putBoolean("dislike_${t.videoUrl}", disliked).apply()
                         }
@@ -5591,7 +5674,7 @@ private fun ChannelPlayerSection(
         }
 
         // ------------------------------------------------------------------ recommended videos
-        if (recommended.isNotEmpty()) {
+        if (effectiveRecommended.isNotEmpty()) {
             item(key = "channel_rec_title") {
                 Text(
                     text = if (watchUrl != null) "Recommended" else "Up next",
@@ -5601,8 +5684,8 @@ private fun ChannelPlayerSection(
             }
             if (watchUrl != null && recLayout == com.example.ui.components.LayoutMode.YOUTUBE) {
                 // Feed: full-width YouTube-style cards, same as Online videos
-                items(recommended, key = { "channel_rec_${it.path}" }) { item ->
-                    val t = relTrackByUrl[OnlineVideoService.toWatchUrl(item.path)]
+                items(effectiveRecommended, key = { "channel_rec_${it.path}" }) { item ->
+                    val t = effectiveRelTrackByUrl[OnlineVideoService.toWatchUrl(item.path)]
                     if (t != null) {
                         com.example.ui.components.OnlineYouTubeVideoCard(
                             video = t,
@@ -5630,7 +5713,7 @@ private fun ChannelPlayerSection(
                 }
             } else if (watchUrl != null && recLayout == com.example.ui.components.LayoutMode.GRID) {
                 // Grid: two cards per row
-                items(recommended.chunked(2), key = { "channel_rec_g_${it.first().path}" }) { pair ->
+                items(effectiveRecommended.chunked(2), key = { "channel_rec_g_${it.first().path}" }) { pair ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { item ->
                             Box(modifier = Modifier.weight(1f)) {
@@ -5645,13 +5728,35 @@ private fun ChannelPlayerSection(
                     }
                 }
             } else {
-                items(recommended, key = { "channel_rec_${it.path}" }) { item ->
+                items(effectiveRecommended, key = { "channel_rec_${it.path}" }) { item ->
                     VideoItemCard(
                         video = item,
                         isDark = isDark,
                         visibleFields = VisibleFields(showExtension = false, showSize = false, showSubtitleIndicator = false),
                         onClick = { onRecClick(item) }
                     )
+                }
+            }
+            if (watchUrl != null && recLoadingMore) {
+                item(key = "channel_rec_loading_more") {
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        ViauraExpressiveLoadingIndicator(size = 24.dp, isDark = isDark)
+                    }
+                }
+            } else if (watchUrl != null && recLoadMoreFailed) {
+                item(key = "channel_rec_retry") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .glassPanelSurface(RoundedCornerShape(14.dp), isDark, glass)
+                            .clickable { loadMoreRecs() }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Could not load more videos • Retry", color = AccentSkyBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         } else if (watchUrl != null && details == null) {

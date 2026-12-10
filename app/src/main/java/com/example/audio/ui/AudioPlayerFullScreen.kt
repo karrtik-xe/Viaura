@@ -297,6 +297,7 @@ fun AudioPlayerScreen(
     var seekFraction by remember { mutableFloatStateOf(0f) }
 
     var showInfoSheet by remember { mutableStateOf(false) }
+    var showInfoDownloadSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
@@ -2810,10 +2811,61 @@ fun AudioPlayerScreen(
                                 showInfoSheet = false
                                 showTagEditorSheet = true
                             }
+                        } else null,
+                        onOnlineDownload = if (isOnlineAudio) {
+                            {
+                                showInfoDownloadSheet = true
+                            }
+                        } else null,
+                        liveLyricsContent = if (isOnlineAudio) {
+                            {
+                                ExpandedLyricsContainer(
+                                    track = track,
+                                    positionMs = positionMs,
+                                    isPlaying = isPlaying,
+                                    playbackSpeed = playbackSpeed,
+                                    replaceWithTranslation = lyricsTranslationReplaceMode,
+                                    isDark = isDark,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    borderColor = borderColor,
+                                    onClose = { showInfoSheet = false },
+                                    onAddLyrics = { showLyricsFilePicker = true },
+                                    onSeekTo = { AudioPlaybackManager.seekTo(it) },
+                                    isSearching = isFetchingLyrics,
+                                    onSearchOnline = { AudioPlaybackManager.searchLyricsOnline(context) },
+                                    lyricsModel = displayedLyricsModel,
+                                    activeProvider = activeLyricsProvider,
+                                    sourceType = lyricsSourceType,
+                                    onPickProvider = { showLyricsProviderPicker = true },
+                                    onTranslate = { showLyricsLanguagePicker = true },
+                                    isTranslating = isTranslatingLyrics,
+                                    isTranslated = showTranslatedLyrics,
+                                    immersive = lyricsImmersive,
+                                    shiftMs = lyricsShiftMs,
+                                    onShiftChange = { updateLyricsShift(it) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         } else null
                     )
                 }
             }
+        }
+        if (showInfoDownloadSheet && isOnlineAudio) {
+            val watchUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+            com.example.ui.components.DownloadOptionsSheet(
+                isDark = isDark,
+                glassBlurTransparency = glassBlurTransparency,
+                url = watchUrl,
+                initialTitle = track.title,
+                initialAuthor = track.artist,
+                initialThumbnail = track.thumbnailUrl,
+                startWithAudio = true,
+                audioOnly = true,
+                sourceType = com.example.util.DownloadSourceType.ONLINE_AUDIO,
+                onDismiss = { showInfoDownloadSheet = false }
+            )
         }
 
         // 4. LYRICS SHEET (Fallback Modal Sheet with Import Action)

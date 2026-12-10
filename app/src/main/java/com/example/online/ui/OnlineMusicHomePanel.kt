@@ -594,7 +594,17 @@ fun OnlineMusicPanel(
             // The next songs: same kind of music as the song that is really playing (genre / sub-genre / era / language), other
             // artists, some fresh - built by MusicRecoEngine. The listening itself is tracked by MusicListeningTracker.
             val uniqueCandidates = try {
-                MusicRecoEngine.queueAfterPlay(context, result, 30)
+                if (com.example.util.YtmSession.isConnected()) {
+                    val vid = OnlineMusicService.extractVideoId(result.videoUrl).orEmpty()
+                    val ytmQueue = try { com.example.util.YtmAccountClient.watchNext(vid) } catch (_: Throwable) { emptyList() }
+                    val hiddenAudio = OnlineMediaLibrary.notInterestedSet(context, OnlineMediaLibrary.KIND_AUDIO)
+                    val blockedAudio = OnlineMediaLibrary.blockedChannels(context, OnlineMediaLibrary.KIND_AUDIO)
+                    ytmQueue.filter {
+                        it.videoUrl !in hiddenAudio && it.artist.lowercase(Locale.ROOT) !in blockedAudio
+                    }.ifEmpty { MusicRecoEngine.queueAfterPlay(context, result, 30) }
+                } else {
+                    MusicRecoEngine.queueAfterPlay(context, result, 30)
+                }
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (_: Throwable) {
@@ -1038,7 +1048,7 @@ fun OnlineMusicPanel(
                     },
                     onNotInterested = {
                         picks.forEach { v ->
-                            OnlineMediaLibrary.markNotInterested(context, kind, v.videoUrl)
+                            OnlineMediaLibrary.markNotInterested(context, kind, v.videoUrl, blockChannelName = v.artist)
                             if (kind == OnlineMediaLibrary.KIND_AUDIO) {
                                 MusicTaste.markRejected(context, v.videoUrl, v.artist)
                                 OnlineMusicHomeStats.forget(context, v.videoUrl)
@@ -1424,14 +1434,15 @@ private object OmHomeBuilder {
         val ytm = if (com.example.util.YtmSession.isConnected()) {
             try { com.example.util.YtmAccountClient.home() } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { com.example.util.YtmHome(emptyList(), emptyList()) }
         } else com.example.util.YtmHome(emptyList(), emptyList())
-        if (ytm.shelves.size >= 2) {
-            // exactly the account's home, in its order, with its chips: no local speed dial, no local rows
+        if (ytm.shelves.isNotEmpty()) {
+            // Account connected: preserve exact YouTube Music home sections & order (no local injection)
             OnlineMusicHomeState.chips.clear()
             OnlineMusicHomeState.chips.addAll(ytm.chips.map { OmChip(it.label, it.params) })
-            // the speed dial (songs he keeps replaying) stays on top of the account's own home too
-            val sections = listOfNotNull(speedDial(c)) + dedupeKeepingOrder(ytmSections("om_ytm", ytm.shelves))
-            sections.forEach { used.add(it.key) }
-            return@coroutineScope sections
+            val sections = dedupeKeepingOrder(ytmSections("om_ytm", ytm.shelves))
+            if (sections.isNotEmpty()) {
+                sections.forEach { used.add(it.key) }
+                return@coroutineScope sections
+            }
         }
         OnlineMusicHomeState.chips.clear()
         OnlineMusicHomeState.chips.addAll(chipsFor(c))
@@ -1447,10 +1458,10 @@ private object OmHomeBuilder {
         out
     }
 
-    /** A connected home keeps the order and the repeats of the account; only hidden songs go. */
+    /** A connected home keeps the exact order and items of the account; only hidden songs/channels go. */
     private fun dedupeKeepingOrder(sections: List<OmHomeSection>): List<OmHomeSection> = sections.mapNotNull { sec ->
         when (sec) {
-            is OmHomeSection.SongColumns -> sec.tracks.filter { it.videoUrl !in hiddenNow }.takeIf { it.size >= 4 }
+            is OmHomeSection.SongColumns -> sec.tracks.filter { it.videoUrl !in hiddenNow }.takeIf { it.isNotEmpty() }
                 ?.let { OmHomeSection.SongColumns(sec.key, sec.title, it, sec.strapline, sec.thumb) }
             is OmHomeSection.Squares -> sec.items.filter { it.track == null || it.track.videoUrl !in hiddenNow }.takeIf { it.isNotEmpty() }
                 ?.let { OmHomeSection.Squares(sec.key, sec.title, it, sec.strapline, sec.thumb, sec.playAll) }

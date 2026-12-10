@@ -125,10 +125,10 @@ object OnlineMediaLibrary {
         prefs(c).edit().putString("wl_$kind", JSONArray(list).toString()).apply()
     }
 
-    // ---------------- not interested ----------------
+    // ---------------- not interested & blocked channels (strictly separated by kind) ----------------
 
     @Synchronized
-    fun markNotInterested(c: Context, kind: String, url: String) {
+    fun markNotInterested(c: Context, kind: String, url: String, blockChannelName: String? = null) {
         val arr = readArr(c, "ni_$kind")
         val list = ArrayList<String>()
         list.add(url)
@@ -138,12 +138,40 @@ object OnlineMediaLibrary {
         }
         prefs(c).edit().putString("ni_$kind", JSONArray(list.take(MAX_NOT_INTERESTED)).toString()).apply()
         removeWatchLater(c, kind, url)
+        if (!blockChannelName.isNullOrBlank()) {
+            blockChannel(c, kind, blockChannelName)
+        }
     }
 
     @Synchronized
     fun notInterestedSet(c: Context, kind: String): Set<String> {
         val arr = readArr(c, "ni_$kind")
         return (0 until arr.length()).map { arr.optString(it) }.toSet()
+    }
+
+    @Synchronized
+    fun blockChannel(c: Context, kind: String, channelName: String) {
+        val clean = channelName.trim().lowercase(java.util.Locale.ROOT)
+        if (clean.isBlank()) return
+        val arr = readArr(c, "blocked_ch_$kind")
+        val list = ArrayList<String>()
+        list.add(clean)
+        for (i in 0 until arr.length()) {
+            val ch = arr.optString(i).trim().lowercase(java.util.Locale.ROOT)
+            if (ch.isNotBlank() && ch != clean) list.add(ch)
+        }
+        prefs(c).edit().putString("blocked_ch_$kind", JSONArray(list.take(500)).toString()).apply()
+    }
+
+    @Synchronized
+    fun blockedChannels(c: Context, kind: String): Set<String> {
+        val arr = readArr(c, "blocked_ch_$kind")
+        val out = HashSet<String>()
+        for (i in 0 until arr.length()) {
+            val ch = arr.optString(i).trim().lowercase(java.util.Locale.ROOT)
+            if (ch.isNotBlank()) out.add(ch)
+        }
+        return out
     }
 }
 

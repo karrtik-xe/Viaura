@@ -222,6 +222,8 @@ class MainActivity : ComponentActivity() {
         // The start-up jobs below run right after the first frame, so the launch animation appears without delay.
         window.decorView.post {
             com.example.util.AppStorageManager.performBackgroundCleanup(applicationContext)
+            // Keep persisted 250 MB Online Audio cache and refresh only expired (>6h) stream URLs
+            com.example.player.OnlineAudioCache.startPeriodicUrlRefresh(lifecycleScope, applicationContext)
             // downloads that were running when the app was closed continue by themselves, from where they stopped
             com.example.util.DownloadManager.resumeInterrupted(applicationContext)
             // yt-dlp installs itself in the background (no button press needed in Settings > Network)

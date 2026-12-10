@@ -143,7 +143,14 @@ fun MediaInformationScreen(
     onSettingsClick: () -> Unit = {},
     isAudio: Boolean = false,
     embeddedInSheet: Boolean = false,
-    onEditClick: (() -> Unit)? = null
+    onEditClick: (() -> Unit)? = null,
+    onlineDirectStreamUrl: String? = null,
+    onlinePlaybackInfo: com.example.util.OnlineVideoPlayback? = null,
+    fallbackDurationMs: Long = 0L,
+    fallbackVideoWidth: Int = 0,
+    fallbackVideoHeight: Int = 0,
+    onOnlineDownload: (() -> Unit)? = null,
+    liveLyricsContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -489,6 +496,51 @@ fun MediaInformationScreen(
         else -> 36.dp
     }
 
+    val isOnlineAudioMedia = isOnlineAudioPath(video.path)
+    val isOnlineVideoMedia = !isOnlineAudioMedia && isOnlineOrNetworkVideo(video)
+    var onlineBundle by remember(video.path, onlineDirectStreamUrl, onlinePlaybackInfo, fallbackDurationMs, fallbackVideoWidth, fallbackVideoHeight) {
+        mutableStateOf<OnlineInfoBundle?>(null)
+    }
+    var onlineThumbBitmap by remember(video.path, video.thumbnailUrl) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+    LaunchedEffect(video.path, video.thumbnailUrl, onlineDirectStreamUrl, onlinePlaybackInfo, fallbackDurationMs, fallbackVideoWidth, fallbackVideoHeight) {
+        if (isOnlineAudioMedia) {
+            val loaded = try { loadOnlineAudioBundle(context, video) } catch (_: Throwable) { null }
+            onlineBundle = loaded
+            onlineThumbBitmap = loaded?.audioExtras?.cover ?: video.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { u ->
+                try { com.example.ui.components.loadRemoteAudioThumbnail(u, targetSizePx = 1000) } catch (_: Throwable) { null }
+            }
+        } else if (isOnlineVideoMedia) {
+            val loaded = try {
+                loadOnlineVideoBundle(
+                    video = video,
+                    directStreamUrl = onlineDirectStreamUrl,
+                    playback = onlinePlaybackInfo,
+                    fallbackDurationMs = fallbackDurationMs,
+                    fallbackWidth = fallbackVideoWidth,
+                    fallbackHeight = fallbackVideoHeight
+                )
+            } catch (_: Throwable) { null }
+            onlineBundle = loaded
+            val thumbUrl = video.thumbnailUrl?.takeIf { it.isNotBlank() }
+                ?: if (video.path.startsWith("online-video://")) {
+                    val vId = Regex("(?:v=|youtu\\.be/|shorts/)([A-Za-z0-9_-]{11})").find(video.path)?.groupValues?.get(1)
+                    vId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+                } else null
+            if (!thumbUrl.isNullOrBlank()) {
+                onlineThumbBitmap = try {
+                    com.example.ui.components.loadRemoteAudioThumbnail(thumbUrl, targetSizePx = 1000)
+                } catch (_: Throwable) { null }
+            }
+        }
+    }
+    val effectiveBody = onlineBundle?.data ?: body
+    val effectiveAudioExtras = onlineBundle?.audioExtras ?: audioExtras
+    val effectiveDirectStreamUrl = onlineBundle?.directStreamUrl?.takeIf { it.isNotBlank() }
+        ?: onlineDirectStreamUrl?.takeIf { it.isNotBlank() }
+    val effectiveThumb = onlineThumbBitmap ?: attachedCover ?: mediaThumbnail
+
     val infoShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
     androidx.compose.runtime.CompositionLocalProvider(
         com.example.ui.components.LocalExpressiveShapeEpoch provides infoShapeEpoch
@@ -677,15 +729,15 @@ fun MediaInformationScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                if (body == null && error == null) {
+                if (effectiveBody == null && error == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = AccentSkyBlue)
                     }
-                } else if (error != null) {
+                } else if (error != null && onlineBundle == null) {
                     InfoCard(title = "Unable to scan media", isDark = isDark, border = border, surface = surface) {
                         Text(error!!, color = secondary, fontSize = 14.sp)
                     }
-                } else {
+                } else if (effectiveBody != null) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
@@ -696,10 +748,10 @@ fun MediaInformationScreen(
                         if (pageSection != null) {
                             MediaInfoContent(
                                 section = pageSection,
-                                data = body!!,
+                                data = effectiveBody,
                                 video = video,
                                 searchQuery = searchQuery,
-                                mediaThumbnail = attachedCover ?: mediaThumbnail,
+                                mediaThumbnail = effectiveThumb,
                                 thumbnailFromAttachment = attachedCover != null,
                                 isDark = isDark,
                                 primary = primary,
@@ -725,8 +777,11 @@ fun MediaInformationScreen(
                                     progressName = name
                                 },
                                 isAudio = isAudioMedia,
-                                audioExtras = audioExtras,
-                                audioExtrasLoading = audioExtrasLoading
+                                audioExtras = effectiveAudioExtras,
+                                audioExtrasLoading = audioExtrasLoading && onlineBundle == null,
+                                onlineDirectUrl = effectiveDirectStreamUrl,
+                                onOnlineDownload = onOnlineDownload,
+                                liveLyricsContent = liveLyricsContent
                             )
                         }
                     }
@@ -887,6 +942,19 @@ private fun gcdInt(a: Int, b: Int): Int {
  * (or Android's parser) really reports are filled in; everything else stays empty and is simply not shown.
  */
 internal fun buildMediaInfoFromExtractor(context: Context, video: VideoItem): MediaInfoData? {
+    if (isOnlineAudioPath(video.path) || isOnlineOrNetworkVideo(video)) {
+        return MediaInfoData(
+            metadata = MkvContainerMetadata(
+                fileName = video.displayName,
+                filePath = video.path,
+                fileSizeBytes = video.sizeBytes,
+                durationMs = video.durationMs
+            ),
+            tracks = emptyList(),
+            chapters = emptyList(),
+            attachments = emptyList()
+        )
+    }
     var durationMs = 0L
     var title = ""
     var date = ""

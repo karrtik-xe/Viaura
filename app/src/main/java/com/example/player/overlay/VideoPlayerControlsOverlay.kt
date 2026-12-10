@@ -479,6 +479,9 @@ fun VideoPlayerOverlay(
     onSubtitlePositionChange: (Float) -> Unit = {},
     onSubtitlePositionCommit: (Float) -> Unit = {},
     onSubtitleSeek: (Boolean) -> Unit = {},
+    mediaInfoVideo: VideoItem? = null,
+    onlineDirectStreamUrl: String? = null,
+    onlinePlaybackInfo: com.example.util.OnlineVideoPlayback? = null,
     showDoubleTapSeekFeedback: Boolean = true,
     showVolumeSliderOverlay: Boolean = true,
     showBrightnessSliderOverlay: Boolean = true,
@@ -3145,6 +3148,7 @@ fun VideoPlayerOverlay(
                     onOpenAudioDelay = { openPanel(PlayerPanelType.AUDIO_DELAY) },
                     onOpenEqualizer = { openPanel(PlayerPanelType.EQUALIZER) },
                     onOpenSleepTimer = { openPanel(PlayerPanelType.SLEEP_TIMER) },
+                    onOpenMediaInfo = if (mediaInfoVideo != null) { { openPanel(PlayerPanelType.MEDIA_INFO) } } else null,
                     aspectRatioMode = aspectRatioMode,
                     onAspectRatioChange = onAspectRatioChange,
                     decoderMode = decoderMode,
@@ -3290,6 +3294,43 @@ fun VideoPlayerOverlay(
                     },
                     onDismissRequest = { dismissCurrentPanel() }
                 )
+            }
+            PlayerPanelType.MEDIA_INFO -> {
+                com.example.ui.components.PlayerGlassModalSheet(
+                    panelKey = "media_info",
+                    isLandscape = isLandscape,
+                    heightFraction = if (isLandscape) 0.86f else 0.80f,
+                    glassBlurTransparency = glassBlurTransparency,
+                    onDismissRequest = { dismissCurrentPanel() }
+                ) {
+                    val infoVideo = mediaInfoVideo
+                    if (infoVideo != null) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .fillMaxWidth()
+                        ) {
+                            MediaInformationScreen(
+                                video = infoVideo,
+                                uiState = com.example.ui.state.UiState(
+                                    themeMode = if (isAppInDarkTheme()) com.example.ui.state.ThemeMode.DARK else com.example.ui.state.ThemeMode.LIGHT,
+                                    glassBlurTransparency = glassBlurTransparency,
+                                    thumbnailStrategy = thumbnailStrategy,
+                                    thumbnailQuality = com.example.ui.state.ThumbnailQuality.HIGH,
+                                    thumbnailFallbackSecond = playerSettings.doubleTapSeekDuration.coerceIn(1, 30)
+                                ),
+                                onBack = { dismissCurrentPanel() },
+                                isAudio = false,
+                                embeddedInSheet = true,
+                                onlineDirectStreamUrl = onlineDirectStreamUrl,
+                                onlinePlaybackInfo = onlinePlaybackInfo,
+                                fallbackDurationMs = durationMs,
+                                fallbackVideoWidth = videoWidth,
+                                fallbackVideoHeight = videoHeight
+                            )
+                        }
+                    }
+                }
             }
             null -> {
                 // No panel active

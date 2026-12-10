@@ -1277,5 +1277,13 @@
   "Skip Back": "पीछे स्किप",
   "Skip Forward": "आगे स्किप",
   "Single tap to play/pause when locked": "लॉक स्क्रीन पर सिंगल टैप से प्ले/पॉज़",
-  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "स्क्रीन लॉक होने पर टैप करने से प्ले/पॉज़ हो; बंद रखने पर केवल शुद्ध लॉक रहेगा"
+  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "स्क्रीन लॉक होने पर टैप करने से प्ले/पॉज़ हो; बंद रखने पर केवल शुद्ध लॉक रहेगा",
+  "Information": "जानकारी",
+  "Media details, codec & stream info": "मीडिया विवरण, कोडेक और स्ट्रीम जानकारी",
+  "Direct Online Stream Link (Tap to copy)": "डायरेक्ट ऑनलाइन स्ट्रीम लिंक (कॉपी करने के लिए टैप करें)",
+  "Copy link": "लिंक कॉपी करें",
+  "Song Name": "गाने का नाम",
+  "Direct Link": "डायरेक्ट लिंक",
+  "Could not load more videos • Retry": "और वीडियो लोड नहीं हो सके • फिर प्रयास करें",
+  "Media Information": "मीडिया जानकारी"
 }

@@ -1277,5 +1277,13 @@
   "Skip Back": "Piche Skip",
   "Skip Forward": "Aage Skip",
   "Single tap to play/pause when locked": "Lock screen par single tap se play/pause",
-  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "Lock hone par screen par tap karne se play/pause ho; band rakhne par sirf lock rahega"
+  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "Lock hone par screen par tap karne se play/pause ho; band rakhne par sirf lock rahega",
+  "Information": "Information",
+  "Media details, codec & stream info": "Media details, codec aur stream info",
+  "Direct Online Stream Link (Tap to copy)": "Direct Online Stream Link (Copy karne ke liye tap karein)",
+  "Copy link": "Link copy karein",
+  "Song Name": "Gaane ka naam",
+  "Direct Link": "Direct Link",
+  "Could not load more videos • Retry": "Aur videos load nahi hue • Retry karein",
+  "Media Information": "Media Information"
 }

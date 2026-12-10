@@ -281,7 +281,8 @@ enum class PlayerPanelType {
     AB_LOOP,
     PLAYLIST,
     PLAYER_LAYOUT,
-    VIDEO_QUALITY
+    VIDEO_QUALITY,
+    MEDIA_INFO
 }
 
 enum class DecoderMode(val label: String) {

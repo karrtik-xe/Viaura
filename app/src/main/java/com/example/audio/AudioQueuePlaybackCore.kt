@@ -1009,7 +1009,8 @@ object AudioPlaybackManager {
             streamResolutionJob = scope.launch(Dispatchers.IO) {
                 val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                 // For a fresh start or stream resume, prefer fresh resolution if not in cache
-                var resolvedUrl: String? = if (startPositionMs > 5000L) null else preloadedOnlineStreams[videoUrl]
+                var resolvedUrl: String? = if (startPositionMs > 5000L) null
+                else preloadedOnlineStreams[videoUrl] ?: OnlineAudioCache.cachedStreamUrl(context, videoUrl)
                 if (resolvedUrl == null) {
                     // Never skip at once: keep loading (the buffering state stays on) and keep trying - first the track itself,
                     // then (blocked in this country / removed) another upload of the same song - and only give up after about a minute.
@@ -1027,6 +1028,14 @@ object AudioPlaybackManager {
                     if (generation != playbackGeneration) return@withContext
                     if (resolvedUrl != null) {
                         preloadedOnlineStreams[videoUrl] = resolvedUrl
+                        OnlineAudioCache.recordStreamUrl(context, videoUrl, resolvedUrl, track.title, track.artist, track.durationMs)
+                        // Also cache played track in persistent 250 MB LRU disk cache so going back loads instantaneously
+                        val appCtxForCache = context.applicationContext
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                OnlineAudioCache.prefetch(appCtxForCache, videoUrl, resolvedUrl, track.durationMs, track.title, track.artist)
+                            }
+                        }
                         // keep lyrics that may have arrived while the stream was resolving
                         val latest = _queue.value.firstOrNull { it.id == track.id } ?: _currentTrack.value?.takeIf { it.id == track.id }
                         val updated = track.copy(
@@ -1671,9 +1680,11 @@ object AudioPlaybackManager {
                 }
                 val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                 if (videoUrl.isBlank() || preloadedOnlineStreams.containsKey(videoUrl)) continue
-                val resolved = com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
+                val resolved = OnlineAudioCache.cachedStreamUrl(appCtx, videoUrl)
+                    ?: com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
                 if (!resolved.isNullOrBlank()) {
                     preloadedOnlineStreams[videoUrl] = resolved
+                    OnlineAudioCache.recordStreamUrl(appCtx, videoUrl, resolved, track.title, track.artist, track.durationMs)
                     withContext(Dispatchers.Main) {
                         val latestInQueue = _queue.value.firstOrNull { it.id == track.id }
                         if (latestInQueue != null) {
@@ -1691,7 +1702,7 @@ object AudioPlaybackManager {
                 val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                 val link = preloadedOnlineStreams[videoUrl] ?: continue
                 val ok = try {
-                    OnlineAudioCache.prefetch(appCtx, videoUrl, link, track.durationMs)
+                    OnlineAudioCache.prefetch(appCtx, videoUrl, link, track.durationMs, track.title, track.artist)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Throwable) { false }

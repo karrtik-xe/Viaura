@@ -150,7 +150,10 @@ internal fun MediaInfoContent(
     isAudio: Boolean = false,
     audioExtras: AudioInfoExtras? = null,
     audioExtrasLoading: Boolean = false,
-    thumbnailFromAttachment: Boolean = false
+    thumbnailFromAttachment: Boolean = false,
+    onlineDirectUrl: String? = null,
+    onOnlineDownload: (() -> Unit)? = null,
+    liveLyricsContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -173,7 +176,7 @@ internal fun MediaInfoContent(
                         val cover = audioExtras?.cover
                         AudioOverviewCard(
                             data, video, audioExtras, q, isDark, primary, secondary, surface, border, onCopy,
-                            onExtractCover = if (cover != null) {
+                            onExtractCover = if (cover != null && !isOnlineAudioPath(video.path)) {
                                 {
                                     val outName = "$baseName-cover.jpg"
                                     onExtract(outName) { uri ->
@@ -181,14 +184,15 @@ internal fun MediaInfoContent(
                                         saveBitmapAsJpeg(context, cover, uri)
                                     }
                                 }
-                            } else null
+                            } else null,
+                            onlineStreamUrl = onlineDirectUrl
                         )
                     } else {
                         // Thumbnail: the picture attached inside the file when there is one, otherwise the same thumbnail the folder list shows.
                         val coverAttachment = if (thumbnailFromAttachment) pickAttachedCover(data.attachments) else null
                         OverviewCard(
                             data, video, mediaThumbnail, q, isDark, primary, secondary, surface, border, onCopy,
-                            onExtractThumbnail = if (mediaThumbnail != null) {
+                            onExtractThumbnail = if (mediaThumbnail != null && !isOnlineOrNetworkVideo(video)) {
                                 {
                                     if (coverAttachment != null) {
                                         val ext = coverAttachment.fileName.substringAfterLast('.', "").lowercase(Locale.ROOT).ifBlank { "jpg" }
@@ -205,7 +209,8 @@ internal fun MediaInfoContent(
                                         }
                                     }
                                 }
-                            } else null
+                            } else null,
+                            onlineStreamUrl = onlineDirectUrl
                         )
                     }
                 }
@@ -293,6 +298,7 @@ internal fun MediaInfoContent(
                     }
                 }
                 items(tracks, key = { "a-${it.id}-${it.trackNumber}" }) { track ->
+                    val isOnlineAudioTrack = isOnlineAudioPath(video.path)
                     TrackCard(
                         track = track, type = MkvTrackType.AUDIO, isDark = isDark, primary = primary,
                         secondary = secondary, surface = surface, border = border,
@@ -300,20 +306,25 @@ internal fun MediaInfoContent(
                         onCopy = {
                             onCopy("Audio Track #${track.trackNumber}: ${track.displayCodec} | ${channelLabel(track.channels)} | ${if (track.sampleRate > 0) "${track.sampleRate} Hz" else ""} | ${trackLanguageLabel(track.language)}".trim())
                         },
+                        extractLabel = if (isOnlineAudioTrack && onOnlineDownload != null) "Download" else null,
                         onExtract = {
-                            val ext = audioExtension(track)
-                            val outFileName = buildTrackOutputFileName(
-                                videoDisplayName = video.displayName,
-                                track = track,
-                                allTracksOfType = allTracks,
-                                extension = ext,
-                                defaultFallbackLang = "audio"
-                            )
-                            onExtract(outFileName) { uri ->
-                                onProgress(.12f, "Scanning audio track...", outFileName)
-                                MkvManagerEngine.extractSingleTrack(
-                                    context, video.uri, data.metadata, track, uri
-                                ) { f, msg -> onProgress(f, msg, outFileName) }
+                            if (isOnlineAudioTrack && onOnlineDownload != null) {
+                                onOnlineDownload()
+                            } else {
+                                val ext = audioExtension(track)
+                                val outFileName = buildTrackOutputFileName(
+                                    videoDisplayName = video.displayName,
+                                    track = track,
+                                    allTracksOfType = allTracks,
+                                    extension = ext,
+                                    defaultFallbackLang = "audio"
+                                )
+                                onExtract(outFileName) { uri ->
+                                    onProgress(.12f, "Scanning audio track...", outFileName)
+                                    MkvManagerEngine.extractSingleTrack(
+                                        context, video.uri, data.metadata, track, uri
+                                    ) { f, msg -> onProgress(f, msg, outFileName) }
+                                }
                             }
                         }
                     )
@@ -412,8 +423,19 @@ internal fun MediaInfoContent(
                 }
             }
             MediaInfoSection.LYRICS -> {
-                item {
-                    AudioLyricsPanel(
+                if (liveLyricsContent != null) {
+                    item(key = "live_lyrics_box") {
+                        Box(
+                            modifier = Modifier
+                                .fillParentMaxHeight()
+                                .fillMaxWidth()
+                        ) {
+                            liveLyricsContent()
+                        }
+                    }
+                } else {
+                    item {
+                        AudioLyricsPanel(
                         extras = audioExtras,
                         loading = audioExtrasLoading,
                         searchQuery = searchQuery,
@@ -441,6 +463,7 @@ internal fun MediaInfoContent(
                             }
                         }
                     )
+                }
                 }
             }
             MediaInfoSection.ATTACHMENTS -> {
