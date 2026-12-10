@@ -859,6 +859,7 @@ fun VideoPlayerOverlay(
     val updatedCurrentPositionMs by rememberUpdatedState(currentPositionMs)
     val updatedDurationMs by rememberUpdatedState(durationMs)
     val updatedIsScreenLocked by rememberUpdatedState(isScreenLocked)
+    val updatedLockScreenSingleTapPlayPause by rememberUpdatedState(playerSettings.lockScreenSingleTapPlayPause)
     val updatedAnyDialogOpen by rememberUpdatedState(anyDialogOpen)
     val updatedVideoWidth by rememberUpdatedState(videoWidth)
     val updatedVideoHeight by rememberUpdatedState(videoHeight)
@@ -982,11 +983,19 @@ fun VideoPlayerOverlay(
                                     }
                                 } else if (released != null && !movedFar && !released.isConsumed) {
                                     released.consume()
-                                    // Single tap anywhere toggles between Pause and Play
-                                    updatedHandlePlayPauseToggle()
-                                    // Make the unlock icon appear briefly (auto-hides after 2.5s)
-                                    areControlsVisible = true
-                                    lastInteractionTime = System.currentTimeMillis()
+                                    if (updatedLockScreenSingleTapPlayPause) {
+                                        // Single tap anywhere toggles between Pause and Play
+                                        updatedHandlePlayPauseToggle()
+                                        // Make the unlock icon appear briefly (auto-hides after 2.5s)
+                                        areControlsVisible = true
+                                        lastInteractionTime = System.currentTimeMillis()
+                                    } else {
+                                        // Pure lock mode: do not touch playback; only show/hide the unlock pill
+                                        areControlsVisible = !areControlsVisible
+                                        if (areControlsVisible) {
+                                            lastInteractionTime = System.currentTimeMillis()
+                                        }
+                                    }
                                 }
 
                                 return@awaitEachGesture
@@ -2212,6 +2221,33 @@ fun VideoPlayerOverlay(
                         onClick = {
                             notifyInteraction()
                             openRootPanel(PlayerPanelType.PLAYLIST)
+                        }
+                    )
+                }
+                PlayerControlId.SKIP_BACKWARD -> {
+                    val jumpSec = playerSettings.customSkipDuration.coerceIn(1, 600)
+                    FloatingCircleButton(
+                        drawableRes = R.drawable.viaura_rewind_back,
+                        contentDescription = "Skip Back ${jumpSec}s",
+                        onClick = {
+                            notifyInteraction()
+                            val target = (currentPositionMs - jumpSec * 1000L).coerceAtLeast(0L)
+                            onSeekTo(target)
+                            notifyAction("-${jumpSec}s")
+                        }
+                    )
+                }
+                PlayerControlId.SKIP_FORWARD -> {
+                    val jumpSec = playerSettings.customSkipDuration.coerceIn(1, 600)
+                    FloatingCircleButton(
+                        drawableRes = R.drawable.viaura_rewind_forward,
+                        contentDescription = "Skip Forward ${jumpSec}s",
+                        onClick = {
+                            notifyInteraction()
+                            val end = if (durationMs > 0L) durationMs else Long.MAX_VALUE
+                            val target = (currentPositionMs + jumpSec * 1000L).coerceAtMost(end)
+                            onSeekTo(target)
+                            notifyAction("+${jumpSec}s")
                         }
                     )
                 }

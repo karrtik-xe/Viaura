@@ -4175,7 +4175,7 @@ private fun VideoPlayerScreenImpl(
                 animationSpeed = uiState.animationSpeed,
                 showPlayerNotifications = uiState.showPlayerNotifications,
                 enableDoubleTap = uiState.playerSettings.enableDoubleTap,
-                doubleTapSeekSeconds = (if (uiState.playerSettings.customSkipDuration != 90) uiState.playerSettings.customSkipDuration else uiState.playerSettings.doubleTapSeekDuration).coerceIn(1, 600),
+                doubleTapSeekSeconds = uiState.playerSettings.doubleTapSeekDuration.coerceIn(1, 120),
                 doubleTapSeekAreaWidthPercent = uiState.playerSettings.doubleTapSeekAreaWidth,
                 doubleTapLeftAction = uiState.playerSettings.doubleTapLeftAction,
                 doubleTapCenterAction = uiState.playerSettings.doubleTapCenterAction,

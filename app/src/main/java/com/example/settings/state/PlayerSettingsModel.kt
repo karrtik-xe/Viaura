@@ -47,6 +47,7 @@ data class PlayerSettings(
     // When true the volume / brightness indicator pops up on the OPPOSITE side of the screen from
     // the side that was swiped (swipe left -> indicator on the right, and vice versa).
     val gestureHudOppositeSide: Boolean = true,
+    val lockScreenSingleTapPlayPause: Boolean = true,
 
     val rippleOnDoubleTap: Boolean = true,
     val showSeekTime: Boolean = true,
@@ -259,6 +260,7 @@ data class PlayerSettings(
                     allowGesturesInPanels = o.optBoolean("allowGesturesInPanels", true),
                     swapVolumeBrightness = o.optBoolean("swapVolumeBrightness", false),
                     gestureHudOppositeSide = o.optBoolean("gestureHudOppositeSide", true),
+                    lockScreenSingleTapPlayPause = o.optBoolean("lockScreenSingleTapPlayPause", true),
                     rippleOnDoubleTap = o.optBoolean("rippleOnDoubleTap", true),
                     showSeekTime = o.optBoolean("showSeekTime", true),
                     showBufferedRange = o.optBoolean("showBufferedRange", true),
@@ -428,6 +430,7 @@ data class PlayerSettings(
             o.put("allowGesturesInPanels", value.allowGesturesInPanels)
             o.put("swapVolumeBrightness", value.swapVolumeBrightness)
             o.put("gestureHudOppositeSide", value.gestureHudOppositeSide)
+            o.put("lockScreenSingleTapPlayPause", value.lockScreenSingleTapPlayPause)
             o.put("rippleOnDoubleTap", value.rippleOnDoubleTap)
             o.put("showSeekTime", value.showSeekTime)
             o.put("showBufferedRange", value.showBufferedRange)

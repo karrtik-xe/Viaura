@@ -3,6 +3,8 @@ package com.example.ui.state
 import com.example.R
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.AllInclusive
 import androidx.compose.material.icons.outlined.AspectRatio
@@ -314,6 +316,22 @@ enum class PlayerControlId(
         description = "Soft live colour glow from the video fills the black side bars",
         icon = Icons.Outlined.Lightbulb,
         viauraDrawableRes = R.drawable.viaura_ambience,
+        defaultArea = null
+    ),
+    SKIP_BACKWARD(
+        id = "skip_backward",
+        displayName = "Skip Back",
+        description = "Jump backward by Custom Skip Duration",
+        icon = Icons.Filled.FastRewind,
+        viauraDrawableRes = R.drawable.viaura_rewind_back,
+        defaultArea = null
+    ),
+    SKIP_FORWARD(
+        id = "skip_forward",
+        displayName = "Skip Forward",
+        description = "Jump forward by Custom Skip Duration",
+        icon = Icons.Filled.FastForward,
+        viauraDrawableRes = R.drawable.viaura_rewind_forward,
         defaultArea = null
     );
 

@@ -107,6 +107,7 @@ object ViauraSettingsXmlManager {
         writeSetting("allowGesturesInPanels", p.allowGesturesInPanels)
         writeSetting("swapVolumeBrightness", p.swapVolumeBrightness)
         writeSetting("gestureHudOppositeSide", p.gestureHudOppositeSide)
+        writeSetting("lockScreenSingleTapPlayPause", p.lockScreenSingleTapPlayPause)
         writeSetting("rippleOnDoubleTap", p.rippleOnDoubleTap)
         writeSetting("showSeekTime", p.showSeekTime)
         writeSetting("showBufferedRange", p.showBufferedRange)
@@ -542,6 +543,7 @@ object ViauraSettingsXmlManager {
                     allowGesturesInPanels = getBool("allowGesturesInPanels", basePlayer.allowGesturesInPanels),
                     swapVolumeBrightness = getBool("swapVolumeBrightness", basePlayer.swapVolumeBrightness),
                     gestureHudOppositeSide = getBool("gestureHudOppositeSide", basePlayer.gestureHudOppositeSide),
+                    lockScreenSingleTapPlayPause = getBool("lockScreenSingleTapPlayPause", basePlayer.lockScreenSingleTapPlayPause),
                     rippleOnDoubleTap = getBool("rippleOnDoubleTap", basePlayer.rippleOnDoubleTap),
                     showSeekTime = getBool("showSeekTime", basePlayer.showSeekTime),
                     showBufferedRange = getBool("showBufferedRange", basePlayer.showBufferedRange),

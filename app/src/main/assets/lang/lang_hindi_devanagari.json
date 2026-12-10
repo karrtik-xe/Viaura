@@ -1273,5 +1273,9 @@
   "Refreshing links…": "लिंक रीफ़्रेश हो रहे हैं…",
   "Could Not Get Video": "वीडियो नहीं मिल पाया",
   "No Streams Found": "कोई स्ट्रीम नहीं मिली",
-  "Retry": "फिर कोशिश करें"
+  "Retry": "फिर कोशिश करें",
+  "Skip Back": "पीछे स्किप",
+  "Skip Forward": "आगे स्किप",
+  "Single tap to play/pause when locked": "लॉक स्क्रीन पर सिंगल टैप से प्ले/पॉज़",
+  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "स्क्रीन लॉक होने पर टैप करने से प्ले/पॉज़ हो; बंद रखने पर केवल शुद्ध लॉक रहेगा"
 }

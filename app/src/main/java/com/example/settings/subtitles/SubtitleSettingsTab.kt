@@ -2273,6 +2273,17 @@ internal fun PlayerSettingsPanel(
                     ) { onSettingsChange(settings.copy(gestureHudOppositeSide = it)) }
                 }
             }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "Single tap to play/pause when locked",
+                        description = "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock",
+                        checked = settings.lockScreenSingleTapPlayPause,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) { onSettingsChange(settings.copy(lockScreenSingleTapPlayPause = it)) }
+                }
+            }
         }
 
         GroupedGlassColumn(
@@ -4157,6 +4168,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show loading circle", "Display circular progress spinner during video loading"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Swap volume and brightness slider", "Swipe left for volume and right for brightness"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show slider on opposite side", "Swipe on one side and the volume or brightness slider appears on the other side"),
+    SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Single tap to play/pause when locked", "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show ripple when double tap seeking", "Display animated ripple indicator when double tapping"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show seek time", "Display relative seek target timestamp during swipe gestures"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show buffered range on seek bar", "Display cached playback buffer range on progress bar"),

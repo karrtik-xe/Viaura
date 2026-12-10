@@ -1273,5 +1273,9 @@
   "Refreshing links…": "Links refresh ho rahe hain…",
   "Could Not Get Video": "Video nahi mil paya",
   "No Streams Found": "Koi stream nahi mili",
-  "Retry": "Phir try karein"
+  "Retry": "Phir try karein",
+  "Skip Back": "Piche Skip",
+  "Skip Forward": "Aage Skip",
+  "Single tap to play/pause when locked": "Lock screen par single tap se play/pause",
+  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "Lock hone par screen par tap karne se play/pause ho; band rakhne par sirf lock rahega"
 }

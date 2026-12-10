@@ -1121,5 +1121,9 @@
   "Refreshing links…": "Refreshing links…",
   "Could Not Get Video": "Could Not Get Video",
   "No Streams Found": "No Streams Found",
-  "Retry": "Retry"
+  "Retry": "Retry",
+  "Skip Back": "Skip Back",
+  "Skip Forward": "Skip Forward",
+  "Single tap to play/pause when locked": "Single tap to play/pause when locked",
+  "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock": "Tap anywhere on the locked screen to pause or resume playback; turn off for pure lock"
 }
