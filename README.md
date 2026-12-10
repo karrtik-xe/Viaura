@@ -1,23 +1,12 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
-    <img src=".github/readme/hero-light.svg" width="840" alt="Viaura — video, music, and streaming. Aurora gradient play icon followed by the Viaura wordmark in the app's bundled font.">
+    <img src=".github/readme/hero-light.svg" width="420" alt="Viaura — animated gradient play icon above the Viaura wordmark in the app's bundled font and tapered gradient line.">
   </picture>
 </div>
 
 <p align="center">
-  <a href="https://github.com/karrtik-xe/Viaura/releases"
-  ><img src="https://img.shields.io/badge/Download-Latest_APK-3CBBF7?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest APK" width="26%" align="middle" /></a><img
-    src=".github/readme/badge-gap.svg" alt="" width="2%" height="1" align="middle"
-  /><a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"
-  ><img src="https://img.shields.io/badge/Nightly-Preview_Builds-E94B9C?style=for-the-badge&logo=githubactions&logoColor=white" alt="Nightly Preview Builds" width="26%" align="middle" /></a><img
-    src=".github/readme/badge-gap.svg" alt="" width="2%" height="1" align="middle"
-  /><a href="https://kotlinlang.org" target="_blank" rel="noopener noreferrer"
-  ><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/built-with/kotlin/cozy.svg" alt="Built with Kotlin" width="18%" align="middle" /></a>
-</p>
-
-<p align="center">
-  <b>All-in-one Liquid Glass &amp; Material 3 Expressive Android media player and streaming hub powered by libmpv.</b>
+  <b>All-in-one Liquid Glass &amp; Material 3 Expressive Android media player &amp; streaming hub powered by libmpv.</b>
   <br>
   <i>No ads. No trackers. No noise. Local video, lossless music, synced lyrics, Jellyfin/Plex/Emby, LAN shares, torrents, and plugins in one calm surface.</i>
 </p>
@@ -25,11 +14,26 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" />
   <img src="https://img.shields.io/badge/Engine-libmpv-8A2BE2.svg" />
+  <img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg" />
   <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4.svg" />
-  <img src="https://img.shields.io/badge/Design-Liquid_Glass_%26_M3_Expressive-9384C9.svg" />
   <img src="https://img.shields.io/github/v/release/karrtik-xe/Viaura.svg?logo=github&label=Release&cacheSeconds=3600" />
   <img src="https://img.shields.io/github/downloads/karrtik-xe/Viaura/total?logo=github&cacheSeconds=3600" />
-  <a href="https://t.me/god_kartik_viaura"><img src="https://img.shields.io/badge/Telegram-Join-26A5E4.svg?logo=telegram&amp;logoColor=white" alt="Join the Viaura Telegram community" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/karrtik-xe/Viaura/releases/latest"
+  ><img src="https://img.shields.io/badge/Download-Latest_Release-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release on GitHub" height="44" align="middle" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"
+  ><img src="https://img.shields.io/badge/Nightly-Preview_Builds-E94B9C?style=for-the-badge&logo=githubactions&logoColor=white" alt="Nightly Preview Builds" height="32" align="middle" /></a><img
+    src=".github/readme/badge-gap.svg" alt="" width="14" height="1" align="middle"
+  /><a href="https://t.me/god_kartik_viaura"
+  ><img src="https://img.shields.io/badge/Telegram-Join_Community-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Join Viaura Telegram Community" height="32" align="middle" /></a><img
+    src=".github/readme/badge-gap.svg" alt="" width="14" height="1" align="middle"
+  /><a href="https://kotlinlang.org" target="_blank" rel="noopener noreferrer"
+  ><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/built-with/kotlin/cozy.svg" alt="Built with Kotlin" height="32" align="middle" /></a>
 </p>
 
 ---
@@ -68,33 +72,12 @@
 
 ---
 
-## What is Viaura?
-
-**Viaura** is a feature-rich Android video player, music player, and personal media hub built on **libmpv**, **FFmpeg**, and **libass** — wrapped in a dual **Material 3 Expressive** and **Liquid Glass** interface rendered 100% with **Jetpack Compose** and Viaura's custom bundled display typeface (`viaura.otf`).
-
-Whether you watch local anime and movies with styled dual subtitles, listen to Hi-Res audio with a 10-band equalizer and word-by-word karaoke lyrics, stream from **Jellyfin, Plex, Emby**, or **SMB / WebDAV / FTP / SFTP** shares, cast to **Chromecast / DLNA**, or explore **CloudStream & Vega** plugins — Viaura brings everything together without ads, analytics, or Play Store dependencies.
-
----
-
-## Network → Media & `viaurax` Curated Shortcut
-
-> [!TIP]
-> **Quick-Test CloudStream & Vega Plugins with `viaurax`**
->
-> 1. Open the **Network** tab from the bottom navigation dock and switch to the **Media** section.
-> 2. In the repository / link input field, type **`viaurax`** *(any capitalization)* and load it.
-> 3. Viaura automatically loads the **ViauraX Curated** repository set combining hand-picked **Vega** (`vega-providers`) and **CloudStream** (`.cs3`) providers (*HdHub4u, Kartoons, MX Player, VMovies, MultiStream, 4khdHub, UHDMovies, MovieBox Web, Toonstream, MovieBox, Animedubhindi*) so you can install and test plugins right away.
->
-> You can also paste any **CloudStream (`.cs3`)**, **Vega**, GitHub repository URL, short code, or `cloudstreamrepo://` link. Up to 3 plugins install in parallel, with **Smart Server Failover**, **Adaptive HLS Quality**, **In-App Browser** handling for Cloudflare / DDoS-Guard / login challenges, **Manga / Comic Reader**, and detailed failure diagnostics.
->
-> *Third-party plugin screenshots are intentionally omitted; Viaura ships zero built-in providers or media.*
-
----
-
 ## Features
 
+Viaura combines **libmpv** precision with a dual **Material 3 Expressive** and **Liquid Glass** interface built 100% in Jetpack Compose. Tap any category below to inspect every feature:
+
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/appearance-dark.svg"><img src=".github/readme/icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/appearance-dark.svg"><img src=".github/readme/icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass (2 UI Styles)</b></summary>
 
 | Feature | Description |
 |---|---|
@@ -106,7 +89,7 @@ Whether you watch local anime and movies with styled dual subtitles, listen to H
 | **System Tone &amp; AMOLED Black** | Tint surfaces from your Android 12+ wallpaper hue (Material You) or pick a custom muted tone with the circle picker; enable pure pitch-black `#000000` **AMOLED Black Mode** in Dark or System theme. |
 | **48 Live Background Animations** | **10 Interactive Click Effects** (Bubble pop, Neon pulse, Crystal shatter, Glass crack, Elastic mesh, Frost spread, Wave lines, Mirror shards, Star net, Tile flip), **9 Calm Scenes** (Misty mountains, Moonlit night, Koi pond, Drifting planets, Coral reef, Pine night aurora, Sea of clouds, Shoreline, Lotus pond), and **29 Classics** — with optional tilt parallax, auto-rotation (every launch / daily / every 3 days), and toggleable seasonal festival themes (Diwali, Holi, Halloween, New Year, Winter). |
 | **Custom Viaura Typeface** | Ships with Viaura's custom bundled display font (`viaura.otf`), or toggle **Use System Font** in Appearance. |
-| **Transitions &amp; Motion Scale** | Choose **Video Opening Animation** (*Default, Fade from Black, Zoom Burst, Slide Up, Cinema Bars, None*), **Player Controls Animation**, **Screen Navigation**, **Tab Navigation**, **Display Zoom** (85%–100%+), **Haptic Feedback**, and **Global Motion Scale** (`0.25×`–`2.0×`). |
+| **Transitions &amp; Motion Scale** | Choose **Video Opening Animation** (*Default, Fade from Black, Zoom Burst, Slide Up, Cinema Bars, None*), **Player Controls Animation**, **Screen Navigation**, **Tab Navigation**, **Display Zoom**, **Haptic Feedback**, and **Global Motion Scale** (`0.25×`–`2.0×`). |
 | **3 Interface Languages** | Full instant switching between **English**, **Hinglish**, and **Hindi (हिन्दी)**. |
 
 </details>
@@ -127,15 +110,28 @@ Whether you watch local anime and movies with styled dual subtitles, listen to H
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/network-dark.svg"><img src=".github/readme/icons/network-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Network, Plugins (<code>viaurax</code>), LAN Shares &amp; Online Streaming</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/plugins-dark.svg"><img src=".github/readme/icons/plugins-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Plugins — Network → Media &amp; <code>viaurax</code> Shortcut (CloudStream &amp; Vega)</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Media Plugin Hub (CloudStream &amp; Vega)** | Paste any **CloudStream (`.cs3`)** or **Vega** repository link, GitHub URL, short code, or `cloudstreamrepo://` link in **Network → Media** — or enter **`viaurax`** to load the curated provider bundle in one tap. |
-| **Parallel Installer &amp; Diagnostics** | Install, update, or **Install All** (up to 3 plugins in parallel) with per-plugin status and built-in failure diagnostics. |
-| **Provider Discovery &amp; Failover** | Auto-advancing hero banners, *Continue Watching*, *Watch Later*, category rows, genres, provider-wide search, **Smart Server Failover** (retries, refreshes fresh links, switches mirrors cleanly), and **Adaptive HLS Quality**. |
-| **In-App Browser &amp; Manga Reader** | Built-in WebView handles Cloudflare / DDoS-Guard checks and login walls automatically and retries with the active session; includes a vertical-scroll **Manga / Comic Reader** with page prefetch and tall-strip slicing. |
-| **LAN Shares (SMB, WebDAV, FTP, SFTP)** | Built-in **Network → LAN Shares** client with automatic LAN host discovery, anonymous or authenticated/domain login, TLS toggle for WebDAV, directory browsing for video/audio/subtitles, and local loopback HTTP streaming into mpv. |
+| **Quick-Test Shortcut (`viaurax`)** | Open **Network → Media**, type **`viaurax`** *(any capitalization)* into the repository input box and load it — Viaura automatically fetches the **ViauraX Curated** bundle of working **Vega** (`vega-providers`) and **CloudStream** (`.cs3`) providers (*HdHub4u, Kartoons, MX Player, VMovies, MultiStream, 4khdHub, UHDMovies, MovieBox Web, Toonstream, MovieBox, Animedubhindi*) in one step. |
+| **CloudStream &amp; Vega Repositories** | Paste any **CloudStream (`.cs3`)** or **Vega** repository link, GitHub project URL, short code, or `cloudstreamrepo://` link to browse and manage multiple repositories. |
+| **Parallel Installer &amp; Diagnostics** | One-tap **Install**, **Update**, and **Install All** (installs up to 3 plugins in parallel) with per-plugin status and built-in failure diagnostics. |
+| **Provider Pages &amp; Discovery** | Auto-advancing Hero banner, *Continue Watching*, *Watch Later*, category rows, genre filters, and provider-wide search. |
+| **Smart Server Failover &amp; Adaptive HLS** | Retries failed links, refreshes fresh server URLs from the provider, switches mirrors automatically, and adapts HLS quality based on measured speed and stalls. |
+| **In-App Browser Challenges** | Automatically opens Cloudflare / DDoS-Guard checks or login walls inside Viaura's built-in WebView and retries playback with the active session cookies. |
+| **Manga / Comic Reader** | Vertical-scroll reader with page prefetch, tap-to-retry, and tall-strip slicing. |
+
+> *Third-party plugin screenshots are intentionally omitted; Viaura is strictly a player and bundles zero built-in providers or media.*
+
+</details>
+
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/network-dark.svg"><img src=".github/readme/icons/network-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Network, LAN Shares (SMB / WebDAV / FTP / SFTP) &amp; Online Streaming</b></summary>
+
+| Feature | Description |
+|---|---|
+| **LAN Shares (SMB, WebDAV, FTP, SFTP)** | Built-in **Network → LAN Shares** client with automatic LAN host discovery, anonymous or credential/domain sign-in, TLS option for WebDAV, folder browsing for videos/audio/subtitles, and local loopback HTTP streaming into mpv. |
 | **Direct Links, M3U &amp; Archives** | Play direct `MP4 / MKV / M3U8 / MPD` links, import **M3U / M3U8** IPTV playlists, and stream media directly inside **ZIP / RAR** archives. |
 | **Online Music &amp; Video Search** | API-key-free YouTube-style music &amp; video search with "Did you mean…" suggestions, adaptive *Recommended for you* feed (*Not interested* feedback), channel pages (Home, Videos, Shorts, Playlists, Posts), *Watch Later*, playlist links, and **Share-to-Viaura**. |
 | **AntiDPI &amp; DNS over HTTPS** | Bypass ISP SNI/DPI blocks **without a VPN** using Viaura's local TLS + TCP-split bypass proxy alongside secure **DNS over HTTPS (DoH)** and **yt-dlp / QuickJS-NG** runtime integration. |
@@ -300,7 +296,7 @@ Whether you watch local anime and movies with styled dual subtitles, listen to H
 
 ## Settings Map (12 Dashboard Tabs)
 
-Open the searchable **Settings Dashboard** from the gear button to jump to any of the 12 tabs:
+Open the searchable **Settings Dashboard** from the gear button to jump straight to any of the 12 tabs:
 
 | Tab | What You Configure There |
 |---|---|
@@ -322,7 +318,7 @@ Open the searchable **Settings Dashboard** from the gear button to jump to any o
 ## Download &amp; Installation
 
 <p align="center">
-  <a href="https://github.com/karrtik-xe/Viaura/releases"><b>Stable Releases</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/karrtik-xe/Viaura/releases/latest"><b>Stable Releases</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"><b>Preview (Nightly) Builds</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/karrtik-xe/Viaura/issues"><b>Report an Issue</b></a>
 </p>
@@ -414,9 +410,46 @@ Viaura is strictly a **media player**. It does **not** host, upload, distribute,
 
 ---
 
-## License &amp; Icons
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/tips-dark.svg"><img src=".github/readme/icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide (English / हिन्ग्लिश)
 
-README section icons use Google's [Material Symbols Rounded](https://github.com/google/material-design-icons), recolored on Material 3 Expressive tonal shapes for light and dark themes. See their [Apache 2.0 license](.github/readme/LICENSE-Material-Symbols).
+<details>
+<summary><b>🇬🇧 English Tips — Get the best out of Viaura</b></summary>
+
+- **Quick-test Network → Media plugins with `viaurax`**: Open the **Network** tab → **Media** section, type **`viaurax`** in the repository link box and load it — Viaura automatically fetches curated **Vega** &amp; **CloudStream** providers so you can install and test them right away.
+- **Turn on Jellyfin / Plex / Emby tabs**: Go to **Settings → Appearance → Bottom Bar Tab Visibility** and enable **Media Servers (Jellyfin / Plex / Emby)**. For Plex, use the 4-character **Plex PIN** (`plex.tv/link`) for automatic server discovery.
+- **Switch UI Style &amp; Liquid Glass**: Under **Settings → Appearance → UI Style**, switch between **Material 3** (Expressive segmented cards, scalloped icons, connected tabs) and **Original**. Enable **Remove Card UI** if you want the live animated backgrounds to show clearly behind folders, and fine-tune blur/refraction in **Settings → Liquid glass**.
+- **Smooth Playback &amp; Battery**: Keep **Settings → Decoder** on **Force MediaCodec** (or **Smart Auto Playback**) and leave `mpv.conf` empty unless you need custom filters. Enable **AMOLED Black Mode** under **Appearance** on OLED displays to save battery.
+- **Clean Duplicates &amp; Protect Private Folders**: Use **Settings → Folders → Storage Cleaner** to find exact-hash duplicate files, and move sensitive folders into **Private Vault** (PBKDF2 password-protected).
+
+</details>
+
+<details>
+<summary><b>🇮🇳 हिन्ग्लिश टिप्स — आसान हिन्दुस्तानी में (Devanagari)</b></summary>
+
+- **Network → Media में `viaurax` से प्लगइन्स टेस्ट करें**: नीचे **Network** टैब खोलें और **Media** सेक्शन में जाएँ। वहाँ लिंक बॉक्स में **`viaurax`** लिखकर लोड करें — **Vega** और **CloudStream** के चुने हुए काम करने वाले प्रोवाइडर अपने आप आ जाएंगे, जिन्हें आप एक टैप में इंस्टॉल और चेक कर सकते हैं।
+- **Jellyfin, Plex या Emby सर्वर कैसे जोड़ें**: **Settings → Appearance → Bottom Bar Tab Visibility** में जाकर **Media Servers (Jellyfin / Plex / Emby)** को ऑन करें। Plex लॉगिन के लिए 4-अक्षर वाला **Plex PIN** (`plex.tv/link`) सबसे आसान है — लॉगिन करते ही आपके सर्वर खुद दिखने लगेंगे।
+- **UI Style और Liquid Glass सेट करना**: **Settings → Appearance → UI Style** में जाकर आप **Material 3** (मॉडर्न सेगमेंटेड कार्ड, कुकी-शेप आइकन और कनेक्टेड टैब्स) या **Original** स्टाइल चुन सकते हैं। अगर आप चाहते हैं कि पीछे का लाइव एनीमेशन साफ दिखे, तो **Remove Card UI** ऑन करें और **Settings → Liquid glass** से ग्लास और ब्लर को अपने हिसाब से सेट करें।
+- **स्मूद प्लेबैक और बैटरी बचाने के लिए**: **Settings → Decoder** में **Force MediaCodec** (या Smart Auto Playback) ही रखें और बिना जरूरत `mpv.conf` में भारी सेटिंग न डालें। अगर फोन में OLED स्क्रीन है, तो **Settings → Appearance** में **AMOLED Black Mode** ऑन कर लें।
+- **डुप्लीकेट फाइलें हटाएँ और प्राइवेट फोल्डर छुपाएँ**: फोन की स्टोरेज खाली करने के लिए **Settings → Folders → Storage Cleaner** चलाएं (यह एक जैसी डुप्लीकेट फाइलों को तुरंत पकड़ लेता है) और पर्सनल फोल्डरों को सुरक्षित रखने के लिए **Private Vault** का इस्तेमाल करें।
+
+</details>
+
+---
+
+## License (English / हिन्ग्लिश)
+
+Distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)** — see the full [LICENSE](LICENSE) file for complete terms.
+README icons use Google's [Material Symbols Rounded](https://github.com/google/material-design-icons), recolored on Material 3 Expressive tonal shapes for light and dark themes ([Apache 2.0 license](.github/readme/LICENSE-Material-Symbols)).
+
+<details>
+<summary><b>🇮🇳 लाइसेंस आसान हिन्ग्लिश में (License Summary in Hindustani)</b></summary>
+
+- **ओपन-सोर्स और फ्री**: Viaura **GNU AGPL v3.0** लाइसेंस के तहत एक फ्री और ओपन-सोर्स प्रोजेक्ट है ([LICENSE](LICENSE) देखें)। आप इसे मुफ्त में इस्तेमाल कर सकते हैं, इसका कोड देख सकते हैं और इसमें सुधार कर सकते हैं।
+- **शेयर करने के नियम**: अगर कोई इस ऐप के कोड में बदलाव करके अपना नया वर्ज़न या ऐप बनाता/चलाता है, तो उसे भी अपना सोर्स कोड इसी **AGPL v3.0** लाइसेंस के साथ ओपन रखना होगा और मूल क्रिएटर का क्रेडिट देना होगा।
+- **कोई वारंटी नहीं**: यह सॉफ्टवेयर "जैसा है वैसा" (As-Is) दिया जाता है — यूज़र जो भी मीडिया या थर्ड-पार्टी प्लगइन इस्तेमाल करता है, उसकी जिम्मेदारी खुद यूज़र की होती है।
+- **आइकन्स लाइसेंस**: इस README में इस्तेमाल किए गए सेक्शन आइकन्स Google के **Material Symbols Rounded** से लिए गए हैं, जो **Apache 2.0** लाइसेंस ([LICENSE-Material-Symbols](.github/readme/LICENSE-Material-Symbols)) के तहत आते हैं।
+
+</details>
 
 ---
 
