@@ -45,8 +45,6 @@
 
 ## Showcase
 
-<p align="center"><i>Real screenshots from the app. Every image is stripped of metadata.</i></p>
-
 <div align="center">
   <img src="assets/screenshots/player/video-player-subtitles.jpg" width="100%" alt="Viaura video playback with styled ASS subtitles">
 </div>

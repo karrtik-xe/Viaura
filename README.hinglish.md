@@ -43,9 +43,7 @@
 
 ---
 
-## Showcase (App ke Real Screenshots)
-
-<p align="center"><i>App ke asli screenshots. Har image se metadata hata diya gaya hai.</i></p>
+## Showcase
 
 <div align="center">
   <img src="assets/screenshots/player/video-player-subtitles.jpg" width="100%" alt="Styled ASS subtitles ke saath Viaura video playback">
