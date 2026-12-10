@@ -1,9 +1,13 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
-    <img src=".github/readme/hero-light.svg" width="420" alt="Viaura — animated gradient play icon above the Viaura wordmark in the app's bundled font and tapered gradient line.">
+    <img src=".github/readme/hero-light.svg" width="430" alt="Viaura — animated gradient play icon above Viaura wordmark, tapered gradient line, and italic MUSIC + VIDEO highlight in the app's bundled font.">
   </picture>
 </div>
+
+<p align="center">
+  <b>Language:</b> English &nbsp;·&nbsp; <a href="README.hinglish.md"><b>Hinglish (Asaan Hindi-English)</b></a>
+</p>
 
 <p align="center">
   <b>All-in-one Liquid Glass &amp; Material 3 Expressive Android media player &amp; streaming hub powered by libmpv.</b>
@@ -410,10 +414,10 @@ Viaura is strictly a **media player**. It does **not** host, upload, distribute,
 
 ---
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/tips-dark.svg"><img src=".github/readme/icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide (English / हिन्ग्लिश)
+## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/tips-dark.svg"><img src=".github/readme/icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide (English / Hinglish)
 
 <details>
-<summary><b>🇬🇧 English Tips — Get the best out of Viaura</b></summary>
+<summary><b>English Tips — Get the best out of Viaura</b></summary>
 
 - **Quick-test Network → Media plugins with `viaurax`**: Open the **Network** tab → **Media** section, type **`viaurax`** in the repository link box and load it — Viaura automatically fetches curated **Vega** &amp; **CloudStream** providers so you can install and test them right away.
 - **Turn on Jellyfin / Plex / Emby tabs**: Go to **Settings → Appearance → Bottom Bar Tab Visibility** and enable **Media Servers (Jellyfin / Plex / Emby)**. For Plex, use the 4-character **Plex PIN** (`plex.tv/link`) for automatic server discovery.
@@ -424,30 +428,13 @@ Viaura is strictly a **media player**. It does **not** host, upload, distribute,
 </details>
 
 <details>
-<summary><b>🇮🇳 हिन्ग्लिश टिप्स — आसान हिन्दुस्तानी में (Devanagari)</b></summary>
+<summary><b>Hinglish Tips — Asaan Hindustani Style Mein (English Alphabet)</b></summary>
 
-- **Network → Media में `viaurax` से प्लगइन्स टेस्ट करें**: नीचे **Network** टैब खोलें और **Media** सेक्शन में जाएँ। वहाँ लिंक बॉक्स में **`viaurax`** लिखकर लोड करें — **Vega** और **CloudStream** के चुने हुए काम करने वाले प्रोवाइडर अपने आप आ जाएंगे, जिन्हें आप एक टैप में इंस्टॉल और चेक कर सकते हैं।
-- **Jellyfin, Plex या Emby सर्वर कैसे जोड़ें**: **Settings → Appearance → Bottom Bar Tab Visibility** में जाकर **Media Servers (Jellyfin / Plex / Emby)** को ऑन करें। Plex लॉगिन के लिए 4-अक्षर वाला **Plex PIN** (`plex.tv/link`) सबसे आसान है — लॉगिन करते ही आपके सर्वर खुद दिखने लगेंगे।
-- **UI Style और Liquid Glass सेट करना**: **Settings → Appearance → UI Style** में जाकर आप **Material 3** (मॉडर्न सेगमेंटेड कार्ड, कुकी-शेप आइकन और कनेक्टेड टैब्स) या **Original** स्टाइल चुन सकते हैं। अगर आप चाहते हैं कि पीछे का लाइव एनीमेशन साफ दिखे, तो **Remove Card UI** ऑन करें और **Settings → Liquid glass** से ग्लास और ब्लर को अपने हिसाब से सेट करें।
-- **स्मूद प्लेबैक और बैटरी बचाने के लिए**: **Settings → Decoder** में **Force MediaCodec** (या Smart Auto Playback) ही रखें और बिना जरूरत `mpv.conf` में भारी सेटिंग न डालें। अगर फोन में OLED स्क्रीन है, तो **Settings → Appearance** में **AMOLED Black Mode** ऑन कर लें।
-- **डुप्लीकेट फाइलें हटाएँ और प्राइवेट फोल्डर छुपाएँ**: फोन की स्टोरेज खाली करने के लिए **Settings → Folders → Storage Cleaner** चलाएं (यह एक जैसी डुप्लीकेट फाइलों को तुरंत पकड़ लेता है) और पर्सनल फोल्डरों को सुरक्षित रखने के लिए **Private Vault** का इस्तेमाल करें।
-
-</details>
-
----
-
-## License (English / हिन्ग्लिश)
-
-Distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)** — see the full [LICENSE](LICENSE) file for complete terms.
-README icons use Google's [Material Symbols Rounded](https://github.com/google/material-design-icons), recolored on Material 3 Expressive tonal shapes for light and dark themes ([Apache 2.0 license](.github/readme/LICENSE-Material-Symbols)).
-
-<details>
-<summary><b>🇮🇳 लाइसेंस आसान हिन्ग्लिश में (License Summary in Hindustani)</b></summary>
-
-- **ओपन-सोर्स और फ्री**: Viaura **GNU AGPL v3.0** लाइसेंस के तहत एक फ्री और ओपन-सोर्स प्रोजेक्ट है ([LICENSE](LICENSE) देखें)। आप इसे मुफ्त में इस्तेमाल कर सकते हैं, इसका कोड देख सकते हैं और इसमें सुधार कर सकते हैं।
-- **शेयर करने के नियम**: अगर कोई इस ऐप के कोड में बदलाव करके अपना नया वर्ज़न या ऐप बनाता/चलाता है, तो उसे भी अपना सोर्स कोड इसी **AGPL v3.0** लाइसेंस के साथ ओपन रखना होगा और मूल क्रिएटर का क्रेडिट देना होगा।
-- **कोई वारंटी नहीं**: यह सॉफ्टवेयर "जैसा है वैसा" (As-Is) दिया जाता है — यूज़र जो भी मीडिया या थर्ड-पार्टी प्लगइन इस्तेमाल करता है, उसकी जिम्मेदारी खुद यूज़र की होती है।
-- **आइकन्स लाइसेंस**: इस README में इस्तेमाल किए गए सेक्शन आइकन्स Google के **Material Symbols Rounded** से लिए गए हैं, जो **Apache 2.0** लाइसेंस ([LICENSE-Material-Symbols](.github/readme/LICENSE-Material-Symbols)) के तहत आते हैं।
+- **Network → Media mein `viaurax` se plugins test karein**: Neeche **Network** tab kholein aur **Media** section mein jaayein. Wahan link box mein **`viaurax`** type karke load karein — **Vega** aur **CloudStream** ke chune hue kaam karne wale providers apne aap aa jayenge, jinhe aap ek tap mein install aur check kar sakte hain.
+- **Jellyfin, Plex ya Emby server kaise jodein**: **Settings → Appearance → Bottom Bar Tab Visibility** mein jaakar **Media Servers (Jellyfin / Plex / Emby)** ko ON karein. Plex login ke liye 4-character wala **Plex PIN** (`plex.tv/link`) sabse asaan hai — login karte hi aapke servers khud dikhne lagenge.
+- **UI Style aur Liquid Glass set karna**: **Settings → Appearance → UI Style** mein jaakar aap **Material 3** (modern segmented cards, cookie-shape icons aur connected tabs) ya **Original** style choose kar sakte hain. Agar aap chahte hain ki peeche ka live animation bilkul saaf dikhe, to **Remove Card UI** ON karein aur **Settings → Liquid glass** se blur aur glass effect apne hisab se set karein.
+- **Smooth playback aur battery bachane ke liye**: **Settings → Decoder** mein **Force MediaCodec** (ya Smart Auto Playback) hi rakhein aur bina zarurat `mpv.conf` mein bhari settings na daalein. Agar phone mein OLED screen hai, to **Settings → Appearance** mein **AMOLED Black Mode** ON kar lein.
+- **Duplicate files hatayein aur private folders chhupayein**: Phone ki storage khali karne ke liye **Settings → Folders → Storage Cleaner** chalayein (yeh ek jaisi duplicate files ko turant pakad leta hai) aur personal folders ko safe rakhne ke liye **Private Vault** ka use karein.
 
 </details>
 
