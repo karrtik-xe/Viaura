@@ -868,7 +868,7 @@ class MpvPlayerController {
                 }
                 directStreamErrorShown = true
                 _isBuffering.value = false
-                val url = retryPath
+                val url = currentFilePath
                 val sent = HashMap<String, String>(networkHeaderMap)
                 networkRequestOptions?.userAgent?.let { sent["User-Agent"] = it }
                 networkRequestOptions?.referrer?.let { sent["Referer"] = it }

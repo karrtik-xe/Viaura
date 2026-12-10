@@ -146,6 +146,7 @@ import com.example.player.SubtitleFontManager
 import com.example.player.VideoPlayerMpvView
 import com.example.player.ChapterSkipDetector
 import com.example.player.ChapterSkipMarker
+import com.example.player.SkipMarkerType
 import com.example.ui.components.ThumbnailCache
 import com.example.ui.components.loadVideoThumbnail
 import com.example.ui.state.ControlsAnimationStyle
