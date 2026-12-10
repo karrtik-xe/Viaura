@@ -1680,11 +1680,13 @@ object AudioPlaybackManager {
                 }
                 val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                 if (videoUrl.isBlank() || preloadedOnlineStreams.containsKey(videoUrl)) continue
-                val resolved = OnlineAudioCache.cachedStreamUrl(appCtx, videoUrl)
+                val resolved = (appCtx?.let { OnlineAudioCache.cachedStreamUrl(it, videoUrl) })
                     ?: com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
                 if (!resolved.isNullOrBlank()) {
                     preloadedOnlineStreams[videoUrl] = resolved
-                    OnlineAudioCache.recordStreamUrl(appCtx, videoUrl, resolved, track.title, track.artist, track.durationMs)
+                    if (appCtx != null) {
+                        OnlineAudioCache.recordStreamUrl(appCtx, videoUrl, resolved, track.title, track.artist, track.durationMs)
+                    }
                     withContext(Dispatchers.Main) {
                         val latestInQueue = _queue.value.firstOrNull { it.id == track.id }
                         if (latestInQueue != null) {

@@ -207,8 +207,7 @@ internal suspend fun loadOnlineAudioBundle(context: Context, video: VideoItem): 
         channels = channels,
         sampleRate = if (fmtUpper == "OPUS") 48000 else 44100,
         bitrateBps = bitrateBps,
-        durationMs = durMs,
-        formatInfo = chLabel
+        durationMs = durMs
     )
     val infoData = MediaInfoData(
         metadata = MkvContainerMetadata(
@@ -330,7 +329,7 @@ internal suspend fun loadOnlineVideoBundle(
             trackNumber = (100 + idx).toLong(),
             trackUid = (100 + idx).toLong(),
             trackType = MkvTrackType.SUBTITLE,
-            name = s.label,
+            name = s.title,
             language = s.language.ifBlank { "und" },
             codecId = "S_TEXT/WEBVTT",
             codecName = "WebVTT",
@@ -340,6 +339,7 @@ internal suspend fun loadOnlineVideoBundle(
     }.orEmpty()
     val chapters = playback?.chapters?.mapIndexed { idx, c ->
         MkvChapterInfo(
+            id = idx + 1,
             uid = (idx + 1).toLong(),
             title = c.title,
             startTimeMs = c.startMs,

@@ -2852,7 +2852,7 @@ fun AudioPlayerScreen(
                 }
             }
         }
-        if (showInfoDownloadSheet && isOnlineAudio) {
+        if (showInfoDownloadSheet && track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
             val watchUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
             com.example.ui.components.DownloadOptionsSheet(
                 isDark = isDark,

@@ -5755,7 +5755,7 @@ private fun ChannelPlayerSection(
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "Could not load more videos • Retry", color = AccentSkyBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = "Could not load more videos • Retry", color = com.example.ui.theme.AccentSkyBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
