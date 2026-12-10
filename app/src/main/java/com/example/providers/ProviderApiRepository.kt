@@ -38,6 +38,73 @@ object MediaProviderRepository {
         }
     }
 
+    /** Enriches [info] with Cinemeta metadata (cast, director/creator, year, rating, trailer, background) when an IMDb ID exists. */
+    suspend fun enrichWithCinemeta(context: Context, info: MediaInfo): MediaInfo {
+        val imdb = info.imdbId.trim()
+        if (imdb.isEmpty() || !imdb.startsWith("tt", ignoreCase = true)) return info
+        val needEnrich = info.populateMeta || info.creator.isBlank() || info.actors.isEmpty() || info.year == 0 || info.synopsis.isBlank()
+        if (!needEnrich) return info
+        val mediaType = if (info.type.equals("series", true)) "series" else "movie"
+        val cacheKey = "cinemeta|$mediaType|$imdb"
+        val jsonText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            diskRead(context, "cine", cacheKey)?.first ?: run {
+                val url = "https://v3-cinemeta.strem.io/meta/$mediaType/$imdb.json"
+                val fetched = try {
+                    com.example.download.HttpFetch.call(context, com.example.download.HttpFetch.request(url, emptyMap()), null) { r ->
+                        if (r.code in 200..299) r.body?.string() else null
+                    }
+                } catch (_: Throwable) { null }
+                if (!fetched.isNullOrBlank()) diskWrite(context, "cine", cacheKey, fetched)
+                fetched
+            }
+        } ?: return info
+        return try {
+            val meta = org.json.JSONObject(jsonText).optJSONObject("meta") ?: return info
+            val cDirectors = jsonStrList(meta.optJSONArray("director"))
+            val cWriters = jsonStrList(meta.optJSONArray("writer"))
+            val cCreator = (cDirectors + cWriters).distinct().take(3).joinToString(", ")
+            val cCast = jsonStrList(meta.optJSONArray("cast")).map { MediaActor(it, "", "Cast") }
+            val cGenres = jsonStrList(meta.optJSONArray("genres"))
+            val cYear = meta.optInt("year", 0).takeIf { it > 0 }
+                ?: Regex("\\b(19|20)\\d{2}\\b").find(meta.optString("releaseInfo", ""))?.value?.toIntOrNull()
+                ?: 0
+            val cRuntime = Regex("\\d+").find(meta.optString("runtime", ""))?.value?.toIntOrNull() ?: 0
+            val cRating = meta.optString("imdbRating", "").takeIf { it.isNotBlank() && !it.equals("null", true) }.orEmpty()
+            val cDesc = meta.optString("description", "").trim()
+            val cBg = meta.optString("background", "").trim()
+            val cPoster = meta.optString("poster", "").trim()
+            val cLogo = meta.optString("logo", "").trim()
+            var cTrailer = ""
+            meta.optJSONArray("trailers")?.optJSONObject(0)?.optString("source", "")?.takeIf { it.isNotBlank() }?.let { ytId ->
+                cTrailer = if (ytId.startsWith("http", true)) ytId else "https://www.youtube.com/watch?v=$ytId"
+            }
+            info.copy(
+                synopsis = info.synopsis.ifBlank { cDesc },
+                image = info.image.ifBlank { cBg },
+                poster = info.poster.ifBlank { cPoster },
+                logo = info.logo.ifBlank { cLogo },
+                rating = info.rating.ifBlank { cRating },
+                durationMin = if (info.durationMin > 0) info.durationMin else cRuntime,
+                year = if (info.year > 0) info.year else cYear,
+                creator = info.creator.ifBlank { cCreator },
+                tags = if (info.tags.isNotEmpty()) info.tags else cGenres,
+                actors = if (info.actors.isNotEmpty()) info.actors else cCast,
+                trailerUrl = info.trailerUrl.ifBlank { cTrailer }
+            )
+        } catch (_: Throwable) {
+            info
+        }
+    }
+
+    private fun jsonStrList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            arr.optString(i, "").trim().takeIf { it.isNotEmpty() && !it.equals("null", true) }?.let { out.add(it) }
+        }
+        return out
+    }
+
     fun clear(pluginId: String) {
         catalogs.remove(pluginId)
         val prefix = "$pluginId|"
@@ -148,6 +215,23 @@ object MediaProviderRepository {
         return info
     }
 
+    private fun parseSkips(arr: JSONArray?): List<SkipInterval> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<SkipInterval>(arr.length())
+        for (i in 0 until arr.length()) {
+            val s = arr.optJSONObject(i) ?: continue
+            val from = s.optDouble("from", Double.NaN).takeIf { it.isFinite() }
+                ?: s.optDouble("start", Double.NaN).takeIf { it.isFinite() }
+                ?: continue
+            val to = s.optDouble("to", Double.NaN).takeIf { it.isFinite() }
+                ?: s.optDouble("end", Double.NaN).takeIf { it.isFinite() }
+                ?: continue
+            if (to <= from) continue
+            out.add(SkipInterval(s.optString("title", "Skip").ifBlank { "Skip" }, from, to))
+        }
+        return out
+    }
+
     private fun parseEpisodes(json: String): List<MediaDirectLink> {
         val arr = JSONArray(json)
         val out = ArrayList<MediaDirectLink>()
@@ -162,7 +246,8 @@ object MediaProviderRepository {
                     type = "series",
                     image = o.optString("image", "").ifBlank { null },
                     description = o.optString("description", "").ifBlank { null },
-                    meta = o.optString("meta", "").ifBlank { null }
+                    meta = o.optString("meta", "").ifBlank { null },
+                    skipIntervals = parseSkips(o.optJSONArray("skip"))
                 )
             )
         }
@@ -211,15 +296,23 @@ object MediaProviderRepository {
     private const val STREAM_CACHE_MS = 3 * 60_000L
 
     /** Playable sources of a movie / episode link (getStream). Kept for 3 minutes only: stream links expire. */
-    suspend fun loadStreams(context: Context, pluginId: String, link: String, type: String, fresh: Boolean = false, forPlayback: Boolean = false): List<MediaStream> {
-        val key = "$pluginId|$link|$type|" + (if (forPlayback) "play" else "all")
+    suspend fun loadStreams(
+        context: Context,
+        pluginId: String,
+        link: String,
+        type: String,
+        fresh: Boolean = false,
+        forPlayback: Boolean = false,
+        isDownload: Boolean = false
+    ): List<MediaStream> {
+        val key = "$pluginId|$link|$type|" + (if (forPlayback) "play" else "all") + "|" + (if (isDownload) "dl" else "st")
         if (!fresh) {
             streamCache[key]?.let { c ->
                 if (System.currentTimeMillis() - c.at < STREAM_CACHE_MS) return c.list
                 streamCache.remove(key)
             }
         }
-        val list = loadStreamsUncached(context, pluginId, link, type, forPlayback)
+        val list = loadStreamsUncached(context, pluginId, link, type, forPlayback, isDownload)
         if (list.isNotEmpty()) {
             if (streamCache.size > 60) streamCache.clear()
             streamCache[key] = CachedStreams(System.currentTimeMillis(), list)
@@ -233,14 +326,21 @@ object MediaProviderRepository {
         streamCache.keys.filter { it.startsWith(prefix) }.forEach { streamCache.remove(it) }
     }
 
-    private suspend fun loadStreamsUncached(context: Context, pluginId: String, link: String, type: String, forPlayback: Boolean = false): List<MediaStream> {
+    private suspend fun loadStreamsUncached(
+        context: Context,
+        pluginId: String,
+        link: String,
+        type: String,
+        forPlayback: Boolean = false,
+        isDownload: Boolean = false
+    ): List<MediaStream> {
         val json = if (isCs(context, pluginId)) {
-            csCall(context, pluginId) { CloudStreamEngine.streamsJson(context, pluginId, link, forPlayback) }
+            csCall(context, pluginId) { CloudStreamEngine.streamsJson(context, pluginId, link, forPlayback, isDownload) }
         } else {
             val args = org.json.JSONObject()
                 .put("link", link)
                 .put("type", type)
-                .put("isDownload", false)
+                .put("isDownload", isDownload)
                 .toString()
             PluginJsEngine.call(context, pluginId, "stream", "getStream", args, timeoutMs = 120_000L)
         }
@@ -294,7 +394,8 @@ object MediaProviderRepository {
                     type = if (isTorrent) "torrent" else o.optString("type", "").lowercase(),
                     quality = o.optString("quality", "").ifBlank { null },
                     headers = headers,
-                    subtitles = subtitles
+                    subtitles = subtitles,
+                    skipIntervals = parseSkips(o.optJSONArray("skip"))
                 )
             )
         }
@@ -316,6 +417,15 @@ object MediaProviderRepository {
                 actors.add(MediaActor(name, x.optString("image", "").trim(), x.optString("role", "").trim()))
             }
         }
+        // Vega providers often pass cast as an array of strings ("cast": ["Actor A", "Actor B"])
+        if (actors.isEmpty()) {
+            o.optJSONArray("cast")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val name = a.optString(i, "").trim()
+                    if (name.isNotEmpty() && !name.equals("null", true)) actors.add(MediaActor(name, "", "Cast"))
+                }
+            }
+        }
         val recommendations = o.optJSONArray("recommendations")?.let { parsePosts(it.toString()) } ?: emptyList()
         val links = ArrayList<MediaLink>()
         o.optJSONArray("linkList")?.let { a ->
@@ -334,7 +444,8 @@ object MediaProviderRepository {
                                 type = e.optString("type", "").ifBlank { null },
                                 image = e.optString("image", "").ifBlank { null },
                                 description = e.optString("description", "").ifBlank { null },
-                                meta = e.optString("meta", "").ifBlank { null }
+                                meta = e.optString("meta", "").ifBlank { null },
+                                skipIntervals = parseSkips(e.optJSONArray("skip"))
                             )
                         )
                     }
@@ -351,6 +462,7 @@ object MediaProviderRepository {
                 )
             }
         }
+        val tmdbStr = o.opt("tmdbId")?.toString()?.takeIf { it != "null" && it.isNotBlank() }.orEmpty()
         return MediaInfo(
             title = o.optString("title", "").trim(),
             image = o.optString("image", ""),
@@ -366,7 +478,16 @@ object MediaProviderRepository {
             status = o.optString("status", ""),
             contentRating = o.optString("contentRating", ""),
             actors = actors,
-            recommendations = recommendations
+            recommendations = recommendations,
+            year = o.optInt("year", 0),
+            creator = o.optString("creator", o.optString("director", "")).trim(),
+            imdbId = o.optString("imdbId", "").trim(),
+            tmdbId = tmdbStr,
+            malId = o.optString("malId", "").trim(),
+            anilistId = o.optString("anilistId", "").trim(),
+            trailerUrl = o.optString("trailerUrl", "").trim(),
+            populateMeta = o.optBoolean("populateMeta", false),
+            apiName = o.optString("apiName", "").trim()
         )
     }
 

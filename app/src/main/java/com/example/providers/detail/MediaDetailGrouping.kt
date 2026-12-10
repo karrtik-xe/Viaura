@@ -111,8 +111,13 @@ internal data class DetailVideo(
     val poster: String,
     val qualityLabel: String,
     /** Runtime / air date / score of the episode, as the provider gives them (CloudStream providers). */
-    val meta: String = ""
+    val meta: String = "",
+    val description: String = "",
+    val skipIntervals: List<com.example.util.media.SkipInterval> = emptyList()
 )
+
+private val EPISODE_NUM_RE = Regex("(?i)(?:\\be|\\bep|episode)\\s*\\.?\\s*0*(\\d{1,4})\\b")
+internal fun episodeNumber(title: String): Int? = EPISODE_NUM_RE.find(title)?.groupValues?.get(1)?.toIntOrNull()
 
 private val SEASON_RE = Regex("(?i)\\bseason\\s*:?\\s*0*(\\d{1,2})\\b")
 

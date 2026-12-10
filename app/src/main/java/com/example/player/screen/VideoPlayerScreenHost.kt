@@ -563,6 +563,7 @@ private fun VideoPlayerScreenImpl(
     // (shown as a small "Connecting to servers…" spinner, nothing blocks the screen); the message is set when it failed
     var queuedResolving by remember { mutableStateOf(false) }
     var queuedResolveError by remember { mutableStateOf<String?>(null) }
+    var queuedResolveFailure by remember { mutableStateOf<com.example.util.media.PlaybackFailureInfo?>(null) }
 
     // Video thumbnail / first frame state
     val thumbnailCacheKey = remember(currentVideo, uiState.thumbnailStrategy, uiState.thumbnailQuality, uiState.thumbnailFallbackSecond) {
@@ -2125,6 +2126,7 @@ private fun VideoPlayerScreenImpl(
             if (!resolvingQueued.add(queuedPath)) return
             queuedResolving = true
             queuedResolveError = null
+            queuedResolveFailure = null
             coroutineScope.launch {
                 val result = try {
                     com.example.util.media.PluginQueuedEpisodes.resolve(context, queuedPath)
@@ -2134,10 +2136,15 @@ private fun VideoPlayerScreenImpl(
                 }
                 val real = result.getOrNull()
                 if (real == null) {
-                    val why = result.exceptionOrNull()?.message ?: "unknown error"
+                    val err = result.exceptionOrNull()
+                    val why = err?.message ?: "unknown error"
+                    val diag = com.example.util.media.MediaPlayback.diagnoseFailure(err)
                     if (com.example.util.media.PluginQueuedEpisodes.isQueued(currentVideo?.path)) {
-                        // nothing plays yet (first open): show Retry
+                        // nothing plays yet (first open): show detailed failure card
                         queuedResolveError = why
+                        queuedResolveFailure = diag
+                        playerNotificationMessage = "${diag.title}: ${diag.summary}"
+                        playerNotificationKey++
                     } else {
                         Toast.makeText(context, "Could not get this episode: $why", Toast.LENGTH_LONG).show()
                     }
@@ -2413,15 +2420,41 @@ private fun VideoPlayerScreenImpl(
 
     var onlineSkipMarkers by remember(currentVideo) { mutableStateOf<List<ChapterSkipMarker>>(emptyList()) }
 
-    LaunchedEffect(currentVideo, uiState.playerSettings.onlineSkipMarkers, uiState.playerSettings.markerProvider, durationMs) {
-        onlineSkipMarkers = emptyList()
-        if (!uiState.playerSettings.onlineSkipMarkers || currentVideo == null || durationMs <= 0L) return@LaunchedEffect
+    LaunchedEffect(currentVideo, pluginSession, uiState.playerSettings.onlineSkipMarkers, uiState.playerSettings.markerProvider, durationMs) {
+        val providerSkips = pluginSession?.episodeSkipIntervals.orEmpty().mapIndexed { index, s ->
+            val lower = s.title.lowercase()
+            val markerType = when {
+                lower.contains("end") || lower.contains("outro") || lower.contains("credit") -> SkipMarkerType.ENDING
+                lower.contains("recap") -> SkipMarkerType.RECAP
+                lower.contains("preview") -> SkipMarkerType.PREVIEW
+                else -> SkipMarkerType.OPENING
+            }
+            val startMs = (s.fromSec * 1000.0).toLong().coerceAtLeast(0L)
+            val endMs = (s.toSec * 1000.0).toLong().coerceAtLeast(startMs + 1000L)
+            ChapterSkipMarker(
+                chapterIndex = -20000 - index,
+                originalTitle = s.title,
+                displayButtonTitle = s.title.ifBlank { markerType.defaultPrimaryLabel },
+                secondaryTitle = "Provider",
+                type = markerType,
+                startTimeMs = startMs,
+                endTimeMs = if (durationMs > 0L) endMs.coerceAtMost(durationMs) else endMs
+            )
+        }
+        if (!uiState.playerSettings.onlineSkipMarkers || currentVideo == null || durationMs <= 0L) {
+            onlineSkipMarkers = providerSkips
+            return@LaunchedEffect
+        }
         val remote = OnlineSkipMarkerService.fetch(
             provider = uiState.playerSettings.markerProvider,
             title = currentVideo.displayName,
-            durationMs = durationMs
+            durationMs = durationMs,
+            explicitImdbId = pluginSession?.imdbId.orEmpty(),
+            explicitMalId = pluginSession?.malId.orEmpty(),
+            explicitSeason = pluginSession?.seasonNumber,
+            explicitEpisode = pluginSession?.episodeNumber
         )
-        onlineSkipMarkers = remote.mapIndexed { index, marker ->
+        onlineSkipMarkers = (providerSkips + remote.mapIndexed { index, marker ->
             ChapterSkipMarker(
                 chapterIndex = -10000 - index,
                 originalTitle = "Online ${marker.type.defaultPrimaryLabel}",
@@ -2431,12 +2464,13 @@ private fun VideoPlayerScreenImpl(
                 startTimeMs = marker.startMs,
                 endTimeMs = marker.endMs
             )
-        }
+        })
     }
 
     // Accurately detected chapter-based skip markers using real embedded metadata & configured settings
     val skipMarkers = remember(
         realChapters,
+        onlineSkipMarkers,
         durationMs,
         uiState.playerSettings.detectChapterIntroOutro,
         uiState.playerSettings.customOpeningKeywords,
@@ -2821,11 +2855,32 @@ private fun VideoPlayerScreenImpl(
                 } catch (_: Throwable) {
                     null
                 }
+                outcome?.failures?.forEach { (linkUrl, reason) ->
+                    session.serverFailureReasons[linkUrl] = reason
+                }
                 val pick = if (outcome != null && outcome.anyWorks) outcome.ordered.firstOrNull() else remaining.firstOrNull()
                 val index = pick?.let { p -> session.servers.indexOfFirst { it.link == p.link } } ?: -1
                 if (index < 0) {
+                    val details = session.servers.map { s ->
+                        com.example.util.media.ServerFailureDetail(
+                            server = s.server,
+                            quality = s.quality,
+                            reason = session.serverFailureReasons[s.link] ?: "Did not play"
+                        )
+                    }
+                    val diag = com.example.util.media.MediaPlayback.diagnoseFailure(null, details)
+                    playerNotificationMessage = "${diag.title}: ${diag.summary}"
+                    playerNotificationKey++
                     allServersFailed = true
                 } else {
+                    val prevReason = current?.let { session.serverFailureReasons[it.link] }
+                    val nextServerName = session.servers[index].server
+                    playerNotificationMessage = if (!prevReason.isNullOrBlank()) {
+                        "${current.server} failed ($prevReason) · switching to $nextServerName"
+                    } else {
+                        "Switching to $nextServerName…"
+                    }
+                    playerNotificationKey++
                     switchPluginServer(index, automatic = true)
                 }
             } finally {
@@ -2878,6 +2933,9 @@ private fun VideoPlayerScreenImpl(
             try {
                 val video = currentVideo
                 val current = session.servers.getOrNull(session.selectedServer)
+                if (current != null && streamError != null) {
+                    session.serverFailureReasons[current.link] = streamError!!
+                }
                 val loadKey = lastLoadedVideoKey
                 if (current != null && video != null && !failoverRunning) {
                     val now = System.currentTimeMillis()
@@ -4229,31 +4287,72 @@ private fun VideoPlayerScreenImpl(
         }
 
         @androidx.compose.runtime.Composable
-        fun RenderAllServersFailed() {
-            if (allServersFailed && pluginSession != null) {
-                Box(
+        fun RenderFailureExplanationCard(
+            failure: com.example.util.media.PlaybackFailureInfo,
+            canSwitchServer: Boolean,
+            onSwitchServer: () -> Unit,
+            onRetry: () -> Unit
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.78f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.7f)),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF111827).copy(alpha = 0.9f))
+                        .padding(20.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
-                    ) {
+                    Text(
+                        text = failure.title,
+                        color = Color(0xFFF87171),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = failure.summary,
+                        color = Color.White,
+                        fontSize = 13.5.sp
+                    )
+                    if (failure.suggestion.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Playback failed on all available servers",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = failure.suggestion,
+                            color = Color(0xFF7DD3FC),
+                            fontSize = 12.5.sp
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+                    if (failure.serverDetails.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            failure.serverDetails.take(4).forEach { d ->
+                                val label = listOfNotNull(d.server.takeIf { it.isNotBlank() }, d.quality?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                Text(
+                                    text = "• $label: ${d.reason}",
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    fontSize = 11.5.sp,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (canSwitchServer) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = onSwitchServer,
+                                shape = RoundedCornerShape(24.dp)
+                            ) {
+                                Text("Refresh Links", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
                         androidx.compose.material3.Button(
-                            onClick = {
-                                allServersFailed = false
-                                failedServerLinks.clear()
-                                switchPluginServer(0, automatic = true)
-                            },
+                            onClick = onRetry,
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF2979FF),
                                 contentColor = Color.White
@@ -4268,40 +4367,82 @@ private fun VideoPlayerScreenImpl(
         }
 
         @androidx.compose.runtime.Composable
+        fun RenderAllServersFailed() {
+            val session = pluginSession
+            if (allServersFailed && session != null) {
+                val details = session.servers.map { s ->
+                    com.example.util.media.ServerFailureDetail(
+                        server = s.server,
+                        quality = s.quality,
+                        reason = session.serverFailureReasons[s.link] ?: "Did not play"
+                    )
+                }
+                val failure = com.example.util.media.MediaPlayback.diagnoseFailure(null, details)
+                RenderFailureExplanationCard(
+                    failure = failure,
+                    canSwitchServer = session.episodeLink.isNotBlank(),
+                    onSwitchServer = {
+                        allServersFailed = false
+                        failedServerLinks.clear()
+                        session.serverFailureReasons.clear()
+                        val loadKey = lastLoadedVideoKey
+                        val pos = controller.currentPositionMs.value
+                        val video = currentVideo
+                        coroutineScope.launch {
+                            Toast.makeText(context, "Refreshing links…", Toast.LENGTH_SHORT).show()
+                            com.example.util.media.MediaProviderRepository.forgetStreams(session.plugin.value, session.episodeLink)
+                            val fresh = withContext(Dispatchers.IO) {
+                                com.example.util.media.MediaPlayback.resolve(
+                                    context, session.plugin, session.episodeLink, session.episodeType,
+                                    session.episodeTitle, session.episodeIndex, verify = true, requireWorking = true
+                                )
+                            }
+                            if (lastLoadedVideoKey != loadKey) return@launch
+                            val stream = fresh.getOrNull()
+                            if (stream == null) {
+                                val diag = com.example.util.media.MediaPlayback.diagnoseFailure(fresh.exceptionOrNull())
+                                playerNotificationMessage = "${diag.title}: ${diag.summary}"
+                                playerNotificationKey++
+                                allServersFailed = true
+                            } else if (video != null) {
+                                com.example.util.media.MediaPlayback.toVideoItem(
+                                    context, session.plugin, video.displayName, video.thumbnailUrl.orEmpty(), stream, session
+                                )
+                                pluginServerIndex = session.selectedServer
+                                controller.clearError()
+                                openPluginStream(stream, pos, loadKey, followPosition = true)
+                                attachPluginSubtitles(stream.subtitles.ifEmpty { session.subtitles }, loadKey)
+                            }
+                        }
+                    },
+                    onRetry = {
+                        allServersFailed = false
+                        failedServerLinks.clear()
+                        switchPluginServer(0, automatic = true)
+                    }
+                )
+            }
+        }
+
+        @androidx.compose.runtime.Composable
         fun RenderResolveError() {
             if (resolveError != null && !queuedResolving) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.7f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(24.dp)
-                    ) {
-                        Text(
-                            text = "Could not get this video: $resolveError",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        androidx.compose.material3.Button(
-                            onClick = {
-                                queuedResolveError = null
-                                playEpisodeAtIndex(currentVideoIndex)
-                            },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2979FF),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(24.dp)
-                        ) {
-                            Text("Retry", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
+                val failure = queuedResolveFailure ?: com.example.util.media.PlaybackFailureInfo(
+                    category = com.example.util.media.PlaybackFailureCategory.UNKNOWN,
+                    title = "Could Not Get Video",
+                    summary = resolveError,
+                    suggestion = "Pull down to refresh the title, check Network > Media bypass settings, or retry."
+                )
+                RenderFailureExplanationCard(
+                    failure = failure,
+                    canSwitchServer = false,
+                    onSwitchServer = {},
+                    onRetry = {
+                        queuedResolveError = null
+                        queuedResolveFailure = null
+                        playEpisodeAtIndex(currentVideoIndex)
                     }
-                }
+                )
             }
         }
 

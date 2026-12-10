@@ -3221,6 +3221,7 @@ internal fun NetworkSettingsPanel(
     var mediaPlayQuality by remember { mutableStateOf(com.example.util.NetworkSettings.mediaPlayQuality(context)) }
     var mediaDownloadQuality by remember { mutableStateOf(com.example.util.NetworkSettings.mediaDownloadQuality(context)) }
     var mediaDownloadVariant by remember { mutableStateOf(com.example.util.NetworkSettings.mediaDownloadVariant(context)) }
+    var tvCompatAudio by remember { mutableStateOf(com.example.util.NetworkSettings.tvCompatibleDownloadAudio(context)) }
     val languageOptions = remember {
         listOf("" to "Off (provider default)") +
             com.example.player.AudioLanguageMatcher.POPULAR_LANGUAGES.map { it.first to it.second }
@@ -3464,6 +3465,20 @@ internal fun NetworkSettingsPanel(
                     ) {
                         mediaDownloadVariant = it
                         com.example.util.NetworkSettings.setMediaDownloadVariant(context, it)
+                    }
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                    PlayerSwitchRow(
+                        title = "TV-compatible audio (AAC)",
+                        description = "Convert Opus/Vorbis audio to AAC when finishing (slower; off keeps fast original audio).",
+                        checked = tvCompatAudio,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText
+                    ) {
+                        tvCompatAudio = it
+                        com.example.util.NetworkSettings.setTvCompatibleDownloadAudio(context, it)
                     }
                 }
             }

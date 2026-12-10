@@ -85,6 +85,9 @@ object NetworkBypass {
                 _activePort.value = 0
             }
         }
+        if (com.example.BuildConfig.ENABLE_CLOUDSTREAM) {
+            try { com.lagradost.cloudstream3.network.ViauraNetworkHooks.resetRouting() } catch (_: Throwable) {}
+        }
     }
 
     /** The running proxy's port (starts it if needed), or 0 when both settings are off / the proxy could not start. */

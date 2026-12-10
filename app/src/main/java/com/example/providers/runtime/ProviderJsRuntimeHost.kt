@@ -45,7 +45,7 @@ object PluginJsEngine {
     private const val DEFAULT_UA =
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
     private const val UPSTREAM_URLS = "https://raw.githubusercontent.com/Zenda-Cross/vega-providers/refs/heads/main/urls.json"
-    private const val MAX_BODY_BYTES = 12L * 1024 * 1024
+    private const val MAX_BODY_BYTES = 32L * 1024 * 1024
     private const val MAX_REDIRECTS = 10
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
@@ -278,7 +278,7 @@ object PluginJsEngine {
         fun urlsEndpoint(): String {
             val ctx = appContext ?: return UPSTREAM_URLS
             val base = MediaPluginStore.repoBase(ctx)
-            return if (base != null && base.startsWith("https://raw.githubusercontent.com/")) "$base/urls.json" else UPSTREAM_URLS
+            return if (!base.isNullOrBlank()) "${base.trimEnd('/')}/urls.json" else UPSTREAM_URLS
         }
 
         @JavascriptInterface
@@ -439,8 +439,18 @@ object PluginJsEngine {
     private fun isCfChallenge(resp: Response): Boolean {
         if (resp.code != 403 && resp.code != 503 && resp.code != 429) return false
         if (resp.header("cf-mitigated").equals("challenge", true)) return true
-        return resp.header("Server").orEmpty().contains("cloudflare", true) &&
-            resp.header("Content-Type").orEmpty().contains("html", true)
+        val server = resp.header("Server").orEmpty()
+        val ct = resp.header("Content-Type").orEmpty()
+        if (!ct.contains("html", true)) return false
+        if (server.contains("cloudflare", true) || server.contains("ddos-guard", true)) return true
+        val snippet = try { resp.peekBody(8192).string().lowercase() } catch (_: Throwable) { "" }
+        return snippet.contains("just a moment") ||
+            snippet.contains("cf-chl") ||
+            snippet.contains("challenge-platform") ||
+            snippet.contains("turnstile") ||
+            snippet.contains("ddos-guard") ||
+            snippet.contains("verify you are human") ||
+            snippet.contains("checking your browser")
     }
 
     /** Opens [url] in the in-app browser until Cloudflare's clearance cookie exists. Returns the user agent that solved it. */

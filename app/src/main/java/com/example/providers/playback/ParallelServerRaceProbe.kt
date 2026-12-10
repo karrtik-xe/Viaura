@@ -45,7 +45,11 @@ object StreamProbe {
         "transfer-encoding", "te", "upgrade-insecure-requests"
     )
 
-    class Outcome(val ordered: List<MediaStream>, val anyWorks: Boolean)
+    class Outcome(
+        val ordered: List<MediaStream>,
+        val anyWorks: Boolean,
+        val failures: Map<String, String> = emptyMap()
+    )
 
     /** The network calls of one probe, so they can all be cancelled the moment the probe is cancelled. */
     private class Probe {
@@ -88,7 +92,9 @@ object StreamProbe {
         val candidates = prioritized.take(MAX_RACE_CANDIDATES)
         val scores = candidates.map { if (prefActive) MediaPreferences.score(app, it, sticky) else 0 }
 
-        val winner: Pair<MediaStream, Long>? = coroutineScope {
+        val winner: Pair<MediaStream, Long>?
+        val failureReasons = java.util.concurrent.ConcurrentHashMap<String, String>()
+        winner = coroutineScope {
             val first = CompletableDeferred<Unit>()
             // index in [candidates] -> latency, for every probe that worked
             val worked = java.util.concurrent.ConcurrentHashMap<Int, Long>()
@@ -97,11 +103,13 @@ object StreamProbe {
             val jobs = candidates.mapIndexed { index, stream ->
                 launch(Dispatchers.IO) {
                     val started = SystemClock.elapsedRealtime()
-                    val ok = probeOne(app, stream)
+                    val reason = probeOneReason(app, stream)
+                    val ok = reason == null
                     val latency = SystemClock.elapsedRealtime() - started
                     if (ok) {
                         worked[index] = latency
                     } else {
+                        failureReasons[stream.link] = reason ?: "Did not respond"
                         ServerReputationStore.recordFailure(app, pluginId, stream.server)
                     }
                     over[index] = true
@@ -150,53 +158,73 @@ object StreamProbe {
             val reordered = ArrayList<MediaStream>(prioritized.size)
             reordered.add(winner.first)
             for (s in prioritized) if (s.link != winner.first.link) reordered.add(s)
-            return Outcome(reordered, true)
+            return Outcome(reordered, true, failureReasons)
         }
-        return Outcome(prioritized, false)
+        return Outcome(prioritized, false, failureReasons)
     }
 
     /** Compatibility helper */
     suspend fun verify(context: Context, ranked: List<MediaStream>): Outcome =
         verify(context, "", ranked)
 
-    /** One server: timeout 7 s, cancellable, never throws (except cancellation). */
-    private suspend fun probeOne(context: Context, stream: MediaStream): Boolean {
+    /** One server: timeout 7 s, cancellable, returns null on success or a human-readable failure reason. */
+    private suspend fun probeOneReason(context: Context, stream: MediaStream): String? {
         val probe = Probe()
         return try {
             withTimeoutOrNull(PER_SERVER_TIMEOUT_MS) {
                 coroutineScope {
                     val work = async(Dispatchers.IO) {
-                        try { checkStream(context, stream, probe) } catch (_: Throwable) { false }
+                        try { checkStreamReason(context, stream, probe) } catch (t: Throwable) { classifyNetworkThrowable(t) }
                     }
                     try {
                         work.await()
                     } catch (e: CancellationException) {
-                        // timeout or a faster server won: abort the blocking network calls right away
                         probe.cancel()
                         throw e
                     }
                 }
-            } ?: false
+            } ?: "Timed out (${PER_SERVER_TIMEOUT_MS / 1000}s)"
         } catch (e: CancellationException) {
             probe.cancel()
             throw e
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
             probe.cancel()
-            false
+            classifyNetworkThrowable(t)
         }
     }
 
     /** Fast check of a single media stream (blocking; call from a background thread). */
-    fun checkStream(context: Context, s: MediaStream): Boolean = checkStream(context, s, Probe())
+    fun checkStream(context: Context, s: MediaStream): Boolean = checkStreamReason(context, s, Probe()) == null
 
-    private fun checkStream(context: Context, s: MediaStream, probe: Probe): Boolean {
+    private fun checkStreamReason(context: Context, s: MediaStream, probe: Probe): String? {
         val app = context.applicationContext
         ViauraDns.init(app)
-        if (check(s, clientFor(null), probe)) return true
-        if (probe.cancelled) return false
-        // direct failed: the same check through the local anti-DPI proxy, when it is on
+        val directErr = checkReason(s, clientFor(null), probe) ?: return null
+        if (probe.cancelled) return directErr
         val proxy = try { NetworkBypass.okHttpProxy(app) } catch (_: Throwable) { null }
-        return proxy != null && proxy.type() != Proxy.Type.DIRECT && check(s, clientFor(proxy), probe)
+        if (proxy != null && proxy.type() != Proxy.Type.DIRECT) {
+            return checkReason(s, clientFor(proxy), probe)
+        }
+        return directErr
+    }
+
+    private fun classifyHttpCode(code: Int): String = when (code) {
+        401, 403 -> "HTTP $code (blocked or needs cookies/referer)"
+        404, 410 -> "HTTP $code (link expired or removed)"
+        429 -> "HTTP 429 (rate limited)"
+        in 500..599 -> "HTTP $code (server error)"
+        else -> "HTTP $code"
+    }
+
+    private fun classifyNetworkThrowable(t: Throwable): String {
+        val msg = t.message.orEmpty().lowercase()
+        return when {
+            t is java.net.UnknownHostException -> "DNS failed (domain blocked or offline)"
+            t is javax.net.ssl.SSLException -> "TLS/SSL handshake blocked or failed"
+            t is java.net.SocketTimeoutException || msg.contains("timeout") -> "Connection timed out"
+            t is java.net.ConnectException -> "Connection refused by server"
+            else -> t.message?.take(80)?.ifBlank { null } ?: t.javaClass.simpleName
+        }
     }
 
     @Volatile private var directBase: OkHttpClient? = null
@@ -252,34 +280,40 @@ object StreamProbe {
         return if (n == buf.size) buf else buf.copyOf(n)
     }
 
-    private fun fetchText(url: String, headers: Map<String, String>, client: OkHttpClient, probe: Probe): String? {
-        val req = request(url, headers, null) ?: return null
+    private fun fetchTextResult(url: String, headers: Map<String, String>, client: OkHttpClient, probe: Probe): Pair<String?, String?> {
+        val req = request(url, headers, null) ?: return null to "Invalid stream URL"
         return try {
             probe.track(client.newCall(req)).execute().use { r ->
-                if (!r.isSuccessful) return null
-                val ins = r.body?.byteStream() ?: return null
-                String(readHead(ins, 64 * 1024), Charsets.UTF_8)
+                if (!r.isSuccessful) return null to classifyHttpCode(r.code)
+                val ins = r.body?.byteStream() ?: return null to "Empty server response"
+                String(readHead(ins, 64 * 1024), Charsets.UTF_8) to null
             }
-        } catch (_: Throwable) {
-            null
+        } catch (t: Throwable) {
+            null to classifyNetworkThrowable(t)
         }
     }
 
-    private fun checkFirstByte(url: String, headers: Map<String, String>, client: OkHttpClient, probe: Probe, range: String?): Boolean {
-        val req = request(url, headers, range) ?: return false
+    private fun checkFirstByteReason(url: String, headers: Map<String, String>, client: OkHttpClient, probe: Probe, range: String?): String? {
+        val req = request(url, headers, range) ?: return "Invalid stream URL"
         return try {
             probe.track(client.newCall(req)).execute().use { r ->
-                if (r.code !in 200..299 && r.code != 206) return false
+                if (range != null && (r.code == 400 || r.code == 405 || r.code == 416 || r.code == 501)) {
+                    // Server rejects Range header on probe: retry plain GET for first few bytes
+                    return checkFirstByteReason(url, headers, client, probe, null)
+                }
+                if (r.code !in 200..299 && r.code != 206) return classifyHttpCode(r.code)
                 val type = (r.header("Content-Type") ?: "").lowercase()
                 if (type.startsWith("text/html") || type.contains("json") || (type.startsWith("text/plain") && !url.contains(".txt"))) {
-                    return false
+                    return "Returned a web page instead of video"
                 }
-                val ins = r.body?.byteStream() ?: return false
+                val ins = r.body?.byteStream() ?: return "Empty video stream"
                 val head = readHead(ins, 32)
-                head.isNotEmpty() && !looksLikeWebPage(head, head.size)
+                if (head.isEmpty()) return "Server sent no video bytes"
+                if (looksLikeWebPage(head, head.size)) return "Returned HTML/JSON instead of media"
+                null
             }
-        } catch (_: Throwable) {
-            false
+        } catch (t: Throwable) {
+            classifyNetworkThrowable(t)
         }
     }
 
@@ -308,33 +342,37 @@ object StreamProbe {
     private fun resolveUri(base: String, ref: String): String =
         try { URI(base.substringBefore('#')).resolve(ref.trim()).toString() } catch (_: Throwable) { ref }
 
-    private fun check(s: MediaStream, client: OkHttpClient, probe: Probe): Boolean {
+    private fun checkReason(s: MediaStream, client: OkHttpClient, probe: Probe): String? {
         val link = s.link
         val h = s.headers
         return try {
             when {
                 HlsVariants.looksLikeHls(link, s.type) -> {
                     var url = link
-                    var body = fetchText(url, h, client, probe) ?: return false
-                    if (!body.trimStart('﻿', ' ', '\n', '\r').startsWith("#EXTM3U")) return false
+                    val (body0, err0) = fetchTextResult(url, h, client, probe)
+                    var body = body0 ?: return err0 ?: "HLS playlist unreachable"
+                    if (!body.trimStart('\uFEFF', ' ', '\n', '\r').startsWith("#EXTM3U")) return "Invalid HLS playlist (not #EXTM3U)"
                     if (body.contains("#EXT-X-STREAM-INF")) {
-                        val variant = body.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return true
+                        val variant = body.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return null
                         url = resolveUri(url, variant)
-                        body = fetchText(url, h, client, probe) ?: return false
+                        val (body1, err1) = fetchTextResult(url, h, client, probe)
+                        body = body1 ?: return err1 ?: "HLS variant unreachable"
                     }
                     val keyUri = Regex("#EXT-X-KEY:[^\\n]*METHOD=(?!NONE)[^\\n]*URI=\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(body)?.groupValues?.get(1)
                     if (keyUri != null && !keyUri.startsWith("data:", true) && !isKeyReachable(resolveUri(url, keyUri), h, client, probe)) {
-                        return false
+                        return "HLS decryption key unreachable"
                     }
-                    val seg = body.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return true
-                    checkFirstByte(resolveUri(url, seg), h, client, probe, null)
+                    val seg = body.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return null
+                    checkFirstByteReason(resolveUri(url, seg), h, client, probe, null)
                 }
-                s.type.equals("mpd", true) || s.type.equals("dash", true) || link.substringBefore('?').lowercase().endsWith(".mpd") ->
-                    (fetchText(link, h, client, probe) ?: return false).contains("<MPD")
-                else -> checkFirstByte(link, h, client, probe, "bytes=0-1024")
+                s.type.equals("mpd", true) || s.type.equals("dash", true) || link.substringBefore('?').lowercase().endsWith(".mpd") -> {
+                    val (txt, err) = fetchTextResult(link, h, client, probe)
+                    if (txt == null) err ?: "DASH manifest unreachable" else if (txt.contains("<MPD")) null else "Invalid DASH manifest"
+                }
+                else -> checkFirstByteReason(link, h, client, probe, "bytes=0-1024")
             }
-        } catch (_: Throwable) {
-            false
+        } catch (t: Throwable) {
+            classifyNetworkThrowable(t)
         }
     }
 }

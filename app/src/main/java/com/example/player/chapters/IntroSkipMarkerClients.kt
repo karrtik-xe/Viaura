@@ -21,10 +21,21 @@ object OnlineSkipMarkerService {
     suspend fun fetch(
         provider: String,
         title: String,
-        durationMs: Long
+        durationMs: Long,
+        explicitImdbId: String = "",
+        explicitMalId: String = "",
+        explicitSeason: Int? = null,
+        explicitEpisode: Int? = null
     ): List<RemoteMarker> = withContext(Dispatchers.IO) {
-        if (title.isBlank() || durationMs <= 0L) return@withContext emptyList()
-        val identity = parseIdentity(title)
+        if ((title.isBlank() && explicitImdbId.isBlank() && explicitMalId.isBlank()) || durationMs <= 0L) return@withContext emptyList()
+        val parsed = parseIdentity(title)
+        val identity = Identity(
+            imdbId = explicitImdbId.trim().takeIf { it.isNotBlank() } ?: parsed.imdbId,
+            season = explicitSeason ?: parsed.season,
+            episode = explicitEpisode ?: parsed.episode,
+            cleanTitle = parsed.cleanTitle,
+            malId = explicitMalId.trim().takeIf { it.isNotBlank() }
+        )
         when (provider.uppercase(Locale.US)) {
             "INTRODB" -> fetchIntroDb(identity, durationMs)
             "TIDB" -> fetchTheIntroDb(identity, durationMs)
@@ -67,11 +78,14 @@ object OnlineSkipMarkerService {
 
     private fun fetchAniSkip(identity: Identity, durationMs: Long): List<RemoteMarker> {
         val episode = identity.episode ?: return emptyList()
-        val title = identity.cleanTitle ?: return emptyList()
-        val search = getJson("https://api.jikan.moe/v4/anime?q=${java.net.URLEncoder.encode(title, "UTF-8")}&limit=1")
-            ?: return emptyList()
-        val data = search.optJSONArray("data") ?: return emptyList()
-        val malId = data.optJSONObject(0)?.optInt("mal_id", 0) ?: 0
+        var malId = identity.malId?.toIntOrNull() ?: 0
+        if (malId <= 0) {
+            val title = identity.cleanTitle ?: return emptyList()
+            val search = getJson("https://api.jikan.moe/v4/anime?q=${java.net.URLEncoder.encode(title, "UTF-8")}&limit=1")
+                ?: return emptyList()
+            val data = search.optJSONArray("data") ?: return emptyList()
+            malId = data.optJSONObject(0)?.optInt("mal_id", 0) ?: 0
+        }
         if (malId <= 0) return emptyList()
         val root = getJson("https://api.aniskip.com/v2/skip-times/$malId/$episode?types=op&types=ed&types=recap&episodeLength=${durationMs / 1000.0}")
             ?: return emptyList()
@@ -125,7 +139,8 @@ object OnlineSkipMarkerService {
         val imdbId: String?,
         val season: Int?,
         val episode: Int?,
-        val cleanTitle: String?
+        val cleanTitle: String?,
+        val malId: String? = null
     )
 
     private fun parseIdentity(raw: String): Identity {

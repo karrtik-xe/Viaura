@@ -206,11 +206,35 @@ object SegmentFetch {
             }
             counter.set(already)
             val finishedSegments = AtomicInteger(alreadyCount)
-            fun publishEstimate() {
+            val initialEstimate = maxOf(part.sizeBytes, totalOut?.get() ?: 0L)
+            val warmupSegments = minOf(12, maxOf(4, all.size / 8))
+            val smoothedTotal = AtomicLong(initialEstimate)
+            fun publishEstimate(force: Boolean = false) {
+                if (totalOut == null) return
                 val n = finishedSegments.get()
-                if (n > 0 && totalOut != null) totalOut.set(maxOf(counter.get(), counter.get() * all.size / n))
+                if (n <= 0) return
+                val done = counter.get()
+                if (n >= all.size) {
+                    smoothedTotal.set(done)
+                    totalOut.set(done)
+                    return
+                }
+                if (initialEstimate > 0L && n < warmupSegments) {
+                    val floor = maxOf(initialEstimate, done)
+                    smoothedTotal.set(floor)
+                    totalOut.set(floor)
+                    return
+                }
+                val rawAvg = done * all.size / n
+                val prev = smoothedTotal.get()
+                val blended = if (prev <= 0L) rawAvg else (prev * 3L + rawAvg) / 4L
+                val nextTotal = maxOf(done, blended)
+                if (force || prev <= 0L || (n % 4 == 0) || kotlin.math.abs(nextTotal - prev) > prev / 12L) {
+                    smoothedTotal.set(nextTotal)
+                    totalOut.set(nextTotal)
+                }
             }
-            publishEstimate()
+            publishEstimate(force = true)
             val next = AtomicInteger(0)
             val lastProgress = AtomicLong(System.currentTimeMillis())
             coroutineScope {
@@ -253,11 +277,19 @@ object SegmentFetch {
                     }
                 }.awaitAll()
             }
-            // join: the segments are copied into one file in their order
+            // join: buffered single-sweep copy using one reusable 512 KB buffer (much faster than opening 500 FileChannels)
             val joined = File(dest.path + ".join")
-            FileOutputStream(joined).use { out ->
+            val copyBuf = ByteArray(512 * 1024)
+            BufferedOutputStream(FileOutputStream(joined), 2 shl 20).use { out ->
                 for (i in all.indices) {
-                    FastFileCopy.copy(File(segDir, "s%06d".format(i)), out)
+                    val segFile = File(segDir, "s%06d".format(i))
+                    java.io.FileInputStream(segFile).use { fin ->
+                        while (true) {
+                            val r = fin.read(copyBuf)
+                            if (r <= 0) break
+                            out.write(copyBuf, 0, r)
+                        }
+                    }
                 }
             }
             dest.delete()

@@ -26,7 +26,7 @@ object FastFileCopy {
             if (pos < size) {
                 // transferTo is not possible for this target: plain big-buffer copy of the rest
                 inCh.position(pos)
-                val bb = ByteBuffer.allocateDirect(1 shl 20)
+                val bb = ByteBuffer.allocateDirect(2 shl 20)
                 while (true) {
                     bb.clear()
                     if (inCh.read(bb) < 0) break

@@ -293,7 +293,7 @@ internal object ProviderBatchDownloader {
                         c = pick.c
                         variant = pick.variant
                     } else {
-                        val streams = MediaProviderRepository.loadStreams(app, plugin.value, ep.link, ep.type)
+                        val streams = MediaProviderRepository.loadStreams(app, plugin.value, ep.link, ep.type, isDownload = true)
                             .flatMap { listOf(it) + it.alternatives }.distinctBy { it.link }
                         val tried: List<ServerCandidate> = coroutineScope {
                             streams.map { s -> async(Dispatchers.IO) { gate.withPermit { tryServer(app, s) } } }.awaitAll()
@@ -434,7 +434,7 @@ internal fun MediaBatchDownloadSheet(
                 async(Dispatchers.IO) {
                     episodeGate.withPermit {
                         try {
-                            val streams = MediaProviderRepository.loadStreams(app, plugin.value, ep.link, ep.type)
+                            val streams = MediaProviderRepository.loadStreams(app, plugin.value, ep.link, ep.type, isDownload = true)
                                 .flatMap { listOf(it) + it.alternatives }.distinctBy { it.link }
                             val working = coroutineScope {
                                 streams.map { st -> async { gate.withPermit { tryServer(app, st) } } }.awaitAll()

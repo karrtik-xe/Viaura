@@ -785,22 +785,21 @@ class MpvPlayerController {
         }
         directStreamErrorShown = true
         _isBuffering.value = false
-        run {
-            val base = "This video did not start."
-            _errorMessage.value = base
-            // what the SERVER says to the same request the player sends (all of its headers): the real reason is shown instead of endless buffering
-            val url = retryPath
-            val sent = HashMap<String, String>(networkHeaderMap)
-            networkRequestOptions?.userAgent?.let { sent["User-Agent"] = it }
-            networkRequestOptions?.referrer?.let { sent["Referer"] = it }
-            if (!url.isNullOrBlank() && url.startsWith("http")) playerScope.launch(Dispatchers.IO) {
+        val url = retryPath
+        val sent = HashMap<String, String>(networkHeaderMap)
+        networkRequestOptions?.userAgent?.let { sent["User-Agent"] = it }
+        networkRequestOptions?.referrer?.let { sent["Referer"] = it }
+        if (!url.isNullOrBlank() && url.startsWith("http")) {
+            playerScope.launch(Dispatchers.IO) {
                 val reason = try {
                     val ctx = view.context.applicationContext
                     com.example.download.HttpFetch.checkPlay(ctx, url, sent)
                         ?: "The site sends the video, but the player could not open its format. Try another quality, or download it instead."
                 } catch (t: Throwable) { "The video server could not be reached (${t.javaClass.simpleName})." }
-                if (directStreamErrorShown && _errorMessage.value == base) _errorMessage.value = "$base $reason"
+                if (directStreamErrorShown) _errorMessage.value = "This video did not start. $reason"
             }
+        } else {
+            _errorMessage.value = "This video did not start."
         }
     }
 
@@ -869,7 +868,24 @@ class MpvPlayerController {
                 }
                 directStreamErrorShown = true
                 _isBuffering.value = false
-                _errorMessage.value = "This stream could not be played. It may be offline, expired, blocked or in an unsupported format."
+                val url = retryPath
+                val sent = HashMap<String, String>(networkHeaderMap)
+                networkRequestOptions?.userAgent?.let { sent["User-Agent"] = it }
+                networkRequestOptions?.referrer?.let { sent["Referer"] = it }
+                if (!url.isNullOrBlank() && url.startsWith("http")) {
+                    playerScope.launch(Dispatchers.IO) {
+                        val reason = try {
+                            val ctx = view.context.applicationContext
+                            com.example.download.HttpFetch.checkPlay(ctx, url, sent)
+                                ?: "The stream could not be decoded or its format is unsupported by this player."
+                        } catch (t: Throwable) {
+                            "Connection failed (${t.javaClass.simpleName})."
+                        }
+                        if (directStreamErrorShown) _errorMessage.value = reason
+                    }
+                } else {
+                    _errorMessage.value = "This stream could not be played. It may be offline, expired, blocked or in an unsupported format."
+                }
             }
             return
         }

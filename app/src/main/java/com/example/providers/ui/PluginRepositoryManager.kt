@@ -4,9 +4,12 @@ import com.example.ui.theme.Neutral
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,8 +37,10 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3Api
 import com.example.ui.components.LocalLiquidGlass
 import com.example.ui.components.SegmentPosition
+import com.example.ui.components.ViauraGlassBottomSheet
 import com.example.ui.components.liquidGlassOr
 import com.example.ui.components.rememberSegmentShape
 import com.example.ui.components.segmentPositionFor
@@ -107,6 +112,7 @@ import com.example.util.media.MediaPluginInfo
 import com.example.util.media.MediaPluginStore
 import com.example.util.media.MediaPost
 import com.example.util.media.MediaProviderRepository
+import com.example.util.media.SavedPluginRepo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -114,6 +120,8 @@ import kotlinx.coroutines.launch
 private object MediaPluginListCache {
     @Volatile var manifest: List<MediaPluginInfo> = emptyList()
     @Volatile var installed: List<MediaPluginInfo> = emptyList()
+    @Volatile var repos: List<SavedPluginRepo> = emptyList()
+    @Volatile var activeRepoId: String = ""
     @Volatile var loaded: Boolean = false
 }
 
@@ -141,19 +149,34 @@ fun MediaPluginManager(
     // the Media page / sliding to it does not freeze the UI.
     var manifest by remember { mutableStateOf(MediaPluginListCache.manifest) }
     var installed by remember { mutableStateOf(MediaPluginListCache.installed) }
+    var savedRepos by remember { mutableStateOf(MediaPluginListCache.repos) }
+    var activeRepoId by remember { mutableStateOf(MediaPluginListCache.activeRepoId) }
+    var detailPlugin by remember { mutableStateOf<MediaPluginInfo?>(null) }
     LaunchedEffect(tick) {
-        val (m, i) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            MediaPluginStore.getManifest(context) to MediaPluginStore.getInstalled(context)
+        val (m, i, rPair) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            Triple(
+                MediaPluginStore.getManifest(context),
+                MediaPluginStore.getInstalled(context),
+                MediaPluginStore.getSavedRepos(context) to MediaPluginStore.getActiveRepoId(context)
+            )
         }
         MediaPluginListCache.manifest = m
         MediaPluginListCache.installed = i
+        MediaPluginListCache.repos = rPair.first
+        MediaPluginListCache.activeRepoId = rPair.second
         MediaPluginListCache.loaded = true
         manifest = m
         installed = i
+        savedRepos = rPair.first
+        activeRepoId = rPair.second
     }
     val listsLoaded = MediaPluginListCache.loaded || manifest.isNotEmpty() || installed.isNotEmpty()
 
     var repoUrl by rememberSaveable { mutableStateOf(MediaPluginStore.getRepoUrl(context)) }
+    LaunchedEffect(activeRepoId) {
+        val activeInput = savedRepos.firstOrNull { it.id == activeRepoId }?.input
+        if (!activeInput.isNullOrBlank()) repoUrl = activeInput
+    }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     var loadingRepo by remember { mutableStateOf(false) }
@@ -249,7 +272,7 @@ fun MediaPluginManager(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (repoUrl.isEmpty()) {
                         Text(
-                            text = "Vega or CloudStream repository link...",
+                            text = "Repo link, author@cb, or code...",
                             fontSize = 15.sp,
                             color = secondaryText.copy(alpha = 0.8f),
                             maxLines = 1,
@@ -347,12 +370,105 @@ fun MediaPluginManager(
         Spacer(modifier = Modifier.height(10.dp))
         com.example.ui.components.NetworkBypassCard(isDark = isDark)
 
+        if (savedRepos.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                savedRepos.forEach { repo ->
+                    val selected = repo.id == activeRepoId
+                    val pillShape = RoundedCornerShape(16.dp)
+                    Row(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(if (selected) AccentSkyBlue.copy(alpha = 0.18f) else surfaceColor)
+                            .border(1.dp, if (selected) AccentSkyBlue else borderColor, pillShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                MediaPluginStore.selectRepository(context, repo.id)
+                            }
+                            .padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = repo.name,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) AccentSkyBlue else primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val sub = listOfNotNull(
+                                repo.author.takeIf { it.isNotBlank() && !it.equals(repo.name, true) },
+                                if (repo.pluginCount > 0) "${repo.pluginCount}" else null
+                            ).joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(
+                                    text = sub,
+                                    fontSize = 10.5.sp,
+                                    color = secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (selected) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            StyledIcon(
+                                drawableRes = R.drawable.viaura_refresh,
+                                contentDescription = "Refresh repository",
+                                tint = AccentSkyBlue,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                        if (!loadingRepo) {
+                                            loadingRepo = true
+                                            scope.launch {
+                                                try {
+                                                    val n = MediaPluginStore.refreshRepository(context, repo.id)
+                                                    Toast.makeText(context, "$n plugins found", Toast.LENGTH_SHORT).show()
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (t: Throwable) {
+                                                    Toast.makeText(context, t.message?.take(160) ?: "Refresh failed", Toast.LENGTH_LONG).show()
+                                                } finally {
+                                                    loadingRepo = false
+                                                }
+                                            }
+                                        }
+                                    }
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_close_circle,
+                            contentDescription = "Remove repository",
+                            tint = secondaryText.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(15.dp)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    MediaPluginStore.removeRepository(context, repo.id)
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
         if (!listsLoaded) {
             Box(modifier = Modifier.fillMaxSize())
         } else if (manifest.isEmpty() && installed.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Text(
-                    text = "Paste a Vega or CloudStream repository link or code above and tap the download button. All its plugins will be listed here to install.",
+                    text = "Paste a Vega or CloudStream repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.",
                     fontSize = 13.sp,
                     color = secondaryText,
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 32.dp)
@@ -410,10 +526,12 @@ fun MediaPluginManager(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 itemsIndexed(ordered, key = { _, it -> it.value }) { idx, plugin ->
-                    val installedVersion = installed.firstOrNull { it.value == plugin.value }?.version
+                    val installedEntry = installed.firstOrNull { it.value == plugin.value }
+                    val installedVersion = installedEntry?.version
                     PluginRow(
                         modifier = Modifier.animateItem(),
-                        onOpen = if (installedVersion != null) { { onOpenPlugin(installed.first { it.value == plugin.value }) } } else null,
+                        onOpen = if (installedEntry != null) { { onOpenPlugin(installedEntry) } } else null,
+                        onInfo = { detailPlugin = plugin },
                         plugin = plugin,
                         installedVersion = installedVersion,
                         busy = plugin.value in busy,
@@ -430,12 +548,35 @@ fun MediaPluginManager(
             }
         }
     }
+
+    detailPlugin?.let { infoPlugin ->
+        val installedEntry = installed.firstOrNull { it.value == infoPlugin.value }
+        PluginInfoSheet(
+            plugin = infoPlugin,
+            installedVersion = installedEntry?.version,
+            isDark = isDark,
+            primaryText = primaryText,
+            secondaryText = secondaryText,
+            surfaceColor = surfaceColor,
+            borderColor = borderColor,
+            onDismiss = { detailPlugin = null },
+            onOpen = installedEntry?.let { entry -> { detailPlugin = null; onOpenPlugin(entry) } },
+            onInstall = { install(infoPlugin); detailPlugin = null },
+            onRemove = if (installedEntry != null) { { MediaPluginStore.remove(context, infoPlugin.value); detailPlugin = null } } else null,
+            onCopyUrl = { url ->
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PluginRow(
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
+    onInfo: () -> Unit = {},
     plugin: MediaPluginInfo,
     installedVersion: String?,
     busy: Boolean,
@@ -462,12 +603,11 @@ private fun PluginRow(
                 borderColor = borderColor,
                 isDark = isDark
             )
-            .then(
-                if (onOpen != null) Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpen
-                ) else Modifier
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onOpen?.invoke() ?: onInfo() },
+                onLongClick = onInfo
             )
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -488,32 +628,61 @@ private fun PluginRow(
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = plugin.name,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = primaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = plugin.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (plugin.isCloudStream) "CS3" else "Vega",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AccentSkyBlue,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(AccentSkyBlue.copy(alpha = 0.14f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
+            val authorRepo = listOfNotNull(
+                plugin.authors.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { "by $it" },
+                plugin.repoName.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
+            if (authorRepo.isNotBlank()) {
+                Text(
+                    text = authorRepo,
+                    fontSize = 11.5.sp,
+                    color = secondaryText.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             // language, version and size on one line (like the CloudStream repository page)
             val meta = buildList {
                 languageLabel(plugin.language)?.let { add(it) }
-                add("v${plugin.version}")
+                if (plugin.version.isNotBlank()) add("v${plugin.version}")
                 sizeLabel(plugin.size)?.let { add(it) }
                 if (plugin.type.isNotBlank() && !plugin.isCloudStream) add(plugin.type)
             }.joinToString("  ")
-            Text(
-                text = meta,
-                fontSize = 12.5.sp,
-                color = secondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (meta.isNotBlank()) {
+                Text(
+                    text = meta,
+                    fontSize = 12.sp,
+                    color = secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (plugin.description.isNotBlank()) {
                 Text(
                     text = plugin.description.trim(),
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     color = secondaryText.copy(alpha = 0.85f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -522,13 +691,14 @@ private fun PluginRow(
             if (isInstalled) {
                 Text(
                     text = if (hasUpdate) "Update available · installed v$installedVersion" else "Installed",
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     color = AccentSkyBlue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
+        PluginIconButton(R.drawable.viaura_info_circle, "Details", secondaryText.copy(alpha = 0.85f), onInfo)
         if (!isInstalled || hasUpdate) {
             if (busy) {
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -540,6 +710,151 @@ private fun PluginRow(
         }
         if (isInstalled) {
             PluginIconButton(R.drawable.viaura_trash_bin_2, "Remove", secondaryText.copy(alpha = 0.9f), onRemove)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PluginInfoSheet(
+    plugin: MediaPluginInfo,
+    installedVersion: String?,
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
+    surfaceColor: Color,
+    borderColor: Color,
+    onDismiss: () -> Unit,
+    onOpen: (() -> Unit)?,
+    onInstall: () -> Unit,
+    onRemove: (() -> Unit)?,
+    onCopyUrl: (String) -> Unit
+) {
+    val isInstalled = installedVersion != null
+    val hasUpdate = isInstalled && installedVersion != plugin.version
+    ViauraGlassBottomSheet(isDark = isDark, onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinkThumbnail(
+                    thumbnail = plugin.icon.ifBlank { null },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+                    fallback = {
+                        StyledIcon(drawableRes = R.drawable.viaura_cloud, contentDescription = null, tint = secondaryText, modifier = Modifier.size(24.dp))
+                    }
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = plugin.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                    Text(
+                        text = listOfNotNull(
+                            if (plugin.isCloudStream) "CloudStream (.cs3)" else "Vega (JS)",
+                            plugin.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                            languageLabel(plugin.language)
+                        ).joinToString(" · "),
+                        fontSize = 12.5.sp,
+                        color = secondaryText
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            PluginInfoRow("ID", plugin.value, primaryText, secondaryText, onCopy = null)
+            PluginInfoRow("Author", plugin.authors.joinToString(", "), primaryText, secondaryText, onCopy = null)
+            PluginInfoRow("Repository", plugin.repoName, primaryText, secondaryText, onCopy = null)
+            PluginInfoRow("Repo link", plugin.repoUrl, primaryText, secondaryText, onCopy = { onCopyUrl(plugin.repoUrl) })
+            if (plugin.url.isNotBlank()) PluginInfoRow("Source file", plugin.url, primaryText, secondaryText, onCopy = { onCopyUrl(plugin.url) })
+            if (plugin.pluginPath.isNotBlank()) PluginInfoRow("Path", plugin.pluginPath, primaryText, secondaryText, onCopy = null)
+            sizeLabel(plugin.size)?.let { PluginInfoRow("Size", it, primaryText, secondaryText, onCopy = null) }
+            if (plugin.type.isNotBlank()) PluginInfoRow("Type", plugin.type, primaryText, secondaryText, onCopy = null)
+            if (plugin.description.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(text = plugin.description.trim(), fontSize = 13.sp, lineHeight = 19.sp, color = secondaryText)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (onOpen != null) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccentGradient)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Open", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+                if (!isInstalled || hasUpdate) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (onOpen == null) AccentGradient else androidx.compose.ui.graphics.SolidColor(surfaceColor))
+                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onInstall)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (hasUpdate) "Update" else "Install",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (onOpen == null) Color.White else primaryText
+                        )
+                    }
+                }
+                if (onRemove != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(surfaceColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onRemove)
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Remove", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = secondaryText)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun PluginInfoRow(
+    label: String,
+    value: String,
+    primaryText: Color,
+    secondaryText: Color,
+    onCopy: (() -> Unit)?
+) {
+    if (value.isBlank()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .then(
+                if (onCopy != null) Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onCopy
+                ) else Modifier
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 12.5.sp, color = secondaryText, modifier = Modifier.width(96.dp))
+        Text(text = value, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = primaryText, modifier = Modifier.weight(1f))
+        if (onCopy != null) {
+            Spacer(Modifier.width(6.dp))
+            StyledIcon(drawableRes = R.drawable.viaura_copy, contentDescription = "Copy", tint = AccentSkyBlue, modifier = Modifier.size(16.dp))
         }
     }
 }

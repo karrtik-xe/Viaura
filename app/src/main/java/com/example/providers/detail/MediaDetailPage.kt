@@ -84,6 +84,8 @@ import com.example.util.media.MediaLibraryStore
 import com.example.util.media.MediaLink
 import com.example.util.media.MediaPlayback
 import com.example.util.media.MediaPluginInfo
+import com.example.util.media.PlaybackFailureInfo
+import com.example.util.media.PluginDetailedException
 import com.example.util.media.PluginException
 import com.example.util.media.PluginPlaybackSession
 import com.example.util.media.PluginQueuedEpisode
@@ -94,6 +96,9 @@ import com.example.util.media.MediaProviderRepository
 import com.example.util.media.MediaSavedVideo
 import com.example.util.media.MediaHistoryStore
 import com.example.util.media.MediaWatchedTitle
+import com.example.ui.components.ViauraGlassBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -128,14 +133,17 @@ fun MediaDetailScreen(
         if (reload == 0 && info != null) {
             // already on screen from the saved copy; MediaProviderRepository refreshes an old copy silently
             infoError = null
-            MediaProviderRepository.loadInfo(context, plugin.value, post.link, force = false)
+            val current = MediaProviderRepository.loadInfo(context, plugin.value, post.link, force = false)
+            info = MediaProviderRepository.enrichWithCinemeta(context, current)
             return@LaunchedEffect
         }
         // a pull-down refresh keeps the old page visible until the new details arrive
         if (reload == 0) info = null
         infoError = null
         try {
-            info = MediaProviderRepository.loadInfo(context, plugin.value, post.link, force = reload > 0)
+            val fresh = MediaProviderRepository.loadInfo(context, plugin.value, post.link, force = reload > 0)
+            info = fresh
+            info = MediaProviderRepository.enrichWithCinemeta(context, fresh)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -257,7 +265,9 @@ fun MediaDetailScreen(
                 type = d.type ?: if (isSeries) "series" else "movie",
                 poster = d.image ?: poster,
                 qualityLabel = q,
-                meta = d.meta.orEmpty()
+                meta = d.meta.orEmpty(),
+                description = d.description.orEmpty(),
+                skipIntervals = d.skipIntervals
             )
         }
     }
@@ -288,10 +298,12 @@ fun MediaDetailScreen(
     if (actionTarget != null) lastActionTarget = actionTarget
     var busyLabel by remember { mutableStateOf<String?>(null) }
     var busyJob by remember { mutableStateOf<Job?>(null) }
+    var failureDialog by remember { mutableStateOf<Pair<DetailVideo?, PlaybackFailureInfo>?>(null) }
     val savedTick by MediaLibraryStore.changes.collectAsState()
 
     BackHandler {
         when {
+            failureDialog != null -> failureDialog = null
             busyLabel != null -> { busyJob?.cancel(); busyJob = null; busyLabel = null }
             pickerSheet != 0 -> pickerSheet = 0
             actionTarget != null -> actionTarget = null
@@ -328,8 +340,9 @@ fun MediaDetailScreen(
         }
     }
 
-    fun showResolveError(error: Throwable?) {
-        Toast.makeText(context, "Could not get this video: " + (error?.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+    fun showResolveError(error: Throwable?, target: DetailVideo? = null) {
+        val failure = MediaPlayback.diagnoseFailure(error)
+        failureDialog = target to failure
     }
 
     fun runResolve(label: String, v: DetailVideo, onOk: (com.example.util.media.MediaStream) -> Unit) {
@@ -340,7 +353,7 @@ fun MediaDetailScreen(
                 requireWorking = true
             )
             val stream = result.getOrNull()
-            if (stream == null) showResolveError(result.exceptionOrNull()) else onOk(stream)
+            if (stream == null) showResolveError(result.exceptionOrNull(), v) else onOk(stream)
         }
     }
 
@@ -354,7 +367,7 @@ fun MediaDetailScreen(
                     requireWorking = true
                 )
                 val stream = result.getOrNull()
-                if (stream == null) showResolveError(result.exceptionOrNull()) else onOk(v, stream)
+                if (stream == null) showResolveError(result.exceptionOrNull(), v) else onOk(v, stream)
             }
         }
     }
@@ -378,7 +391,12 @@ fun MediaDetailScreen(
                 episodeTitle = d.title,
                 isSeries = isSeries,
                 choices = qualityChoices,
-                selectedQuality = selectedQuality
+                selectedQuality = selectedQuality,
+                imdbId = loaded?.imdbId.orEmpty(),
+                malId = loaded?.malId.orEmpty(),
+                seasonNumber = if (isSeries) (seasonNumber(d.title) ?: seasonNumber(season?.label.orEmpty()) ?: epSeasonShown.takeIf { it > 0 } ?: 1) else null,
+                episodeNumber = if (isSeries) (episodeNumber(d.title) ?: (idx + 1)) else null,
+                episodeSkipIntervals = d.skipIntervals
             )
         )
         val tappedIndex = allVideos.indexOfFirst { it.link == v.link }.coerceAtLeast(0)
@@ -398,7 +416,7 @@ fun MediaDetailScreen(
             val result = PluginQueuedEpisodes.resolve(context, placeholderItem.path)
             val item = result.getOrNull()
             if (item == null) {
-                showResolveError(result.exceptionOrNull())
+                showResolveError(result.exceptionOrNull(), v)
                 return@runBusy
             }
             // "Continue watching" row of the provider page
@@ -472,6 +490,7 @@ fun MediaDetailScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         val chips = buildList<String> {
+                            loaded?.year?.takeIf { it > 0 }?.let { add(it.toString()) }
                             loaded?.rating?.takeIf { it.isNotBlank() }?.let { add("★ $it") }
                             loaded?.durationMin?.takeIf { it > 0 }?.let { add(if (it >= 60) "${it / 60}h ${it % 60}m" else "${it}m") }
                             loaded?.status?.takeIf { it.isNotBlank() }?.let { add(it) }
@@ -540,6 +559,51 @@ fun MediaDetailScreen(
                                             indication = null
                                         ) { expanded = !expanded }
                                     )
+                                }
+                                val creatorText = loaded.creator.takeIf { it.isNotBlank() }
+                                val authorInfo = plugin.authors.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                                val repoInfo = plugin.repoName.takeIf { it.isNotBlank() }
+                                if (creatorText != null || authorInfo != null || repoInfo != null) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    if (creatorText != null) {
+                                        Text(
+                                            text = "Creator / Director: $creatorText",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = primaryText.copy(alpha = 0.9f)
+                                        )
+                                    }
+                                    val srcLine = listOfNotNull(
+                                        loaded.apiName.takeIf { it.isNotBlank() } ?: plugin.name,
+                                        authorInfo?.let { "by $it" },
+                                        repoInfo
+                                    ).joinToString(" · ")
+                                    if (srcLine.isNotBlank()) {
+                                        Text(
+                                            text = srcLine,
+                                            fontSize = 12.sp,
+                                            color = secondaryText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                val trailer = loaded.trailerUrl.takeIf { it.startsWith("http", true) }
+                                val sourceWeb = loaded.webUrl.takeIf { it.startsWith("http", true) }
+                                if (trailer != null || sourceWeb != null) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (trailer != null) {
+                                            DetailPill("Trailer", primaryText, surfaceColor, borderColor) {
+                                                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(trailer))) } catch (_: Throwable) {}
+                                            }
+                                        }
+                                        if (sourceWeb != null) {
+                                            DetailPill("Source Page", primaryText, surfaceColor, borderColor) {
+                                                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(sourceWeb))) } catch (_: Throwable) {}
+                                            }
+                                        }
+                                    }
                                 }
                                 if (loaded.actors.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(14.dp))
@@ -712,7 +776,8 @@ fun MediaDetailScreen(
                                 dateModified = 0L,
                                 isOnline = true,
                                 thumbnailUrl = v.poster.takeIf { it.isNotBlank() },
-                                channelName = listOf(v.meta, v.qualityLabel, plugin.name).filter { it.isNotBlank() }.joinToString(" · ")
+                                channelName = listOf(v.meta, v.qualityLabel, plugin.name).filter { it.isNotBlank() }.joinToString(" · "),
+                                viewCountText = v.description.takeIf { it.isNotBlank() }?.take(90)
                             )
                         }
                         Box(modifier = Modifier.swipeLeftForActions(selected = false) { actionTarget = v }) {
@@ -804,7 +869,7 @@ fun MediaDetailScreen(
                                         requireWorking = true
                                     )
                                     val stream = result.getOrNull()
-                                    if (stream == null) showResolveError(result.exceptionOrNull()) else links.add(playerTitle(v) to stream.link)
+                                    if (stream == null) showResolveError(result.exceptionOrNull(), v) else links.add(playerTitle(v) to stream.link)
                                 }
                                 if (links.isNotEmpty()) shareOnlineLinks(context, links)
                             }
@@ -945,6 +1010,93 @@ fun MediaDetailScreen(
                     Text(text = "Press back to cancel", fontSize = 11.5.sp, color = secondaryText)
                 }
             }
+        }
+
+        failureDialog?.let { (failedTarget, failure) ->
+            MediaResolveFailureSheet(
+                failure = failure,
+                isDark = isDark,
+                primaryText = primaryText,
+                secondaryText = secondaryText,
+                surfaceColor = surfaceColor,
+                borderColor = borderColor,
+                onDismiss = { failureDialog = null },
+                onRetry = failedTarget?.let { target -> { failureDialog = null; play(target) } }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MediaResolveFailureSheet(
+    failure: PlaybackFailureInfo,
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
+    surfaceColor: Color,
+    borderColor: Color,
+    onDismiss: () -> Unit,
+    onRetry: (() -> Unit)?
+) {
+    ViauraGlassBottomSheet(isDark = isDark, onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(text = failure.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+            Spacer(Modifier.height(6.dp))
+            Text(text = failure.summary, fontSize = 14.sp, lineHeight = 20.sp, color = primaryText)
+            if (failure.suggestion.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(text = failure.suggestion, fontSize = 13.sp, lineHeight = 18.sp, color = AccentSkyBlue)
+            }
+            if (failure.serverDetails.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(text = "Server details", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                Spacer(Modifier.height(6.dp))
+                failure.serverDetails.forEach { d ->
+                    val label = listOfNotNull(d.server.takeIf { it.isNotBlank() }, d.quality?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    Text(
+                        text = "• $label — ${d.reason}",
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = secondaryText,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (onRetry != null) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccentGradient)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onRetry)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Retry", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(surfaceColor)
+                        .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "Close", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = primaryText)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

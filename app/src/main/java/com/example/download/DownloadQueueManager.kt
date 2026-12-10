@@ -450,15 +450,32 @@ object DownloadManager {
     private fun process(app: Context, id: String, plan: DownloadPlan, workDir: File) {
         val title = DownloadFileSaver.safeName(plan.title).take(100).trim().trim('.').ifBlank { "download" }
         val partFiles = plan.parts.mapIndexed { i, p -> partFile(workDir, i, p) }
-        val cover = if (plan.attachThumbnail) {
-            listOf(plan.thumbnailUrl, plan.fallbackThumbnailUrl).filter { it.isNotBlank() }.distinct().firstNotNullOfOrNull { coverJpeg(app, it) }
-        } else null
-        val subtitleFiles = ArrayList<MuxSubtitle>()
-        plan.subtitles.forEachIndexed { i, s ->
-            val bytes = httpBytes(app, s.url, emptyMap()) ?: return@forEachIndexed
-            val f = File(workDir, "sub$i.${s.ext.ifBlank { "vtt" }}")
-            f.writeBytes(bytes)
-            subtitleFiles.add(MuxSubtitle(f, s.language.removeSuffix("-orig"), s.name, s.ext, s.isAuto))
+        val (cover, subtitleFiles) = try {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                    coroutineScope {
+                        val coverDeferred = async(Dispatchers.IO) {
+                            if (plan.attachThumbnail) {
+                                listOf(plan.thumbnailUrl, plan.fallbackThumbnailUrl)
+                                    .filter { it.isNotBlank() }
+                                    .distinct()
+                                    .firstNotNullOfOrNull { coverJpeg(app, it) }
+                            } else null
+                        }
+                        val subDeferreds = plan.subtitles.mapIndexed { i, s ->
+                            async(Dispatchers.IO) {
+                                val bytes = httpBytes(app, s.url, emptyMap()) ?: return@async null
+                                val f = File(workDir, "sub$i.${s.ext.ifBlank { "vtt" }}")
+                                f.writeBytes(bytes)
+                                MuxSubtitle(f, s.language.removeSuffix("-orig"), s.name, s.ext, s.isAuto)
+                            }
+                        }
+                        coverDeferred.await() to subDeferreds.awaitAll().filterNotNull()
+                    }
+                }
+            } ?: (null to emptyList())
+        } catch (_: Throwable) {
+            null to emptyList()
         }
 
         var lyrics = plan.lyrics
@@ -512,11 +529,12 @@ object DownloadManager {
             // A single finished video file from the provider / website (nothing to join, nothing to add) is saved EXACTLY as
             // it was downloaded. Re-muxing it would throw away its audio-track names / languages, subtitle tracks, chapters,
             // fonts and other attachments. A Matroska file is also kept untouched when extras were requested, for the same reason.
+            val tvCompat = NetworkSettings.tvCompatibleDownloadAudio(app)
             val single = plan.parts.size == 1 && plan.parts.first().role == "muxed" && plan.parts.first().protocol == "http"
             val sniffed = if (single) ContainerSniffer.fromFile(partFiles.first()) else null
             val noExtras = subtitleFiles.isEmpty() && plan.chapters.isEmpty() && cover == null
-            // Opus / Vorbis sound is silent on most TVs: such a file (webm, mp4) is not kept as it is, its sound is converted to AAC below
-            val soundTvUnfriendly = single && sniffed != "mkv" && AudioTranscoder.needsAac(partFiles.first())
+            // Optional TV-compat mode converts Opus/Vorbis to AAC; off by default for fast finishing
+            val soundTvUnfriendly = tvCompat && single && sniffed != "mkv" && AudioTranscoder.needsAac(partFiles.first())
             val keepOriginal = single && sniffed != null && sniffed != "ts" && (noExtras || sniffed == "mkv") && !soundTvUnfriendly
             if (keepOriginal) {
                 out = partFiles.first()
@@ -528,8 +546,8 @@ object DownloadManager {
                 plan.parts.forEachIndexed { i, p ->
                     val f = partFiles[i]
                     val isDef = p.isDefault || i == 0
-                    // TVs and USB players play AAC everywhere, but often NOT Opus / Vorbis: picture without sound
-                    if (p.role != "video" && AudioTranscoder.needsAac(f)) {
+                    // TVs and USB players play AAC everywhere, but often NOT Opus / Vorbis: picture without sound (opt-in)
+                    if (tvCompat && p.role != "video" && AudioTranscoder.needsAac(f)) {
                         val aac = File(workDir, "aac$i.m4a")
                         var lastNote = 0L
                         val ok = AudioTranscoder.toAac(f, aac) { pr ->

@@ -243,26 +243,49 @@ internal fun tryServer(app: android.content.Context, s: MediaStream): ServerCand
     return try {
         if (isDashStream(s)) return ServerCandidate(s, false, -1L, "DASH", "", false, "DASH streams can't be downloaded")
         if (isHlsStream(s)) {
+            var httpStatus = 0
             val text = HttpFetch.call(app, HttpFetch.request(s.link, s.headers), null) { r ->
+                httpStatus = r.code
                 if (r.code !in 200..299) null else r.body?.string()
             }
-            val ok = text != null && text.trimStart('\uFEFF', ' ', '\n', '\r').startsWith("#EXTM3U")
-            if (!ok) return ServerCandidate(s, false, -1L, "HLS", "ts", true, "The playlist does not answer")
-            if (text!!.contains("SAMPLE-AES", true)) return ServerCandidate(s, false, -1L, "HLS", "ts", true, "Protected stream")
-            if (!text.contains("#EXT-X-ENDLIST") && !text.contains("#EXT-X-STREAM-INF")) return ServerCandidate(s, false, -1L, "HLS", "ts", true, "Live stream")
+            if (text == null) {
+                val reason = when (httpStatus) {
+                    401, 403 -> "HTTP $httpStatus (blocked / needs cookies)"
+                    404, 410 -> "HTTP $httpStatus (link expired)"
+                    429 -> "HTTP 429 (rate limited)"
+                    in 500..599 -> "HTTP $httpStatus (server error)"
+                    else -> "Playlist unreachable (HTTP $httpStatus)"
+                }
+                return ServerCandidate(s, false, -1L, "HLS", "ts", true, reason)
+            }
+            if (!text.trimStart('\uFEFF', ' ', '\n', '\r').startsWith("#EXTM3U")) {
+                return ServerCandidate(s, false, -1L, "HLS", "ts", true, "Returned HTML/non-HLS instead of playlist")
+            }
+            if (text.contains("SAMPLE-AES", true)) return ServerCandidate(s, false, -1L, "HLS", "ts", true, "DRM protected stream (SAMPLE-AES)")
+            if (!text.contains("#EXT-X-ENDLIST") && !text.contains("#EXT-X-STREAM-INF")) return ServerCandidate(s, false, -1L, "HLS", "ts", true, "Live stream (no end list)")
             val q = s.quality?.takeIf { it.isNotBlank() } ?: hlsQuality(text)
             return ServerCandidate(s, true, -1L, "HLS", "ts", true, "", q)
         }
-        val head = HttpFetch.head(app, s.link, s.headers) ?: return ServerCandidate(s, false, -1L, "", "", false, "The server does not answer")
+        val head = HttpFetch.head(app, s.link, s.headers)
+        if (head == null) {
+            val diag = HttpFetch.checkPlay(app, s.link, s.headers) ?: "The server did not answer"
+            return ServerCandidate(s, false, -1L, "", "", false, diag)
+        }
         val ct = head.contentType.orEmpty().lowercase()
-        if (ct.startsWith("text/") || ct.contains("json") || ct.contains("html")) return ServerCandidate(s, false, -1L, "", "", false, "This is a web page, not a video")
+        if (ct.startsWith("text/") || ct.contains("json") || ct.contains("html")) return ServerCandidate(s, false, -1L, "", "", false, "Returned a web page instead of a video")
         // the format is read from the file's first bytes; the link / content type only decide when those are not recognised
         val ext = sniffRemote(app, s)
             ?: extOf(head.finalUrl, head.contentType).ifBlank { extOf(s.link, head.contentType) }
         // the picture size of a plain file is read later, only for the server that is selected (see ProviderReady)
         val q = s.quality?.takeIf { it.isNotBlank() }.orEmpty()
         ServerCandidate(s, true, head.size, ext.uppercase(), ext, false, "", q)
-    } catch (_: Throwable) {
-        ServerCandidate(s, false, -1L, "", "", false, "The server does not answer")
+    } catch (t: Throwable) {
+        val reason = when (t) {
+            is java.net.UnknownHostException -> "DNS failed (ISP block or offline)"
+            is javax.net.ssl.SSLException -> "TLS/SSL handshake failed"
+            is java.net.SocketTimeoutException -> "Connection timed out"
+            else -> t.message?.take(80)?.ifBlank { null } ?: "The server does not answer"
+        }
+        ServerCandidate(s, false, -1L, "", "", false, reason)
     }
 }

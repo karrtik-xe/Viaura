@@ -28,6 +28,13 @@ object PluginBrowserState {
             show(wv, "Verify you are human", "Complete the check or sign in on $host, then tap Done. It closes by itself when a check is passed.", onDone = cancel, onCancel = cancel)
         }
         com.lagradost.cloudstream3.network.WebViewResolver.hideBrowser = { id -> hide(id) }
+        com.lagradost.cloudstream3.network.ViauraNetworkHooks.dns = com.example.util.network.ViauraDns
+        com.lagradost.cloudstream3.network.ViauraNetworkHooks.onDnsConnectFailure = { host ->
+            com.example.util.network.ViauraDns.reportConnectFailure(host)
+        }
+        com.lagradost.cloudstream3.network.ViauraNetworkHooks.proxyProvider = { ctx ->
+            try { com.example.util.NetworkBypass.okHttpProxy(ctx) } catch (_: Throwable) { null }
+        }
     }
 
     fun show(webView: WebView, title: String, description: String, onDone: () -> Unit, onCancel: () -> Unit): Long {

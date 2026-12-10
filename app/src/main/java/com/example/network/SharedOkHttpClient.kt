@@ -80,6 +80,9 @@ object ViauraHttpClient {
         connectionPool = ConnectionPool(64, 5, TimeUnit.MINUTES)
         baseClient = buildBaseClient()
         ViauraDns.clearCache()
+        if (com.example.BuildConfig.ENABLE_CLOUDSTREAM) {
+            try { com.lagradost.cloudstream3.network.ViauraNetworkHooks.resetRouting() } catch (_: Throwable) {}
+        }
     }
 
     /**

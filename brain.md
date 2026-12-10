@@ -460,7 +460,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 |---|---|---|---|
 | `DownloadForegroundNotificationService.kt` | Contains DownloadForegroundService | DownloadForegroundService | 227 |
 | `DownloadPublicFolderSaver.kt` | Moves a finished download from the app's private download folder into the public Movies/Viaura (or Music/Viaura) | DownloadFileSaver | 126 |
-| `DownloadQueueManager.kt` | One coordinator for every download of the app: Online Videos, Online Audio, links pasted in Local Network, Media | DownloadManager | 557 |
+| `DownloadQueueManager.kt` | One coordinator for every download of the app: Online Videos, Online Audio, links pasted in Local Network, Media (parallel bounded cover/subtitle fetch; opt-in TV-compatible AAC transcode) | DownloadManager | 570 |
 | `DownloadRecordStore.kt` | Download list. It is kept on disk; unfinished downloads are started again by [DownloadManager.resumeInterrupted]. | DownloadStore | 105 |
 
 ### `download/http/`  — packages: `com.example.download`
@@ -469,7 +469,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 |---|---|---|---|
 | `ChunkedHttpFetcher.kt` | Contains HttpFetch | HttpFetch | 369 |
 | `FetchExceptionsAndTokens.kt` | The link has expired (403 / 404 / 410): the page has to be asked for fresh links. | FetchCancelled, HttpStatusException, LinkExpiredException, RangeIgnored, CancelToken, HeadInfo | 63 |
-| `HlsDashSegmentFetcher.kt` | HLS (.m3u8) and DASH-fragment streams: every segment is fetched in parallel, finished segments are kept, then joined into one file. | SegmentFetch | 236 |
+| `HlsDashSegmentFetcher.kt` | HLS (.m3u8) and DASH-fragment streams: parallel segment download with damped progress estimate, reusable buffer segment join into one file. | SegmentFetch | 255 |
 
 ### `download/model/`  — packages: `com.example.util`, `com.example.download`
 
@@ -482,7 +482,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
-| `MkvStreamMuxer.kt` | Joins separately downloaded streams (video, one or many audio tracks, subtitles) into ONE Matroska file without | MkvMuxer | 630 |
+| `MkvStreamMuxer.kt` | Joins separately downloaded streams (video, one or many audio tracks, subtitles) into ONE Matroska file via zero-copy `DirectByteStream` EBML writes and in-place NAL length-prefixing. | MkvMuxer | 749 |
 | `MuxInputModels.kt` | Contains UnsupportedMuxException, MuxSource, MuxSubtitle | UnsupportedMuxException, MuxSource, MuxSubtitle | 18 |
 
 ### `download/probe/`  — packages: `com.example.download`
@@ -775,7 +775,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
-| `NetworkStreamPrefs.kt` | Settings > Network: the HLS stream handling and whether subtitles of pasted links are loaded. Plain | NetworkSettings | 59 |
+| `NetworkStreamPrefs.kt` | Settings > Network: HLS stream handling, pasted-link subtitle loading, and `tvCompatibleDownloadAudio` (opt-in AAC transcode when finishing downloads). Plain | NetworkSettings | 64 |
 
 ### `network/stream/`  — packages: `com.example.util`
 
@@ -982,7 +982,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
-| `PluginCatalogModels.kt` | One provider plugin listed in a repository: a Vega manifest.json entry, or a CloudStream plugins.json entry. | MediaPluginInfo, MediaCatalogEntry, MediaPost, PluginException, MediaDirectLink, MediaLink … | 101 |
+| `PluginCatalogModels.kt` | Saved repositories, provider plugin entries (Vega manifest.json / CloudStream plugins.json), rich media metadata, skip intervals, and structured failure diagnostics. | MediaPluginInfo, SavedPluginRepo, MediaCatalogEntry, MediaPost, MediaInfo, MediaDirectLink, SkipInterval, PlaybackFailureInfo, PlaybackFailureCategory, ServerFailureDetail, PluginDetailedException … | 150 |
 
 ### `providers/playback/`  — packages: `com.example.util.media`
 
@@ -1013,7 +1013,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
-| `PluginInstallStore.kt` | Providers of the Network > Media section. A repository link (Vega manifest.json, or CloudStream repo.json / plugins.json | MediaPluginStore | 518 |
+| `PluginInstallStore.kt` | Providers of the Network > Media section: multi-repo persistence, Vega short-names (`author`, `author@cb`, `author@gl`, `author@bb`), Codeberg/GitLab/Bitbucket/raw Git repo resolution, `.cs3` SHA-256 verification, and plugin authors/repo metadata. | MediaPluginStore | 620 |
 | `WatchLaterStore.kt` | A movie / episode the user saved with "Watch later" on a media plugin. [link] is the plugin's own link for getStream. | MediaSavedVideo, MediaLibraryStore | 95 |
 | `WatchedTitleHistoryStore.kt` | A title (movie / series) the user last played from a media plugin. [link] is the plugin's own link for getMeta. | MediaWatchedTitle, MediaHistoryStore | 82 |
 
@@ -1834,6 +1834,8 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `PlayerRepeatMode` | `player/overlay/PlayerModeEnums.kt` |
 | `PlayerSettings` | `settings/state/PlayerSettingsModel.kt` |
 | `PlayerVideoChapter` | `player/mpv/MpvTrackAndChapterModels.kt` |
+| `PlaybackFailureCategory` | `providers/model/PluginCatalogModels.kt` |
+| `PlaybackFailureInfo` | `providers/model/PluginCatalogModels.kt` |
 | `PlayGradientLogoIcon` | `widgets/GradientPlayLogoIcon.kt` |
 | `PlaylistFilterTabs` | `library/playlists/PlaylistRevealSwipeRow.kt` |
 | `PlaylistImporter` | `library/playlists/PlaylistFileImporter.kt` |
@@ -1846,6 +1848,7 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `PluginBrowserState` | `providers/browser/InAppBrowserRequestState.kt` |
 | `PluginCookieJar` | `providers/runtime/ProviderCookieJar.kt` |
 | `PluginCrypto` | `providers/runtime/ProviderNativeCrypto.kt` |
+| `PluginDetailedException` | `providers/model/PluginCatalogModels.kt` |
 | `PluginException` | `providers/model/PluginCatalogModels.kt` |
 | `PluginJsEngine` | `providers/runtime/ProviderJsRuntimeHost.kt` |
 | `PluginPlaybackSession` | `providers/playback/PluginPlaybackSessions.kt` |
@@ -1872,6 +1875,7 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `RecentThumbnails` | `network/stream/RecentStreamThumbnailFrames.kt` |
 | `RemoteAudioThumbnailDiskCache` | `audio/artwork/AudioArtworkDiskCaches.kt` |
 | `SavedAudioRef` | `audio/PerVideoAudioChoiceStore.kt` |
+| `SavedPluginRepo` | `providers/model/PluginCatalogModels.kt` |
 | `SavedSubtitleRef` | `subtitles/store/SubtitleSelectionRecords.kt` |
 | `Screen` | `app/AppEntryActivity.kt` |
 | `ScreenNavigationStyle` | `settings/state/ThemeAndDisplayOptionEnums.kt` |
@@ -1882,6 +1886,7 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `SegmentFetch` | `download/http/HlsDashSegmentFetcher.kt` |
 | `SelectorRow` | `download/ui/DownloadSheetWidgets.kt` |
 | `ServerCandidate` | `providers/download/ProviderServerQualityProbe.kt` |
+| `ServerFailureDetail` | `providers/model/PluginCatalogModels.kt` |
 | `ServerReputationStore` | `providers/playback/ServerReliabilityStore.kt` |
 | `ServersState` | `providers/download/ProviderServerQualityProbe.kt` |
 | `SettingsCategoryTab` | `settings/dashboard/SettingsDashboardSheet.kt` |
@@ -1901,6 +1906,7 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 | `SheetTrailing` | `download/ui/DownloadSheetWidgets.kt` |
 | `ShineLogoIcon` | `widgets/ShineAppLogoIcon.kt` |
 | `SimpMusicProvider` | `lyrics/providers/SimpMusicLyricsSource.kt` |
+| `SkipInterval` | `providers/model/PluginCatalogModels.kt` |
 | `SkipMarkerType` | `player/chapters/ChapterSkipModels.kt` |
 | `SleepTimerManager` | `player/SleepTimerController.kt` |
 | `SleepTimerPanel` | `player/panels/SleepTimerPanel.kt` |
@@ -2045,3 +2051,10 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 - Recent (floating) button of Music: `AudioPlaybackHistoryManager.getLastOnlineTrack` for the Online folder + `AudioQueueSnapshotStore` (`audio/AudioResumeHistoryStore.kt`) restores the queue behind the last song after a restart (`AudioPlaybackManager.queueOfLastSession`, `playRecentTrack(sessionQueue=)`).
 - Search: `OnlineTrackResult.isOfficialSource` (read from the raw uploader name before " - Topic"/VEVO is stripped) feeds `OnlineSearchRanker`; non-song videos are pushed down; one backup search "<query> official audio" when no official upload is in the first 6.
 - `CaretEndTextField` (`util/VoiceSearchButton.kt`): search boxes keep the cursor at the END after voice input.
+
+## Update 4 — Media Providers Parity, Failure Diagnostics & Fast Download Muxing
+- **Networking parity (`cloudstream-lib` + runtime)**: `cloudstream-lib` `RequestsHelper.kt` adds `ViauraNetworkHooks` (`DynamicViauraDns`, `DynamicBypassProxySelector`, `ViauraBypassInterceptor`), wired from `InAppBrowserRequestState.kt`, `SharedOkHttpClient.kt`, and `ProviderNetworkBypassSettings.kt` so `.cs3` plugins automatically inherit DoH + AntiDPI bypass. `PluginJsEngine` (`ProviderJsRuntimeHost.kt` + `provider_js_runtime.js`) raises max response size to 32 MB, improves Cloudflare/Turnstile/DDoS-Guard detection, and exposes `UPSTREAM_URLS` fallback via `urlsEndpoint()`. `CloudStreamEngine.kt` accepts `isDownload` in `streamsJson`, extends `forPlayback` first-hit window (`3500 ms` / 4 links / `900 ms`), and exports full metadata (`year`, `creator`, `imdbId`, `tmdbId`, `malId`, `anilistId`, `trailerUrl`, `apiName`, `populateMeta`).
+- **Multi-repository & shortcuts**: `MediaPluginStore` (`providers/store/PluginInstallStore.kt`) supports multiple saved repositories (`SavedPluginRepo`), Vega short names (`author`, `author@cb`, `author@gl`, `author@bb`), Codeberg/GitLab/Bitbucket/raw GitHub conversion, Vega `pluginPath`, CloudStream `authors`/`repositoryUrl`, and `.cs3` SHA-256 verification. `PluginRepositoryManager.kt` displays saved-repo chips, `CS3`/`Vega` badges, author/repo subtitles, and `PluginInfoSheet` (`viaura_info_circle`) using `ViauraGlassBottomSheet`.
+- **Metadata, skip markers & failure diagnostics**: `ProviderApiRepository.kt` adds Cinemeta (`v3-cinemeta.strem.io`) enrichment and provider `skipIntervals` parsing. `MediaDetailPage.kt` shows creator/director, author/repo, year, trailer/source pills, episode descriptions, and `MediaResolveFailureSheet`. `IntroSkipMarkerClients.kt` accepts explicit `imdbId`/`malId`/season/episode from plugins; `VideoPlayerScreenHost.kt` passes them (and provider skip intervals), fixes `onlineSkipMarkers` in `remember(...)` keys, logs bottom notification failure explanations, and upgrades `RenderAllServersFailed` (`Refresh Links` + `Retry`) & `RenderResolveError` with `RenderFailureExplanationCard`. `ParallelServerRaceProbe.kt`, `PluginStreamResolver.kt`, `ProviderServerQualityProbe.kt`, and `MpvEngineController.kt` report exact HTTP/DNS/SSL/CF/Range failure reasons.
+- **Fast & stable online downloads**: `HlsDashSegmentFetcher.kt` applies warmup + damped `publishEstimate()` (stopping total size jumps) and joins segments with a single reusable buffer + 2 MB `BufferedOutputStream`. `DownloadQueueManager.kt` fetches cover & subtitles in parallel (`6_000L` ms cap) during `process()` and only runs slow Opus/Vorbis → AAC transcoding when `NetworkSettings.tvCompatibleDownloadAudio` is enabled (`Settings > Network > Download > TV-compatible audio (AAC)`). `MkvStreamMuxer.kt` switches to `DirectByteStream` direct EBML writes and in-place NAL length prefixing (`placeBytes`) for fast `Finishing…`.
+- **Spec Kit SDD**: `.specify/memory/constitution.md` and `specs/001-media-providers-download/{spec,plan,tasks}.md`.

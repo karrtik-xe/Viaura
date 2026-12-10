@@ -16,6 +16,7 @@ object NetworkSettings {
     private const val KEY_MEDIA_PLAY_QUALITY = "media_play_quality"
     private const val KEY_MEDIA_DOWNLOAD_QUALITY = "media_download_quality"
     private const val KEY_MEDIA_DOWNLOAD_VARIANT = "media_download_variant"
+    private const val KEY_TV_COMPAT_AUDIO = "tv_compatible_download_audio"
 
     /** Quality value meaning "no fixed quality": best available (play: Auto). */
     const val QUALITY_AUTO = 0
@@ -57,6 +58,10 @@ object NetworkSettings {
      */
     fun mediaDownloadVariant(c: Context): String = prefs(c).getString(KEY_MEDIA_DOWNLOAD_VARIANT, "") ?: ""
     fun setMediaDownloadVariant(c: Context, v: String) = prefs(c).edit().putString(KEY_MEDIA_DOWNLOAD_VARIANT, v).apply()
+
+    /** Re-encode Opus/Vorbis audio tracks to AAC when finishing video downloads (slower, for legacy TVs). */
+    fun tvCompatibleDownloadAudio(c: Context): Boolean = prefs(c).getBoolean(KEY_TV_COMPAT_AUDIO, false)
+    fun setTvCompatibleDownloadAudio(c: Context, v: Boolean) = prefs(c).edit().putBoolean(KEY_TV_COMPAT_AUDIO, v).apply()
 
     /** The height the download sheet should pre-select (0 = best available). */
     fun effectiveDownloadQuality(c: Context): Int {

@@ -253,26 +253,6 @@ object MkvMuxer {
         }
     }
 
-    /** NAL units with start codes (what Android's extractor hands out) -> NAL units with 4-byte lengths (what Matroska stores). */
-    private fun toLengthPrefixed(src: ByteArray, len: Int): ByteArray {
-        val starts = ArrayList<Int>()
-        var i = 0
-        while (i + 2 < len) {
-            if (src[i].toInt() == 0 && src[i + 1].toInt() == 0 && src[i + 2].toInt() == 1) { starts.add(i + 3); i += 3 } else i++
-        }
-        if (starts.isEmpty()) return src.copyOf(len)
-        val out = ByteArrayOutputStream(len + starts.size)
-        for (k in starts.indices) {
-            var end = if (k + 1 < starts.size) starts[k + 1] - 3 else len
-            if (k + 1 < starts.size && end > starts[k] && src[end - 1].toInt() == 0) end--
-            val n = end - starts[k]
-            if (n <= 0) continue
-            out.write(byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte()))
-            out.write(src, starts[k], n)
-        }
-        return out.toByteArray()
-    }
-
     // ---------------- subtitles ----------------
     private fun parseTime(raw: String): Long {
         val t = raw.trim().replace(',', '.')
@@ -346,6 +326,93 @@ object MkvMuxer {
             cues.add(Cue(start, maxOf(end, start + 1), "${order++},${f[0]},${f[3]},${f[4]},${f[5]},${f[6]},${f[7]},${f[8]},${f[9]}"))
         }
         return header.toString() to cues
+    }
+
+    // ---------------- zero-copy EBML stream helpers ----------------
+    private class DirectByteStream(initial: Int) : ByteArrayOutputStream(initial) {
+        fun rawBuf(): ByteArray = buf
+        fun writeRawTo(out: java.io.OutputStream) {
+            out.write(buf, 0, count)
+        }
+    }
+
+    private fun writeEbmlId(out: java.io.OutputStream, id: Long) {
+        var n = 1
+        var t = id shr 8
+        while (t > 0) { n++; t = t shr 8 }
+        for (i in 0 until n) out.write(((id shr (8 * (n - 1 - i))) and 0xFF).toInt())
+    }
+
+    private fun writeEbmlSize(out: java.io.OutputStream, len: Long) {
+        var n = 1
+        while (n < 8 && len >= (1L shl (7 * n)) - 1) n++
+        val v = len or (1L shl (7 * n))
+        for (i in 0 until n) out.write(((v shr (8 * (n - 1 - i))) and 0xFF).toInt())
+    }
+
+    private fun writeEbmlUint(out: java.io.OutputStream, id: Long, v: Long) {
+        writeEbmlId(out, id)
+        var n = 1
+        while (n < 8 && (v ushr (8 * n)) != 0L) n++
+        writeEbmlSize(out, n.toLong())
+        for (i in 0 until n) out.write(((v ushr (8 * (n - 1 - i))) and 0xFF).toInt())
+    }
+
+    private fun writeLengthPrefixedNals(out: java.io.OutputStream, src: ByteArray, len: Int, startsScratch: IntArray): Int {
+        var count = 0
+        var i = 0
+        val cap = startsScratch.size
+        while (i + 2 < len && count < cap) {
+            if (src[i].toInt() == 0 && src[i + 1].toInt() == 0 && src[i + 2].toInt() == 1) {
+                startsScratch[count++] = i + 3
+                i += 3
+            } else {
+                i++
+            }
+        }
+        if (count == 0) {
+            out.write(src, 0, len)
+            return len
+        }
+        var totalWritten = 0
+        for (k in 0 until count) {
+            val s = startsScratch[k]
+            var end = if (k + 1 < count) startsScratch[k + 1] - 3 else len
+            if (k + 1 < count && end > s && src[end - 1].toInt() == 0) end--
+            val n = end - s
+            if (n <= 0) continue
+            out.write((n ushr 24) and 0xFF)
+            out.write((n ushr 16) and 0xFF)
+            out.write((n ushr 8) and 0xFF)
+            out.write(n and 0xFF)
+            out.write(src, s, n)
+            totalWritten += 4 + n
+        }
+        return totalWritten
+    }
+
+    private fun annexBPayloadSize(src: ByteArray, len: Int, startsScratch: IntArray): Int {
+        var count = 0
+        var i = 0
+        val cap = startsScratch.size
+        while (i + 2 < len && count < cap) {
+            if (src[i].toInt() == 0 && src[i + 1].toInt() == 0 && src[i + 2].toInt() == 1) {
+                startsScratch[count++] = i + 3
+                i += 3
+            } else {
+                i++
+            }
+        }
+        if (count == 0) return len
+        var total = 0
+        for (k in 0 until count) {
+            val s = startsScratch[k]
+            var end = if (k + 1 < count) startsScratch[k + 1] - 3 else len
+            if (k + 1 < count && end > s && src[end - 1].toInt() == 0) end--
+            val n = end - s
+            if (n > 0) total += 4 + n
+        }
+        return total
     }
 
     // ---------------- the muxer ----------------
@@ -442,38 +509,78 @@ object MkvMuxer {
             val totalBytes = readers.sumOf { it.sizeBytes }.coerceAtLeast(1L)
             var readBytes = 0L
             val cuesTrack = tracks.firstOrNull { it.type == 1 }?.number ?: tracks.first { it.type == 2 }.number
-            val buffer = ByteBuffer.allocate(16 * 1024 * 1024)
-            BufferedOutputStream(FileOutputStream(clustersFile), 1 shl 20).use { cout ->
+            val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
+            var rawScratch = ByteArray(1024 * 1024)
+            val nalStarts = IntArray(4096)
+            val blockSubScratch = DirectByteStream(1024)
+            BufferedOutputStream(FileOutputStream(clustersFile), 2 shl 20).use { cout ->
                 var position = 0L
-                var cluster = ByteArrayOutputStream()
+                val cluster = DirectByteStream(2 * 1024 * 1024 + 65536)
                 var clusterStart = -1L
                 var clusterHasKey = false
                 fun flush() {
                     if (clusterStart < 0 || cluster.size() == 0) return
-                    val body = cat(u(0xE7, clusterStart), cluster.toByteArray())
-                    val bytes = elem(0x1F43B675, body)
+                    var tsLen = 1
+                    var tv = clusterStart ushr 8
+                    while (tv > 0) { tsLen++; tv = tv ushr 8 }
+                    // Timestamp element: id 0xE7 (1 byte) + size VINT (1 byte) + tsLen
+                    val tsElemLen = 2 + tsLen
+                    val bodyLen = tsElemLen + cluster.size().toLong()
+                    var sizeLen = 1
+                    while (sizeLen < 8 && bodyLen >= (1L shl (7 * sizeLen)) - 1) sizeLen++
                     if (clusterHasKey) cuePoints.add(Triple(clusterStart, cuesTrack, position))
-                    cout.write(bytes)
-                    position += bytes.size
-                    cluster = ByteArrayOutputStream()
+                    // Cluster ID 0x1F43B675 (4 bytes) + size + Timestamp + blocks (zero 8MB array copies!)
+                    writeEbmlId(cout, 0x1F43B675L)
+                    writeEbmlSize(cout, bodyLen)
+                    writeEbmlUint(cout, 0xE7L, clusterStart)
+                    cluster.writeRawTo(cout)
+                    position += 4 + sizeLen + bodyLen
+                    cluster.reset()
                     clusterStart = -1L
                     clusterHasKey = false
                 }
-                fun place(timeMs: Long, trackNumber: Int, flags: Int, data: ByteArray, isKeyOfCueTrack: Boolean, duration: Long, group: Boolean) {
+                fun placeBytes(
+                    timeMs: Long,
+                    trackNumber: Int,
+                    flags: Int,
+                    src: ByteArray,
+                    len: Int,
+                    lengthPrefixNals: Boolean,
+                    isKeyOfCueTrack: Boolean,
+                    duration: Long,
+                    group: Boolean
+                ) {
                     val t = maxOf(0L, timeMs)
                     val rel = if (clusterStart < 0) 0L else t - clusterStart
                     val due = clusterStart >= 0 && (
                         (t - clusterStart >= 5000L && (!hasVideo || (trackNumber == cuesTrack && isKeyOfCueTrack))) ||
-                            rel > 30000L || rel < -30000L || cluster.size() > 8 * 1024 * 1024
+                            rel > 30000L || rel < -30000L || cluster.size() > 2 * 1024 * 1024
                         )
                     if (due) flush()
                     if (clusterStart < 0) clusterStart = t
                     val r = (t - clusterStart).toInt()
-                    val head = byteArrayOf((0x80 or trackNumber).toByte(), ((r shr 8) and 0xFF).toByte(), (r and 0xFF).toByte(), flags.toByte())
+                    val payloadLen = if (lengthPrefixNals) annexBPayloadSize(src, len, nalStarts) else len
                     if (group) {
-                        cluster.write(elem(0xA0, cat(elem(0xA1, head + data), u(0x9B, duration))))
+                        blockSubScratch.reset()
+                        writeEbmlId(blockSubScratch, 0xA1L)
+                        writeEbmlSize(blockSubScratch, 4L + payloadLen)
+                        blockSubScratch.write(0x80 or trackNumber)
+                        blockSubScratch.write((r shr 8) and 0xFF)
+                        blockSubScratch.write(r and 0xFF)
+                        blockSubScratch.write(flags)
+                        if (lengthPrefixNals) writeLengthPrefixedNals(blockSubScratch, src, len, nalStarts) else blockSubScratch.write(src, 0, len)
+                        writeEbmlUint(blockSubScratch, 0x9BL, duration)
+                        writeEbmlId(cluster, 0xA0L)
+                        writeEbmlSize(cluster, blockSubScratch.size().toLong())
+                        blockSubScratch.writeRawTo(cluster)
                     } else {
-                        cluster.write(elem(0xA3, head + data))
+                        writeEbmlId(cluster, 0xA3L)
+                        writeEbmlSize(cluster, 4L + payloadLen)
+                        cluster.write(0x80 or trackNumber)
+                        cluster.write((r shr 8) and 0xFF)
+                        cluster.write(r and 0xFF)
+                        cluster.write(flags)
+                        if (lengthPrefixNals) writeLengthPrefixedNals(cluster, src, len, nalStarts) else cluster.write(src, 0, len)
                     }
                     if (trackNumber == cuesTrack && isKeyOfCueTrack) clusterHasKey = true
                     if (t + duration > maxEndMs) maxEndMs = t + duration
@@ -499,7 +606,8 @@ object MkvMuxer {
                     if (bestSub >= 0 && (bestReader < 0 || bestSubTime <= bestTime)) {
                         val st = subTracks[bestSub]
                         val c = st.cues[st.next++]
-                        place(c.startMs, st.track.number, 0, c.text.toByteArray(Charsets.UTF_8), false, c.endMs - c.startMs, true)
+                        val textBytes = c.text.toByteArray(Charsets.UTF_8)
+                        placeBytes(c.startMs, st.track.number, 0, textBytes, textBytes.size, false, false, c.endMs - c.startMs, true)
                         continue
                     }
                     val rd = readers[bestReader]
@@ -510,13 +618,22 @@ object MkvMuxer {
                     val n = rd.extractor.readSampleData(buffer, 0)
                     if (n < 0) { rd.extractor.advance(); continue }
                     val flagsIn = rd.extractor.sampleFlags
-                    val raw = ByteArray(n)
+                    if (n > rawScratch.size) rawScratch = ByteArray(maxOf(n, rawScratch.size * 2))
                     buffer.position(0)
-                    buffer.get(raw, 0, n)
+                    buffer.get(rawScratch, 0, n)
                     val isKey = (flagsIn and MediaExtractor.SAMPLE_FLAG_SYNC) != 0
-                    val data = if (track.isAvc || track.isHevc) toLengthPrefixed(raw, n) else raw
                     val flags = if (track.type == 1) (if (isKey) 0x80 else 0) else 0x80
-                    place(bestTime / 1000L, track.number, flags, data, track.type == 1 && isKey || (track.number == cuesTrack && track.type != 1), 0L, false)
+                    placeBytes(
+                        bestTime / 1000L,
+                        track.number,
+                        flags,
+                        rawScratch,
+                        n,
+                        track.isAvc || track.isHevc,
+                        track.type == 1 && isKey || (track.number == cuesTrack && track.type != 1),
+                        0L,
+                        false
+                    )
                     readBytes += n
                     rd.extractor.advance()
                     val p = (readBytes.toFloat() / totalBytes).coerceIn(0f, 1f)

@@ -23,7 +23,12 @@ class PluginQueuedEpisode(
     val episodeTitle: String,
     val isSeries: Boolean,
     val choices: List<PluginQualityChoice>,
-    val selectedQuality: String
+    val selectedQuality: String,
+    val imdbId: String = "",
+    val malId: String = "",
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeSkipIntervals: List<SkipInterval> = emptyList()
 )
 
 /**
@@ -81,7 +86,12 @@ object PluginQueuedEpisodes {
             isSeries = ep.isSeries,
             choices = ep.choices,
             selectedQuality = ep.selectedQuality,
-            subtitles = stream.subtitles
+            subtitles = stream.subtitles,
+            imdbId = ep.imdbId,
+            malId = ep.malId,
+            seasonNumber = ep.seasonNumber,
+            episodeNumber = ep.episodeNumber,
+            episodeSkipIntervals = (ep.episodeSkipIntervals + stream.skipIntervals).distinctBy { "${it.fromSec}:${it.toSec}" }
         )
         session.episodeLink = ep.link
         session.episodeType = ep.type

@@ -922,12 +922,22 @@
   }
 
   var urlsCache = null, urlsExpires = 0, urlsRequest = null;
-  function getBaseUrlFor(value) {
-    var fresh = urlsCache && Date.now() < urlsExpires;
-    var p = fresh ? Promise.resolve(urlsCache) : (urlsRequest || (urlsRequest = fetch(Host.urlsEndpoint()).then(function (r) {
+  var UPSTREAM_URLS = "https://raw.githubusercontent.com/Zenda-Cross/vega-providers/refs/heads/main/urls.json";
+  function fetchUrlsJson(url) {
+    return fetch(url).then(function (r) {
       if (!r.ok) throw new Error("URL configuration request failed: " + r.status);
       return r.json();
-    }).then(function (d) { urlsCache = d; urlsExpires = Date.now() + 60 * 60 * 1000; return d; })
+    });
+  }
+  function getBaseUrlFor(value) {
+    var fresh = urlsCache && Date.now() < urlsExpires;
+    var endpoint = Host.urlsEndpoint();
+    var p = fresh ? Promise.resolve(urlsCache) : (urlsRequest || (urlsRequest = fetchUrlsJson(endpoint)
+      .catch(function (err) {
+        if (endpoint !== UPSTREAM_URLS) return fetchUrlsJson(UPSTREAM_URLS);
+        throw err;
+      })
+      .then(function (d) { urlsCache = d; urlsExpires = Date.now() + 60 * 60 * 1000; return d; })
       .catch(function (e) { if (urlsCache) return urlsCache; throw e; })
       .then(function (d) { urlsRequest = null; return d; }, function (e) { urlsRequest = null; throw e; })));
     return p.then(function (d) { return (d[value] && d[value].url) || ""; });

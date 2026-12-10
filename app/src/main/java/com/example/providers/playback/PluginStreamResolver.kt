@@ -113,14 +113,30 @@ object MediaPlayback {
                     MediaProviderRepository.forgetStreams(plugin.value, link)
                 }
                 if (requireWorking && !outcome.anyWorks) {
-                    return Result.failure(PluginException("This video does not play on any server right now. Try again in a moment."))
+                    val details = ranked.take(6).map { s ->
+                        ServerFailureDetail(
+                            server = s.server.ifBlank { "Server" },
+                            quality = s.quality,
+                            reason = outcome.failures[s.link] ?: "Did not respond"
+                        )
+                    }
+                    return Result.failure(PluginDetailedException(diagnoseFailure(null, details)))
                 }
                 ranked = outcome.ordered
             }
 
             val chosen = ranked.firstOrNull()
             if (chosen == null) {
-                Result.failure(PluginException("No playable link was found"))
+                Result.failure(
+                    PluginDetailedException(
+                        PlaybackFailureInfo(
+                            category = PlaybackFailureCategory.NO_LINKS,
+                            title = "No Streams Found",
+                            summary = "This provider returned no playable video links for this title.",
+                            suggestion = "Try another quality option, refresh the title page, or check if the source site is blocked in Network > Bypass."
+                        )
+                    )
+                )
             } else {
                 val allSubs = streams.flatMap { it.subtitles }.distinctBy { it.uri }
                 val others = ranked.filter { it !== chosen && it.link != chosen.link }.distinctBy { it.link }
@@ -134,8 +150,75 @@ object MediaPlayback {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Result.failure(t)
+            Result.failure(if (t is PluginDetailedException) t else PluginDetailedException(diagnoseFailure(t)))
         }
+    }
+
+    /** Classifies a provider / stream / player error into a clear explanation + actionable suggestion. */
+    fun diagnoseFailure(
+        throwable: Throwable?,
+        serverDetails: List<ServerFailureDetail> = emptyList()
+    ): PlaybackFailureInfo {
+        if (throwable is PluginDetailedException) return throwable.failure
+        val combined = buildString {
+            throwable?.message?.let { append(it).append(' ') }
+            serverDetails.forEach { append(it.reason).append(' ') }
+        }.lowercase()
+        val count = serverDetails.size
+        val category = when {
+            combined.contains("cloudflare") || combined.contains("cf-chl") || combined.contains("turnstile") || combined.contains("verify you are human") || combined.contains("ddos-guard") ->
+                PlaybackFailureCategory.CLOUDFLARE
+            combined.contains("401") || combined.contains("403") || combined.contains("blocked") || combined.contains("cookies") || combined.contains("login") ->
+                PlaybackFailureCategory.HTTP_AUTH
+            combined.contains("dns") || combined.contains("unknownhost") || combined.contains("ssl") || combined.contains("tls") || combined.contains("handshake") || combined.contains("refused") || combined.contains("isp") ->
+                PlaybackFailureCategory.NETWORK_BLOCK
+            combined.contains("404") || combined.contains("410") || combined.contains("expired") || combined.contains("removed") ->
+                PlaybackFailureCategory.EXPIRED
+            combined.contains("timeout") || combined.contains("timed out") ->
+                PlaybackFailureCategory.TIMEOUT
+            combined.contains("html") || combined.contains("json") || combined.contains("codec") || combined.contains("format") || combined.contains("playlist") || combined.contains("extm3u") ->
+                PlaybackFailureCategory.CODEC_FORMAT
+            combined.contains("no playable link") || combined.contains("no streams") || combined.contains("not found") ->
+                PlaybackFailureCategory.NO_LINKS
+            else -> PlaybackFailureCategory.UNKNOWN
+        }
+        val title = when (category) {
+            PlaybackFailureCategory.CLOUDFLARE -> "Browser Verification Required"
+            PlaybackFailureCategory.HTTP_AUTH -> "Server Blocked Access (401/403)"
+            PlaybackFailureCategory.NETWORK_BLOCK -> "Connection or ISP/DNS Blocked"
+            PlaybackFailureCategory.EXPIRED -> "Video Link Expired or Removed"
+            PlaybackFailureCategory.TIMEOUT -> "Servers Timed Out"
+            PlaybackFailureCategory.CODEC_FORMAT -> "Invalid or Unsupported Stream"
+            PlaybackFailureCategory.NO_LINKS -> "No Playable Links Returned"
+            PlaybackFailureCategory.UNKNOWN -> if (count > 1) "All $count Servers Failed" else "Playback Could Not Start"
+        }
+        val summary = throwable?.message?.takeIf { it.isNotBlank() } ?: when (category) {
+            PlaybackFailureCategory.CLOUDFLARE -> "The host returned a Cloudflare/anti-bot check instead of the video."
+            PlaybackFailureCategory.HTTP_AUTH -> "The video server refused the request (HTTP 401/403) — it may block this region, require cookies/referer, or need an in-app browser check."
+            PlaybackFailureCategory.NETWORK_BLOCK -> "Could not establish a clean connection (DNS lookup or TLS handshake failed)."
+            PlaybackFailureCategory.EXPIRED -> "The stream URL returned HTTP 404/410 because it expired or was removed."
+            PlaybackFailureCategory.TIMEOUT -> "None of the servers responded before the timeout."
+            PlaybackFailureCategory.CODEC_FORMAT -> "The server returned a web page or unsupported stream format instead of playable media."
+            PlaybackFailureCategory.NO_LINKS -> "The provider did not return any playable stream links."
+            PlaybackFailureCategory.UNKNOWN -> "None of the ${count.coerceAtLeast(1)} checked server(s) delivered playable media."
+        }
+        val suggestion = when (category) {
+            PlaybackFailureCategory.CLOUDFLARE, PlaybackFailureCategory.HTTP_AUTH ->
+                "Try enabling AntiDPI & DoH in Network > Media, or pull down to refresh the title and retry."
+            PlaybackFailureCategory.NETWORK_BLOCK ->
+                "Turn on AntiDPI Mode and DNS over HTTPS (Cloudflare/Google) in Network > Media, or switch networks."
+            PlaybackFailureCategory.EXPIRED ->
+                "Pull down to refresh the title links, or pick a different server/quality."
+            PlaybackFailureCategory.TIMEOUT ->
+                "The server is overloaded or slow. Try another server or switch Wi-Fi/Mobile data."
+            PlaybackFailureCategory.CODEC_FORMAT ->
+                "Switch to another server or try downloading the video instead."
+            PlaybackFailureCategory.NO_LINKS ->
+                "Try another quality/audio option or another provider."
+            PlaybackFailureCategory.UNKNOWN ->
+                "Check the server error details below, try another server, or enable AntiDPI/DoH."
+        }
+        return PlaybackFailureInfo(category, title, summary, suggestion, serverDetails)
     }
 
     /**

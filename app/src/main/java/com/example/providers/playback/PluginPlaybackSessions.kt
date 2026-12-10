@@ -34,11 +34,18 @@ class PluginPlaybackSession(
     @Volatile var servers: List<MediaStream> = emptyList(),
     @Volatile var selectedServer: Int = 0,
     @Volatile var manualChoice: Boolean = false,
-    @Volatile var hasPlayed: Boolean = false
+    @Volatile var hasPlayed: Boolean = false,
+    val imdbId: String = "",
+    val malId: String = "",
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeSkipIntervals: List<SkipInterval> = emptyList()
 ) {
     /** The episode's own link and type (what the provider's getStream understands): needed to ask the provider for new links. */
     @Volatile var episodeLink: String = ""
     @Volatile var episodeType: String = ""
+    /** Link -> diagnosed failure reason recorded during probe or playback. */
+    val serverFailureReasons = ConcurrentHashMap<String, String>()
 }
 
 object PluginPlaybackSessions {

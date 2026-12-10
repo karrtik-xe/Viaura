@@ -102,7 +102,7 @@ fun MediaDownloadSheet(
     LaunchedEffect(link, attempt) {
         state = ServersState.Loading
         try {
-            val streams = MediaProviderRepository.loadStreams(context, plugin.value, link, type, fresh = attempt > 0).flatMap { listOf(it) + it.alternatives }.distinctBy { it.link }
+            val streams = MediaProviderRepository.loadStreams(context, plugin.value, link, type, fresh = attempt > 0, isDownload = true).flatMap { listOf(it) + it.alternatives }.distinctBy { it.link }
             if (streams.isEmpty()) {
                 state = ServersState.Failed("This provider has no download or stream link for this title.")
                 return@LaunchedEffect
