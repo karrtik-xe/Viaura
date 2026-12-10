@@ -1,19 +1,20 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
-    <img src=".github/readme/hero-light.svg" width="430" alt="Viaura — animated gradient play icon above Viaura wordmark, tapered gradient line, and italic MUSIC + VIDEO highlight in the app's bundled font.">
+    <img src=".github/readme/hero-light.svg" width="430" alt="Viaura — VIDEO + MUSIC">
   </picture>
 </div>
 
 <p align="center">
-  <b>Language:</b> English &nbsp;·&nbsp; <a href="README.hinglish.md"><b>Hinglish (Asaan Hindi-English)</b></a>
+  <b>Language:</b> English &nbsp;·&nbsp; <a href="README.hinglish.md"><b>Hinglish</b></a>
 </p>
 
-<p align="center">
-  <b>All-in-one Liquid Glass &amp; Material 3 Expressive Android media player &amp; streaming hub powered by libmpv.</b>
-  <br>
-  <i>No ads. No trackers. No noise. Local video, lossless music, synced lyrics, Jellyfin/Plex/Emby, LAN shares, torrents, and plugins in one calm surface.</i>
-</p>
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/tagline-dark.svg">
+    <img src=".github/readme/tagline-light.svg" width="840" alt="Liquid Glass &amp; Material 3 Media Player powered by libmpv — 4K Video, Lossless Music &amp; Lyrics, Jellyfin, Plex &amp; Emby, Plugins &amp; Torrents, No Ads.">
+  </picture>
+</div>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" />
@@ -417,7 +418,7 @@ Viaura is strictly a **media player**. It does **not** host, upload, distribute,
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/tips-dark.svg"><img src=".github/readme/icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide (English / Hinglish)
 
 <details>
-<summary><b>English Tips — Get the best out of Viaura</b></summary>
+<summary><b>English Tips</b></summary>
 
 - **Quick-test Network → Media plugins with `viaurax`**: Open the **Network** tab → **Media** section, type **`viaurax`** in the repository link box and load it — Viaura automatically fetches curated **Vega** &amp; **CloudStream** providers so you can install and test them right away.
 - **Turn on Jellyfin / Plex / Emby tabs**: Go to **Settings → Appearance → Bottom Bar Tab Visibility** and enable **Media Servers (Jellyfin / Plex / Emby)**. For Plex, use the 4-character **Plex PIN** (`plex.tv/link`) for automatic server discovery.
@@ -428,7 +429,7 @@ Viaura is strictly a **media player**. It does **not** host, upload, distribute,
 </details>
 
 <details>
-<summary><b>Hinglish Tips — Asaan Hindustani Style Mein (English Alphabet)</b></summary>
+<summary><b>Hinglish Tips</b></summary>
 
 - **Network → Media mein `viaurax` se plugins test karein**: Neeche **Network** tab kholein aur **Media** section mein jaayein. Wahan link box mein **`viaurax`** type karke load karein — **Vega** aur **CloudStream** ke chune hue kaam karne wale providers apne aap aa jayenge, jinhe aap ek tap mein install aur check kar sakte hain.
 - **Jellyfin, Plex ya Emby server kaise jodein**: **Settings → Appearance → Bottom Bar Tab Visibility** mein jaakar **Media Servers (Jellyfin / Plex / Emby)** ko ON karein. Plex login ke liye 4-character wala **Plex PIN** (`plex.tv/link`) sabse asaan hai — login karte hi aapke servers khud dikhne lagenge.
