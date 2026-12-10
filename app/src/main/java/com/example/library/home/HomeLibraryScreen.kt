@@ -162,6 +162,7 @@ import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.swipeBetweenTabs
 import com.example.ui.components.FloatingDirectoryPickerSheet
 import com.example.ui.components.glideToItem
+import com.example.ui.components.smoothRevealLastPlayed
 import com.example.ui.components.NavigationTab
 import com.example.util.CustomPlaylist
 import com.example.util.PlaylistManager
@@ -1231,6 +1232,45 @@ fun HomeScreen(
         }
     }
 
+    // SD card / pen drive plugged in or removed while the app is open: rescan so its folders appear (or vanish) at once.
+    DisposableEffect(context) {
+        var mountDebounce: kotlinx.coroutines.Job? = null
+        val mountReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, intent: android.content.Intent?) {
+                mountDebounce?.cancel()
+                mountDebounce = coroutineScope.launch {
+                    kotlinx.coroutines.delay(1500) // the volume needs a moment to become readable after mounting
+                    reloadFolders(false)
+                }
+            }
+        }
+        var mountReceiverRegistered = false
+        try {
+            val filter = android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_MEDIA_MOUNTED)
+                addAction(android.content.Intent.ACTION_MEDIA_UNMOUNTED)
+                addAction(android.content.Intent.ACTION_MEDIA_EJECT)
+                addAction(android.content.Intent.ACTION_MEDIA_REMOVED)
+                addAction(android.content.Intent.ACTION_MEDIA_BAD_REMOVAL)
+                addDataScheme("file")
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                mountReceiver,
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            mountReceiverRegistered = true
+        } catch (_: Throwable) {}
+
+        onDispose {
+            mountDebounce?.cancel()
+            if (mountReceiverRegistered) {
+                try { context.unregisterReceiver(mountReceiver) } catch (_: Throwable) {}
+            }
+        }
+    }
+
     // Lifecycle check for permissions & auto-sync when returning to app (Silent)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -1599,6 +1639,10 @@ fun HomeScreen(
 
     // Auto-scroll to the most recently played video when opening a list, ONCE per folder/library per app launch.
     // Re-entering the same folder during the same app session must NOT re-scroll until the app restarts.
+    // The glide runs in its own scope so list updates (scan still adding items) never cancel it half way,
+    // and it only starts after the list has stopped changing for a moment.
+    val lastPlayedGlideScope = androidx.compose.runtime.rememberCoroutineScope()
+    val lastPlayedGapPx = com.example.ui.components.rememberLastPlayedGapPx()
     LaunchedEffect(
         uiState.autoScrollToLastPlayed,
         viewMode,
@@ -1610,6 +1654,7 @@ fun HomeScreen(
         if (!uiState.autoScrollToLastPlayed) return@LaunchedEffect
         val scrollKey = if (viewMode == ViewMode.FOLDER && currentFolder != null) "video_folder_${currentFolder.id}" else "video_library"
         if (com.example.util.SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
+        kotlinx.coroutines.delay(260)
 
         val last = withContext(Dispatchers.Default) {
             if (viewMode == ViewMode.FOLDER && currentFolder != null) {
@@ -1631,7 +1676,7 @@ fun HomeScreen(
             com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
             viewModel?.homeAutoScrolledKey = scrollKey
             withFrameNanos { }
-            libraryListState.glideToItem(index)
+            lastPlayedGlideScope.launch { libraryListState.smoothRevealLastPlayed(index, lastPlayedGapPx) }
         } else if (viewMode == ViewMode.FOLDER && currentFolder != null) {
             val videoIndex = displayedVideos.indexOfFirst(matches)
             if (videoIndex < 0) return@LaunchedEffect
@@ -1642,9 +1687,9 @@ fun HomeScreen(
             viewModel?.homeAutoScrolledKey = scrollKey
             withFrameNanos { }
             if (homeContentLayoutMode == LayoutMode.GRID) {
-                folderContentGridState.glideToItem(itemIndex)
+                lastPlayedGlideScope.launch { folderContentGridState.smoothRevealLastPlayed(itemIndex, lastPlayedGapPx) }
             } else {
-                folderContentListState.glideToItem(itemIndex)
+                lastPlayedGlideScope.launch { folderContentListState.smoothRevealLastPlayed(itemIndex, lastPlayedGapPx) }
             }
         }
     }

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.player.AudioPlaybackManager
 import com.example.ui.components.*
+import kotlinx.coroutines.launch
 import com.example.ui.screens.AudioPlayerScreen
 import com.example.ui.state.AppViewModel
 import com.example.ui.state.UiState
@@ -195,6 +196,8 @@ fun SharedPlaylistScreen(
         }
     }
 
+    val lastPlayedGlideScope = androidx.compose.runtime.rememberCoroutineScope()
+    val lastPlayedGapPx = com.example.ui.components.rememberLastPlayedGapPx()
     LaunchedEffect(
         uiState.autoScrollToLastPlayed,
         playlist.playlistUrl,
@@ -204,6 +207,7 @@ fun SharedPlaylistScreen(
         if (!uiState.autoScrollToLastPlayed || filteredAndSortedTracks.isEmpty()) return@LaunchedEffect
         val scrollKey = "shared_playlist_${playlist.playlistUrl}"
         if (SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
+        kotlinx.coroutines.delay(260)
         val idx = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             var found = -1
             for (rec in AudioPlaybackHistoryManager.getAllHistory(context)) {
@@ -221,9 +225,9 @@ fun SharedPlaylistScreen(
         if (idx > 0) {
             androidx.compose.runtime.withFrameNanos { }
             if (currentLayoutMode == LayoutMode.GRID) {
-                gridState.glideToItem(idx)
+                lastPlayedGlideScope.launch { gridState.smoothRevealLastPlayed(idx, lastPlayedGapPx) }
             } else {
-                listState.glideToItem(idx)
+                lastPlayedGlideScope.launch { listState.smoothRevealLastPlayed(idx, lastPlayedGapPx) }
             }
         }
     }

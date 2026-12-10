@@ -18,6 +18,7 @@ import com.example.util.ExtractedMediaMetadata
 import com.example.util.MediaMetadataExtractor
 import com.example.util.VideoLibraryCache
 import com.example.util.accessibleStorageRoots
+import com.example.util.isOnUnavailableRemovableVolume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -124,6 +125,9 @@ object VideoFolderScanner {
                         ?: if (path.isNotBlank()) File(path).name else "Video_$id.mp4"
                     val contentUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
                     val diskFile = path.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canRead() }
+                    // SD card / pen drive that is unplugged right now: its rows are not stale, the volume is only
+                    // offline. Hide them for now but never delete them from the index.
+                    if (diskFile == null && isOnUnavailableRemovableVolume(path)) continue
                     // Stale MediaStore row: the file was deleted outside the app (file manager) but the index
                     // still lists it. Without this check the folder kept showing in the UI forever.
                     if (diskFile == null && path.isNotBlank() && !File(path).exists() && readContentSize(context, contentUri) == null) {

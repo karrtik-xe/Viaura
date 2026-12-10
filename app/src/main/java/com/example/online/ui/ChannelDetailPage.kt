@@ -1172,6 +1172,11 @@ private fun ChannelProfileCard(
     }
 }
 
+private val TAB_STRIP_SIDE_PADDING = 8.dp
+private val TAB_LABEL_SIDE_PADDING = 16.dp
+/** How far the gradient underline sticks out past the label on each side (keeps it only a little wider than the text). */
+private val TAB_UNDERLINE_OVERHANG = 5.dp
+
 /**
  * Home | Videos | Shorts | Playlists | Posts tab row. The gradient underline slides
  * left/right (animated) to the selected tab.
@@ -1199,17 +1204,22 @@ fun ChannelTabsRow(
         LaunchedEffect(selectedId, selectedBounds, stripWidthPx) {
             val b = selectedBounds ?: return@LaunchedEffect
             if (stripWidthPx <= 0) return@LaunchedEffect
-            val target = (b.first + b.second / 2f - stripWidthPx / 2f).roundToInt().coerceAtLeast(0)
+            val target = (stripInsetPx + b.first + b.second / 2f - stripWidthPx / 2f).roundToInt().coerceAtLeast(0)
             stripScroll.animateScrollTo(target, tween(320, easing = FastOutSlowInEasing))
         }
     }
+    // The tab strip Row is inset by TAB_STRIP_SIDE_PADDING and every tab pads its label by TAB_LABEL_SIDE_PADDING.
+    // The underline must sit exactly under the label (slightly wider than the text only), so it starts at the Row's
+    // inset + the tab's own x + (label padding - TAB_UNDERLINE_OVERHANG) instead of the tab's raw left edge.
+    val stripInsetPx = with(density) { TAB_STRIP_SIDE_PADDING.toPx() }
+    val underlineInsetPx = with(density) { (TAB_LABEL_SIDE_PADDING - TAB_UNDERLINE_OVERHANG).toPx() }
     val indicatorX by animateFloatAsState(
-        targetValue = selectedBounds?.first ?: 0f,
+        targetValue = if (selectedBounds != null) stripInsetPx + selectedBounds.first + underlineInsetPx else 0f,
         animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "ChannelTabIndicatorX"
     )
     val indicatorWidth by animateFloatAsState(
-        targetValue = selectedBounds?.second ?: 0f,
+        targetValue = if (selectedBounds != null) (selectedBounds.second - 2f * underlineInsetPx).coerceAtLeast(0f) else 0f,
         animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "ChannelTabIndicatorWidth"
     )
@@ -1221,7 +1231,7 @@ fun ChannelTabsRow(
                 .onSizeChanged { stripWidthPx = it.width }
                 .horizontalScroll(stripScroll)
         ) {
-            Row(modifier = Modifier.padding(horizontal = 8.dp)) {
+            Row(modifier = Modifier.padding(horizontal = TAB_STRIP_SIDE_PADDING)) {
                 tabs.forEach { (id, label) ->
                     val isSelected = id == selectedId
                     Box(
@@ -1231,7 +1241,7 @@ fun ChannelTabsRow(
                             }
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onSelect(id) }
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .padding(horizontal = TAB_LABEL_SIDE_PADDING, vertical = 11.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

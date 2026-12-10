@@ -104,6 +104,7 @@ import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.BottomMoveCopyProgressBar
 import com.example.ui.components.ExpressiveSectionHeader
 import com.example.ui.components.glideToItem
+import com.example.ui.components.smoothRevealLastPlayed
 import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.playedProgressFill
 import com.example.ui.components.DirectoryPickerAction
@@ -716,6 +717,8 @@ fun AudioMusicTabContent(
                     }
                     val folderTracksListState = rememberLazyListState()
                     val folderTracksGridState = rememberLazyGridState()
+                    val lastPlayedGlideScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val lastPlayedGapPx = com.example.ui.components.rememberLastPlayedGapPx()
                     LaunchedEffect(
                         autoScrollToLastPlayed,
                         audioScrollScopeKey,
@@ -724,6 +727,7 @@ fun AudioMusicTabContent(
                     ) {
                         if (!autoScrollToLastPlayed || activeTrackList.isEmpty()) return@LaunchedEffect
                         if (com.example.util.SessionAutoScrollTracker.hasScrolled(audioScrollScopeKey)) return@LaunchedEffect
+                        kotlinx.coroutines.delay(260)
                         val last = withContext(Dispatchers.Default) {
                             com.example.util.AudioPlaybackHistoryManager.getLastTrack(context, selectedFolder?.path)
                         } ?: return@LaunchedEffect
@@ -738,9 +742,9 @@ fun AudioMusicTabContent(
                         if (itemIndex > 1) {
                             androidx.compose.runtime.withFrameNanos { }
                             if (contentLayoutMode == LayoutMode.GRID) {
-                                folderTracksGridState.glideToItem(itemIndex)
+                                lastPlayedGlideScope.launch { folderTracksGridState.smoothRevealLastPlayed(itemIndex, lastPlayedGapPx) }
                             } else {
-                                folderTracksListState.glideToItem(itemIndex)
+                                lastPlayedGlideScope.launch { folderTracksListState.smoothRevealLastPlayed(itemIndex, lastPlayedGapPx) }
                             }
                         }
                     }

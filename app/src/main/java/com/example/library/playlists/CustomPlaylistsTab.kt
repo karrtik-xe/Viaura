@@ -128,6 +128,7 @@ import com.example.ui.components.ModernFolderIcon
 import androidx.compose.ui.text.style.TextAlign
 import com.example.ui.components.PlaylistFilterTabs
 import com.example.ui.components.glideToItem
+import com.example.ui.components.smoothRevealLastPlayed
 import com.example.ui.components.PlaylistRevealSwipe
 import com.example.ui.components.SortDirection
 import com.example.ui.components.SortField
@@ -866,12 +867,15 @@ fun CustomPlaylistsTabContent(
                         modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp)
                     )
                     val detailListState = rememberLazyListState()
+                    val lastPlayedGlideScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val lastPlayedGapPx = com.example.ui.components.rememberLastPlayedGapPx()
 
                         // Coming back from the player or re-opening a playlist: glides once per app session to the last played item.
                         LaunchedEffect(pl.id, shownVideos.size, shownAudioTracks.size, isAudioPlaylist, isFilteredView) {
                             if (isFilteredView || !uiState.autoScrollToLastPlayed) return@LaunchedEffect
                             val scrollKey = "playlist_${pl.id}"
                             if (com.example.util.SessionAutoScrollTracker.hasScrolled(scrollKey)) return@LaunchedEffect
+                            kotlinx.coroutines.delay(260)
                             if (isAudioPlaylist) {
                                 if (shownAudioTracks.isEmpty()) return@LaunchedEffect
                                 val idx = withContext(Dispatchers.Default) {
@@ -890,7 +894,7 @@ fun CustomPlaylistsTabContent(
                                 com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
                                 if (idx > 0) {
                                     androidx.compose.runtime.withFrameNanos { }
-                                    detailListState.glideToItem(idx)
+                                    lastPlayedGlideScope.launch { detailListState.smoothRevealLastPlayed(idx, lastPlayedGapPx) }
                                 }
                             } else {
                                 if (shownVideos.isEmpty()) return@LaunchedEffect
@@ -909,7 +913,7 @@ fun CustomPlaylistsTabContent(
                                 com.example.util.SessionAutoScrollTracker.markScrolled(scrollKey)
                                 if (idx > 0) {
                                     androidx.compose.runtime.withFrameNanos { }
-                                    detailListState.glideToItem(idx)
+                                    lastPlayedGlideScope.launch { detailListState.smoothRevealLastPlayed(idx, lastPlayedGapPx) }
                                 }
                             }
                         }
