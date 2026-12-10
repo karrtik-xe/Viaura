@@ -1,52 +1,36 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
+    <img src=".github/readme/hero-light.svg" width="840" alt="Viaura — video, music, and streaming. Aurora gradient play icon followed by the Viaura wordmark in the app's bundled font.">
+  </picture>
+</div>
+
 <p align="center">
-  <img src="assets/branding/viaura-header.svg" width="640" alt="Viaura - animated app icon and name">
+  <a href="https://github.com/karrtik-xe/Viaura/releases"
+  ><img src="https://img.shields.io/badge/Download-Latest_APK-3CBBF7?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest APK" width="26%" align="middle" /></a><img
+    src=".github/readme/badge-gap.svg" alt="" width="2%" height="1" align="middle"
+  /><a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"
+  ><img src="https://img.shields.io/badge/Nightly-Preview_Builds-E94B9C?style=for-the-badge&logo=githubactions&logoColor=white" alt="Nightly Preview Builds" width="26%" align="middle" /></a><img
+    src=".github/readme/badge-gap.svg" alt="" width="2%" height="1" align="middle"
+  /><a href="https://kotlinlang.org" target="_blank" rel="noopener noreferrer"
+  ><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/built-with/kotlin/cozy.svg" alt="Built with Kotlin" width="18%" align="middle" /></a>
 </p>
 
 <p align="center">
-  <b>A fast, modern, liquid-glass Android media player & hub — local video, music, online streaming and plugins in one app.</b>
+  <b>All-in-one Liquid Glass &amp; Material 3 Expressive Android media player and streaming hub powered by libmpv.</b>
   <br>
-  <i>Powered by the mpv engine. Built with Kotlin & Jetpack Compose. No Play Store needed — grab the APK from Releases.</i>
-</p>
-
-<p align="center">
-  <a href="https://github.com/karrtik-xe/Viaura/releases">
-    <img src="https://img.shields.io/badge/Download-Latest_APK-3CBBF7?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest APK">
-  </a>
-  <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue">
-    <img src="https://img.shields.io/badge/Nightly-Preview_builds-E94B9C?style=for-the-badge&logo=githubactions&logoColor=white" alt="Nightly preview builds">
-  </a>
+  <i>No ads. No trackers. No noise. Local video, lossless music, synced lyrics, Jellyfin/Plex/Emby, LAN shares, torrents, and plugins in one calm surface.</i>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" />
-  <img src="https://img.shields.io/badge/Engine-mpv-8A2BE2.svg" />
+  <img src="https://img.shields.io/badge/Engine-libmpv-8A2BE2.svg" />
   <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4.svg" />
-  <img src="https://img.shields.io/badge/Design-Liquid_Glass-9384C9.svg" />
+  <img src="https://img.shields.io/badge/Design-Liquid_Glass_%26_M3_Expressive-9384C9.svg" />
   <img src="https://img.shields.io/github/v/release/karrtik-xe/Viaura.svg?logo=github&label=Release&cacheSeconds=3600" />
   <img src="https://img.shields.io/github/downloads/karrtik-xe/Viaura/total?logo=github&cacheSeconds=3600" />
+  <a href="https://t.me/god_kartik_viaura"><img src="https://img.shields.io/badge/Telegram-Join-26A5E4.svg?logo=telegram&amp;logoColor=white" alt="Join the Viaura Telegram community" /></a>
 </p>
-
-<p align="center"><img src="assets/branding/divider.svg" width="70%" alt=""></p>
-
-> [!IMPORTANT]
-> Join the community on Telegram: **[t.me/god_kartik_viaura](https://t.me/god_kartik_viaura)**
-
----
-
-## Table of Contents
-
-- [Showcase](#showcase)
-- [What is Viaura?](#what-is-viaura)
-- [Why Viaura Exists](#why-viaura-exists)
-- [Feature Overview](#feature-overview)
-- [Detailed Features](#detailed-features)
-- [Download & Installation](#download--installation)
-- [Updating](#updating)
-- [Building from Source](#building-from-source)
-- [Tech Stack & Credits](#tech-stack--credits)
-- [About the Developer](#about-the-developer)
-- [Disclaimer](#disclaimer)
-- [Support the Project](#support-the-project)
 
 ---
 
@@ -54,471 +38,358 @@
 
 <p align="center"><i>Real screenshots from the app. Every image is stripped of metadata.</i></p>
 
-### 📁 Video Library
-
 <div align="center">
-  <img src="assets/screenshots/library/home-videos.jpg" width="32%" alt="Viaura video library home screen with folders, video count, size and resolution badges">
-  <img src="assets/screenshots/player/pip-mini-player.jpg" width="32%" alt="Viaura Picture-in-Picture floating player over the Android home screen">
+  <img src="assets/screenshots/player/video-player-subtitles.jpg" width="100%" alt="Viaura video playback with styled ASS subtitles">
 </div>
 
-> **Left:** the **Videos** home screen. Every folder is a glass card showing the number of videos, total size and detected resolution (for example *39 Videos · 17.7 GB · 1080p*). The **Online Video** card at the top lets you search and stream videos from the internet. The floating dock at the bottom switches between Videos, Music, Recents, Playlists, Network and Downloads.
-> **Right:** **Picture-in-Picture** — keep watching in a floating window while you use other apps.
-
-### 🎬 Video Player
-
 <div align="center">
-  <img src="assets/screenshots/player/video-player-subtitles.jpg" width="49%" alt="Viaura landscape video player rendering styled subtitles on an anime scene">
-  <img src="assets/screenshots/player/player-controls.jpg" width="49%" alt="Viaura video player controls: chapter chip, audio-only, subtitles, lock, rotate, zoom and seek bar">
+  <img src="assets/screenshots/player/player-controls.jpg" width="100%" alt="Viaura player controls overlay">
 </div>
 
-> **Left:** the landscape player powered by **libmpv** with **libass** — styled ASS/SSA subtitles with outline and shadow on a 1080p video.
-> **Right:** the control overlay — title and episode counter, chapters, audio-only mode, subtitle and audio panels, lock, rotation, zoom, picture-in-picture, and a glass seek bar with current / total time.
-
 <div align="center">
-  <img src="assets/screenshots/player/audio-track-panel.jpg" width="32%" alt="Audio track panel listing Hindi, English and Japanese tracks with channel modes">
-  <img src="assets/screenshots/player/subtitle-track-panel.jpg" width="32%" alt="Subtitle panel listing embedded subtitle tracks with primary and secondary selection">
-  <img src="assets/screenshots/player/playlist-panel.jpg" width="32%" alt="Now Playing playlist panel with thumbnails, durations and resolution badges">
+  <img src="assets/screenshots/player/audio-track-panel.jpg" width="49%" alt="Viaura audio track selection panel">
+  <img src="assets/screenshots/player/subtitle-track-panel.jpg" width="49%" alt="Viaura dual subtitle track panel">
 </div>
 
-> **Audio panel** — switch between embedded audio tracks (language, codec, default / forced tags), add an external audio track, and pick channel modes (Auto, Auto Safe, Mono, Stereo, Reversed Stereo) plus audio processing.
-> **Subtitle panel** — embedded tracks with format badges (ASS, SRT), **primary** and **secondary** subtitles at the same time, search, style editor and delay.
-> **Playlist panel** — all episodes with thumbnails, duration and resolution; the playing one is highlighted and the list can be reordered.
-
-### 🎵 Music Player & Lyrics
-
 <div align="center">
-  <img src="assets/screenshots/music/now-playing.jpg" width="32%" alt="Viaura Now Playing screen with album artwork, seek bar and control dock">
-  <img src="assets/screenshots/music/karaoke-lyrics.jpg" width="32%" alt="Viaura full-screen karaoke style synced lyrics">
+  <img src="assets/screenshots/player/playlist-panel.jpg" width="100%" alt="Viaura in-player playlist and episode queue panel">
 </div>
 
-> **Left:** the *Now Playing* screen — artwork, title and artist, track counter, playback speed, A-B loop, favourite, share and queue buttons, liquid seek bar, and the control dock (shuffle, repeat, A-B, lyrics, headphone surround, equalizer, queue).
-> **Right:** swipe up on the artwork to open full-screen **synced lyrics** with a per-word karaoke fill effect.
-
-### ⚙️ Settings & About
-
 <div align="center">
-  <img src="assets/screenshots/settings/about-dashboard.jpg" width="32%" alt="Viaura Settings Dashboard About page with support options and update channel">
+  <img src="assets/screenshots/library/home-videos.jpg" width="32%" alt="Viaura Videos library home screen">
+  <img src="assets/screenshots/music/now-playing.jpg" width="32%" alt="Viaura Music Now Playing screen">
+  <img src="assets/screenshots/music/karaoke-lyrics.jpg" width="32%" alt="Viaura full-screen karaoke synced lyrics">
 </div>
 
-> The **Settings Dashboard** — searchable, with tabs for Appearance, Folders, Network, Advanced and About. The *About* tab shows the app version, project links, support options, the **Updates** card (Auto check, Stable / Preview channel, Check now) and a live **Device & System Specifications** report.
+<div align="center">
+  <img src="assets/screenshots/player/pip-mini-player.jpg" width="32%" alt="Viaura Picture-in-Picture floating player">
+  <img src="assets/screenshots/settings/about-dashboard.jpg" width="32%" alt="Viaura Settings Dashboard About tab">
+</div>
 
 ---
 
 ## What is Viaura?
 
-**Viaura** is an all-in-one Android media player. It plays your local videos and music through the **mpv** engine (hardware decoding, advanced subtitles, gestures, filters), and extends that with online music & video search, lyrics, torrent downloads, network streams and an extension system for streaming providers — all wrapped in a custom **Liquid Glass** interface with its own font, gradients and animations.
+**Viaura** is a feature-rich Android video player, music player, and personal media hub built on **libmpv**, **FFmpeg**, and **libass** — wrapped in a dual **Material 3 Expressive** and **Liquid Glass** interface rendered 100% with **Jetpack Compose** and Viaura's custom bundled display typeface (`viaura.otf`).
 
-It is built entirely with **Jetpack Compose** (no XML screens), distributed through **GitHub Releases** (no Play Store), and updates itself from those releases.
-
----
-
-## Why Viaura Exists
-
-Android already has great mpv-based players, and Viaura stands on their shoulders. It was started for one simple reason: one app that feels calm and polished for **everyday watching and listening** — local files, online music and video, lyrics and plugins — without ads, trackers or a backend.
-
-- **Feel first** — liquid-glass surfaces, a living background, a seek bar that reacts to your finger.
-- **Nothing hidden** — no analytics, no account needed, no Play Store dependency; updates come from GitHub Releases.
-- **Built in the open on a phone** — created with Google AI Studio's Android build feature and refined from a phone, one feature at a time.
+Whether you watch local anime and movies with styled dual subtitles, listen to Hi-Res audio with a 10-band equalizer and word-by-word karaoke lyrics, stream from **Jellyfin, Plex, Emby**, or **SMB / WebDAV / FTP / SFTP** shares, cast to **Chromecast / DLNA**, or explore **CloudStream & Vega** plugins — Viaura brings everything together without ads, analytics, or Play Store dependencies.
 
 ---
 
-## Feature Overview
+## Network → Media & `viaurax` Curated Shortcut
 
-| Area | Highlights |
-|---|---|
-| 🎬 **Video Player** | mpv engine, hardware decoding, 0.25×–4× speed, A-B loop, frame-by-frame, zoom up to 500 %, PiP, mini player, screenshots |
-| 🖐️ **Gestures** | Brightness, volume (with boost), seek, pinch-zoom, hold-to-speed, fully assignable single/double-tap zones |
-| 📝 **Subtitles** | ASS/SSA, SRT, VTT, SAMI, LRC, MPL2, TTML, STL, MicroDVD · libass · dual subtitles · full style editor · AI translation |
-| 🎨 **Video Filters** | 11 look presets + manual brightness / contrast / saturation / gamma / hue / temperature / tint / sharpness / deband |
-| 🎵 **Music Player** | Library, 16-preset equalizer, channel modes, headphone surround, A-B loop, queue, sleep timer, background playback |
-| 🎤 **Lyrics** | Local, embedded and online lyrics from 12+ providers, karaoke word-by-word fill, translation |
-| 🌍 **Online** | YouTube-style music & video search, recommendations, channels, Watch later |
-| 🔌 **Plugins** | CloudStream (.cs3) and Vega repositories, provider pages, in-app browser for challenges |
-| 🛡️ **Network** | AntiDPI + DNS over HTTPS, M3U / direct-link streams, archive (ZIP/RAR) playback |
-| ⬇️ **Downloads** | Torrent / magnet downloads with per-file picker, pause / resume / stop |
-| 🔒 **Privacy** | Private Vault (PBKDF2 password + recovery question), folder block list |
-| 💎 **Interface** | Liquid Glass with 15+ tunable parameters, 10 gradient app themes, AMOLED black, custom animations, 3 languages |
-| 🌌 **Live Backgrounds** | 48 animated backdrops (10 react to touch), seasonal festival themes, parallax |
-| 🧩 **Customization** | Drag-and-drop control layout editor, 5 seek bar styles, XML settings backup & restore |
-| 🔄 **Updates** | In-app updater from GitHub Releases (Stable & Nightly channels) |
+> [!TIP]
+> **Quick-Test CloudStream & Vega Plugins with `viaurax`**
+>
+> 1. Open the **Network** tab from the bottom navigation dock and switch to the **Media** section.
+> 2. In the repository / link input field, type **`viaurax`** *(any capitalization)* and load it.
+> 3. Viaura automatically loads the **ViauraX Curated** repository set combining hand-picked **Vega** (`vega-providers`) and **CloudStream** (`.cs3`) providers (*HdHub4u, Kartoons, MX Player, VMovies, MultiStream, 4khdHub, UHDMovies, MovieBox Web, Toonstream, MovieBox, Animedubhindi*) so you can install and test plugins right away.
+>
+> You can also paste any **CloudStream (`.cs3`)**, **Vega**, GitHub repository URL, short code, or `cloudstreamrepo://` link. Up to 3 plugins install in parallel, with **Smart Server Failover**, **Adaptive HLS Quality**, **In-App Browser** handling for Cloudflare / DDoS-Guard / login challenges, **Manga / Comic Reader**, and detailed failure diagnostics.
+>
+> *Third-party plugin screenshots are intentionally omitted; Viaura ships zero built-in providers or media.*
 
 ---
 
-## Detailed Features
+## Features
 
-<details open>
-<summary><b>📁 1. Library & Navigation</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/appearance-dark.svg"><img src=".github/readme/icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Folder Cards** | Every folder shows its total video count, size and detected resolution so you can see what is inside before opening it. |
-| **Six-Tab Floating Dock** | Videos, Music, Recents, Playlists, Network and Downloads. Each tab can be shown or hidden from Settings, and the app remembers the tab you were on. |
-| **Online Video Card** | A shortcut at the top of the library to search and stream any video online. |
-| **Folder Tree Compression** | Folders that contain only one sub-folder are collapsed into a single compact node, so you reach your videos in fewer taps. |
-| **Auto-Scroll to Last Played** | The list opens right where you stopped watching. |
-| **"NEW" Badge** | Recently added videos get a vibrant NEW badge. You choose how many days a video counts as new. |
-| **Unplayed Counter** | Folders can display how many videos inside have not been watched yet. |
-| **Watched Progress Threshold** | Choose how much of a video must be played before it is marked as watched. |
-| **Show Full Filename** | Optionally display complete file names with extensions instead of cleaned titles. |
-| **Smart Thumbnails** | Frame previews for every video. Strategy can be *Smart* (samples the video and picks a clear representative frame) or *Embedded + Generated*. Quality levels: Low (120 px), Medium (240 px), High (480 px), Maximum (720 px). |
-| **Tap-Thumbnail Multi-Select** | Tap a thumbnail to start selection mode and manage many files at once. |
-| **Search & Sort** | Global search plus a sort and view dialog for ordering and switching layouts. |
-| **Dual-Pane Layout** | On wide screens and tablets, folders and content can sit side by side. |
-| **Recents** | A dedicated history tab for quick resume of everything you played recently. |
-| **Custom Playlists** | Create your own playlists and series collections. |
-| **Block List** | Hide chosen video or audio folders from the library entirely. |
-| **Swipeable Tabs** | Swipe between main destinations; the dock highlight slides with you. |
+| **Two Global UI Styles** | Switch anytime under **Settings → Appearance → UI Style** between **Material 3** (Material 3 Expressive segmented containers, scalloped/cookie icon badges, connected pill tab bars, morphing player toggle buttons, and M3 loading indicators) and **Original** (classic Viaura uniform rounded cards and flat headers). |
+| **Dedicated Liquid Glass Engine** | Configure **15+ live optical parameters** under **Settings → Liquid glass** with a real-time preview: opacity, blur transparency, tint, refraction height &amp; amount, depth effect, chromatic aberration, vibrancy, saturation, brightness, contrast, and glowing border highlights (style, strength, width, blur), plus one-tap reset. |
+| **Glass Sliders &amp; Switches** | Apply the frosted Liquid Glass look to seek bars, settings sliders, and ON/OFF switches across the entire app. |
+| **Remove Card UI** | Toggle under **Settings → Appearance → Display &amp; Feel** to strip card backgrounds behind folders and videos so live animated backgrounds shine through clearly. |
+| **10 Gradient App Themes + Custom Editor** | Choose from Sky-Violet-Pink (Dynamic), Sunset, Aurora, Candy, Fire, Ocean, Forest, Orchid, Lava, and Lagoon — double-tap to customize your own gradient colors. |
+| **System Tone &amp; AMOLED Black** | Tint surfaces from your Android 12+ wallpaper hue (Material You) or pick a custom muted tone with the circle picker; enable pure pitch-black `#000000` **AMOLED Black Mode** in Dark or System theme. |
+| **48 Live Background Animations** | **10 Interactive Click Effects** (Bubble pop, Neon pulse, Crystal shatter, Glass crack, Elastic mesh, Frost spread, Wave lines, Mirror shards, Star net, Tile flip), **9 Calm Scenes** (Misty mountains, Moonlit night, Koi pond, Drifting planets, Coral reef, Pine night aurora, Sea of clouds, Shoreline, Lotus pond), and **29 Classics** — with optional tilt parallax, auto-rotation (every launch / daily / every 3 days), and toggleable seasonal festival themes (Diwali, Holi, Halloween, New Year, Winter). |
+| **Custom Viaura Typeface** | Ships with Viaura's custom bundled display font (`viaura.otf`), or toggle **Use System Font** in Appearance. |
+| **Transitions &amp; Motion Scale** | Choose **Video Opening Animation** (*Default, Fade from Black, Zoom Burst, Slide Up, Cinema Bars, None*), **Player Controls Animation**, **Screen Navigation**, **Tab Navigation**, **Display Zoom** (85%–100%+), **Haptic Feedback**, and **Global Motion Scale** (`0.25×`–`2.0×`). |
+| **3 Interface Languages** | Full instant switching between **English**, **Hinglish**, and **Hindi (हिन्दी)**. |
 
 </details>
 
-<details open>
-<summary><b>🎬 2. Video Playback Engine</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/cinema-dark.svg"><img src=".github/readme/icons/cinema-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Servers — Jellyfin, Plex &amp; Emby</b></summary>
 
 | Feature | Description |
 |---|---|
-| **mpv / libmpv Core** | All video is played through libmpv with FFmpeg codecs — wide format and codec support, including MKV with multiple audio and subtitle tracks. |
-| **Hardware Acceleration Modes** | *Force MediaCodec* (maximum frame sync and smoothness), *Prefer (Auto Copy)* hardware decoding with copy-back fallback, or *Software CPU* decoding for troubleshooting GPU glitches. A decoder switcher is also available inside the player. |
-| **libass Subtitle Renderer** | Pixel-perfect Aegisub styles, transforms and karaoke effects. |
-| **Resume Where You Left Off** | Playback position is saved when you quit and restored next time. |
-| **Autoplay Next & Repeat Playlist** | Continue with the next episode automatically, optionally loop the whole playlist after the last one. |
-| **Close After Playback** | Automatically leave the player when the video ends. |
-| **Precise Seeking** | Jump to the exact requested frame instead of the nearest keyframe. |
-| **ThumbFast Seek Preview** | A quick thumbnail preview while you scrub the seek bar. |
-| **Buffered Range Display** | See the cached portion of a stream directly on the seek bar. |
-| **Playback Speed 0.25×–4.0×** | Presets from quarter speed to 4×, with optional **audio pitch correction** to keep voices natural. |
-| **A-B Loop** | Mark a start and end point and loop that segment infinitely. |
-| **Frame-by-Frame & Screenshot** | Step through frames and capture the current frame instantly. |
-| **Video Zoom 50 %–500 %** | Pan and scale the picture freely. |
-| **Display Modes** | Fit, Fill, Zoom-in and Full-screen aspect handling. |
-| **Flip & Mirror** | Flip vertically, or mirror left/right. |
-| **Orientation Control (8 modes)** | Free, Video (follows aspect ratio), Portrait, Reverse portrait, Sensor portrait, Landscape, Reverse landscape and Sensor landscape. |
-| **Picture-in-Picture** | Floating pop-up window, with *Auto PiP* when you minimise the player. |
-| **Video Mini Player** | Keep a small player running while you browse the library. |
-| **Background / Audio-Only Mode** | Keep audio playing when the app is minimised or the screen is off. |
-| **Sleep Timer** | One app-wide timer for video and audio; when it expires the player closes cleanly and the app exits. |
-| **Keep Screen On When Paused** | Prevents the display from timing out during a pause. |
-| **Autoplay After Unlock** | Resume automatically when the device is unlocked. |
-| **Remember Brightness** | Restores the screen brightness you set for playback. |
-| **Safe Area Window** | Keeps controls away from notches and curved screen edges. |
-| **Lock Controls** | Lock the touch screen against accidental taps. |
-| **Chapters** | Browse chapter markers and jump straight to a landmark. |
-| **Playlist & Episode Queue** | Open the episode queue and playlist manager from inside the player. |
-| **Copy Timestamp** | Double-tap to copy the current playback time to the clipboard. |
-| **Side-by-Side Dual View** | Force a split-view layout on landscape screens. |
-| **Cast Button** | Screen-cast / wireless display control inside the player. |
-| **Player Action Notifications** | Sleek glass toasts when you change tracks, loop or seek. |
-| **Screenshots** | Save as PNG, JPG or WebP, optionally burn subtitles into the image, set quality / compression and a custom filename template. |
+| **Three Native Media Server Clients** | Connect and stream directly from **Jellyfin**, **Plex**, and **Emby** servers with multi-server / multi-account management and quick switching. |
+| **Jellyfin Sign-In** | Connect using **Password**, **Quick Connect** (generates an authorization code and automatically polls your server), or **API Key**. |
+| **Plex PIN &amp; Auto-Discovery** | Sign in effortlessly via a **4-character Plex PIN** (`plex.tv/link`) with persistent session recovery across browser switches and automatic discovery of your owned and shared Plex servers — or connect manually with **URL + Token**. |
+| **Emby Sign-In** | Authenticate with **Username &amp; Password** or **API Key** with custom server URLs. |
+| **Rich Server Browser** | Branded headers with subtle shine animation, skeleton shimmer loading, **Continue Watching** carousels with progress bars, library category chips (Movies, Shows, Anime, Music), **Seasons &amp; Episodes** browser, and detail sheets with backdrops, posters, synopsis, and resolution badges. |
+| **Direct Play &amp; Progress Sync** | Streams directly into libmpv with authentication headers and reports watch progress and resume positions back to your server. |
+| **Optional Home Dock Tabs** | Enable **Media Servers (Jellyfin / Plex / Emby)** under **Settings → Appearance → Bottom Bar Tab Visibility** to add dedicated server tabs straight to your bottom navigation bar and reorder them as you like. |
 
 </details>
 
-<details open>
-<summary><b>🖐️ 3. Gesture System</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/network-dark.svg"><img src=".github/readme/icons/network-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Network, Plugins (<code>viaurax</code>), LAN Shares &amp; Online Streaming</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Brightness Gesture** | Swipe vertically on the left side of the screen. |
-| **Volume Gesture** | Swipe vertically on the right side of the screen. |
-| **Swap Sides** | Swap which side controls volume and which controls brightness. |
-| **Volume Boost** | Swipe beyond 100 % up to a configurable software amplification cap. |
-| **Horizontal Swipe Seek** | Swipe across the video to seek, with an on-screen target time and an adjustable sensitivity. |
-| **Pinch to Zoom** | Zoom and scale the video frame with two fingers. |
-| **Pinch to Zoom Subtitles** | Resize subtitle text by pinching it. |
-| **Swipe Subtitles to Seek** | Swipe the subtitle area to open a dialogue-jump dialog. |
-| **Hold & Drag Subtitles** | Long-press subtitle text and drag it to a new position. |
-| **Hold for Speed** | Press and hold to play at a multiplied speed (configurable), with an animated speed badge. |
-| **Double-Tap Zones** | Left, centre and right zones each have their own assignable action (seek back, play/pause, seek forward…). Seek duration and zone width are adjustable. |
-| **Single-Tap Zones** | The same independent, assignable actions for single taps. |
-| **Swipe Up for Playlist** | Swipe up from the centre of the player to open the playlist. |
-| **Sensitivity Curves** | *Linear* (1:1, uniform steps) or *Exponential* (perceptual curve) response for volume and brightness. |
-| **Ripple & Seek-Time Feedback** | Optional ripple animation on double-tap seek and relative seek-time display. |
+| **Media Plugin Hub (CloudStream &amp; Vega)** | Paste any **CloudStream (`.cs3`)** or **Vega** repository link, GitHub URL, short code, or `cloudstreamrepo://` link in **Network → Media** — or enter **`viaurax`** to load the curated provider bundle in one tap. |
+| **Parallel Installer &amp; Diagnostics** | Install, update, or **Install All** (up to 3 plugins in parallel) with per-plugin status and built-in failure diagnostics. |
+| **Provider Discovery &amp; Failover** | Auto-advancing hero banners, *Continue Watching*, *Watch Later*, category rows, genres, provider-wide search, **Smart Server Failover** (retries, refreshes fresh links, switches mirrors cleanly), and **Adaptive HLS Quality**. |
+| **In-App Browser &amp; Manga Reader** | Built-in WebView handles Cloudflare / DDoS-Guard checks and login walls automatically and retries with the active session; includes a vertical-scroll **Manga / Comic Reader** with page prefetch and tall-strip slicing. |
+| **LAN Shares (SMB, WebDAV, FTP, SFTP)** | Built-in **Network → LAN Shares** client with automatic LAN host discovery, anonymous or authenticated/domain login, TLS toggle for WebDAV, directory browsing for video/audio/subtitles, and local loopback HTTP streaming into mpv. |
+| **Direct Links, M3U &amp; Archives** | Play direct `MP4 / MKV / M3U8 / MPD` links, import **M3U / M3U8** IPTV playlists, and stream media directly inside **ZIP / RAR** archives. |
+| **Online Music &amp; Video Search** | API-key-free YouTube-style music &amp; video search with "Did you mean…" suggestions, adaptive *Recommended for you* feed (*Not interested* feedback), channel pages (Home, Videos, Shorts, Playlists, Posts), *Watch Later*, playlist links, and **Share-to-Viaura**. |
+| **AntiDPI &amp; DNS over HTTPS** | Bypass ISP SNI/DPI blocks **without a VPN** using Viaura's local TLS + TCP-split bypass proxy alongside secure **DNS over HTTPS (DoH)** and **yt-dlp / QuickJS-NG** runtime integration. |
 
 </details>
 
-<details open>
-<summary><b>🧩 4. Player Layout Customizer & Seek Bar</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/library-dark.svg"><img src=".github/readme/icons/library-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>File Browser, Folders, Vault &amp; Storage Cleaner</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Control Layout Editor** | Decide exactly which tools appear and where. Five zones: *Top Right*, *Bottom Left* and *Bottom Right* for landscape, plus *Portrait Top Bar* and *Portrait Bottom Bar*. |
-| **Drag-and-Drop Tools** | Add tools with **+**, touch-and-hold to drag them into order, remove what you do not need. The 3-dot *More Options* menu stays fixed at the end. |
-| **Available Tools** | Cast, Chapters, Decoder switcher, Audio track, Subtitle track & file browser, Seek bar style, Audio-only mode, Lock controls, Screen rotation, Playback speed, Repeat, Shuffle, A-B loop, Screenshot & frames, Video zoom, Picture-in-Picture, Display mode, Flip vertical, Mirror left / right, Filters, Pitch correction, Playlist & episodes. |
-| **Visible / Hidden Per Tool** | Choose whether each tool is enabled in the player or tucked away. |
-| **Play-Button Position** | Place the main playback buttons at the centre of the screen or between the seek bar and tools, separately for portrait and landscape. |
-| **5 Seek Bar Styles** | *Normal* (line with circular knob), *Standard* (rounded bar with divider), *Wavy* (animated sine curve), *Thick* (bold pill) and *Slim* (flat pill, no thumb). |
-| **Hide Button Backgrounds** | Show icons only, without button backdrops. |
-| **Always-Dark Buttons** | Keep player buttons dark regardless of the app theme. |
-| **Auto-Hide Timeout** | Set how long controls stay visible after the last touch. |
-| **Top Clock & Status** | Show nothing, system, 12-hour or 24-hour clock together with the battery / network badge. |
-| **System Bars With Controls** | Optionally show the status bar and navigation bar whenever controls are visible. |
-| **Controls Animation Styles** | Smooth fade & slide, Cinematic Scale, Fluid Expand, Gentle Bounce, Minimal Fade or none. |
+| **Folder Cards &amp; USB OTG** | Every folder card shows total video count, total size, and detected resolution; supports internal storage, SD cards, and **USB OTG** drives. |
+| **Customizable Floating Dock** | Show, hide, and reorder tabs (**Videos, Music, Recents, Playlists, Network, Downloads, Jellyfin, Plex, Emby**) under **Settings → Appearance → Bottom Bar Tab Visibility**, with swipeable main tabs. |
+| **Storage &amp; Duplicate Cleaner** | Located under **Settings → Folders → Storage Cleaner**: scans local videos and audio for **exact file-hash duplicates**, **similar-title groups**, and **large / watched files** with total recoverable space calculation and safe cleanup. |
+| **Tree Compression &amp; Auto-Scroll** | Single-child folder chains auto-flatten for faster navigation, and folders smoothly auto-scroll back to your last-played video. |
+| **Smart Thumbnails** | Choose **Smart** (analyzes frames to pick a clear representative shot) or **Embedded + Generated** (prefers MKV cover attachments), across **4 quality tiers** (Low 120px, Medium 240px, High 480px, Maximum 720px). |
+| **Badges &amp; Multi-Select** | Configurable **"NEW" badge** day threshold, folder unplayed counters, watched progress threshold, full-filename toggle, tap-thumbnail multi-select, global search, sorting, and **Dual-Pane Tablet Layout**. |
+| **Private Vault &amp; Block List** | Move entire video or audio folders into a password-protected **Private Vault** (PBKDF2-hashed password + security recovery question) and restore anytime, or hide folders non-destructively via the **Block List**. |
 
 </details>
 
-<details open>
-<summary><b>📝 5. Subtitle System</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/controls-dark.svg"><img src=".github/readme/icons/controls-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Playback Engine &amp; Player Layout Customizer</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Wide Format Support** | ASS/SSA, SRT, WebVTT, SAMI, LRC, MPL2, TTML/DFXP, STL and MicroDVD — everything is converted to ASS internally so mpv can render it consistently. |
-| **Embedded & External Tracks** | Pick embedded tracks, load external files with the built-in subtitle file browser, or let Viaura auto-load subtitles whose name matches the video. |
-| **Preferred Languages** | Order your languages by priority (for example *eng, hin, jpn*) and Viaura selects the best track automatically. Can be applied to chosen folders or videos only. |
-| **Dual Subtitles** | Show a primary and a secondary subtitle at the same time. |
-| **Signs & Songs Priority** | Prefer signs, songs and forced narrative tracks when available. |
-| **Style Panel** | Change font, size, bold / italic / underline, alignment, text, border, shadow and background colours with opacity, border size, shadow blur / offset, background padding and corner radius, character & word spacing, vertical position and a scale factor. |
-| **Override ASS/SSA** | Force your own styling over embedded ASS subtitles — or leave the original typesetting untouched. |
-| **Advanced ASS Style Editor** | Edit every style of the current ASS/SSA track individually: font name and size, Primary / Secondary / Outline / Back colours, bold/italic/underline/strike-out, ScaleX / ScaleY, spacing, angle, border style, outline, shadow, alignment (1–9), margins (L/R/V) and encoding. Reset any style to the original with one tap. |
-| **Raw Script Editor** | View and edit the complete subtitle text, including the `[Script Info]` block, in any format. |
-| **Custom Fonts** | Import `.ttf` / `.otf` fonts or point Viaura to a fonts directory; reload, apply or remove fonts from the loaded-font library. |
-| **Embedded Font Extraction** | Loads fonts packed inside MKV / MP4 containers so styled anime subtitles look exactly as authored. |
-| **Multi-Script Fallback Font** | A bundled Go Noto universal font avoids "tofu" boxes for missing glyphs. |
-| **Scale With Window** | Subtitles resize proportionally with the player window. |
-| **Blend With Video** | Apply video colour grading and filters to subtitles as well. |
-| **MKV Manager Engine** | A built-in EBML reader/writer that extracts and re-muxes subtitle tracks, chapters and attachments without transcoding. |
-| **AI Subtitle Translation** | Translate the selected subtitle track with your own API key. Timing and style tags are protected while the text is translated. Supports source auto-detect, any target language, and a custom prompt (typed or loaded from a `.txt` file). |
+| **libmpv + Hardware Decoding** | Powered by `mpv-android-lib` (FFmpeg + libass) with **Smart Auto Playback**, **Force MediaCodec**, **Prefer (Auto Copy)**, and **Software CPU** decoder modes plus an in-player decoder switcher. |
+| **Control Layout Customizer** | Drag-and-drop tools across **5 zones** (*Top Right, Bottom Left, Bottom Right* for landscape; *Portrait Top Bar, Portrait Bottom Bar*) under **Settings → Player Layout**. Includes **Skip Back / Skip Forward** layout buttons, Cast, Chapters, Decoder, Audio, Subtitles, Seekbar Style, Audio-Only, Lock, Rotate, Speed, Repeat, Shuffle, A-B Loop, Screenshot, Zoom, PiP, Display Mode, Flip, Mirror, Filters, Pitch, and Playlist. |
+| **6 Seek Bar Styles** | **Normal** (sleek line + knob), **Standard** (rounded bar + pill divider), **Wavy** (animated sine curve), **Thick** (bold pill), **Slim** (flat continuous pill), and **Material** (Material 3 slider with stop dots and rounded glass thumb) — with ThumbFast scrub preview and buffered range indicator. |
+| **Playback Precision &amp; Speed** | Frame-accurate seeking, `0.25×`–`4.0×` playback speed with audio pitch correction, **A-B Loop**, **Frame-by-Frame** stepping (1–30 frames), **50%–500% Pan &amp; Zoom**, Fit/Fill/Zoom/Full-screen modes, Vertical Flip &amp; Horizontal Mirror, and Side-by-Side dual view. |
+| **PiP, Mini Player &amp; Background Play** | Floating **Picture-in-Picture** (with Auto-PiP), draggable **Video Mini Player** while browsing, **Audio-Only Background Playback**, **Sleep Timer**, **Remember Brightness**, **Autoplay After Unlock**, **Safe Area / Cutout** handling, and **Copy Timestamp** on double-tap. |
+| **Screenshots** | Save frames as **PNG**, **JPG**, or **WebP** with optional subtitle burn-in, configurable quality/compression, and custom filename templates. |
+| **Lock Controls &amp; Visual Polish** | Lock touch inputs with configurable lock-tap behavior, hide button backgrounds for icon-only controls, force always-dark player buttons, toggle top clock &amp; battery/network status, and show sleek glass action notifications. |
 
 </details>
 
-<details open>
-<summary><b>🤖 6. AI Features (Bring Your Own Key)</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/gestures-dark.svg"><img src=".github/readme/icons/gestures-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Gesture System</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Multiple Providers** | Google, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter, Together, OpenCode — or any **OpenAI-compatible** base URL via the *Default* option. |
-| **Key Verification** | Verify your key and automatically discover the models your account can use. |
-| **Auto-Select Best Model** | Picks a model that is most likely to work (free / fast / lightweight models first). |
-| **Balance Check** | Query the remaining balance on supported providers. |
-| **Encrypted Key Storage** | The API key is encrypted with the Android Keystore. Viaura bundles no key and runs no backend. |
-| **Individual Toggles** | Enable or disable each AI feature separately. |
+| **Vertical Brightness &amp; Volume Swipes** | Swipe vertically on the left for brightness and right for volume, with **Swap Sides** option and software **Volume Boost** beyond 100% up to a configurable cap. |
+| **Linear &amp; Exponential Sensitivity** | Choose **Linear (1:1 Uniform)** or **Exponential (Perceptual Curve)** response for fine-grain control at low levels. |
+| **Unlinked Double-Tap &amp; Single-Tap Zones** | Independently assign actions to left, center, and right tap zones with adjustable zone width and seek duration — unlinked from custom skip buttons, with optional ripple and relative seek-time feedback. |
+| **Horizontal Swipe Seek** | Scrub smoothly across the picture with live target timestamp and delta overlay. |
+| **Hold for Dynamic Speed** | Press and hold anywhere to boost playback speed cleanly with an animated speed pill. |
+| **Subtitle Touch Gestures** | **Pinch-to-Zoom Subtitles** to resize text, **Hold &amp; Drag Subtitles** to reposition them vertically, and **Swipe Subtitles to Seek** between dialogue lines. |
+| **Pinch-to-Zoom &amp; Swipe-Up Playlist** | Pinch with two fingers to zoom/pan the video up to 500%, and swipe up from the center to open the episode/playlist queue. |
 
 </details>
 
-<details open>
-<summary><b>🎨 7. Video Filters & Adjustments</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/subtitles-dark.svg"><img src=".github/readme/icons/subtitles-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Subtitle System &amp; Online Subtitles</b></summary>
 
 | Feature | Description |
 |---|---|
-| **11 Real-Time Presets** | Vivid, Warm Tone, Cool Tone, Soft Pastel, Cinematic, Dramatic, Night Mode, Nostalgic, Ghibli Style, Neon Pop and Deep Black (plus *None*). |
-| **Manual Adjustments** | Fine-tune brightness, contrast, saturation, gamma, hue, colour temperature, tint, sharpness and an optional deband filter. |
-| **Live Preview** | Filters are applied live while the video is playing. |
+| **Wide Format Support &amp; libass** | Renders **ASS/SSA, SRT, WebVTT, SAMI, LRC, MPL2, TTML/DFXP, STL, and MicroDVD** through pixel-perfect `libass` typesetting. |
+| **Dual Subtitles** | Display **Primary** and **Secondary** subtitle tracks simultaneously with independent track selection and positioning. |
+| **Online Subtitle Search &amp; Download** | Search and download matching subtitles online directly from inside the player without leaving your video. |
+| **Preferred Languages &amp; Signs/Songs** | Priority-ordered language codes (e.g., `eng, hin, jpn`) with folder/video-specific scopes and **Signs &amp; Songs** priority. |
+| **Comprehensive Style Panel &amp; ASS Editor** | Customize font, size, bold/italic/underline, alignment, text/border/shadow/background colors &amp; opacity, corner radius, spacing, vertical offset, **Override ASS/SSA**, plus an **Advanced ASS Style Editor** (edit every `[V4+ Styles]` field per track) and **Raw Script Editor**. |
+| **Custom &amp; Embedded Fonts** | Import `.ttf` / `.otf` fonts or pick a fonts folder, auto-extract fonts embedded inside MKV/MP4 containers, and rely on bundled **Go Noto Universal** fallback glyphs to prevent missing-character boxes. |
+| **MKV Manager Engine** | Built-in EBML reader/writer extracts and re-muxes subtitle tracks, chapters, and font attachments without transcoding. |
+| **AI Subtitle Translation** | Translate entire subtitle tracks with your own AI API key while preserving timing and ASS styling tags, with source auto-detect and custom `.txt` prompts. |
 
 </details>
 
-<details open>
-<summary><b>⏭️ 8. Skip Intro / Outro</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/music-dark.svg"><img src=".github/readme/icons/music-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Music Library, Audio Player, 10-Band EQ &amp; Lyrics</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Custom Skip Duration** | Set how many seconds the skip buttons jump. |
-| **Chapter-Title Detection** | Opening and ending segments are recognised from embedded chapter titles, using your own keywords (for example *OP, Opening, Intro* / *ED, Ending, Outro*). |
-| **Online Skip Markers** | Optionally fetch intro / outro timestamps from online databases (IntroDB, TIDB, AniSkip). |
-| **Auto-Skip** | Automatically jump past openings and move on to the next episode when an ending starts. |
-| **Skip Button** | A dedicated on-screen chapter-skip button appears when a skippable segment is detected. |
+| **Local &amp; Online Music Player** | Browse local audio folders with cover art and metadata, featuring a dedicated **Now Playing** screen with **Liquid Seek Bar**, shuffle, repeat, A-B loop, playback speed, favorites, share, queue swipe actions, and **Mini Audio Player**. |
+| **10-Band EQ &amp; Custom Preset Saver** | Choose from **16 Built-in Equalizer Presets** (Flat, Rock, Pop, Jazz, Classical, Electronic, Bass Boost, Treble Boost, Voice Boost, Loudness, Cinema 3D, Deep Bass, Vocal Clarity, Acoustic, Hi-Fi Master, Night Dialog) or sculpt the **10-band EQ** and save/delete your own **Custom EQ Presets**. |
+| **Gapless Playback &amp; Crossfade** | Seamless **Gapless Playback** and configurable **Crossfade (0–12s)** under **Settings → Audio → Gapless &amp; Crossfade**. |
+| **Channel Modes, Surround &amp; Passthrough** | Auto, Auto Safe, Mono, Stereo, Reversed Stereo, Left/Right only, **Headphone Surround** (3D, Virtual Room, Crossfeed), **Volume Normalization**, **Audio Passthrough**, and pitch correction. |
+| **In-Sheet Audio Tag &amp; Cover Editor** | Inspect deep audio format/sample-rate/bit-depth details and edit track tags, artwork, and lyrics right inside the **Media Info** sheet. |
+| **Android Auto &amp; Car Bluetooth** | Browse your music library on **Android Auto**, car Bluetooth AVRCP displays, and Google Assistant via `AudioMediaBrowserService`. |
+| **Karaoke Lyrics &amp; 12+ Providers** | Swipe up on album artwork for **word-by-word karaoke synced lyrics** with tap-to-seek, local/embedded `.lrc` reading, neighbor pre-loading, translation/transliteration, lyrics download, and parallel fetching across **12+ providers** (LRCLIB, Musixmatch, Genius, KuGou, YouTube, BetterLyrics, PaxSenix, LyricsPlus, SimpMusic, Unison, Megalobiz, LrcRed, BiniLyrics). |
 
 </details>
 
-<details open>
-<summary><b>🎵 9. Music Library & Audio Player</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/cast-dark.svg"><img src=".github/readme/icons/cast-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Chromecast &amp; DLNA Casting</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Audio Library** | Browse local audio folders with artwork, metadata titles and track counts. |
-| **Now Playing Screen** | Large artwork (or an animated waveform when there is no cover), title, artist, track *X of Y*, speed, and quick actions. |
-| **Liquid Seek Bar** | A glass seek bar with an animated ribbon effect, plus an interactive scrubber. |
-| **Shuffle & Repeat** | Shuffle, repeat-all and repeat-one. |
-| **A-B Segment Loop** | Set point A and point B and loop that part of a song — great for practising or studying. |
-| **Playback Speed** | Change the speed of a song straight from the player. |
-| **Favourites & Share** | Heart a track to favourite it and share it with other apps. |
-| **Queue Manager** | Open the up-next queue and manage it with swipe actions on each item. |
-| **16-Preset Equalizer** | Flat, Rock, Pop, Jazz, Classical, Electronic, Bass Boost, Treble Boost, Voice Boost, Loudness, Cinema 3D, Deep Bass, Vocal Clarity, Acoustic, Hi-Fi Master and Night Dialog. |
-| **Audio Channel Modes** | Auto, Auto Safe, Mono, Stereo, Reversed Stereo, Left only and Right only. |
-| **Headphone Surround** | A spatial mode for headphones (Headphone 3D, Virtual Room, Crossfeed). |
-| **Volume Normalization & Pitch Correction** | Audio settings to even out loudness and keep voices natural when speed changes. |
-| **Remember Audio Track** | Your manual audio-track choice is remembered for next time. |
-| **Embedded Metadata** | Reads ID3 / Vorbis / MP4 tags, cover art and embedded lyrics. |
-| **Background Playback** | Foreground service with a media notification and lock-screen controls. |
-| **Mini Audio Player** | Keep music controls on screen while you browse. |
-| **Sleep Timer** | Moon-icon timer in the player for falling asleep to music. |
-| **Playback History** | Recently played tracks are remembered. |
+| **Google Cast v2 &amp; DLNA Discovery** | Self-contained Chromecast / Google TV and DLNA Smart TV discovery on your local Wi-Fi network without heavy Play Services boilerplate. |
+| **Synchronized Remote Playback** | Cast local or network streams to your TV while keeping play, pause, and seek synchronized from your phone. |
 
 </details>
 
-<details open>
-<summary><b>🎤 10. Lyrics</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/downloads-dark.svg"><img src=".github/readme/icons/downloads-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Downloads &amp; Torrent Manager</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Swipe-Up Lyrics** | Swipe up on the artwork to reveal lyrics; swipe down to return to the cover. |
-| **Karaoke Rendering** | Frame-smooth highlighting with a per-word fill, a zoomed current line, centre-follow scrolling and tap-to-seek on any line. |
-| **Local Lyrics** | Reads sibling `.lrc` / `.txt` files and tags embedded in the audio file; you can also import lyrics manually. |
-| **Online Lyrics (12+ Providers)** | LRCLIB, Musixmatch, Genius, KuGou, YouTube, BetterLyrics, PaxSenix, LyricsPlus, SimpMusic, Unison, Megalobiz, LrcRed and BiniLyrics — queried in parallel, with per-provider caches and smart track matching. |
-| **Word-Level Timing** | Supports enhanced LRC word timestamps, offsets and TTML. Plain-text lyrics use a clearly best-effort timing estimate. |
-| **Lyrics Translation & Transliteration** | Translate lyrics into another language with keyless web endpoints, or transliterate on-device where Android supports it. Switch between original and translated text. |
-| **Auto-Load for Neighbours** | Lyrics for the previous and next tracks in the queue are loaded ahead of time. |
+| **Magnet &amp; `.torrent` Downloads** | Open magnet links, info hashes, or `.torrent` files directly from the **Network** tab or external apps via `libtorrent4j`. |
+| **Per-File Picker** | Inspect all files inside a torrent and select only the episodes or tracks you want. |
+| **Fast Download Muxing &amp; Background Service** | Downloads run reliably in a foreground service with pause, resume, stop, cancel, and fast stream/audio-video muxing. |
 
 </details>
 
-<details open>
-<summary><b>🌍 11. Online Music & Video</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/upscaling-dark.svg"><img src=".github/readme/icons/upscaling-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Filters &amp; Skip Intro / Outro</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Online Music Search** | Search and stream songs online (no API key required). Includes "Did you mean…" suggestions and search-as-you-type suggestions. |
-| **Recommendations** | A *Recommended for you* feed that adapts to what you play, with a **Not interested** action to see fewer songs like that. |
-| **Online Video** | Search and stream video from the internet directly from the library. |
-| **Channel Pages** | Banner, verified badge and tabs for Home, Videos, Shorts, Playlists and Posts. |
-| **Watch Later** | Save songs and videos for later. |
-| **Playlist Links** | Open an online playlist from a link. |
-| **Up-Next Sequencing** | Related tracks are queued intelligently while you listen. |
-| **Share-to-Viaura** | Share a link from another app to play it in Viaura, or open the quick download sheet. |
+| **11 Real-Time Video Filter Presets** | Vivid, Warm Tone, Cool Tone, Soft Pastel, Cinematic, Dramatic, Night Mode, Nostalgic, Ghibli Style, Neon Pop, and Deep Black. |
+| **Manual Color Grading &amp; Deband** | Adjust brightness, contrast, saturation, gamma, hue, color temperature, tint, sharpness, and deband live during playback. |
+| **Smart Skip Intro / Outro** | Combines embedded **chapter-title keyword detection** (*OP, Opening, Intro / ED, Ending, Outro*) with online skip markers (**IntroDB, TIDB, AniSkip**), dedicated on-screen skip button, configurable **Auto-Skip**, and unlinked custom skip intervals. |
 
 </details>
 
-<details open>
-<summary><b>🔌 12. Network, Plugins & Streaming</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/orientation-dark.svg"><img src=".github/readme/icons/orientation-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Smart Orientation, Home Widgets &amp; App Shortcuts</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Local Network / Direct Links** | Play direct media URLs (MP4, MKV, M3U8, MPD). |
-| **M3U Playlists** | Import and parse M3U / M3U8 playlists. |
-| **Archive Playback** | Play media inside ZIP / RAR archives. |
-| **Plugin Repositories** | Paste a repository link or short code in *Network → Media*. Supports **CloudStream** (`.cs3`) and **Vega** repositories, GitHub project URLs and `cloudstreamrepo://` links. |
-| **Install / Update / Install All** | One-tap install and update buttons, with up to three plugins installed in parallel. |
-| **Provider Pages** | Hero banner that auto-advances, *Continue watching*, *Watch later*, category rows, genres and a provider-wide search. |
-| **Smart Server Failover** | If a stream fails, Viaura retries the same server, asks the provider for fresh links, and then moves to the next server — it never drops a server just because it is buffering. |
-| **Adaptive HLS Quality** | *Auto* quality steps down after repeated stalls and starts from a measured connection speed. |
-| **In-App Browser Challenges** | When a site shows a Cloudflare / DDoS-Guard check or a login wall, the page opens inside Viaura and the request is retried with the resulting session. |
-| **Manga / Comic Reader** | Vertical-scroll reader with page prefetch, tap-to-retry and tall-strip slicing. |
-| **AntiDPI** | Bypass ISP blocking **without a VPN** using a local bypass proxy (TLS + TCP split method). |
-| **DNS over HTTPS** | Site names are resolved through a secure DNS instead of the ISP's. |
-| **Network Monitor** | Reloads a stalled video only when the real network actually changes. |
+| **8 Orientation Modes** | Free, Video (auto aspect ratio), Portrait, Reverse Portrait, Sensor Portrait, Landscape, Reverse Landscape, and Sensor Landscape. |
+| **4 Liquid Glass Home Screen Widgets** | Pin **Continue Watching**, **Music Player**, **Compact Music** (circular artwork + controls), and **Slim Music** (with live synced lyric line) directly to your Android launcher. |
+| **Static &amp; Dynamic App Shortcuts** | Long-press the Viaura app icon to jump straight into **Music**, **Search**, **Network**, or **Resume** your last-played video. |
 
 </details>
 
-<details open>
-<summary><b>⬇️ 13. Downloads (Torrents)</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/ai-dark.svg"><img src=".github/readme/icons/ai-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>AI Integration (Bring Your Own Key)</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Magnet / Torrent Support** | Open a magnet link, info hash or `.torrent` file from the Network tab or from another app. |
-| **File Picker** | See every file inside a torrent and download only what you want. |
-| **Download Manager** | Pause, resume, stop, cancel and remove transfers; interrupted downloads resume. |
-| **Foreground Service** | Downloads keep running in the background with a notification. |
-| **Download-Only Design** | Torrents are downloaded, not streamed — a faster and simpler engine. |
+| **Multi-Provider BYOK Support** | Works with **Google, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter, Together, OpenCode**, or any **OpenAI-compatible** custom base URL. |
+| **Key Verification &amp; Model Discovery** | Validates your API key, lists accessible models, queries account balance on supported providers, and auto-selects fast/lightweight models. |
+| **Android Keystore Encryption** | Keys are encrypted locally using Android Keystore — Viaura bundles no key and operates no backend server. |
 
 </details>
 
-<details open>
-<summary><b>🔒 14. Privacy & Security</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/privacy-dark.svg"><img src=".github/readme/icons/privacy-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Privacy &amp; Security</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Private Vault** | Move whole video or audio folders into a protected vault. The password is hashed with **PBKDF2**, with a security question for recovery. |
-| **Restore From Vault** | Move a folder back to public storage at any time. |
-| **Folder Block List** | Hide folders from Viaura without moving any files. |
-| **Encrypted API Key** | AI provider keys are stored encrypted with the Android Keystore. |
-| **No Analytics, No Backend** | The app contains no analytics, tracking or server of its own. |
+| **Private Vault** | Move sensitive video or audio folders into a hidden vault protected by a **PBKDF2-hashed password** and security recovery question, and restore them anytime. |
+| **Folder Block List** | Hide selected folders from the library without moving or deleting files. |
+| **Zero Telemetry** | No analytics SDKs, no crash uploaders, no ad frameworks, and no proprietary backend. |
 
 </details>
 
-<details open>
-<summary><b>💎 15. Appearance & Liquid Glass</b></summary>
+<details>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/development-dark.svg"><img src=".github/readme/icons/development-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Scripting, Config Editors, Backup &amp; Diagnostics</b></summary>
 
 | Feature | Description |
 |---|---|
-| **Liquid Glass UI** | Frosted-glass panels with a customisable look: opacity, blur, tint, refraction height and amount, depth effect, chromatic aberration, vibrancy, saturation, brightness, contrast and glowing border highlight (style, strength, width, blur). One-tap reset. |
-| **Glass Sliders & Switches** | Every slider and switch in the app can use the glass look, including the ON / OFF switch in the Liquid Glass live preview. |
-| **Light, Dark & System** | Follow the system or force a mode. |
-| **AMOLED Black** | Pure `#000000` backgrounds to save power on OLED screens. |
-| **System Tone** | Surfaces tinted from your wallpaper hue (Android 12+) or from a colour you pick. |
-| **Sky-Blue → Pink Gradient** | A signature accent gradient used across buttons, progress and indicators. |
-| **10 Gradient App Themes** | Pick the app theme from slim phone-style previews: your own editable gradient (double-tap to edit its colours) plus 9 ready-made ones — Sky-Violet-Pink, Sunset, Aurora, Candy, Fire, Ocean, Forest, Orchid, Lava and Lagoon. |
-| **Live Background Animations** | 48 animated backdrops behind the library screens. **Click effects (touch anywhere):** Bubble pop, Neon pulse, Crystal shatter, Glass crack, Elastic mesh, Frost spread, Wave lines, Mirror shards, Star net, Tile flip. **Calm scenes:** Misty mountains, Moonlit night, Koi pond, Drifting planets, Coral reef, Pine night aurora, Sea of clouds, Shoreline, Lotus pond. **Classics:** Circles, Rings, Space, Shapes, Snow, Grid, Particles, Lava lamp, Aurora, Fireflies, Rain, Bokeh, Sakura, Constellation, Bubbles, Waves, Meteors, Embers, Hexagons, Clouds, Leaves, Galaxy, Flow, Lanterns, Silk, Nebula, Ripples. Click effects react to touch, all others only to tilt (optional parallax); every backdrop follows your theme colours. |
-| **Random Background** | Let Viaura pick one for you on every launch, daily, or every 3 days. |
-| **Seasonal Themes** | Festive backdrops automatically during Diwali, Holi, Halloween, New Year and winter holidays (can be turned off). |
-| **Custom Typeface** | The bundled Viaura display font, or switch to the system font. |
-| **Display Zoom** | Scale the whole interface up or down. |
-| **Transition Styles** | Player enter: Fade from Black, Zoom Burst (grows from the tapped thumbnail), Slide Up, Cinema Bars. Screens: Elastic Slide, Depth Zoom, Flip Fade and more. Tabs: sliding underline, spring pill, scale pulse, cross-fade or none. |
-| **Global Motion Scale** | Speed all animations from 0.25× to 2×, or reduce motion for performance. |
-| **Haptic Feedback** | Subtle vibration on key actions. |
-| **3 Interface Languages** | English, Hinglish and Hindi (हिन्दी, Devanagari). |
-| **Splash & Icons** | Animated launch splash and themed adaptive launcher icon. |
-
-</details>
-
-<details open>
-<summary><b>⚙️ 16. Settings, Backup & Updates</b></summary>
-
-| Feature | Description |
-|---|---|
-| **Settings Dashboard** | Tabs for Appearance, Player, Audio, Decoder, Subtitles, Folders, Network, Advanced and About, with a **search box** that finds any setting by name or description. |
-| **Export / Import Settings** | Back up all your settings to an XML file and restore them on any device. |
-| **In-App Updater** | Checks GitHub Releases on startup, shows release notes, downloads the APK, verifies its signature / package and installs it. Choose the **Stable** or **Nightly** channel — Nightly always offers the newest Actions build. |
-| **Device & System Report** | Shows your device model, Android version, SoC, architecture, RAM, display capabilities (refresh rate, HDR, colour gamut), audio hardware and the bundled engine versions. |
-| **Support Page** | Project links and a UPI support option (`kartiik.gpay@okicici`) with copy and one-tap pay. |
+| **mpv.conf &amp; input.conf Editors** | Edit `mpv.conf` (with an **mpv.conf has priority** toggle) and custom keyboard/remote `input.conf` bindings directly inside **Settings → Advanced**. |
+| **Lua &amp; JavaScript Script Manager** | Add, edit, enable, disable, and manage custom `.lua` and `.js` mpv scripts at runtime. |
+| **XML Backup &amp; Auto-Backup** | Export and import all preferences as XML, or pick an **Auto Backup folder** for hands-free backups. |
+| **Logging, Tombstones &amp; Device Report** | Toggle verbose mpv logging, dump logs to `Downloads/Viaura`, inspect decoded native crash tombstones, and view a live **Device &amp; System Specifications** report in **Settings → About**. |
+| **In-App GitHub Updater** | Checks GitHub Releases automatically (toggleable) on **Stable** or **Nightly** channels, shows release notes, verifies packages, and installs updates in-app. |
 
 </details>
 
 ---
 
-## Download & Installation
+## Settings Map (12 Dashboard Tabs)
+
+Open the searchable **Settings Dashboard** from the gear button to jump to any of the 12 tabs:
+
+| Tab | What You Configure There |
+|---|---|
+| **Appearance** | Theme (Light / Dark / System), 10 Gradient Themes + Custom Editor, System Tone, **UI Style (Material 3 vs Original)**, AMOLED Black, System Font, Haptics, **Remove Card UI**, Display Zoom, **Bottom Bar Tab Visibility &amp; Order** (including Jellyfin/Plex/Emby), Live Backgrounds (48 themes + Seasonal), Transition Styles, Motion Scale, Language |
+| **Liquid glass** | Master toggle, Live Glass Preview, **Glass Sliders &amp; Switches**, Optics &amp; Refraction, Color &amp; Tone, Glowing Border Highlights, One-tap Reset |
+| **Player** | Resume, Autoplay Next, Repeat, Close After Playback, Precise Seeking, ThumbFast Preview, Copy Timestamp, Sleep Timer, Auto-PiP, Brightness Memory, Safe Area, Screenshots, Skip Intro/Outro |
+| **Audio** | Preferred Audio Languages &amp; Scopes, Pitch Correction, Volume Normalization, Background Playback, **Gapless Playback &amp; Crossfade (0–12s)**, Channel Modes, Volume Boost Cap, **Audio Passthrough** |
+| **Subtitles** | Preferred Languages &amp; Scopes, Signs &amp; Songs, Auto-load external, Override ASS, Dual Subtitles, Full Style Editor, Font Manager, AI Subtitle Translation |
+| **Decoder** | Smart Auto Playback, Hardware Acceleration Mode (Force MediaCodec / Prefer Auto Copy / Software CPU), Render Engine (`libass`, Embedded Fonts, Hardware EQ) |
+| **Gestures** | Brightness &amp; Volume Swipes, Swap Sides, Sensitivity Curves (Linear / Exponential), Horizontal Seek, Hold-to-Speed, Single/Double-Tap Zones, Subtitle Drag/Zoom/Seek, Lock Tap Behavior |
+| **Player Layout** | **Control Layout Customizer** (5 drag-and-drop zones + Skip Back/Forward buttons), **6 Seekbar Styles**, Play-Button Position, Hide Button Backgrounds, Always-Dark Buttons, Auto-Hide Timeout, Top Clock &amp; System Bars |
+| **Folders** | **Storage &amp; Duplicate Cleaner**, Private Vault, Folder Block List, Tree Path Compression, Auto-Scroll to Last Played, NEW Badge, Unplayed Counter, Watched Threshold, Smart Thumbnails &amp; Quality |
+| **Network** | AntiDPI Bypass Proxy, DNS over HTTPS (DoH), yt-dlp Runtime Updates, Network Thumbnails, Download Location |
+| **Advanced** | XML Export/Import, **Automatic Backup Folder**, **`mpv.conf` &amp; `input.conf` Editors**, **Lua/JS Scripts Manager**, History &amp; Cache Clearing, Verbose Logging &amp; Log Dump |
+| **About** | App Version &amp; Build, **In-App Updater (Stable / Nightly)**, Live **Device &amp; System Specifications**, Telegram / GitHub Links, UPI Support |
+
+---
+
+## Download &amp; Installation
 
 <p align="center">
-  <a href="https://github.com/karrtik-xe/Viaura/releases"><b>Stable release</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"><b>Preview (Nightly) builds</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/karrtik-xe/Viaura/issues"><b>Report an issue</b></a>
+  <a href="https://github.com/karrtik-xe/Viaura/releases"><b>Stable Releases</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"><b>Preview (Nightly) Builds</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/karrtik-xe/Viaura/issues"><b>Report an Issue</b></a>
 </p>
 
 1. Open the **[Releases](https://github.com/karrtik-xe/Viaura/releases)** page.
-2. Download the APK for your device:
-   - **`arm64-v8a`** — recommended for almost all modern phones
-   - **`armeabi-v7a`** — older 32-bit phones
-   - **`x86` / `x86_64`** — emulators and some tablets
-   - **`universal`** — works everywhere (larger file)
-3. Open the downloaded file and allow *Install unknown apps* for your browser or file manager when Android asks.
-4. Launch **Viaura** and grant storage / media access so it can find your videos and music.
+2. Download the APK matching your device architecture:
+   - **`arm64-v8a`** — recommended for almost all modern Android phones and tablets
+   - **`armeabi-v7a`** — older 32-bit ARM devices
+   - **`x86` / `x86_64`** — emulators and Intel/AMD Android devices
+   - **`universal`** — works on every supported ABI (larger file)
+3. Open the APK and allow *Install unknown apps* for your browser or file manager if prompted.
+4. Launch **Viaura** and grant storage / media permissions to scan your library.
 
 **Requirements:** Android 8.0 (API 26) or newer.
 
-> Every release is signed with the same key, so updates install over the previous version without losing your data.
+> Every release is signed with the same key, so updates install seamlessly over your existing installation without losing data or settings.
+
+---
 
 ## Updating
 
-Open **Settings → About → Updates**. Viaura checks GitHub Releases automatically at startup (you can turn this off) and offers an *Update Available* sheet with the release notes.
+Open **Settings → About → Updates**. Viaura checks GitHub Releases automatically on launch (toggleable) and presents an *Update Available* sheet with full release notes:
 
-- **Stable** — tested releases, for example `Viaura-v1.1_arm64-v8a.apk`.
-- **Preview (Nightly)** — the newest build from every push, for example `Viaura-v1.1beta6_arm64-v8a.apk`. The number after `beta` is the GitHub Actions run number and the same number the app shows as its build.
-  
+- **Stable** — tested releases (`Viaura-v1.x_arm64-v8a.apk`)
+- **Preview (Nightly)** — latest build from every push (`Viaura-v1.xbetaN_arm64-v8a.apk`, where `N` matches the GitHub Actions run number)
+
+---
 
 ## Building from Source
 
-Viaura is built by **GitHub Actions** (`.github/workflows/build-apk.yml`): every push builds per-ABI and universal APKs, and publishing a GitHub Release attaches the stable APKs to it.
+Viaura is built via **GitHub Actions** (`.github/workflows/build-apk.yml`), which packages per-ABI and universal APKs on every push and release.
 
-| Requirement | Version |
-|---|---|
-| JDK | 17 |
-| Android SDK | modern build tools (compileSdk of `app/build.gradle.kts`) |
-| Git | any recent version |
+### Requirements
+
+- **JDK 17**
+- **Android SDK** (`compileSdk = 36`, NDK `27.3.13750724`, CMake `3.22.1`)
+- **Git**
+
+### Release Build
 
 ```bash
 ./gradlew :app:assembleRelease
 ```
 
-- **Manual run** — *Actions → Build APK → Run workflow* lets you switch CloudStream, the in-app updater and the yt-dlp runtime on or off to produce a test APK.
-- **Signing (optional)** — add the repository secrets `RELEASE_KEYSTORE_B64`, `STORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to sign releases with your own key; without them a debug key is used.
+Optional Gradle switches (all enabled by default):
 
-## Tech Stack & Credits
+- `-PenableCloudstream=false` — build without runtime `.cs3` plugin loading
+- `-PenableUpdater=false` — build without the in-app updater and `REQUEST_INSTALL_PACKAGES`
+- `-PenableYtdlp=false` — build without the bundled yt-dlp / Python native runtime
 
-- **Kotlin** · **Jetpack Compose** · Material 3 (100 % Compose UI)
-- **mpv-android-lib** (libmpv + FFmpeg + libass) — playback engine
-- **NewPipeExtractor** — online music & video search
-- **libtorrent4j** — torrent downloads
-- **CloudStream runtime** (GPL-3.0) — `.cs3` plugin support
-- **yt-dlp** and **QuickJS-NG** — optional online-video runtime
+To cut signed releases in GitHub Actions, configure repository secrets `RELEASE_KEYSTORE_B64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+
+---
+
+## Acknowledgments &amp; Tech Stack
+
+- **Kotlin** · **Jetpack Compose** · **Material 3 Expressive** (100% Compose UI)
+- **[mpv-android-lib](https://github.com/mpv-android/mpv-android)** (`libmpv` + FFmpeg + `libass`) — core playback engine
+- **NewPipeExtractor** — online music &amp; video search
+- **libtorrent4j** — magnet &amp; `.torrent` downloads
+- **CloudStream runtime** (GPL-3.0) &amp; **Vega providers** — plugin runtime support
+- **yt-dlp** &amp; **QuickJS-NG** — online stream extraction runtime
 - **Go Noto Universal** — multi-script subtitle fallback font
-- **LRCLIB** and the other lyric providers listed above
-- Inspired by the open-source **mpvRx** project
+- **LRCLIB** &amp; partner lyrics providers
+- Inspired by open-source **mpvRx**
 
-Viaura was created with **Google AI Studio**'s Android build feature and refined on a phone. Thanks to every open-source maintainer whose work makes this possible.
+---
 
 ## About the Developer
 
@@ -527,25 +398,54 @@ Viaura was created with **Google AI Studio**'s Android build feature and refined
     <td width="96" align="center"><img src="assets/branding/viaura-icon.png" width="72" alt="Viaura"></td>
     <td>
       <b>GOD KARTiK</b> — creator and maintainer of Viaura.<br>
-      Designs, builds and tests everything from a phone with Google AI Studio, and keeps Viaura free, ad-free and open to feedback.<br><br>
-      💬 <a href="https://t.me/god_kartik_viaura">Telegram community</a> &nbsp;·&nbsp;
+      Keeps Viaura free, ad-free, tracker-free, and actively improved with community feedback.<br><br>
+      💬 <a href="https://t.me/god_kartik_viaura">Telegram Community</a> &nbsp;·&nbsp;
       🐙 <a href="https://github.com/karrtik-xe">GitHub</a> &nbsp;·&nbsp;
-      🐞 <a href="https://github.com/karrtik-xe/Viaura/issues">Issues &amp; ideas</a>
+      🐞 <a href="https://github.com/karrtik-xe/Viaura/issues">Issues &amp; Feature Requests</a>
     </td>
   </tr>
 </table>
 
+---
+
 ## Disclaimer
 
-Viaura is a **media player**. It does **not** host, upload, distribute or ship any copyrighted content, streaming provider or plugin repository. Plugins and repositories are third-party software that **you** choose to add, and you are solely responsible for what you play, download or stream with them and for following the laws and terms of service in your country. Screenshots in this README are shown only to illustrate the user interface.
+Viaura is strictly a **media player**. It does **not** host, upload, distribute, or bundle any copyrighted content, streaming provider, or plugin repository. Third-party plugins and repositories are added solely at the user's discretion, and users are responsible for what they play, download, or stream and for complying with applicable local laws and terms of service. All screenshots in this README illustrate the player's own user interface only.
 
-## Support the Project
+---
 
-If Viaura is useful to you:
+## License &amp; Icons
 
-- ⭐ **Star** this repository
-- 🐞 Report bugs and suggest features in **[Issues](https://github.com/karrtik-xe/Viaura/issues)**
-- 💬 Join the **Telegram** community
-- ❤️ Support development via **UPI**: `kartiik.gpay@okicici` (also under *Settings → About*)
+README section icons use Google's [Material Symbols Rounded](https://github.com/google/material-design-icons), recolored on Material 3 Expressive tonal shapes for light and dark themes. See their [Apache 2.0 license](.github/readme/LICENSE-Material-Symbols).
 
-<p align="center"><b>Made with ❤️ by GOD KARTiK</b></p>
+---
+
+## Support
+
+If you find Viaura useful and would like to support its development, every contribution helps keep the project alive and moving forward.
+
+<div align="center">
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/coffee-dark.svg"><img src=".github/readme/icons/coffee-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> Support via UPI
+
+`kartiik.gpay@okicici`
+
+<a href="upi://pay?pa=kartiik.gpay@okicici&pn=GOD%20KARTiK&cu=INR&tn=Support%20Viaura">
+  <img src="assets/branding/upiqr-code.png" width="250" height="250" alt="Viaura UPI QR Code">
+</a>
+
+Scan with any UPI app (Google Pay, PhonePe, Paytm, BHIM) · Also available under **Settings → About**
+
+</div>
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/#karrtik-xe/Viaura&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=karrtik-xe/Viaura&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=karrtik-xe/Viaura&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=karrtik-xe/Viaura&type=date&legend=top-left" />
+ </picture>
+</a>
