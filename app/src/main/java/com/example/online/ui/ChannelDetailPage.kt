@@ -1200,6 +1200,7 @@ fun ChannelTabsRow(
     val selectedBounds = tabBounds[selectedId]
     val stripScroll = rememberScrollState()
     var stripWidthPx by remember { mutableStateOf(0) }
+    val stripInsetPx = with(density) { TAB_STRIP_SIDE_PADDING.toPx() }
     if (centerSelected) {
         LaunchedEffect(selectedId, selectedBounds, stripWidthPx) {
             val b = selectedBounds ?: return@LaunchedEffect
@@ -1211,7 +1212,6 @@ fun ChannelTabsRow(
     // The tab strip Row is inset by TAB_STRIP_SIDE_PADDING and every tab pads its label by TAB_LABEL_SIDE_PADDING.
     // The underline must sit exactly under the label (slightly wider than the text only), so it starts at the Row's
     // inset + the tab's own x + (label padding - TAB_UNDERLINE_OVERHANG) instead of the tab's raw left edge.
-    val stripInsetPx = with(density) { TAB_STRIP_SIDE_PADDING.toPx() }
     val underlineInsetPx = with(density) { (TAB_LABEL_SIDE_PADDING - TAB_UNDERLINE_OVERHANG).toPx() }
     val indicatorX by animateFloatAsState(
         targetValue = if (selectedBounds != null) stripInsetPx + selectedBounds.first + underlineInsetPx else 0f,
