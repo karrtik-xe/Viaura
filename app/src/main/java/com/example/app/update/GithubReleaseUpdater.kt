@@ -215,7 +215,7 @@ object AppUpdater {
     private val assetNameRegex = Regex("""^Viaura[-_]v?(.+?)(?:_b(\d+))?_([A-Za-z0-9-]+)\.apk$""")
     private val betaBuildRegex = Regex("""(?i)beta[.-]?(\d+)""")
     private val tagBuildRegex = Regex("""(?i)^nightly[-._]?(\d+)""")
-    private val buildMarkerRegex = Regex("""(?i)^viaura-build-(\d+)\.txt$""")
+    private val buildMarkerRegex = Regex("""(?i)^(?:z-)?viaura-(?:z-)?build-(\d+)\.txt$""")
 
     private fun parseRelease(r: JSONObject, pre: Boolean): AppUpdateInfo? {
         val assets = r.optJSONArray("assets") ?: return null

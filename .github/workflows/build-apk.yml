@@ -49,6 +49,8 @@ jobs:
       # ---------- 1. SOURCE & ASSETS ----------
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 20
 
       # Files that were renamed / moved in the feature-folder reorganisation. If the new ZIP was extracted over an old repo the
       # old copies are still there and would be compiled twice (redeclaration errors) - this removes them first.
@@ -602,8 +604,69 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          OUT=release-assets
-          echo "${VIAURA_VERSION_NAME}" > "$OUT/viaura-build-${VIAURA_BUILD_NUMBER}.txt"
+          export OUT=release-assets
+          # Build detailed release/changelog summary file sorted at the very bottom below all APKs (z-viaura-build-<N>.txt)
+          python3 - <<'PY' > "$OUT/z-viaura-build-${VIAURA_BUILD_NUMBER}.txt"
+          import os, pathlib, subprocess, datetime
+
+          ver = os.environ.get("VIAURA_VERSION_NAME", "").strip()
+          build_no = os.environ.get("VIAURA_BUILD_NUMBER", "").strip()
+          sha = os.environ.get("GITHUB_SHA", "")[:7]
+          now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+          out_dir = pathlib.Path(os.environ.get("OUT", "release-assets"))
+
+          def sh(cmd):
+              try:
+                  return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
+              except Exception:
+                  return ""
+
+          # Determine comparison base: previous tag/commit if available, else HEAD~1
+          prev_ref = sh(["git", "describe", "--tags", "--abbrev=0", "HEAD~1"]) or "HEAD~1"
+          if not sh(["git", "rev-parse", "--verify", prev_ref]):
+              prev_ref = ""
+
+          diff_lines = []
+          if prev_ref:
+              raw_diff = sh(["git", "diff", "--name-status", f"{prev_ref}..HEAD"])
+              if raw_diff:
+                  diff_lines = [ln for ln in raw_diff.splitlines() if ln.strip()]
+          if not diff_lines:
+              raw_show = sh(["git", "show", "--pretty=format:", "--name-status", "HEAD"])
+              diff_lines = [ln for ln in raw_show.splitlines() if ln.strip()]
+
+          commits = sh(["git", "log", "-n", "5", "--pretty=format:- %h %s (%ci)"])
+          apks = sorted([p.name for p in out_dir.glob("*.apk")]) if out_dir.exists() else []
+
+          brain_section = ""
+          brain_path = pathlib.Path("brain.md")
+          if brain_path.is_file():
+              lines = brain_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+              update_indices = [i for i, l in enumerate(lines) if l.startswith("## Update")]
+              if update_indices:
+                  start = update_indices[-2] if len(update_indices) >= 2 else update_indices[-1]
+                  brain_section = "\n".join(lines[start:]).strip()
+
+          print(f"Viaura v{ver} (Build #{build_no})")
+          print(f"Commit: {sha} | Built: {now_utc}")
+          print("=" * 60)
+          if apks:
+              print("\n[APKs in This Release]")
+              for a in apks:
+                  print(f"  - {a}")
+          print("\n[Changed Files]")
+          if diff_lines:
+              for ln in diff_lines:
+                  print(f"  {ln}")
+          else:
+              print("  (Initial or single-commit checkout)")
+          if brain_section:
+              print("\n[Detailed Fixes & Summary]")
+              print(brain_section)
+          if commits:
+              print("\n[Recent Commits]")
+              print(commits)
+          PY
           ls -lh "$OUT"
 
           if [ "${{ github.event_name }}" = "release" ]; then
