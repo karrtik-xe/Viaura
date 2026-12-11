@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.view.OrientationEventListener
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -9,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -16,9 +20,67 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.example.ui.state.PlayerSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * Geometry, timing, and easing constants for the 3-stage landscape video player enter animation.
+ * Tracks the phone's physical landscape grip side in real time (even while HomeScreen is locked
+ * to portrait) so the video player enters directly on the held side without any flip/spin.
+ */
+object DeviceGripTracker {
+    /** +90f = normal landscape (camera left, ROTATION_90); -90f = reverse landscape (camera right, ROTATION_270). */
+    var lastLandscapeRotationSign by mutableFloatStateOf(90f)
+        private set
+
+    var isPhysicallyLandscapeNow by mutableStateOf(false)
+        private set
+
+    private var listener: OrientationEventListener? = null
+    private var refCount: Int = 0
+
+    fun acquire(context: Context) {
+        refCount++
+        if (listener == null) {
+            val appCtx = context.applicationContext
+            listener = object : OrientationEventListener(appCtx) {
+                override fun onOrientationChanged(orientation: Int) {
+                    if (orientation == ORIENTATION_UNKNOWN) return
+                    when (orientation) {
+                        in 60..120 -> {
+                            lastLandscapeRotationSign = -90f
+                            isPhysicallyLandscapeNow = true
+                        }
+                        in 240..300 -> {
+                            lastLandscapeRotationSign = 90f
+                            isPhysicallyLandscapeNow = true
+                        }
+                        in 0..35, in 145..215, in 325..359 -> {
+                            isPhysicallyLandscapeNow = false
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            if (listener?.canDetectOrientation() == true) {
+                listener?.enable()
+            }
+        } catch (_: Throwable) {}
+    }
+
+    fun release() {
+        refCount = (refCount - 1).coerceAtLeast(0)
+        if (refCount == 0) {
+            try { listener?.disable() } catch (_: Throwable) {}
+        }
+    }
+
+    fun activityOrientationForSign(sign: Float): Int =
+        if (sign < 0f) ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+}
+
+/**
+ * Geometry, timing, and easing constants for the landscape video player enter animation.
  * Kept centralized so margins, durations, and curves can be tweaked easily.
  */
 object LandscapePlayerEnterDefaults {
@@ -41,20 +103,32 @@ object LandscapePlayerEnterDefaults {
     const val STAGE_2_DURATION_MS: Int = 420
     val STAGE_2_EASING: CubicBezierEasing = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
 
-    // Stage 3: fade in player controls after expand finishes (~250 ms)
-    const val STAGE_3_CONTROLS_FADE_MS: Int = 250
-    val STAGE_3_CONTROLS_EASING: CubicBezierEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
+    // Controls fade-in right as the card emerges from the bottom (visible during Stage 1 & 2)
+    const val CONTROLS_EMERGE_FADE_MS: Int = 160
+    val CONTROLS_EMERGE_EASING: CubicBezierEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
 
     // Dimming backdrop alpha behind the rising card (reveals margins & top corners cleanly)
     const val BACKDROP_SCRIM_START_ALPHA: Float = 0.55f
     const val BACKDROP_SCRIM_END_ALPHA: Float = 1.0f
 
-    // Maximum wait for the window to complete portrait -> landscape switch before running Stage 1
-    const val LANDSCAPE_WAIT_TIMEOUT_MS: Long = 500L
+    // Maximum wait if window is finishing an orientation switch when not using fake-landscape entry
+    const val LANDSCAPE_WAIT_TIMEOUT_MS: Long = 450L
 
     // Total container enter duration (Stage 1 + delay + Stage 2 = 850 ms)
     val TOTAL_CONTAINER_DURATION_MS: Int
         get() = STAGE_1_DURATION_MS + STAGE_2_DELAY_MS.toInt() + STAGE_2_DURATION_MS
+}
+
+/**
+ * Picks the exact landscape Compose rotation (+90f normal landscape, -90f reverse landscape)
+ * matching the user's Settings choice or current physical grip side.
+ */
+internal fun resolveEntryLandscapeRotationSign(orientationSetting: String): Float {
+    return when (orientationSetting.uppercase()) {
+        "REVERSE_LANDSCAPE" -> -90f
+        "LANDSCAPE" -> 90f
+        else -> DeviceGripTracker.lastLandscapeRotationSign
+    }
 }
 
 /**
@@ -74,10 +148,13 @@ internal fun willEnterPlayerInLandscape(
         val w = m?.groupValues?.getOrNull(1)?.toLongOrNull()
         val h = m?.groupValues?.getOrNull(2)?.toLongOrNull()
         val videoIsWide = w != null && h != null && w > h
-        return videoIsWide || currentOrientation == Configuration.ORIENTATION_LANDSCAPE
+        return videoIsWide ||
+            currentOrientation == Configuration.ORIENTATION_LANDSCAPE ||
+            DeviceGripTracker.isPhysicallyLandscapeNow
     }
-    // FULL_SENSOR / AUTO: enters landscape if the window is already landscape
-    return currentOrientation == Configuration.ORIENTATION_LANDSCAPE
+    // FREE / FULL_SENSOR: enters landscape if window or physical grip is landscape
+    return currentOrientation == Configuration.ORIENTATION_LANDSCAPE ||
+        DeviceGripTracker.isPhysicallyLandscapeNow
 }
 
 @Stable
@@ -126,7 +203,6 @@ internal fun rememberLandscapePlayerEnterState(
     LaunchedEffect(sessionKey) {
         if (!state.enabled) return@LaunchedEffect
 
-        // Wait until the window settles into landscape so Stage 1 runs cleanly in landscape coordinates.
         val waitStart = SystemClock.uptimeMillis()
         while (!latestIsLandscape &&
             (SystemClock.uptimeMillis() - waitStart) < LandscapePlayerEnterDefaults.LANDSCAPE_WAIT_TIMEOUT_MS
@@ -138,6 +214,18 @@ internal fun rememberLandscapePlayerEnterState(
         if (!latestIsLandscape) {
             state.snapFinished()
             return@LaunchedEffect
+        }
+
+        // Fade controls in cleanly right as the card emerges from the bottom so the saved
+        // resume position, controls, and centered refresh spinner are visible during Stage 1 & 2.
+        launch {
+            state.stage3ControlsAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = LandscapePlayerEnterDefaults.CONTROLS_EMERGE_FADE_MS,
+                    easing = LandscapePlayerEnterDefaults.CONTROLS_EMERGE_EASING
+                )
+            )
         }
 
         // Stage 1: slide card up from +105% below the bottom edge to 0
@@ -161,15 +249,6 @@ internal fun rememberLandscapePlayerEnterState(
             )
         )
         state.isEnterContainerFinished = true
-
-        // Stage 3: fade in player controls once expand completes
-        state.stage3ControlsAlpha.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = LandscapePlayerEnterDefaults.STAGE_3_CONTROLS_FADE_MS,
-                easing = LandscapePlayerEnterDefaults.STAGE_3_CONTROLS_EASING
-            )
-        )
     }
 
     return state

@@ -264,6 +264,12 @@ class MainActivity : ComponentActivity() {
             SleepTimerManager.expired.collect { handleSleepTimerExpired() }
         }
         setContent {
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                com.example.ui.screens.DeviceGripTracker.acquire(applicationContext)
+                onDispose {
+                    com.example.ui.screens.DeviceGripTracker.release()
+                }
+            }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val currentScreen by viewModel.currentScreenState.collectAsStateWithLifecycle()
             var showLaunchSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
@@ -335,10 +341,16 @@ class MainActivity : ComponentActivity() {
                             if (enteringLandscape) {
                                 ContentTransform(
                                     targetContentEnter = EnterTransition.None,
-                                    initialContentExit = fadeOut(
+                                    initialContentExit = scaleOut(
+                                        targetScale = 0.96f,
                                         animationSpec = tween(
                                             durationMillis = com.example.ui.screens.LandscapePlayerEnterDefaults.TOTAL_CONTAINER_DURATION_MS,
-                                            easing = LinearEasing
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) + fadeOut(
+                                        animationSpec = tween(
+                                            durationMillis = 120,
+                                            delayMillis = (com.example.ui.screens.LandscapePlayerEnterDefaults.TOTAL_CONTAINER_DURATION_MS - 120).coerceAtLeast(0)
                                         )
                                     ),
                                     targetContentZIndex = 1f
