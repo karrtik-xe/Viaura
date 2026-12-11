@@ -74,8 +74,7 @@ object CrashReporter {
                 val sw = StringWriter()
                 error.printStackTrace(PrintWriter(sw))
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                val recentLog = readRecentLogcat(80)
-                val text = buildString {
+                val baseText = buildString {
                     append("=== VIAURA CRASH REPORT ===\n")
                     append("Type: Uncaught Kotlin/Java Exception\n")
                     append("Time: ").append(stamp).append('\n')
@@ -88,10 +87,6 @@ object CrashReporter {
                     append("Exception: ").append(error::class.java.name).append(": ").append(error.message ?: "-").append("\n\n")
                     append("--- STACK TRACE ---\n")
                     append(sw.toString())
-                    if (recentLog.isNotBlank()) {
-                        append("\n--- RECENT LOGCAT ---\n")
-                        append(recentLog)
-                    }
                     synchronized(crumbs) {
                         if (crumbs.isNotEmpty()) {
                             append("\n--- LAST ACTIONS BEFORE THE CRASH ---\n")
@@ -100,7 +95,13 @@ object CrashReporter {
                         }
                     }
                 }
-                File(app.filesDir, FILE_NAME).writeText(text.take(60_000))
+                val crashFile = File(app.filesDir, FILE_NAME)
+                // Write the core crash stacktrace immediately before spawning logcat so process teardown cannot drop it.
+                crashFile.writeText(baseText.take(60_000))
+                val recentLog = readRecentLogcat(80)
+                if (recentLog.isNotBlank()) {
+                    crashFile.writeText("$baseText\n--- RECENT LOGCAT ---\n$recentLog".take(60_000))
+                }
             } catch (_: Throwable) {
             }
             previous?.uncaughtException(thread, error)
@@ -147,6 +148,8 @@ object CrashReporter {
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash (libmpv / JNI)"
                 ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
                 ApplicationExitInfo.REASON_CRASH -> "Crash"
+                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "App startup crash"
+                ApplicationExitInfo.REASON_SIGNALED -> "Process killed by OS signal"
                 else -> return null
             }
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(newest.timestamp))
@@ -200,7 +203,19 @@ object CrashReporter {
     private fun readRecentLogcat(lines: Int): String {
         return try {
             val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", lines.toString()))
-            val out = proc.inputStream.bufferedReader().use { it.readText() }
+            var out = ""
+            val readerThread = Thread {
+                out = try {
+                    proc.inputStream.bufferedReader().use { it.readText() }
+                } catch (_: Throwable) {
+                    ""
+                }
+            }.apply { isDaemon = true; start() }
+            readerThread.join(350L)
+            if (readerThread.isAlive) {
+                try { proc.destroyForcibly() } catch (_: Throwable) {}
+                return ""
+            }
             try { proc.destroy() } catch (_: Throwable) {}
             out.lineSequence()
                 .filter { line ->

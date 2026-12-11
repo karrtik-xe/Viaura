@@ -74,6 +74,11 @@ enum class Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        @Volatile
+        private var crashReportCheckedThisProcess = false
+    }
+
     private val viewModel: AppViewModel by viewModels()
     private var pendingPermissionCallback: ((Boolean) -> Unit)? = null
 
@@ -169,11 +174,11 @@ class MainActivity : ComponentActivity() {
     private fun applyLaunchWindowBackground() {
         try {
             val prefs = getSharedPreferences("video_player_settings_prefs", MODE_PRIVATE)
-            val mode = prefs.getString("key_theme_mode", "LIGHT") ?: "LIGHT"
+            val mode = prefs.getString("key_theme_mode", "SYSTEM") ?: "SYSTEM"
             val systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
             val dark = mode == "DARK" || (mode == "SYSTEM" && systemDark)
-            val amoled = prefs.getBoolean("key_amoled_black_mode", false)
+            val amoled = prefs.getBoolean("key_amoled_black_mode", true)
             val color = if (dark) (if (amoled) 0xFF000000.toInt() else 0xFF090D16.toInt()) else 0xFFF8FAFC.toInt()
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
         } catch (_: Throwable) {
@@ -206,7 +211,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Keeps the reason of a crash so it can be shown (and copied) on the next start.
         com.example.util.CrashReporter.install(applicationContext)
-        val previousCrashReport = if (savedInstanceState == null) com.example.util.CrashReporter.consume(applicationContext) else null
+        val previousCrashReport = if (!crashReportCheckedThisProcess) {
+            crashReportCheckedThisProcess = true
+            com.example.util.CrashReporter.consume(applicationContext)
+        } else null
         applyLaunchWindowBackground()
         com.example.util.DownloadStore.init(applicationContext)
         // listening behaviour for the music recommendations (reads the real playback only, off the main thread)

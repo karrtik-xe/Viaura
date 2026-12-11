@@ -2110,7 +2110,7 @@ class MpvPlayerController {
             view.mpv.setPropertyString("vo", "gpu")
             view.mpv.setPropertyString("hwdec", resolveHwdecValue())
             view.mpv.setPropertyString("framedrop", "vo")
-            _isBuffering.value = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
+            _isBuffering.value = true
 
             // 2. Re-instantiate media stream decoder cleanly on the new Surface
             val startSec = (currentPos / 1000.0).coerceAtLeast(0.0)
@@ -2207,9 +2207,11 @@ class MpvPlayerController {
                     _isPlaying.value = wasPlaying
                     }
                 } catch (_: Throwable) {}
+                if (!onlineStreamMode && !directStreamMode) _isBuffering.value = false
                 scheduleAdvancedAssSync(900L)
             }
         } catch (t: Throwable) {
+            if (!onlineStreamMode && !directStreamMode) _isBuffering.value = false
             t.printStackTrace()
         }
     }
@@ -2518,7 +2520,9 @@ class MpvPlayerController {
                             }
                         }
                         if (!onlineStreamMode && !directStreamMode && !archiveStreamMode && !webLinkMode) {
-                            _isBuffering.value = false
+                            if (paused || (System.currentTimeMillis() - directStreamLoadStartedAt > 1200L)) {
+                                _isBuffering.value = false
+                            }
                         } else if (onlineStreamMode && (posSec == null || posSec < 0.0) && !directStreamErrorShown) {
                             // The stream has not delivered its first frame yet: keep the buffering animation visible
                             // instead of a silent black screen.
@@ -2725,11 +2729,10 @@ class MpvPlayerController {
         }
         // ytdl_hook (yt-dlp) is only on for pages that were routed to it; every other load keeps it off
         if (!ytdlpMode) com.example.ytdlp.YtdlpManager.disableMpvHook()
-        val isStreamingSource = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
         _errorMessage.value = null
         _playbackFailed.value = false
         failureWatchPath = null
-        _isBuffering.value = isStreamingSource
+        _isBuffering.value = true
         if (currentFilePath != filePath) {
             builtInSubtitleNames.clear()
             loadedExternalSubtitles.clear()
@@ -2769,7 +2772,7 @@ class MpvPlayerController {
         if (isReleased) return
         subtitleSelectionGeneration.incrementAndGet()
         val view = mpvView ?: return
-        _isBuffering.value = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
+        _isBuffering.value = true
         val isArchive = archiveStreamMode || com.example.util.archive.ArchiveStore.isArchivePath(filePath) || com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(filePath)
         if (isArchive) {
             archiveStreamMode = true

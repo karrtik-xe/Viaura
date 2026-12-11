@@ -273,7 +273,9 @@ private fun VideoPlayerScreenImpl(
         entryRequestedMode == "REVERSE_LANDSCAPE" ||
         entryRequestedMode == "SENSOR_LANDSCAPE" ||
         (entryRequestedMode == "VIDEO" && entryVideoIsWide)
-    var entryFakeLandscape by remember { mutableStateOf(entryWantsLandscape && !isLandscape && !uiState.playerSettings.portraitChannelPlayer) }
+    // Open directly in the target orientation so native VideoPlayerMpvView / libmpv initializes once on stable window bounds
+    // instead of spawning mid-rotation after a 420 ms Compose rotation delay (which could crash or stutter in landscape).
+    var entryFakeLandscape by remember { mutableStateOf(false) }
     val entryFakeRotation = if (entryRequestedMode == "REVERSE_LANDSCAPE") -90f else 90f
 
     LaunchedEffect(isLandscape) {
