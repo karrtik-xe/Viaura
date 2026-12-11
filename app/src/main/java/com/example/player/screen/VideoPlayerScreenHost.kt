@@ -248,11 +248,16 @@ private fun VideoPlayerScreenImpl(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var wasInLandscape by remember { mutableStateOf(false) }
 
+    val myPlayerSessionId = remember { com.example.player.ActivePlayerSession.currentId }
     var waitForPortraitBeforeBack by remember { mutableStateOf(false) }
     // Haptic feedback is for the app UI only: keep every player control / gesture silent while this screen is open.
     DisposableEffect(Unit) {
         com.example.util.AppHaptics.inVideoPlayer = true
-        onDispose { com.example.util.AppHaptics.inVideoPlayer = false }
+        onDispose {
+            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
+                com.example.util.AppHaptics.inVideoPlayer = false
+            }
+        }
     }
 
     var entryLoadDelayDone by remember { mutableStateOf(false) }
@@ -306,7 +311,9 @@ private fun VideoPlayerScreenImpl(
             activity?.requestedOrientation = requestedFinal
         }
         onDispose {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
         }
     }
 
@@ -1773,11 +1780,13 @@ private fun VideoPlayerScreenImpl(
             controller.togglePlayPause()
         }
         onDispose {
-            PipModeState.isPlayerActive = false
-            PipModeState.isCurrentlyPlaying = false
-            PipModeState.autoPipEnabled = false
-            PipModeState.onPlayPauseToggle = null
-            PipModeState.requestPipUpdate?.invoke(false, false)
+            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
+                PipModeState.isPlayerActive = false
+                PipModeState.isCurrentlyPlaying = false
+                PipModeState.autoPipEnabled = false
+                PipModeState.onPlayPauseToggle = null
+                PipModeState.requestPipUpdate?.invoke(false, false)
+            }
         }
     }
 
@@ -2665,7 +2674,15 @@ private fun VideoPlayerScreenImpl(
     }
 
     // Screen bars and brightness follow the active Player Settings.
-    LaunchedEffect(brightness) {
+    LaunchedEffect(brightness, uiState.playerSettings.rememberBrightness) {
+        if (uiState.playerSettings.rememberBrightness) {
+            try {
+                context.getSharedPreferences("viaura_display", Context.MODE_PRIVATE)
+                    .edit()
+                    .putFloat("remembered_brightness", brightness)
+                    .apply()
+            } catch (_: Throwable) {}
+        }
         val window = activity?.window ?: return@LaunchedEffect
         val lp = window.attributes
         lp.screenBrightness = brightness.coerceIn(0.01f, 1.0f)
@@ -2693,7 +2710,7 @@ private fun VideoPlayerScreenImpl(
             window.attributes = lp
         }
         onDispose {
-            if (window != null) {
+            if (window != null && com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
                 if (oldBackground != null) window.setBackgroundDrawable(oldBackground)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val lp = window.attributes
@@ -2729,15 +2746,25 @@ private fun VideoPlayerScreenImpl(
     // so this is harmless even when BackHandler or an autoplay-close path already ran it.
     DisposableEffect(Unit) {
         onDispose {
-            val win = activity?.window
-            if (win != null) {
-                val insetsController = WindowCompat.getInsetsController(win, win.decorView)
-                insetsController.show(WindowInsetsCompat.Type.systemBars())
-                val lp = win.attributes
-                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                win.attributes = lp
+            if (uiState.playerSettings.rememberBrightness) {
+                try {
+                    context.getSharedPreferences("viaura_display", Context.MODE_PRIVATE)
+                        .edit()
+                        .putFloat("remembered_brightness", brightness)
+                        .apply()
+                } catch (_: Throwable) {}
             }
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
+                val win = activity?.window
+                if (win != null) {
+                    val insetsController = WindowCompat.getInsetsController(win, win.decorView)
+                    insetsController.show(WindowInsetsCompat.Type.systemBars())
+                    val lp = win.attributes
+                    lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    win.attributes = lp
+                }
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
             persistPlaybackPosition()
             controller.resetFrameRateHint() // refresh rate back to normal when the player closes (or parks in the mini player)
             // Parked in the video mini player: it keeps playing there and is released by the mini player.

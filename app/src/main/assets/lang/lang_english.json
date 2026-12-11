@@ -1150,5 +1150,7 @@
   "Skip to Vitube": "Skip to Vitube",
   "Finish": "Finish",
   "GitHub (.txt)": "GitHub (.txt)",
-  "Telegram (.txt)": "Telegram (.txt)"
+  "Telegram (.txt)": "Telegram (.txt)",
+  "Grant storage permissions to load device folders, subtitles & downloads.": "Grant storage permissions to load device folders, subtitles & downloads.",
+  "Skip to Otube": "Skip to Otube"
 }

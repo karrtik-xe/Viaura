@@ -598,9 +598,10 @@ fun AudioMusicTabContent(
             modifier = Modifier.fillMaxSize()
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                val showAudioInlinePermissions = com.example.ui.components.PermissionOnboardingState.shouldShowInline(context)
                 if (viewMode == ViewMode.FOLDER && selectedFolder == null) {
                     // ================= FOLDER VIEW (ROOT) ================= //
-                    if (folderLayoutMode == LayoutMode.GRID) {
+                    if (folderLayoutMode == LayoutMode.GRID && !showAudioInlinePermissions) {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 150.dp),
                             modifier = Modifier.fillMaxSize(),
@@ -660,7 +661,16 @@ fun AudioMusicTabContent(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                             }
-                            if (sortedFolders.isEmpty() && !isScanning) {
+                            if (showAudioInlinePermissions) {
+                                item(contentType = "inline_audio_permissions") {
+                                    com.example.ui.components.InlineSteppedPermissionsCard(
+                                        isDark = isDark,
+                                        skipLabelWhenRequired = "Skip to Otube",
+                                        onSkipRequired = { onSelectFolder(ONLINE_FOLDER_ITEM) },
+                                        onCompleted = { scanAudioFiles(force = true, showIndicator = true) }
+                                    )
+                                }
+                            } else if (sortedFolders.isEmpty() && !isScanning) {
                                 item(contentType = "empty_folders") {
                                     EmptyAudioFoldersInlineView(
                                         isDark = isDark,
@@ -748,7 +758,28 @@ fun AudioMusicTabContent(
                             }
                         }
                     }
-                    if (activeTrackList.isEmpty() && !isScanning) {
+                    if (showAudioInlinePermissions && selectedFolder == null) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item(contentType = "online_folder") {
+                                OnlineFolderCard(
+                                    isDark = isDark,
+                                    onClick = { onSelectFolder(ONLINE_FOLDER_ITEM) }
+                                )
+                            }
+                            item(contentType = "inline_audio_permissions") {
+                                com.example.ui.components.InlineSteppedPermissionsCard(
+                                    isDark = isDark,
+                                    skipLabelWhenRequired = "Skip to Otube",
+                                    onSkipRequired = { onSelectFolder(ONLINE_FOLDER_ITEM) },
+                                    onCompleted = { scanAudioFiles(force = true, showIndicator = true) }
+                                )
+                            }
+                        }
+                    } else if (activeTrackList.isEmpty() && !isScanning) {
                         EmptyAudioView(
                             isDark = isDark,
                             message = if (searchQuery.isNotBlank()) "No audio tracks matching '$searchQuery'" else "No audio tracks found"

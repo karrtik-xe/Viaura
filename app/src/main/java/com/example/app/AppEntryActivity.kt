@@ -319,6 +319,9 @@ class MainActivity : ComponentActivity() {
                 AnimatedContent(
                     modifier = if (splashBlurRadius > 0.dp) Modifier.blur(splashBlurRadius) else Modifier,
                     targetState = currentScreen,
+                    contentKey = { screen ->
+                        if (screen == Screen.PLAYER) "PLAYER_${viewModel.activePlayerSessionId}" else screen.name
+                    },
                     transitionSpec = {
                         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
                         val duration = { base: Int -> (base / speed).roundToInt().coerceIn(0, 1400) }

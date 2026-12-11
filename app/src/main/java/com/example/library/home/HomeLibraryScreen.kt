@@ -1299,14 +1299,13 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (!hasPermission) {
-            showPermissionDialog = true
-        }
         reloadFolders(false)
     }
 
     LaunchedEffect(hasPermission) {
-        reloadFolders(false)
+        if (hasPermission) {
+            reloadFolders(false)
+        }
     }
 
     // Dynamic Density Override for Zoom / Scaling
@@ -2411,91 +2410,10 @@ fun HomeScreen(
                         )
                     }
                     NavigationTab.HOME -> {
+                        val showInlinePermissions = com.example.ui.components.PermissionOnboardingState.shouldShowInline(context)
                         // No spacer above the folder / video lists: they carry LIST_TOP_GAP as contentPadding, so scrolled items
                         // glide up to the header's bottom edge instead of being cut a few dp earlier.
-                        if (isOnlineVideoOpen || !hasPermission) Spacer(modifier = Modifier.height(4.dp))
-
-                // Permission Warning Banner if permission is not granted (Liquid Glass Frosted style)
-                if (!hasPermission) {
-                    val bannerAlphaRatio = (uiState.glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
-                    val bannerBg = if (isDark) {
-                        if (bannerAlphaRatio >= 0.99f) Neutral.D1E293B
-                        else Neutral.D1E293B.copy(alpha = (0.35f + 0.65f * bannerAlphaRatio).coerceIn(0.20f, 1.0f))
-                    } else {
-                        if (bannerAlphaRatio >= 0.99f) Color(0xFFEFF6FF)
-                        else Color(0xFFEFF6FF).copy(alpha = (0.45f + 0.55f * bannerAlphaRatio).coerceIn(0.25f, 1.0f))
-                    }
-                    val bannerBorder = if (isDark) {
-                        AccentSkyBlue.copy(alpha = (0.25f + 0.45f * bannerAlphaRatio).coerceIn(0.20f, 0.70f))
-                    } else {
-                        AccentSkyBlueStrong.copy(alpha = (0.20f + 0.40f * bannerAlphaRatio).coerceIn(0.15f, 0.60f))
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .shadow(
-                                elevation = 6.dp,
-                                shape = RoundedCornerShape(16.dp),
-                                ambientColor = Color.Black.copy(alpha = 0.15f),
-                                spotColor = Color.Black.copy(alpha = 0.20f)
-                            )
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(bannerBg)
-                            .border(1.dp, bannerBorder, RoundedCornerShape(16.dp))
-                            .clickable { showPermissionDialog = true }
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(AccentSkyBlueStrong.copy(alpha = 0.25f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                StyledIcon(
-                                drawableRes = R.drawable.viaura_winrar,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Storage access is restricted",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = primaryText
-                                )
-                                Text(
-                                    text = "Tap to grant permission & scan all device video albums",
-                                    fontSize = 11.5.sp,
-                                    color = secondaryText
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AccentGradient)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = "Grant",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-                }
+                        if (isOnlineVideoOpen) Spacer(modifier = Modifier.height(4.dp))
 
                 // 5. Main Content Area with Browser-like Liquid Pull-to-Refresh
                 // an open provider page (Network > Media) refreshes its own categories on pull-down, not the folder list
@@ -2695,7 +2613,36 @@ fun HomeScreen(
 
                             ViewMode.LIBRARY -> {
                                 // LIBRARY VIEW: Unified all videos view
-                                if (allLibraryVideos.isEmpty()) {
+                                if (showInlinePermissions && searchQuery.isBlank()) {
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 100.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        item(contentType = "online_video_folder") {
+                                            OnlineFolderCard(
+                                                isDark = isDark,
+                                                title = "Vitube",
+                                                subtitle = "Search & stream any video online",
+                                                onClick = { com.example.ui.components.OnlineVideoFeedState.isOpen = true }
+                                            )
+                                        }
+                                        item(contentType = "inline_permissions_card") {
+                                            com.example.ui.components.InlineSteppedPermissionsCard(
+                                                isDark = isDark,
+                                                glassBlurTransparency = uiState.glassBlurTransparency,
+                                                skipLabelWhenRequired = "Skip to Vitube",
+                                                onSkipRequired = { com.example.ui.components.OnlineVideoFeedState.isOpen = true },
+                                                onCompleted = {
+                                                    hasPermission = hasVideoPermission(context)
+                                                    viewModel?.setHasMediaPermission(hasPermission)
+                                                    viewModel?.triggerLibraryRefresh()
+                                                    reloadFolders(true)
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else if (allLibraryVideos.isEmpty()) {
                                     Box(
                                         modifier = Modifier.fillMaxSize(),
                                         contentAlignment = Alignment.Center
@@ -2820,11 +2767,11 @@ fun HomeScreen(
 
                             ViewMode.FOLDER -> {
                                 // FOLDER VIEW: Standard folder list/grid
-                                if (displayedFolders.isEmpty()) {
+                                if (showInlinePermissions || displayedFolders.isEmpty()) {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 84.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        contentPadding = PaddingValues(top = LIST_TOP_GAP, bottom = 100.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         if (searchQuery.isBlank()) {
                                             item(contentType = "online_video_folder") {
@@ -2836,62 +2783,61 @@ fun HomeScreen(
                                                 )
                                             }
                                         }
-                                        item {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.Center,
-                                                    modifier = Modifier.padding(24.dp)
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(72.dp)
-                                                            .clip(CircleShape)
-                                                            .background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        StyledIcon(
-                                                imageVector = Icons.Outlined.Folder,
-                                                            contentDescription = null,
-                                                            tint = AccentSkyBlue,
-                                                            modifier = Modifier.size(38.dp)
-                                                        )
+                                        if (showInlinePermissions) {
+                                            item(contentType = "inline_permissions_card") {
+                                                com.example.ui.components.InlineSteppedPermissionsCard(
+                                                    isDark = isDark,
+                                                    glassBlurTransparency = uiState.glassBlurTransparency,
+                                                    skipLabelWhenRequired = "Skip to Vitube",
+                                                    onSkipRequired = { com.example.ui.components.OnlineVideoFeedState.isOpen = true },
+                                                    onCompleted = {
+                                                        hasPermission = hasVideoPermission(context)
+                                                        viewModel?.setHasMediaPermission(hasPermission)
+                                                        viewModel?.triggerLibraryRefresh()
+                                                        reloadFolders(true)
                                                     }
-                                                    Spacer(modifier = Modifier.height(14.dp))
-                                                    Text(
-                                                        text = if (searchQuery.isNotBlank()) "No matching folders found" else if (!hasPermission) "Media permission required" else "No video folders found",
-                                                        fontSize = 16.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = primaryText,
-                                                        textAlign = TextAlign.Center
-                                                    )
-                                                    Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(
-                                                        text = if (searchQuery.isNotBlank()) "Try searching for a different folder name" else if (!hasPermission) "Grant media permission to automatically detect and browse your device's video library" else "Swipe down to refresh your video library",
-                                                        fontSize = 12.sp,
-                                                        color = secondaryText,
-                                                        textAlign = TextAlign.Center
-                                                    )
-                                                    if (!hasPermission) {
-                                                        Spacer(modifier = Modifier.height(16.dp))
+                                                )
+                                            }
+                                        } else {
+                                            item {
+                                                Box(
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center,
+                                                        modifier = Modifier.padding(24.dp)
+                                                    ) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .clip(RoundedCornerShape(14.dp))
-                                                                .background(AccentGradient)
-                                                                .clickable { showPermissionDialog = true }
-                                                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                                                                .size(72.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0),
                                                             contentAlignment = Alignment.Center
                                                         ) {
-                                                            Text(
-                                                                text = "Grant Media Access",
-                                                                fontSize = 13.5.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = Color.White
+                                                            StyledIcon(
+                                                    imageVector = Icons.Outlined.Folder,
+                                                                contentDescription = null,
+                                                                tint = AccentSkyBlue,
+                                                                modifier = Modifier.size(38.dp)
                                                             )
                                                         }
+                                                        Spacer(modifier = Modifier.height(14.dp))
+                                                        Text(
+                                                            text = if (searchQuery.isNotBlank()) "No matching folders found" else "No video folders found",
+                                                            fontSize = 16.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = primaryText,
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                        Spacer(modifier = Modifier.height(4.dp))
+                                                        Text(
+                                                            text = if (searchQuery.isNotBlank()) "Try searching for a different folder name" else "Swipe down to refresh your video library",
+                                                            fontSize = 12.sp,
+                                                            color = secondaryText,
+                                                            textAlign = TextAlign.Center
+                                                        )
                                                     }
                                                 }
                                             }

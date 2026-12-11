@@ -558,6 +558,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var homeFolderGridScrollIndex: Int = 0
     var homeFolderGridScrollOffset: Int = 0
 
+    var activePlayerSessionId by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+
     fun startPlaying(video: com.example.ui.screens.VideoItem, playlist: List<com.example.ui.screens.VideoItem>) {
         // Network-tab links go into "Recent Streams", so a stream closed by mistake can be reopened.
         if (video.isNetworkStream) {
@@ -569,6 +572,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (_: Throwable) {}
         }
+        activePlayerSessionId += 1L
+        com.example.player.ActivePlayerSession.currentId = activePlayerSessionId
         activeVideoItem = video
         activeVideoPlaylist = playlist
         screenBeforePlayer = currentScreenState.value.takeIf { it != com.example.Screen.PLAYER }

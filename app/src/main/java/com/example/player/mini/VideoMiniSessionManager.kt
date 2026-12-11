@@ -34,6 +34,11 @@ class VideoMiniSession(
     val loadedKey: String?
 )
 
+object ActivePlayerSession {
+    @Volatile
+    var currentId: Long = 0L
+}
+
 object VideoMiniPlayerManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -128,7 +133,7 @@ object VideoMiniPlayerManager {
         val s = _session.value ?: return null
         val same = video != null &&
             ((s.video.path.isNotBlank() && s.video.path == video.path) || (s.video.id == video.id && s.video.uri == video.uri))
-        if (same && s.controller.isAlive) return takeForExpand()
+        if (same && s.controller.isAlive && s.loadedKey != null && s.controller.durationMs.value > 0L) return takeForExpand()
         close()
         return null
     }
