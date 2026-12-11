@@ -172,11 +172,11 @@ object SettingsPreferencesManager {
 
     fun loadSettings(context: Context): UiState {
         val prefs = getPrefs(context)
-        val themeStr = prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.name) ?: ThemeMode.LIGHT.name
+        val themeStr = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
         val themeMode = try {
             ThemeMode.valueOf(themeStr)
         } catch (_: Exception) {
-            ThemeMode.LIGHT
+            ThemeMode.SYSTEM
         }
 
         val appScale = prefs.getFloat(KEY_APP_SCALE, 75f).coerceIn(1f, 100f)
@@ -191,7 +191,7 @@ object SettingsPreferencesManager {
         }
 
         val frameStepAmount = prefs.getInt(KEY_FRAME_STEP_AMOUNT, 1).coerceIn(1, 30)
-        val copyTimestamp = prefs.getBoolean(KEY_COPY_TIMESTAMP, true)
+        val copyTimestamp = prefs.getBoolean(KEY_COPY_TIMESTAMP, false)
 
         val hwStr = prefs.getString(KEY_HW_ACCEL_MODE, HwAccelMode.FORCE.name) ?: HwAccelMode.FORCE.name
         val hwAccelMode = try {
@@ -253,7 +253,7 @@ object SettingsPreferencesManager {
             AppThemeVariant.DYNAMIC
         }
         val customThemeGradients = decodeCustomThemeGradients(prefs.getString(KEY_CUSTOM_THEME_GRADIENTS, null))
-        val amoledBlackMode = prefs.getBoolean(KEY_AMOLED_BLACK_MODE, false)
+        val amoledBlackMode = prefs.getBoolean(KEY_AMOLED_BLACK_MODE, true)
         val liquidGlassMode = prefs.getBoolean(KEY_LIQUID_GLASS_MODE, true)
         val liquidGlassParams = com.example.ui.components.LiquidGlassParams.decode(prefs.getString(KEY_LIQUID_GLASS_PARAMS, null))
         val liquidGlassControls = prefs.getBoolean(KEY_LIQUID_GLASS_CONTROLS, true)
@@ -273,11 +273,11 @@ object SettingsPreferencesManager {
 
         // Thumbnails
         val showVideoThumbnails = prefs.getBoolean(KEY_SHOW_VIDEO_THUMBNAILS, true)
-        val thumbStratStr = prefs.getString(KEY_THUMBNAIL_STRATEGY, ThumbnailStrategy.SMART.name) ?: ThumbnailStrategy.SMART.name
+        val thumbStratStr = prefs.getString(KEY_THUMBNAIL_STRATEGY, ThumbnailStrategy.EMBEDDED_AND_GENERATED.name) ?: ThumbnailStrategy.EMBEDDED_AND_GENERATED.name
         val thumbnailStrategy = try {
             ThumbnailStrategy.valueOf(thumbStratStr)
         } catch (_: Exception) {
-            ThumbnailStrategy.SMART
+            ThumbnailStrategy.EMBEDDED_AND_GENERATED
         }
         val thumbQualStr = prefs.getString(KEY_THUMBNAIL_QUALITY, ThumbnailQuality.HIGH.name) ?: ThumbnailQuality.HIGH.name
         val thumbnailQuality = try {
@@ -292,12 +292,12 @@ object SettingsPreferencesManager {
         // Navigation
         val showHomeTab = prefs.getBoolean(KEY_SHOW_HOME_TAB, true)
         val showMusicTab = prefs.getBoolean(KEY_SHOW_MUSIC_TAB, true)
-        val showRecentsTab = prefs.getBoolean(KEY_SHOW_RECENTS_TAB, true)
+        val showRecentsTab = prefs.getBoolean(KEY_SHOW_RECENTS_TAB, false)
         val showPlaylistsTab = prefs.getBoolean(KEY_SHOW_PLAYLISTS_TAB, true)
         val showNetworkTab = prefs.getBoolean(KEY_SHOW_NETWORK_TAB, true)
         val showDownloadsTab = prefs.getBoolean(KEY_SHOW_DOWNLOADS_TAB, true)
-        val showMediaServersTab = prefs.getBoolean(KEY_SHOW_MEDIA_SERVERS_TAB, false)
-        val showJellyfinTab = prefs.getBoolean(KEY_SHOW_JELLYFIN_TAB, false)
+        val showMediaServersTab = prefs.getBoolean(KEY_SHOW_MEDIA_SERVERS_TAB, true)
+        val showJellyfinTab = prefs.getBoolean(KEY_SHOW_JELLYFIN_TAB, true)
         val showPlexTab = prefs.getBoolean(KEY_SHOW_PLEX_TAB, false)
         val showEmbyTab = prefs.getBoolean(KEY_SHOW_EMBY_TAB, false)
         val rawTabOrder = prefs.getString(KEY_BOTTOM_TAB_ORDER, null)
@@ -342,7 +342,7 @@ object SettingsPreferencesManager {
         val selectedAudioVideos = prefs.getStringSet(KEY_SELECTED_AUDIO_VIDEOS, emptySet()) ?: emptySet()
         val enableAudioPitchCorrection = prefs.getBoolean(KEY_ENABLE_AUDIO_PITCH_CORRECTION, true)
         val volumeNormalization = prefs.getBoolean(KEY_VOLUME_NORMALIZATION, false)
-        val backgroundPlayback = prefs.getBoolean(KEY_BACKGROUND_PLAYBACK, false)
+        val backgroundPlayback = prefs.getBoolean(KEY_BACKGROUND_PLAYBACK, true)
         val audioChannelStr = prefs.getString(KEY_AUDIO_CHANNEL_MODE, AudioChannelMode.AUTO.name) ?: AudioChannelMode.AUTO.name
         val audioChannelMode = try {
             AudioChannelMode.valueOf(audioChannelStr)

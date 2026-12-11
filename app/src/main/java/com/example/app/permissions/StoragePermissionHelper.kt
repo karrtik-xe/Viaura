@@ -1,10 +1,5 @@
 package com.example.ui.components
 
-import com.example.ui.theme.Neutral
-
-import com.example.ui.theme.AccentSkyBlueStrong
-import com.example.R
-
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -13,11 +8,22 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.util.Log
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,23 +32,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FolderShared
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,11 +64,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,16 +76,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
-import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.R
+import com.example.ui.i18n.I18n
+import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
-import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.AccentSkyBlueStrong
 import com.example.ui.theme.DarkTextPrimary
 import com.example.ui.theme.DarkTextSecondary
-import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightTextPrimary
 import com.example.ui.theme.LightTextSecondary
-import android.util.Log
+import com.example.ui.theme.Neutral
 
 /**
  * Returns the version-appropriate runtime media permissions array:
@@ -108,10 +125,6 @@ fun hasAllFilesAccess(context: Context): Boolean {
  * Android 13+, legacy shared-storage access on older releases, or All Files Access.
  */
 fun hasVideoPermission(context: Context): Boolean {
-    // On Android 11+ Viaura intentionally requires the user to grant the
-    // system's All Files Access special access. Runtime media permissions are
-    // requested as part of the same onboarding flow, but this gate is what
-    // guarantees complete folder enumeration across OEM MediaStore variants.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         return Environment.isExternalStorageManager()
     }
@@ -120,6 +133,42 @@ fun hasVideoPermission(context: Context): Boolean {
         context,
         Manifest.permission.READ_EXTERNAL_STORAGE
     ) == PackageManager.PERMISSION_GRANTED
+}
+
+/**
+ * Checks whether the dedicated runtime Audio media permission is granted on Android 13+
+ * (or legacy storage permission on Android 12 and below).
+ */
+fun hasAudioMediaPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+}
+
+/**
+ * Checks whether the dedicated runtime Video media permission is granted on Android 13+
+ * (or legacy storage permission on Android 12 and below).
+ */
+fun hasStrictVideoMediaPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_VIDEO
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 }
 
 /**
@@ -134,6 +183,29 @@ fun openAppSettings(context: Context) {
         context.startActivity(intent)
     } catch (e: Exception) {
         Log.e("PermissionHandler", "Failed to open application details settings", e)
+    }
+}
+
+/**
+ * Opens Notification Settings for this app on Android 8+.
+ */
+fun openNotificationSettings(context: Context) {
+    try {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        Log.e("PermissionHandler", "Failed to open notification settings", e)
+        openAppSettings(context)
     }
 }
 
@@ -164,6 +236,22 @@ fun openAllFilesAccessSettings(context: Context) {
     }
 }
 
+private enum class PermissionStepKind {
+    ALL_FILES,
+    NOTIFICATIONS,
+    MUSIC_AUDIO,
+    VIDEOS
+}
+
+private data class PermissionStepSpec(
+    val kind: PermissionStepKind,
+    val title: String,
+    val reason: String,
+    val icon: ImageVector,
+    val drawableRes: Int? = null,
+    val skippableAfterGrantHint: Boolean = false
+)
+
 @Composable
 fun StoragePermissionDialog(
     isDark: Boolean,
@@ -174,11 +262,11 @@ fun StoragePermissionDialog(
     onPermissionGranted: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lang = LocalAppLanguage.current
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-    var hasAttemptedRequest by remember { mutableStateOf(false) }
 
-    // Calculate dynamic scaled density so the entire Storage Permission dialog scales with appScale
     val currentDensity = LocalDensity.current
     val currentAppScale = appScale.coerceIn(1f, 100f)
     val scaleFactor = (0.85f + 0.15f * ((currentAppScale - 1f) / 99f)).coerceIn(0.85f, 1.00f)
@@ -189,37 +277,177 @@ fun StoragePermissionDialog(
         )
     }
 
-    val alphaRatio = (glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
-    val cardBackground = glassPanelColor(isDark, glassBlurTransparency)
-    val cardBorder = if (isDark) {
-        AccentSkyBlue.copy(alpha = (0.25f + 0.45f * alphaRatio).coerceIn(0.20f, 0.70f))
-    } else {
-        AccentSkyBlueStrong.copy(alpha = (0.20f + 0.40f * alphaRatio).coerceIn(0.15f, 0.60f))
-    }
-    val bulletBoxBg = if (isDark) {
-        if (alphaRatio >= 0.99f) Neutral.D1E293B.copy(alpha = 0.70f)
-        else Neutral.D1E293B.copy(alpha = (0.25f + 0.55f * alphaRatio).coerceIn(0.15f, 0.80f))
-    } else {
-        if (alphaRatio >= 0.99f) Neutral.F8FAFC
-        else Neutral.F8FAFC.copy(alpha = (0.35f + 0.55f * alphaRatio).coerceIn(0.20f, 0.90f))
-    }
-
-    val mediaPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        hasAttemptedRequest = true
-        val granted = hasVideoPermission(context) || permissions.values.any { it }
-        Log.d("PermissionHandler", "RequestMultiplePermissions callback: granted=$granted, permissions=$permissions, SDK=${Build.VERSION.SDK_INT}")
-        if (granted) {
-            onPermissionGranted()
+    val steps = remember {
+        buildList {
+            add(
+                PermissionStepSpec(
+                    kind = PermissionStepKind.ALL_FILES,
+                    title = "All Files Access",
+                    reason = "Needed to scan folders across storage, load every subtitle format (.srt, .ass, .ssa, .vtt), and save downloads & backups.",
+                    icon = Icons.Outlined.Folder,
+                    drawableRes = R.drawable.viaura_folder_with_files,
+                    skippableAfterGrantHint = false
+                )
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(
+                    PermissionStepSpec(
+                        kind = PermissionStepKind.NOTIFICATIONS,
+                        title = "Notifications",
+                        reason = "Needed for download progress & completion alerts and background music playback controls in the notification shade.",
+                        icon = Icons.Outlined.NotificationsActive,
+                        skippableAfterGrantHint = false
+                    )
+                )
+                add(
+                    PermissionStepSpec(
+                        kind = PermissionStepKind.MUSIC_AUDIO,
+                        title = "Music & Audio",
+                        reason = "Allows system media library indexing for offline songs. You can safely skip this once All Files Access is granted.",
+                        icon = Icons.Outlined.MusicNote,
+                        drawableRes = R.drawable.viaura_audio_track,
+                        skippableAfterGrantHint = true
+                    )
+                )
+                add(
+                    PermissionStepSpec(
+                        kind = PermissionStepKind.VIDEOS,
+                        title = "Videos",
+                        reason = "Allows system media library indexing for device videos. You can safely skip this once All Files Access is granted.",
+                        icon = Icons.Outlined.VideoLibrary,
+                        skippableAfterGrantHint = true
+                    )
+                )
+            }
         }
     }
 
-    // Auto-detect if permission was granted via app settings or external prompt
-    val isGranted = hasVideoPermission(context)
-    LaunchedEffect(isGranted) {
-        if (isGranted) {
+    var currentStepIndex by remember { mutableIntStateOf(0) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var notifAttempted by remember { mutableStateOf(false) }
+    var audioAttempted by remember { mutableStateOf(false) }
+    var videoAttempted by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val singlePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        refreshTick++
+    }
+
+    val legacyMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        refreshTick++
+    }
+
+    val allFilesGranted = remember(refreshTick) { hasVideoPermission(context) }
+    val notifGranted = remember(refreshTick) { hasNotificationPermission(context) }
+    val audioGranted = remember(refreshTick) { hasAudioMediaPermission(context) }
+    val videoGranted = remember(refreshTick) { hasStrictVideoMediaPermission(context) }
+
+    val currentStep = steps[currentStepIndex.coerceIn(0, steps.lastIndex)]
+    val isCurrentStepGranted = when (currentStep.kind) {
+        PermissionStepKind.ALL_FILES -> allFilesGranted
+        PermissionStepKind.NOTIFICATIONS -> notifGranted
+        PermissionStepKind.MUSIC_AUDIO -> audioGranted
+        PermissionStepKind.VIDEOS -> videoGranted
+    }
+
+    val alphaRatio = (glassBlurTransparency / 100f).coerceIn(0.10f, 1.0f)
+    val pageBackground = if (isDark) Color(0xFF0A0D14) else Color(0xFFF1F5F9)
+    val cardBackground = glassPanelColor(isDark, glassBlurTransparency)
+    val cardBorder = if (isDark) {
+        AccentSkyBlue.copy(alpha = (0.22f + 0.38f * alphaRatio).coerceIn(0.18f, 0.65f))
+    } else {
+        AccentSkyBlueStrong.copy(alpha = (0.18f + 0.35f * alphaRatio).coerceIn(0.14f, 0.55f))
+    }
+    val squircleContainerBrush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(AccentSkyBlue.copy(alpha = 0.28f), Color(0xFF8B5CF6).copy(alpha = 0.32f))
+        } else {
+            listOf(AccentSkyBlueStrong.copy(alpha = 0.18f), Color(0xFF8B5CF6).copy(alpha = 0.22f))
+        }
+    )
+    val squircleIconTint = if (isDark) Color(0xFFE0F2FE) else AccentSkyBlueStrong
+    val grantedGreen = Color(0xFF10B981)
+
+    fun triggerCurrentStepPermission() {
+        when (currentStep.kind) {
+            PermissionStepKind.ALL_FILES -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    openAllFilesAccessSettings(context)
+                } else {
+                    legacyMediaLauncher.launch(getRequiredMediaPermissions())
+                }
+            }
+            PermissionStepKind.NOTIFICATIONS -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (!notifAttempted) {
+                        notifAttempted = true
+                        singlePermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openNotificationSettings(context)
+                    }
+                }
+            }
+            PermissionStepKind.MUSIC_AUDIO -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (!audioAttempted) {
+                        audioAttempted = true
+                        singlePermLauncher.launch(Manifest.permission.READ_MEDIA_AUDIO)
+                    } else {
+                        openAppSettings(context)
+                    }
+                } else {
+                    legacyMediaLauncher.launch(getRequiredMediaPermissions())
+                }
+            }
+            PermissionStepKind.VIDEOS -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (!videoAttempted) {
+                        videoAttempted = true
+                        singlePermLauncher.launch(Manifest.permission.READ_MEDIA_VIDEO)
+                    } else {
+                        openAppSettings(context)
+                    }
+                } else {
+                    legacyMediaLauncher.launch(getRequiredMediaPermissions())
+                }
+            }
+        }
+    }
+
+    fun finishFlow() {
+        if (hasVideoPermission(context)) {
             onPermissionGranted()
+        } else {
+            onDismiss()
+        }
+    }
+
+    fun advanceOrFinish() {
+        if (currentStepIndex < steps.lastIndex) {
+            currentStepIndex++
+        } else {
+            finishFlow()
+        }
+    }
+
+    BackHandler {
+        if (currentStepIndex > 0) {
+            currentStepIndex--
+        } else {
+            onDismiss()
         }
     }
 
@@ -232,241 +460,333 @@ fun StoragePermissionDialog(
     ) {
         CompositionLocalProvider(LocalDensity provides scaledDensity) {
             val view = LocalView.current
-            DisposableEffect(view) {
+            DisposableEffect(view, isDark) {
                 configureEdgeToEdgeDialogWindow(
                     view = view,
-                    isLightStatusBars = false,
-                    isLightNavBars = false
+                    isLightStatusBars = !isDark,
+                    isLightNavBars = !isDark
                 )
                 val window = (view as? DialogWindowProvider)?.window
-                window?.statusBarColor = android.graphics.Color.BLACK
-                window?.navigationBarColor = android.graphics.Color.BLACK
+                window?.statusBarColor = android.graphics.Color.TRANSPARENT
+                window?.navigationBarColor = android.graphics.Color.TRANSPARENT
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && window != null) {
                     window.attributes = window.attributes.apply {
                         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                     }
                 }
-                onDispose {
-                    window?.statusBarColor = android.graphics.Color.TRANSPARENT
-                    window?.navigationBarColor = android.graphics.Color.TRANSPARENT
-                }
+                onDispose {}
             }
 
-            // Liquid glass backdrop with click outside to dismiss - deep dark backdrop covering entire notch & display
-            val scrimAlpha = (0.55f + 0.30f * alphaRatio).coerceIn(0.50f, 0.85f)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = scrimAlpha))
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    ),
-                contentAlignment = Alignment.Center
+                    .background(pageBackground)
             ) {
-                // Dialog Card (Liquid glass frosted surface)
+                // Soft Liquid Glass ambient radial glow behind content
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.90f)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(cardBackground)
-                        .glassCardBorder(1.dp, cardBorder, RoundedCornerShape(26.dp), isDark)
-                        .clickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    AccentSkyBlue.copy(alpha = if (isDark) 0.14f else 0.16f),
+                                    Color(0xFF8B5CF6).copy(alpha = if (isDark) 0.08f else 0.08f),
+                                    Color.Transparent
+                                )
+                            )
                         )
-                        .padding(24.dp)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    // Top stepped dot indicators (active step expands into pill)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Top Icon Header
+                        steps.forEachIndexed { idx, _ ->
+                            val isActive = idx == currentStepIndex
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (isActive) 28.dp else 7.dp,
+                                animationSpec = tween(220),
+                                label = "perm_step_dot_w"
+                            )
+                            val dotColor by animateColorAsState(
+                                targetValue = when {
+                                    isActive -> AccentSkyBlue
+                                    idx < currentStepIndex -> AccentSkyBlue.copy(alpha = 0.55f)
+                                    else -> secondaryText.copy(alpha = 0.28f)
+                                },
+                                label = "perm_step_dot_c"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .width(dotWidth)
+                                    .height(7.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        }
+                    }
+
+                    // Middle scrollable content
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        AnimatedContent(
+                            targetState = currentStepIndex,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                            label = "perm_step_content"
+                        ) { animIdx ->
+                            val step = steps[animIdx.coerceIn(0, steps.lastIndex)]
+                            val stepGranted = when (step.kind) {
+                                PermissionStepKind.ALL_FILES -> allFilesGranted
+                                PermissionStepKind.NOTIFICATIONS -> notifGranted
+                                PermissionStepKind.MUSIC_AUDIO -> audioGranted
+                                PermissionStepKind.VIDEOS -> videoGranted
+                            }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                // Material 3 Squircle icon badge
+                                Box(
+                                    modifier = Modifier
+                                        .size(68.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(squircleContainerBrush)
+                                        .border(1.dp, cardBorder, RoundedCornerShape(22.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (step.drawableRes != null) {
+                                        StyledIcon(
+                                            drawableRes = step.drawableRes,
+                                            contentDescription = null,
+                                            tint = squircleIconTint,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = step.icon,
+                                            contentDescription = null,
+                                            tint = squircleIconTint,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                Text(
+                                    text = "${animIdx + 1}/${steps.size}",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = AccentSkyBlue
+                                )
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Text(
+                                    text = I18n.t(lang, "App Permissions"),
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryText
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Text(
+                                    text = I18n.t(
+                                        lang,
+                                        "Configure permissions to enable offline playback, subtitles & downloads, or skip directly to browse Vitube online."
+                                    ),
+                                    fontSize = 14.5.sp,
+                                    color = secondaryText,
+                                    lineHeight = 20.5.sp
+                                )
+
+                                Spacer(modifier = Modifier.height(28.dp))
+
+                                // Tappable Liquid Glass Permission Card
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(cardBackground)
+                                        .glassCardBorder(
+                                            1.dp,
+                                            if (stepGranted) grantedGreen.copy(alpha = 0.55f) else cardBorder,
+                                            RoundedCornerShape(22.dp),
+                                            isDark
+                                        )
+                                        .clickable { triggerCurrentStepPermission() }
+                                        .padding(18.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Card M3 Squircle icon
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (stepGranted) grantedGreen.copy(alpha = 0.20f)
+                                                else AccentSkyBlue.copy(alpha = if (isDark) 0.20f else 0.14f)
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (stepGranted) grantedGreen.copy(alpha = 0.45f) else cardBorder,
+                                                RoundedCornerShape(14.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (step.drawableRes != null) {
+                                            StyledIcon(
+                                                drawableRes = step.drawableRes,
+                                                contentDescription = null,
+                                                tint = if (stepGranted) grantedGreen else squircleIconTint,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = step.icon,
+                                                contentDescription = null,
+                                                tint = if (stepGranted) grantedGreen else squircleIconTint,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(14.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = I18n.t(lang, step.title),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = primaryText
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = I18n.t(lang, step.reason),
+                                            fontSize = 13.sp,
+                                            color = secondaryText,
+                                            lineHeight = 18.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = when {
+                                                stepGranted -> I18n.t(lang, "Permission granted ✓")
+                                                step.skippableAfterGrantHint && allFilesGranted ->
+                                                    I18n.t(lang, "Optional · Tap to grant or Skip below")
+                                                else -> I18n.t(lang, "Tap to grant permission")
+                                            },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (stepGranted) grantedGreen else AccentSkyBlue
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Icon(
+                                        imageVector = if (stepGranted) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = if (stepGranted) grantedGreen else secondaryText,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom bar: Skip (left) + Next -> / Finish (right, enabled only after permission granted)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val skipLabel = when {
+                            currentStep.kind == PermissionStepKind.ALL_FILES && !allFilesGranted ->
+                                I18n.t(lang, "Skip to Vitube")
+                            else -> I18n.t(lang, "Skip")
+                        }
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(AccentGradient),
+                                .clip(RoundedCornerShape(50))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    if (currentStep.kind == PermissionStepKind.ALL_FILES && !allFilesGranted) {
+                                        onDismiss()
+                                    } else {
+                                        advanceOrFinish()
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            StyledIcon(
-                                drawableRes = R.drawable.viaura_folder_with_files,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(34.dp)
+                            Text(
+                                text = skipLabel,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AccentSkyBlue
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "Media & Storage Access",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText,
-                            textAlign = TextAlign.Center
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "To scan your video albums and load subtitles from device storage, please grant media access.",
-                            fontSize = 13.sp,
-                            color = secondaryText,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 18.5.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        // Feature highlights
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(bulletBoxBg)
-                                .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_library,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Automatic folder & video detection",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_subtitles,
-                                    contentDescription = null,
-                                    tint = Color(0xFF8B5CF6),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Full subtitle (.srt, .ass, .vtt) loading",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_shield_check,
-                                    contentDescription = null,
-                                    tint = Color(0xFF10B981),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "100% offline & local on your device",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText
-                                )
-                            }
+                        val isLastStep = currentStepIndex == steps.lastIndex
+                        val nextLabel = if (isLastStep) I18n.t(lang, "Finish") else I18n.t(lang, "Next")
+                        val nextPillBg = if (isCurrentStepGranted) {
+                            AccentGradient
+                        } else {
+                            val mutedColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+                            Brush.linearGradient(listOf(mutedColor, mutedColor))
                         }
 
-                        Spacer(modifier = Modifier.height(22.dp))
-
-                        // Action Buttons
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(nextPillBg)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isCurrentStepGranted) Color.Transparent else cardBorder.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable(
+                                    enabled = isCurrentStepGranted,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    advanceOrFinish()
+                                }
+                                .padding(horizontal = 32.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            // Not now
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDark) Neutral.D1E293B.copy(alpha = (0.45f + 0.55f * alphaRatio).coerceIn(0.3f, 1f)) else Neutral.F1F5F9.copy(alpha = (0.50f + 0.50f * alphaRatio).coerceIn(0.4f, 1f)))
-                                    .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                                    .clickable { onDismiss() }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Not Now",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = secondaryText
-                                )
-                            }
-
-                            // Primary Action: Grant Access (Request Multiple Permissions)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1.3f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(AccentGradient)
-                                    .clickable {
-                                        hasAttemptedRequest = true
-                                        if (onRequestPermissions != null) {
-                                            onRequestPermissions()
-                                        } else {
-                                            val perms = getRequiredMediaPermissions()
-                                            mediaPermissionLauncher.launch(perms)
-                                        }
-                                    }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Grant Access",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        // Secondary fallback: App Settings button if permission was denied or requested previously
-                        if (hasAttemptedRequest && !hasVideoPermission(context)) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AccentSkyBlue.copy(alpha = 0.12f))
-                                    .border(1.dp, AccentSkyBlue.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                            openAllFilesAccessSettings(context)
-                                        } else {
-                                            openAppSettings(context)
-                                        }
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_settings_minimalistic,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "Open All Files Access" else "Open App Settings",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AccentSkyBlue
-                                )
-                            }
+                            Text(
+                                text = nextLabel,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCurrentStepGranted) Color.White else secondaryText.copy(alpha = 0.55f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = if (isCurrentStepGranted) Color.White else secondaryText.copy(alpha = 0.55f),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }

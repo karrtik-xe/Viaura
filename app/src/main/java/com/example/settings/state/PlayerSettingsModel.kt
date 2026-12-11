@@ -11,7 +11,7 @@ import org.json.JSONObject
  * Defaults intentionally match conservative/native Android behaviour.
  */
 data class PlayerSettings(
-    val orientation: String = "FREE",
+    val orientation: String = "VIDEO",
     val savePositionOnQuit: Boolean = true,
     val closeAfterEnd: Boolean = true,
     val autoplayNext: Boolean = true,
@@ -61,8 +61,8 @@ data class PlayerSettings(
     val detectChapterIntroOutro: Boolean = true,
     val customOpeningKeywords: String = "Opening,OP,Intro",
     val customEndingKeywords: String = "Ending,ED,Outro,Credits",
-    val autoSkipIntro: Boolean = true,
-    val autoSkipOutro: Boolean = true,
+    val autoSkipIntro: Boolean = false,
+    val autoSkipOutro: Boolean = false,
 
     val screenshotFormat: String = "PNG",
     val subtitlesInScreenshots: Boolean = true,
@@ -231,7 +231,7 @@ data class PlayerSettings(
             return try {
                 val o = JSONObject(raw)
                 PlayerSettings(
-                    orientation = o.optString("orientation", "FREE"),
+                    orientation = o.optString("orientation", "VIDEO"),
                     savePositionOnQuit = o.optBoolean("savePositionOnQuit", true),
                     closeAfterEnd = o.optBoolean("closeAfterEnd", true),
                     // Default is ON. Settings saved by older versions (before the default changed) carry no
@@ -272,8 +272,8 @@ data class PlayerSettings(
                     detectChapterIntroOutro = o.optBoolean("detectChapterIntroOutro", true),
                     customOpeningKeywords = o.optString("customOpeningKeywords", "Opening,OP,Intro"),
                     customEndingKeywords = o.optString("customEndingKeywords", "Ending,ED,Outro,Credits"),
-                    autoSkipIntro = o.optBoolean("autoSkipIntro", true),
-                    autoSkipOutro = o.optBoolean("autoSkipOutro", true),
+                    autoSkipIntro = o.optBoolean("autoSkipIntro", false),
+                    autoSkipOutro = o.optBoolean("autoSkipOutro", false),
                     screenshotFormat = o.optString("screenshotFormat", "PNG"),
                     subtitlesInScreenshots = o.optBoolean("subtitlesInScreenshots", true),
                     screenshotFilenameTemplate = o.optString("screenshotFilenameTemplate", "{title}_{time}"),

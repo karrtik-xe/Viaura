@@ -4951,7 +4951,7 @@ private fun BoxScope.ChannelModeLayer(
                 // online video: the shining app logo stays on the left like inside Vitube (the phone's back still leaves the player)
                 onBackClick = if (currentVideo?.isOnline == true && !isProviderPlayback(currentVideo)) null else onHeaderBack,
                 onSearchClick = { PinnedHeaderUi.onHeaderAction(com.example.util.PlayerHeaderAction.SEARCH) },
-                onSortClick = { PinnedHeaderUi.onHeaderAction(com.example.util.PlayerHeaderAction.SORT) },
+                onSortClick = null,
                 onSettingsClick = { PinnedHeaderUi.onHeaderAction(com.example.util.PlayerHeaderAction.SETTINGS) }
             )
         }

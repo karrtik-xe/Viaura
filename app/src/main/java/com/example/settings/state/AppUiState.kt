@@ -16,14 +16,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class UiState(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val systemTone: SystemTone? = null,
     val appScale: Float = 75f, // 1f (maps to 85% min size) to 100f (maps to 100% full size)
     val glassBlurTransparency: Float = 85f, // 10f to 100f (controls frosted glass blur opacity & translucency)
     val forceSideBySide: Boolean = false,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val frameStepAmount: Int = 1, // 1 to 30 frames
-    val copyTimestampOnDoubleTap: Boolean = true,
+    val copyTimestampOnDoubleTap: Boolean = false,
     val hwAccelMode: HwAccelMode = HwAccelMode.FORCE,
     val gestureSensitivityMode: GestureSensitivityMode = GestureSensitivityMode.EXPONENTIAL,
     val editorTextSizeSp: Float = 14f, // 10f to 28f
@@ -52,7 +52,7 @@ data class UiState(
     val appTheme: AppThemeVariant = AppThemeVariant.DYNAMIC,
     // User edited gradients (theme id -> 3 colours). DYNAMIC is never editable.
     val customThemeGradients: Map<String, List<Long>> = emptyMap(),
-    val amoledBlackMode: Boolean = false,
+    val amoledBlackMode: Boolean = true,
     val liquidGlassMode: Boolean = true,
     // Liquid Glass options (see LiquidGlassParams)
     val liquidGlassParams: com.example.ui.components.LiquidGlassParams = com.example.ui.components.LiquidGlassParams(),
@@ -73,7 +73,7 @@ data class UiState(
 
     // Thumbnails
     val showVideoThumbnails: Boolean = true,
-    val thumbnailStrategy: ThumbnailStrategy = ThumbnailStrategy.SMART,
+    val thumbnailStrategy: ThumbnailStrategy = ThumbnailStrategy.EMBEDDED_AND_GENERATED,
     val thumbnailQuality: ThumbnailQuality = ThumbnailQuality.HIGH,
     val thumbnailFallbackSecond: Int = 1,
     val tapThumbnailToSelect: Boolean = false,
@@ -82,13 +82,13 @@ data class UiState(
     // Navigation
     val showHomeTab: Boolean = true,
     val showMusicTab: Boolean = true,
-    val showRecentsTab: Boolean = true,
+    val showRecentsTab: Boolean = false,
     val showPlaylistsTab: Boolean = true,
     /** Optional "Network" bottom tab (play a pasted link). Off by default. */
     val showNetworkTab: Boolean = true,
     val showDownloadsTab: Boolean = true,
-    val showMediaServersTab: Boolean = false,
-    val showJellyfinTab: Boolean = false,
+    val showMediaServersTab: Boolean = true,
+    val showJellyfinTab: Boolean = true,
     val showPlexTab: Boolean = false,
     val showEmbyTab: Boolean = false,
     /** Explicit bottom-bar order of tab ids; toggling a tab ON appends its id to the end. */
@@ -108,7 +108,7 @@ data class UiState(
     val selectedAudioVideos: Set<String> = emptySet(),
     val enableAudioPitchCorrection: Boolean = true,
     val volumeNormalization: Boolean = false,
-    val backgroundPlayback: Boolean = false,
+    val backgroundPlayback: Boolean = true,
     val audioChannelMode: AudioChannelMode = AudioChannelMode.AUTO,
     val volumeBoostCap: Int = 150,
     val rememberSelectedAudioTrack: Boolean = true,
@@ -121,5 +121,5 @@ data class UiState(
 typealias AppConfig = SettingsPreferencesManager
 
 val DEFAULT_BOTTOM_TAB_ORDER: List<String> = listOf(
-    "home", "music", "recents", "playlists", "network", "downloads", "jellyfin", "plex", "emby"
+    "home", "music", "recents", "plex", "emby", "jellyfin", "playlists", "network", "downloads"
 )

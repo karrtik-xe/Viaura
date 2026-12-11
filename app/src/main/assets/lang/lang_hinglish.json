@@ -1285,5 +1285,21 @@
   "Song Name": "Gaane ka naam",
   "Direct Link": "Direct Link",
   "Could not load more videos • Retry": "Aur videos load nahi hue • Retry karein",
-  "Media Information": "Media Information"
+  "Media Information": "Media Information",
+  "App Permissions": "App Permissions",
+  "Configure permissions to enable offline playback, subtitles & downloads, or skip directly to browse Vitube online.": "Offline playback, subtitles aur downloads ke liye permissions allow karo, ya seedhe Vitube chalane ke liye Skip karo.",
+  "All Files Access": "All Files Access",
+  "Needed to scan folders across storage, load every subtitle format (.srt, .ass, .ssa, .vtt), and save downloads & backups.": "Har folder scan karne, sabhi subtitle formats (.srt, .ass, .ssa, .vtt) chalane, aur downloads/backups save karne ke liye zaroori hai.",
+  "Notifications": "Notifications",
+  "Needed for download progress & completion alerts and background music playback controls in the notification shade.": "Download progress, completion alerts aur notification mein background music controls dikhane ke liye zaroori hai.",
+  "Music & Audio": "Music & Audio",
+  "Allows system media library indexing for offline songs. You can safely skip this once All Files Access is granted.": "Offline songs ki system library indexing ke liye hai. All Files Access dene ke baad ise Skip kar sakte ho.",
+  "Allows system media library indexing for device videos. You can safely skip this once All Files Access is granted.": "Device videos ki system library indexing ke liye hai. All Files Access dene ke baad ise Skip kar sakte ho.",
+  "Permission granted ✓": "Permission mil gayi ✓",
+  "Optional · Tap to grant or Skip below": "Optional · Tap karke allow karo ya Skip dabao",
+  "Tap to grant permission": "Permission dene ke liye tap karo",
+  "Skip to Vitube": "Vitube ke liye Skip",
+  "Finish": "Finish",
+  "GitHub (.txt)": "GitHub (.txt)",
+  "Telegram (.txt)": "Telegram (.txt)"
 }

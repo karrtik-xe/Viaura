@@ -1133,5 +1133,22 @@
   "Song Name": "Song Name",
   "Direct Link": "Direct Link",
   "Could not load more videos • Retry": "Could not load more videos • Retry",
-  "Media Information": "Media Information"
+  "Media Information": "Media Information",
+  "App Permissions": "App Permissions",
+  "Configure permissions to enable offline playback, subtitles & downloads, or skip directly to browse Vitube online.": "Configure permissions to enable offline playback, subtitles & downloads, or skip directly to browse Vitube online.",
+  "All Files Access": "All Files Access",
+  "Needed to scan folders across storage, load every subtitle format (.srt, .ass, .ssa, .vtt), and save downloads & backups.": "Needed to scan folders across storage, load every subtitle format (.srt, .ass, .ssa, .vtt), and save downloads & backups.",
+  "Notifications": "Notifications",
+  "Needed for download progress & completion alerts and background music playback controls in the notification shade.": "Needed for download progress & completion alerts and background music playback controls in the notification shade.",
+  "Music & Audio": "Music & Audio",
+  "Allows system media library indexing for offline songs. You can safely skip this once All Files Access is granted.": "Allows system media library indexing for offline songs. You can safely skip this once All Files Access is granted.",
+  "Videos": "Videos",
+  "Allows system media library indexing for device videos. You can safely skip this once All Files Access is granted.": "Allows system media library indexing for device videos. You can safely skip this once All Files Access is granted.",
+  "Permission granted ✓": "Permission granted ✓",
+  "Optional · Tap to grant or Skip below": "Optional · Tap to grant or Skip below",
+  "Tap to grant permission": "Tap to grant permission",
+  "Skip to Vitube": "Skip to Vitube",
+  "Finish": "Finish",
+  "GitHub (.txt)": "GitHub (.txt)",
+  "Telegram (.txt)": "Telegram (.txt)"
 }

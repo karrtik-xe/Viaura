@@ -713,11 +713,11 @@ fun AudioPlayerScreen(
                             .clickable(onClick = collapseToPortrait),
                         contentAlignment = Alignment.Center
                     ) {
-                        StyledIcon(
-                            drawableRes = R.drawable.viaura_leave,
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Collapse Player",
                             tint = primaryText,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(30.dp)
                         )
                     }
 

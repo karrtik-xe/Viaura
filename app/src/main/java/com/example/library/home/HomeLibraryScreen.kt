@@ -1298,12 +1298,14 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(hasPermission) {
+    LaunchedEffect(Unit) {
         if (!hasPermission) {
             showPermissionDialog = true
-        } else {
-            showPermissionDialog = false
         }
+        reloadFolders(false)
+    }
+
+    LaunchedEffect(hasPermission) {
         reloadFolders(false)
     }
 

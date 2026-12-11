@@ -2363,17 +2363,6 @@ internal fun PlayerSettingsPanel(
                     ) { onSettingsChange(settings.copy(preciseSeeking = it)) }
                 }
             }
-            segment { pos ->
-                GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                    PlayerSwitchRow(
-                        title = "Use ThumbFast seek preview",
-                        description = "Display rapid visual thumbnail preview while seek scrubbing",
-                        checked = settings.thumbFastPreview,
-                        primaryText = primaryText,
-                        secondaryText = secondaryText
-                    ) { onSettingsChange(settings.copy(thumbFastPreview = it)) }
-                }
-            }
         }
 
         GroupedGlassColumn(
@@ -4198,7 +4187,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show seek time", "Display relative seek target timestamp during swipe gestures"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Show buffered range on seek bar", "Display cached playback buffer range on progress bar"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Use precise seeking", "Seek to exact requested frame rather than nearest keyframe"),
-    SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Use ThumbFast seek preview", "Display rapid visual thumbnail preview while seek scrubbing"),
+    SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Seekbar live thumbnail preview", "Show a rounded Liquid Glass live frame preview above the seekbar while sliding"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Custom skip duration", "Duration in seconds to jump when pressing skip buttons"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Use online skip markers", "Query online chapter and intro databases automatically"),
     SettingsSearchEntry(SettingsCategoryTab.PLAYER, "Online marker provider", "Preferred service for fetching intro and outro timestamps"),

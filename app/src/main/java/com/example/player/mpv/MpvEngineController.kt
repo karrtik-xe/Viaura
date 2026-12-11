@@ -626,7 +626,7 @@ class MpvPlayerController {
         onlineAudioSelectedIndex = selectedAudioIndex.coerceIn(0, (audios.size - 1).coerceAtLeast(0))
         externalChapters = if (enabled) chapters else null
         _chapters.value = externalChapters ?: emptyList()
-        if (enabled) _isBuffering.value = true
+        if (enabled) _isBuffering.value = true else _isBuffering.value = false
     }
 
     /** Call BEFORE [loadVideo] for an archive playlist video (ZIP / TAR local or link). */
@@ -640,7 +640,7 @@ class MpvPlayerController {
         hlsBitrate = "max"
         onlineStreamMode = enabled
         archiveStreamMode = enabled
-        if (enabled) _isBuffering.value = true
+        if (enabled) _isBuffering.value = true else _isBuffering.value = false
     }
 
     /** Call right after [setOnlineStream] (true) and BEFORE [loadVideo] for a link of the Network tab (yt-dlp result). */
@@ -2110,7 +2110,7 @@ class MpvPlayerController {
             view.mpv.setPropertyString("vo", "gpu")
             view.mpv.setPropertyString("hwdec", resolveHwdecValue())
             view.mpv.setPropertyString("framedrop", "vo")
-            _isBuffering.value = true
+            _isBuffering.value = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
 
             // 2. Re-instantiate media stream decoder cleanly on the new Surface
             val startSec = (currentPos / 1000.0).coerceAtLeast(0.0)
@@ -2517,7 +2517,9 @@ class MpvPlayerController {
                                 } else false
                             }
                         }
-                        if (onlineStreamMode && (posSec == null || posSec < 0.0) && !directStreamErrorShown) {
+                        if (!onlineStreamMode && !directStreamMode && !archiveStreamMode && !webLinkMode) {
+                            _isBuffering.value = false
+                        } else if (onlineStreamMode && (posSec == null || posSec < 0.0) && !directStreamErrorShown) {
                             // The stream has not delivered its first frame yet: keep the buffering animation visible
                             // instead of a silent black screen.
                             _isBuffering.value = true
@@ -2723,10 +2725,11 @@ class MpvPlayerController {
         }
         // ytdl_hook (yt-dlp) is only on for pages that were routed to it; every other load keeps it off
         if (!ytdlpMode) com.example.ytdlp.YtdlpManager.disableMpvHook()
+        val isStreamingSource = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
         _errorMessage.value = null
         _playbackFailed.value = false
         failureWatchPath = null
-        _isBuffering.value = true
+        _isBuffering.value = isStreamingSource
         if (currentFilePath != filePath) {
             builtInSubtitleNames.clear()
             loadedExternalSubtitles.clear()
@@ -2766,7 +2769,7 @@ class MpvPlayerController {
         if (isReleased) return
         subtitleSelectionGeneration.incrementAndGet()
         val view = mpvView ?: return
-        _isBuffering.value = true
+        _isBuffering.value = onlineStreamMode || directStreamMode || archiveStreamMode || webLinkMode
         val isArchive = archiveStreamMode || com.example.util.archive.ArchiveStore.isArchivePath(filePath) || com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(filePath)
         if (isArchive) {
             archiveStreamMode = true
@@ -2955,15 +2958,20 @@ class MpvPlayerController {
                     _isPlaying.value = true
                     // Streams keep showing the buffering animation until mpv really has a picture;
                     // the poll loop clears it.
-                    if (!onlineStreamMode) _isBuffering.value = false
+                    if (!onlineStreamMode && !directStreamMode) _isBuffering.value = false
                     }
-                } catch (_: Throwable) {}
+                } catch (_: Throwable) {
+                    if (!onlineStreamMode && !directStreamMode) _isBuffering.value = false
+                }
 
             }
         } catch (t: Throwable) {
             t.printStackTrace()
             _errorMessage.value = "Error loading video: ${t.localizedMessage ?: "Unknown codec or format error"}"
-            if (!onlineStreamMode && !directStreamMode) _playbackFailed.value = true
+            if (!onlineStreamMode && !directStreamMode) {
+                _isBuffering.value = false
+                _playbackFailed.value = true
+            }
         }
 
         // Asynchronously extract real tracks, dimensions, and sibling subtitles in background IO to eliminate startup delay

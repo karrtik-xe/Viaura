@@ -316,7 +316,7 @@ enum class PlayerControlId(
         description = "Soft live colour glow from the video fills the black side bars",
         icon = Icons.Outlined.Lightbulb,
         viauraDrawableRes = R.drawable.viaura_ambience,
-        defaultArea = null
+        defaultArea = ControlArea.BOTTOM_LEFT
     ),
     SKIP_BACKWARD(
         id = "skip_backward",
@@ -367,6 +367,7 @@ data class PlayerLayoutConfig(
         )
 
         val defaultBottomLeftControls = listOf(
+            PlayerControlId.AMBIENCE,
             PlayerControlId.LOCK_SCREEN,
             PlayerControlId.SCREEN_ROTATION
         )
