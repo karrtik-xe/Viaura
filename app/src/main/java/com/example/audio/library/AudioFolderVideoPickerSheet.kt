@@ -184,7 +184,8 @@ fun AudioFolderVideoSelectorSheet(
         containerColor = sheetBg,
         dragHandle = null,
         scrimColor = Color.Black.copy(alpha = 0.35f),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         com.example.ui.components.EdgeToEdgeSheetWindowEffect()
         LiquidDialogBlur()
@@ -193,7 +194,10 @@ fun AudioFolderVideoSelectorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.88f)
+                    .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                     .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
+                    .viauraSheetSpringBounce()
+                    .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
             ) {
             // =====================================================================

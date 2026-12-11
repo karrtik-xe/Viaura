@@ -38,7 +38,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.MarqueeAnimationMode
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1305,7 +1308,18 @@ fun SubtitlesTab(
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                         color = if (isSelected) AccentSkyBlue else primaryText,
                                                         maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Clip,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .basicMarquee(
+                                                                iterations = Int.MAX_VALUE,
+                                                                animationMode = MarqueeAnimationMode.Immediately,
+                                                                initialDelayMillis = 1000,
+                                                                repeatDelayMillis = 1200,
+                                                                spacing = MarqueeSpacing(28.dp),
+                                                                velocity = 36.dp
+                                                            )
                                                     )
                                                     Spacer(modifier = Modifier.height(2.dp))
                                                     Row(
@@ -1318,7 +1332,18 @@ fun SubtitlesTab(
                                                                 fontSize = 11.sp,
                                                                 color = secondaryText.copy(alpha = 0.85f),
                                                                 maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
+                                                                softWrap = false,
+                                                                overflow = TextOverflow.Clip,
+                                                                modifier = Modifier
+                                                                    .weight(1f, fill = false)
+                                                                    .basicMarquee(
+                                                                        iterations = Int.MAX_VALUE,
+                                                                        animationMode = MarqueeAnimationMode.Immediately,
+                                                                        initialDelayMillis = 1200,
+                                                                        repeatDelayMillis = 1200,
+                                                                        spacing = MarqueeSpacing(24.dp),
+                                                                        velocity = 32.dp
+                                                                    )
                                                             )
                                                             Text(
                                                                 text = "•",

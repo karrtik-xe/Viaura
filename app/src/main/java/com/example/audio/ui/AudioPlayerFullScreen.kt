@@ -2193,7 +2193,8 @@ fun AudioPlayerScreen(
                 containerColor = floatingSheetBg,
                 scrimColor = Color.Black.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                dragHandle = null
+                dragHandle = null,
+                contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
             ) {
         com.example.ui.components.EdgeToEdgeSheetWindowEffect()
                 // Liquid Glass: blurred app behind the sheet (no-op when the style is OFF)
@@ -2201,8 +2202,10 @@ fun AudioPlayerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
                         .viauraSheetSpringBounce()
+                        .navigationBarsPadding()
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
                 ) {
                     Text(
@@ -2269,9 +2272,11 @@ fun AudioPlayerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
                         .viauraSheetSpringBounce()
                         .fillMaxHeight(0.75f)
+                        .navigationBarsPadding()
                         .padding(start = 20.dp, end = 20.dp, top = 20.dp)
                 ) {
                     Row(
@@ -2875,7 +2880,8 @@ fun AudioPlayerScreen(
                 containerColor = floatingSheetBg,
                 scrimColor = Color.Black.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                dragHandle = null
+                dragHandle = null,
+                contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
             ) {
         com.example.ui.components.EdgeToEdgeSheetWindowEffect()
                 // Liquid Glass: blurred app behind the sheet (no-op when the style is OFF)
@@ -2883,9 +2889,11 @@ fun AudioPlayerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
                         .viauraSheetSpringBounce()
                         .fillMaxHeight(0.7f)
+                        .navigationBarsPadding()
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -3068,7 +3076,8 @@ fun AudioPlayerScreen(
                 containerColor = floatingSheetBg,
                 scrimColor = Color.Black.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                dragHandle = null
+                dragHandle = null,
+                contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
             ) {
         com.example.ui.components.EdgeToEdgeSheetWindowEffect()
                 // Liquid Glass: blurred app behind the sheet (no-op when the style is OFF)
@@ -3076,8 +3085,10 @@ fun AudioPlayerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (LocalLiquidGlass.current) Modifier.background(liquidGlassSheenBrush(isDark)) else Modifier)
                         .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
                         .viauraSheetSpringBounce()
+                        .navigationBarsPadding()
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)
                 ) {
                     Row(

@@ -513,7 +513,7 @@ object MkvMuxer {
             var rawScratch = ByteArray(1024 * 1024)
             val nalStarts = IntArray(4096)
             val blockSubScratch = DirectByteStream(1024)
-            BufferedOutputStream(FileOutputStream(clustersFile), 2 shl 20).use { cout ->
+            BufferedOutputStream(FileOutputStream(clustersFile), 4 shl 20).use { cout ->
                 var position = 0L
                 val cluster = DirectByteStream(2 * 1024 * 1024 + 65536)
                 var clusterStart = -1L

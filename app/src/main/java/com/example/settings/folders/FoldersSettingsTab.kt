@@ -27,10 +27,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1388,35 +1391,20 @@ fun FoldersSettingsTabContent(
         var isPasswordVisible by remember { mutableStateOf(false) }
         var errorMessage by remember { mutableStateOf<String?>(null) }
 
-        val sheetAlphaFactor = (glassBlurTransparency / 100f).coerceIn(0.20f, 1.0f)
-        val sheetContainerColor = glassPanelColor(isDark, glassBlurTransparency)
-
-ModalBottomSheet(
+        ViauraGlassBottomSheet(
+            isDark = isDark,
             onDismissRequest = { showVaultSetupSheet = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = sheetContainerColor,
-            scrimColor = Color.Black.copy(alpha = 0.35f),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 10.dp, bottom = 6.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(secondaryText.copy(alpha = 0.4f))
-                )
-            }
+            showDragHandle = true,
+            bottomPadding = 24.dp
         ) {
-        com.example.ui.components.EdgeToEdgeSheetWindowEffect()
-            LiquidDialogBlur()
             PanelScaled {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = 32.dp)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -1596,7 +1584,7 @@ ModalBottomSheet(
                 }
             }
         }
-}
+        }
     }
 
     // ================= BOTTOM SHEET 2: VAULT UNLOCK (WITH TRANSPARENCY SUPPORT) ================= //
@@ -1607,35 +1595,20 @@ ModalBottomSheet(
         var isPwdVisible by remember { mutableStateOf(false) }
         var unlockError by remember { mutableStateOf<String?>(null) }
 
-        val sheetAlphaFactor = (glassBlurTransparency / 100f).coerceIn(0.20f, 1.0f)
-        val sheetContainerColor = glassPanelColor(isDark, glassBlurTransparency)
-
-ModalBottomSheet(
+        ViauraGlassBottomSheet(
+            isDark = isDark,
             onDismissRequest = { showVaultUnlockSheet = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = sheetContainerColor,
-            scrimColor = Color.Black.copy(alpha = 0.35f),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 10.dp, bottom = 6.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(secondaryText.copy(alpha = 0.4f))
-                )
-            }
+            showDragHandle = true,
+            bottomPadding = 24.dp
         ) {
-        com.example.ui.components.EdgeToEdgeSheetWindowEffect()
-            LiquidDialogBlur()
             PanelScaled {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlassEdge(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), isDark)
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = 32.dp)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -1768,7 +1741,7 @@ ModalBottomSheet(
                 }
             }
         }
-}
+        }
         if (showStorageCleanerSheet) {
             com.example.library.cleaner.StorageCleanerSheet(
                 isDark = isDark,

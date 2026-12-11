@@ -2326,20 +2326,31 @@ fun VideoPlayerOverlay(
                         chDensity.density * (chBtn.value / 44f),
                         chDensity.fontScale * (chBtn.value / 44f)
                     )
-                    val chFade = Modifier
+                    fun Modifier.channelScrollFade(
+                        fadeTop: Boolean,
+                        fadeBottom: Boolean,
+                        anchorTopPx: Float = 0f,
+                        anchorBottomPx: Float = 0f,
+                        fadeLenPx: Float
+                    ): Modifier = if (!fadeTop && !fadeBottom) this else this
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
                             val h = size.height
-                            if (h > 0f) {
-                                val fade = minOf(14.dp.toPx(), h / 2f)
+                            if (h > 4f) {
+                                val tEnd = if (fadeTop) (anchorTopPx + fadeLenPx).coerceIn(1f, h * 0.45f) else 0f
+                                val tStart = if (fadeTop) (anchorTopPx * 0.65f).coerceIn(0f, tEnd) else 0f
+                                val bStart = if (fadeBottom) (h - anchorBottomPx - fadeLenPx).coerceIn(tEnd, h - 1f) else h
+                                val bEnd = if (fadeBottom) (h - anchorBottomPx * 0.65f).coerceIn(bStart, h) else h
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         colorStops = arrayOf(
-                                            0f to Color.Transparent,
-                                            (fade / h) to Color.Black,
-                                            (1f - fade / h) to Color.Black,
-                                            1f to Color.Transparent
+                                            0f to if (fadeTop) Color.Transparent else Color.Black,
+                                            (tStart / h).coerceIn(0f, 1f) to if (fadeTop) Color.Transparent else Color.Black,
+                                            (tEnd / h).coerceIn(0f, 1f) to Color.Black,
+                                            (bStart / h).coerceIn(0f, 1f) to Color.Black,
+                                            (bEnd / h).coerceIn(0f, 1f) to if (fadeBottom) Color.Transparent else Color.Black,
+                                            1f to if (fadeBottom) Color.Transparent else Color.Black
                                         )
                                     ),
                                     blendMode = BlendMode.DstIn
@@ -2348,6 +2359,8 @@ fun VideoPlayerOverlay(
                         }
                     // keep the columns clear of the time row at the bottom of the video
                     val chColumnsBottom = 34.dp
+                    val chBtnPx = with(chDensity) { chBtn.toPx() }
+                    val chFadeLenPx = with(chDensity) { 12.dp.toPx() }
 
                     if (chLeftControls.isNotEmpty()) {
                         Box(
@@ -2360,7 +2373,11 @@ fun VideoPlayerOverlay(
                                     alpha = controlsAlpha.value
                                     translationX = -controlsSlideY.value
                                 }
-                                .then(chFade)
+                                .channelScrollFade(
+                                    fadeTop = chLeftScroll.value > 0,
+                                    fadeBottom = chLeftScroll.value < chLeftScroll.maxValue,
+                                    fadeLenPx = chFadeLenPx
+                                )
                         ) {
                             CompositionLocalProvider(LocalDensity provides chControlDensity) {
                                 Column(
@@ -2374,37 +2391,36 @@ fun VideoPlayerOverlay(
                         }
                     }
 
-                    Column(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(bottom = chColumnsBottom)
                             .fillMaxHeight()
+                            .wrapContentWidth()
                             .graphicsLayer {
                                 alpha = controlsAlpha.value
                                 translationX = controlsSlideY.value
-                            },
-                        verticalArrangement = Arrangement.spacedBy(chGap),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        FloatingCircleButton(
-                            drawableRes = R.drawable.viaura_menu_dots,
-                            contentDescription = "More Options",
-                            size = chBtn,
-                            iconSize = 16.dp,
-                            onClick = {
-                                notifyInteraction()
-                                openRootPanel(PlayerPanelType.MORE_MENU)
                             }
-                        )
+                    ) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxHeight()
                                 .wrapContentWidth()
-                                .then(chFade)
+                                .align(Alignment.TopEnd)
+                                .zIndex(1f)
+                                .channelScrollFade(
+                                    fadeTop = chRightScroll.value > 0,
+                                    fadeBottom = chRightScroll.value < chRightScroll.maxValue,
+                                    anchorTopPx = chBtnPx,
+                                    anchorBottomPx = chBtnPx,
+                                    fadeLenPx = chFadeLenPx
+                                )
                         ) {
                             CompositionLocalProvider(LocalDensity provides chControlDensity) {
                                 Column(
-                                    modifier = Modifier.verticalScroll(chRightScroll),
+                                    modifier = Modifier
+                                        .verticalScroll(chRightScroll)
+                                        .padding(top = chBtn + chGap, bottom = chBtn + chGap),
                                     verticalArrangement = Arrangement.spacedBy(chGap),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
@@ -2412,12 +2428,28 @@ fun VideoPlayerOverlay(
                                 }
                             }
                         }
+                        FloatingCircleButton(
+                            drawableRes = R.drawable.viaura_menu_dots,
+                            contentDescription = "More Options",
+                            size = chBtn,
+                            iconSize = 16.dp,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .zIndex(3f),
+                            onClick = {
+                                notifyInteraction()
+                                openRootPanel(PlayerPanelType.MORE_MENU)
+                            }
+                        )
                         // landscape / full screen button: last in the right column, right above the time row
                         FloatingCircleButton(
                             drawableRes = R.drawable.viaura_full_screen_square,
                             contentDescription = "Landscape",
                             size = chBtn,
                             iconSize = 16.dp,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .zIndex(3f),
                             onClick = {
                                 notifyInteraction()
                                 onToggleOrientation()

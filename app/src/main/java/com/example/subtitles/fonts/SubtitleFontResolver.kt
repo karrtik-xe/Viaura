@@ -1702,7 +1702,7 @@ object SubtitleFontManager {
                     String(bytes, actualPos, length, java.nio.charset.StandardCharsets.UTF_16BE)
                 } else {
                     String(bytes, actualPos, length, java.nio.charset.StandardCharsets.UTF_8)
-                }.trim()
+                }.replace(Regex("[\\u0000-\\u001F\\u007F]+"), " ").replace(Regex("\\s+"), " ").trim()
                 if (str.isBlank()) continue
                 val isPreferredPlatform = platformId == 0 || platformId == 3
                 val existing = byNameId[nameId]

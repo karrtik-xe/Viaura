@@ -293,7 +293,7 @@ object HttpFetch {
         context: Context, part: PlanPart, dest: File, token: CancelToken, counter: AtomicLong, total: Long, connections: Int
     ) = coroutineScope {
         val hostLimit = if (part.chunkSize > 0L) minOf(part.chunkSize, 10_485_760L) else 0L
-        var chunk = (total / (connections * 3L)).coerceIn(512 * 1024L, 8L * 1024 * 1024)
+        var chunk = (total / (connections * 2L)).coerceIn(512 * 1024L, 10L * 1024 * 1024)
         if (hostLimit > 0L) chunk = minOf(chunk, hostLimit)
         val count = ((total + chunk - 1) / chunk).toInt()
         val stateFile = File(dest.path + ".chunks")
@@ -337,7 +337,7 @@ object HttpFetch {
                                     if (r.code == 200) throw RangeIgnored()
                                     if (r.code != 206) throw failFor(r.code, part.url)
                                     val body = r.body ?: throw IOException("empty response")
-                                    val buf = ByteArray(128 * 1024)
+                                    val buf = ByteArray(256 * 1024)
                                     var pos = start
                                     body.byteStream().use { input ->
                                         while (true) {

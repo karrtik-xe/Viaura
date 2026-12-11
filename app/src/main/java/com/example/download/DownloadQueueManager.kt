@@ -10,6 +10,7 @@ import com.example.download.AudioTranscoder
 import com.example.download.AudioTagger
 import com.example.download.CancelToken
 import com.example.download.DownloadPlan
+import com.example.download.FastFileCopy
 import com.example.download.FetchCancelled
 import com.example.download.HttpFetch
 import com.example.download.LinkExpiredException
@@ -35,8 +36,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -331,11 +334,21 @@ object DownloadManager {
         val formats = (info.videos.map { it.format } + info.audioTracks.map { it.format } + info.audioQualities.map { it.format }).distinctBy { it.id }
         val byId = formats.associateBy { it.id }
         var changed = false
+        val targetHeight = Regex("(\\d{3,4})p").find(plan.qualityLabel)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val parts = plan.parts.map { p ->
-            val f = byId[p.formatId]
+            val f = byId[p.formatId] ?: when (p.role) {
+                "video", "muxed" -> if (targetHeight > 0) {
+                    info.videos.firstOrNull { it.height == targetHeight }?.format
+                        ?: info.videos.filter { it.height >= targetHeight }.minByOrNull { it.height }?.format
+                } else null
+                "audio" -> info.audioTracks.firstOrNull { it.language == p.language }?.format
+                    ?: info.audioQualities.firstOrNull()?.format
+                else -> null
+            }
             if (f == null) p else {
                 changed = true
-                p.copy(url = f.url, headers = f.headers, fragments = f.fragments)
+                val exactSz = if (!f.sizeApprox && f.sizeBytes > 0L) f.sizeBytes else p.sizeBytes
+                p.copy(url = f.url, headers = f.headers, fragments = f.fragments, sizeBytes = exactSz)
             }
         }
         return if (changed) plan.copy(parts = parts) else null
@@ -351,10 +364,15 @@ object DownloadManager {
 
     private fun coverJpeg(app: Context, url: String): ByteArray? {
         val raw = httpBytes(app, url, emptyMap()) ?: return null
+        if (raw.size in 128..(650 * 1024) &&
+            raw[0] == 0xFF.toByte() && raw[1] == 0xD8.toByte()
+        ) {
+            return raw
+        }
         return try {
             val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return null
             val out = ByteArrayOutputStream()
-            bmp.compress(Bitmap.CompressFormat.JPEG, 95, out)
+            bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
             bmp.recycle()
             out.toByteArray()
         } catch (_: Throwable) {
@@ -370,6 +388,27 @@ object DownloadManager {
         tokens[id] = token
         val counters = plan.parts.map { AtomicLong(0L) }
         val totals = plan.parts.map { AtomicLong(maxOf(it.sizeBytes, 0L)) }
+
+        // Resolve exact Content-Length up-front for any HTTP parts missing an exact byte size so progress
+        // displays accurate totals immediately (matching the download sheet size without jumping up/down).
+        if (totals.any { it.get() <= 0L }) {
+            withTimeoutOrNull(3_500L) {
+                coroutineScope {
+                    plan.parts.mapIndexed { i, part ->
+                        async(Dispatchers.IO) {
+                            if (part.protocol == "http" && totals[i].get() <= 0L) {
+                                val exact = try { HttpFetch.probeSize(app, part.url, part.headers) } catch (_: Throwable) { -1L }
+                                if (exact > 0L) totals[i].set(exact)
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
+            if (totals.all { it.get() > 0L }) {
+                val exactTotal = totals.sumOf { it.get() }
+                DownloadStore.update(app, id) { it.copy(totalBytes = exactTotal) }
+            }
+        }
 
         coroutineScope {
             // progress, speed and time left
@@ -415,7 +454,7 @@ object DownloadManager {
                                 async(Dispatchers.IO) {
                                     val dest = partFile(workDir, i, part)
                                     if (part.protocol == "http") {
-                                        HttpFetch.download(app, part, dest, token, counters[i], totals[i], 4)
+                                        HttpFetch.download(app, part, dest, token, counters[i], totals[i], if (part.role == "audio") 4 else 8)
                                     } else {
                                         SegmentFetch.download(app, part, dest, token, counters[i], 6, totals[i])
                                     }
@@ -452,7 +491,7 @@ object DownloadManager {
         val partFiles = plan.parts.mapIndexed { i, p -> partFile(workDir, i, p) }
         val (cover, subtitleFiles) = try {
             kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
                     coroutineScope {
                         val coverDeferred = async(Dispatchers.IO) {
                             if (plan.attachThumbnail) {
@@ -515,7 +554,7 @@ object DownloadManager {
                 finalName = name
             } else {
                 out = File(workDir, "out.$ext")
-                src.copyTo(out, true)
+                FileOutputStream(out).use { fos -> FastFileCopy.copy(src, fos) }
                 when (ext) {
                     "m4a", "mp4" -> AudioTagger.tagM4a(out, plan.title, artist, lyrics, cover)
                     "mp3" -> AudioTagger.tagMp3(out, plan.title, artist, lyrics, cover)
