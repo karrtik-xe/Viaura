@@ -108,6 +108,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowDown as RoundedKeyboardArrowDown
 import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -714,7 +715,7 @@ fun AudioPlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                            imageVector = RoundedKeyboardArrowDown,
                             contentDescription = "Collapse Player",
                             tint = primaryText,
                             modifier = Modifier.size(30.dp)
