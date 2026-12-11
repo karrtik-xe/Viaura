@@ -316,6 +316,7 @@ class MainActivity : ComponentActivity() {
                     glassBlurTransparency = uiState.glassBlurTransparency
                 )
                 if (contentReady) {
+                val entryWindowOrientation = LocalConfiguration.current.orientation
                 AnimatedContent(
                     modifier = if (splashBlurRadius > 0.dp) Modifier.blur(splashBlurRadius) else Modifier,
                     targetState = currentScreen,
@@ -326,6 +327,23 @@ class MainActivity : ComponentActivity() {
                         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
                         val duration = { base: Int -> (base / speed).roundToInt().coerceIn(0, 1400) }
                         if (targetState == Screen.PLAYER) {
+                            val enteringLandscape = com.example.ui.screens.willEnterPlayerInLandscape(
+                                video = viewModel.activeVideoItem,
+                                playerSettings = uiState.playerSettings,
+                                currentOrientation = entryWindowOrientation
+                            )
+                            if (enteringLandscape) {
+                                ContentTransform(
+                                    targetContentEnter = EnterTransition.None,
+                                    initialContentExit = fadeOut(
+                                        animationSpec = tween(
+                                            durationMillis = com.example.ui.screens.LandscapePlayerEnterDefaults.TOTAL_CONTAINER_DURATION_MS,
+                                            easing = LinearEasing
+                                        )
+                                    ),
+                                    targetContentZIndex = 1f
+                                )
+                            } else {
                             val opening = uiState.videoOpeningAnimation
                             when (opening) {
                                 VideoOpeningAnimation.NONE -> ContentTransform(
@@ -379,6 +397,7 @@ class MainActivity : ComponentActivity() {
                                     ) + fadeOut(tween(duration(160))),
                                     targetContentZIndex = 1f
                                 )
+                            }
                             }
                         } else if (initialState == Screen.PLAYER && targetState != Screen.PLAYER) {
                             // Back always dismisses the player straight downward in the current

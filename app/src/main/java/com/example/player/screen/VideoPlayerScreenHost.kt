@@ -147,8 +147,6 @@ import com.example.player.VideoPlayerMpvView
 import com.example.player.ChapterSkipDetector
 import com.example.player.ChapterSkipMarker
 import com.example.player.SkipMarkerType
-import com.example.ui.components.ThumbnailCache
-import com.example.ui.components.loadVideoThumbnail
 import com.example.ui.state.ControlsAnimationStyle
 import com.example.ui.state.GestureSensitivityMode
 import com.example.ui.state.HwAccelMode
@@ -282,6 +280,14 @@ private fun VideoPlayerScreenImpl(
     // instead of spawning mid-rotation after a 420 ms Compose rotation delay (which could crash or stutter in landscape).
     var entryFakeLandscape by remember { mutableStateOf(false) }
     val entryFakeRotation = if (entryRequestedMode == "REVERSE_LANDSCAPE") -90f else 90f
+    val enterInLandscape = remember(myPlayerSessionId) {
+        willEnterPlayerInLandscape(video, uiState.playerSettings, configuration.orientation)
+    }
+    val landscapeEnterState = rememberLandscapePlayerEnterState(
+        sessionKey = myPlayerSessionId,
+        enabled = enterInLandscape,
+        isLandscape = isLandscape
+    )
 
     LaunchedEffect(isLandscape) {
         if (isLandscape) {
@@ -307,12 +313,43 @@ private fun VideoPlayerScreenImpl(
         // Pinned video layout: the selected orientation is applied exactly as chosen (a Landscape mode
         // opens the video in landscape right away, the pinned layout only exists in portrait).
         val requestedFinal = requested
+        val wantsLandscapeOrientation = requestedFinal == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+            requestedFinal == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
+            requestedFinal == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
+            isLandscape
+        if (wantsLandscapeOrientation) {
+            // Suppress Android's rotation spin animation on landscape entry and 180-degree landscape flips
+            // so switching sides happens instantly like Flip Vertical.
+            activity?.window?.let { window ->
+                val params = window.attributes
+                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+                window.attributes = params
+            }
+        }
         if (!entryFakeLandscape) {
             activity?.requestedOrientation = requestedFinal
         }
         onDispose {
             if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+    }
+
+    // Keep rotationAnimation = JUMPCUT throughout landscape playback so rotating the phone
+    // to the opposite landscape side flips immediately without any spinning screen animation.
+    LaunchedEffect(isLandscape, isExitingPlayer) {
+        if (isExitingPlayer) return@LaunchedEffect
+        activity?.window?.let { window ->
+            val params = window.attributes
+            val desired = if (isLandscape) {
+                WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+            } else {
+                WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
+            }
+            if (params.rotationAnimation != desired) {
+                params.rotationAnimation = desired
+                window.attributes = params
             }
         }
     }
@@ -343,7 +380,7 @@ private fun VideoPlayerScreenImpl(
             entryFakeLandscape = false
             activity?.window?.let { window ->
                 val params = window.attributes
-                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
+                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
                 window.attributes = params
             }
             if (entryRequestedMode == "SENSOR_LANDSCAPE") {
@@ -575,34 +612,14 @@ private fun VideoPlayerScreenImpl(
     var queuedResolveError by remember { mutableStateOf<String?>(null) }
     var queuedResolveFailure by remember { mutableStateOf<com.example.util.media.PlaybackFailureInfo?>(null) }
 
-    // Video thumbnail / first frame state
-    val thumbnailCacheKey = remember(currentVideo, uiState.thumbnailStrategy, uiState.thumbnailQuality, uiState.thumbnailFallbackSecond) {
-        currentVideo?.let { "${it.id}|${it.path}|${uiState.thumbnailStrategy.name}|${uiState.thumbnailQuality.name}" }
+    // First video frame state (show pure black + buffering spinner until playback renders, never thumbnail)
+    var hasRenderedInitialFrame by remember(currentVideo) {
+        mutableStateOf(miniAdopted != null && currentVideo?.path == miniAdopted.video.path)
     }
-    var thumbnailBitmap by remember(thumbnailCacheKey) {
-        mutableStateOf(
-            currentVideo?.let {
-                ThumbnailCache.getCachedThumbnail(
-                    videoId = it.id,
-                    path = it.path,
-                    strategy = uiState.thumbnailStrategy,
-                    quality = uiState.thumbnailQuality,
-                    fallbackSecond = uiState.thumbnailFallbackSecond
-                )
-            }
-        )
-    }
-    var hasRenderedInitialFrame by remember(currentVideo) { mutableStateOf(false) }
 
     LaunchedEffect(currentVideo) {
         if (currentVideo != null) {
             com.example.util.MediaSeenManager.markSeen(context, currentVideo.path, currentVideo.id)
-            if (thumbnailBitmap == null) {
-                val bmp = loadVideoThumbnail(context, currentVideo.id, currentVideo.uri, currentVideo.path, strategy = uiState.thumbnailStrategy, quality = uiState.thumbnailQuality, fallbackSecond = uiState.thumbnailFallbackSecond)
-                if (bmp != null) {
-                    thumbnailBitmap = bmp
-                }
-            }
         }
     }
 
@@ -2238,32 +2255,7 @@ private fun VideoPlayerScreenImpl(
             durationMs = 0L
         }
 
-        // 6. Update thumbnail
-        val cachedThumb = ThumbnailCache.getCachedThumbnail(
-            videoId = targetVideo.id,
-            path = targetVideo.path,
-            strategy = uiState.thumbnailStrategy,
-            quality = uiState.thumbnailQuality,
-            fallbackSecond = uiState.thumbnailFallbackSecond
-        )
-        if (cachedThumb != null) {
-            thumbnailBitmap = cachedThumb
-        } else if (!targetVideo.isOnline) {
-            coroutineScope.launch {
-                val bmp = loadVideoThumbnail(
-                    context,
-                    targetVideo.id,
-                    targetVideo.uri,
-                    targetVideo.path,
-                    strategy = uiState.thumbnailStrategy,
-                    quality = uiState.thumbnailQuality,
-                    fallbackSecond = uiState.thumbnailFallbackSecond
-                )
-                if (bmp != null) thumbnailBitmap = bmp
-            }
-        }
-
-        // 7. Load into MPV engine & initiate playback
+        // 6. Load into MPV engine & initiate playback
         if (path.isNotBlank() && (File(path).exists() || path.startsWith("fd://") || path.startsWith("http://") || path.startsWith("https://"))) {
             val key = "${targetVideo.id}_${path}_$validIndex"
             lastLoadedVideoKey = key
@@ -2761,6 +2753,7 @@ private fun VideoPlayerScreenImpl(
                     insetsController.show(WindowInsetsCompat.Type.systemBars())
                     val lp = win.attributes
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    lp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
                     win.attributes = lp
                 }
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -3310,11 +3303,23 @@ private fun VideoPlayerScreenImpl(
         label = "PlayerExitCornerRadius"
     )
 
+    LaunchedEffect(isExitingPlayer) {
+        if (isExitingPlayer && landscapeEnterState.isAnimating) {
+            landscapeEnterState.snapFinished()
+        }
+    }
+
+    val enterRootBg = when {
+        channelMode -> chPageBg
+        landscapeEnterState.isContainerAnimating -> Color.Black.copy(alpha = landscapeEnterState.backdropScrimAlpha)
+        else -> Color.Black
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(exitCornerRadius))
-            .background(if (channelMode) chPageBg else Color.Black)
+            .background(enterRootBg)
             .graphicsLayer {
                 val progress = (dismissDragAnim.value / dismissThresholdPx).coerceIn(0f, 1f)
                 // Stay fully opaque while dragging so portrait/landscape look identical.
@@ -3355,22 +3360,54 @@ private fun VideoPlayerScreenImpl(
                     .border(1.5.dp, AccentGradient, chCardShape)
             } else {
                 Modifier.fillMaxSize()
-            }.background(Color.Black),
+            }.background(if (landscapeEnterState.isContainerAnimating) Color.Transparent else Color.Black),
             contentAlignment = Alignment.Center
         ) {
-        val isFirstFrameReady = !isBuffering && (currentPositionMs > 100L)
-        val posterAlpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (isFirstFrameReady) 0f else 1f,
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 350,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
-            ),
-            label = "PosterAlpha"
-        )
+        val enterDensity = LocalDensity.current
+        val enterScreenW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val enterScreenH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val enterUniformScale = if (landscapeEnterState.isContainerAnimating && !isExitingPlayer) {
+            val inv2 = (1f - landscapeEnterState.stage2Progress.value).coerceIn(0f, 1f)
+            val wFrac = 1f - (LandscapePlayerEnterDefaults.LEFT_MARGIN_FRACTION + LandscapePlayerEnterDefaults.RIGHT_MARGIN_FRACTION) * inv2
+            val hFrac = 1f - (LandscapePlayerEnterDefaults.TOP_MARGIN_FRACTION + LandscapePlayerEnterDefaults.BOTTOM_MARGIN_FRACTION) * inv2
+            minOf(wFrac, hFrac).coerceIn(0.1f, 1f)
+        } else 1f
+        val enterCardBoxModifier = if (landscapeEnterState.isContainerAnimating && !isExitingPlayer) {
+            val s1 = landscapeEnterState.stage1Progress.value
+            val s2 = landscapeEnterState.stage2Progress.value
+            val inv2 = (1f - s2).coerceIn(0f, 1f)
+            val leftPx = enterScreenW * LandscapePlayerEnterDefaults.LEFT_MARGIN_FRACTION * inv2
+            val rightPx = enterScreenW * LandscapePlayerEnterDefaults.RIGHT_MARGIN_FRACTION * inv2
+            val topPx = enterScreenH * LandscapePlayerEnterDefaults.TOP_MARGIN_FRACTION * inv2
+            val bottomPx = enterScreenH * LandscapePlayerEnterDefaults.BOTTOM_MARGIN_FRACTION * inv2
+            val cardW = (enterScreenW - leftPx - rightPx).roundToInt().coerceAtLeast(1)
+            val cardH = (enterScreenH - topPx - bottomPx).roundToInt().coerceAtLeast(1)
+            val translateYPx = ((1f - s1) * LandscapePlayerEnterDefaults.INITIAL_TRANSLATE_Y_CARD_FRACTION * cardH).roundToInt()
+            val topCornerDp = (LandscapePlayerEnterDefaults.TOP_CORNER_RADIUS_DP * inv2).dp
+            val cardShape = RoundedCornerShape(
+                topStart = topCornerDp,
+                topEnd = topCornerDp,
+                bottomStart = 0.dp,
+                bottomEnd = 0.dp
+            )
+            Modifier
+                .align(Alignment.TopStart)
+                .offset { androidx.compose.ui.unit.IntOffset(leftPx.roundToInt(), topPx.roundToInt() + translateYPx) }
+                .size(
+                    width = with(enterDensity) { cardW.toDp() },
+                    height = with(enterDensity) { cardH.toDp() }
+                )
+                .clip(cardShape)
+                .background(Color.Black)
+        } else {
+            Modifier.fillMaxSize()
+        }
 
         // Calculate dynamic fill scale for Cover / Crop rendering modes
-        val containerW = maxWidth.value
-        val containerH = maxHeight.value
+        val fullPlayerWidth = maxWidth
+        val fullPlayerHeight = maxHeight
+        val containerW = fullPlayerWidth.value
+        val containerH = fullPlayerHeight.value
         val vw = if (realVideoWidth > 0) realVideoWidth.toFloat() else 16f
         val vh = if (realVideoHeight > 0) realVideoHeight.toFloat() else 9f
 
@@ -3403,11 +3440,17 @@ private fun VideoPlayerScreenImpl(
 
         @androidx.compose.runtime.Composable
         fun RenderVideoPlayerOverlay() {
-            if (!entryFakeLandscape) VideoPlayerOverlay(
+            if (!entryFakeLandscape && landscapeEnterState.isEnterContainerFinished) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = landscapeEnterState.stage3ControlsAlpha.value }
+                ) {
+                    VideoPlayerOverlay(
                 glassSource = videoGlassSource,
                 glassCapture = @androidx.compose.runtime.DontMemoize { bmp, done ->
-                    // no PixelCopy while the Back animation runs: it only costs frames there
-                    if (isExitingPlayer) done(false) else controller.captureGlassSample(bmp, done)
+                    // no PixelCopy while the Back or enter animation runs: it only costs frames there
+                    if (isExitingPlayer || landscapeEnterState.isContainerAnimating) done(false) else controller.captureGlassSample(bmp, done)
                 },
                 videoTitle = videoTitle,
                 currentEpisodeIndex = currentEpisodeIndex,
@@ -4331,6 +4374,8 @@ private fun VideoPlayerScreenImpl(
                 },
                 onlinePlaybackInfo = onlinePlayback
             )
+                }
+            }
         }
 
         @androidx.compose.runtime.Composable
@@ -4502,11 +4547,14 @@ private fun VideoPlayerScreenImpl(
                 contentAlignment = Alignment.Center
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
+                    modifier = (if (landscapeEnterState.isContainerAnimating && !isExitingPlayer) {
+                        Modifier.requiredSize(fullPlayerWidth, fullPlayerHeight)
+                    } else {
+                        Modifier.fillMaxSize()
+                    })
                         .graphicsLayer(
-                            scaleX = animatedDisplayScale,
-                            scaleY = animatedDisplayScale,
+                            scaleX = animatedDisplayScale * enterUniformScale,
+                            scaleY = animatedDisplayScale * enterUniformScale,
                             // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
                             // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
                             // inside mpv's filter chain via controller.setVideoTransform(...) instead.
@@ -4546,6 +4594,7 @@ private fun VideoPlayerScreenImpl(
                     // carries the rest of the animation.
                     if (!shouldRotateForExit &&
                         !entryFakeLandscape &&
+                        !landscapeEnterState.isWaitingForLandscape &&
                         resolvedPlayablePath.isNotBlank() &&
                         (File(resolvedPlayablePath).exists() || resolvedPlayablePath.startsWith("fd://") || resolvedPlayablePath.startsWith("http://") || resolvedPlayablePath.startsWith("https://"))
                     ) {
@@ -4587,27 +4636,25 @@ private fun VideoPlayerScreenImpl(
                         )
                     }
 
-                    // VIDEO THUMBNAIL / FIRST FRAME AS INITIAL POSTER (Smoothly fades out when video frame is ready to avoid black screen)
-                    if ((controllerPos > 200L || currentPositionMs > 200L) && !isBuffering) {
+                    // Keep pure black surface cover until MPV renders its first frame (never flash video thumbnail)
+                    if (!hasRenderedInitialFrame && !isBuffering && !queuedResolving && (controllerPos > 50L || currentPositionMs > 50L)) {
                         hasRenderedInitialFrame = true
                     }
-                    val thumbAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    val initialBlackAlpha by androidx.compose.animation.core.animateFloatAsState(
                         targetValue = if (hasRenderedInitialFrame) 0f else 1f,
                         animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = 280,
+                            durationMillis = 120,
                             easing = androidx.compose.animation.core.FastOutSlowInEasing
                         ),
-                        label = "ThumbnailTransitionAlpha"
+                        label = "InitialBlackCoverAlpha"
                     )
 
-                    if (thumbnailBitmap != null && thumbAlpha > 0.01f) {
-                        Image(
-                            bitmap = thumbnailBitmap!!.asImageBitmap(),
-                            contentDescription = "Video Initial Frame",
-                            contentScale = ContentScale.Fit,
+                    if (initialBlackAlpha > 0.01f && !isExitingPlayer) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer(alpha = thumbAlpha)
+                                .graphicsLayer(alpha = initialBlackAlpha)
+                                .background(Color.Black)
                         )
                     }
 
@@ -4802,6 +4849,13 @@ private fun VideoPlayerScreenImpl(
         }
 
         // -------------------------------------------------------------
+        // EMERGING LANDSCAPE PLAYER CARD & LIVE VIDEO CONTENT
+        // -------------------------------------------------------------
+        Box(
+            modifier = enterCardBoxModifier,
+            contentAlignment = Alignment.Center
+        ) {
+        // -------------------------------------------------------------
         // LIVE SCALABLE & PANNABLE VIDEO RENDERING CONTAINER
         // -------------------------------------------------------------
         RenderScalableVideoSurface()
@@ -4815,7 +4869,7 @@ private fun VideoPlayerScreenImpl(
         // ONE loading indicator for every wait (opening servers of the next episode OR buffering): the two used to be
         // drawn on top of each other (a second one appeared as soon as Play was pressed). No text under it.
         if (queuedResolving ||
-            ((uiState.playerSettings.showLoadingCircle || controller.onlineStreamMode) && isBuffering && isPlaying)) {
+            ((uiState.playerSettings.showLoadingCircle || controller.onlineStreamMode || !hasRenderedInitialFrame) && isBuffering && isPlaying)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -4906,6 +4960,7 @@ private fun VideoPlayerScreenImpl(
                     showAudioFileTree = false
                 }
             )
+        }
         }
     }
     if (channelMode) {

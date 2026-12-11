@@ -926,7 +926,8 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
 | `ContainerTrackFallbacks.kt` | Contains resolveContainerAudioFallback, resolveContainerSubtitleFallback | resolveContainerAudioFallback, resolveContainerSubtitleFallback | 253 |
-| `VideoPlayerScreenHost.kt` | Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine | VideoPlayerScreen | 5345 |
+| `LandscapePlayerEnterAnimation.kt` | 3-stage landscape video player enter animation state & tweakable constants | LandscapePlayerEnterDefaults, rememberLandscapePlayerEnterState, willEnterPlayerInLandscape | 152 |
+| `VideoPlayerScreenHost.kt` | Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine | VideoPlayerScreen | 6190 |
 
 ### `player/smart/`  — packages: `com.example.player`
 
@@ -2091,5 +2092,11 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 - **Inline Stepped Permissions (`StoragePermissionHelper.kt`, `HomeLibraryScreen.kt`, `AudioMusicTab.kt`)**: Removed the blocking auto-open full-screen permission popup and the top `"Storage access is restricted"` banner; added `InlineSteppedPermissionsCard` + `PermissionOnboardingState` right below `Vitube` (Home Videos tab) and below `Otube` (Audio tab) while keeping the bottom navigation bar interactive and leaving Playlists / Network / Downloads / Media Servers untouched.
 - **Instant Back -> Immediate Re-Open Freeze Fix (`AppSettingsViewModel.kt`, `AppEntryActivity.kt`, `VideoMiniSessionManager.kt`, `VideoPlayerScreenHost.kt`)**: Added `activePlayerSessionId` + `ActivePlayerSession.currentId` and keyed `Screen.PLAYER` inside `AnimatedContent` with `contentKey = "PLAYER_${viewModel.activePlayerSessionId}"` so exiting `PLAYER_N` never gets reused in an `isExitingPlayer = true` frozen state by `PLAYER_{N+1}`; guarded shared Activity window/orientation/brightness/insets/PiP/haptics disposal to the active session ID and prevented `VideoMiniPlayerManager.claimFor` from adopting unready/zero-duration sessions.
 - **Remember Display Brightness Fix (`VideoPlayerScreenHost.kt`)**: Persisted adjusted `brightness` to `"viaura_display"` (`"remembered_brightness"`) whenever `playerSettings.rememberBrightness` is enabled (and on dispose) so returning to the same or subsequent videos restores the saved brightness level reliably.
+
+## Update 9 — Experimental Video Player Startup, Landscape Enter Animation & Instant Landscape Flip
+- **Black + Buffering Startup (`VideoPlayerScreenHost.kt`)**: Removed initial thumbnail poster loading/rendering on playback start and replaced it with a solid `Color.Black` surface cover (`InitialBlackCoverAlpha`) plus the centered buffering indicator (`ViauraExpressiveLoadingIndicator`) until MPV renders its first frame (`hasRenderedInitialFrame`), eliminating any millisecond thumbnail flash.
+- **3-Stage Landscape Enter Animation (`LandscapePlayerEnterAnimation.kt`, `VideoPlayerScreenHost.kt`, `AppEntryActivity.kt`)**: Added tweakable constants (`LandscapePlayerEnterDefaults`) and a landscape-only 3-stage enter sequence: Stage 1 slides a 5%/5%/20% card (12dp rounded top corners, square bottom corners) from `+105%` below the bottom edge over `350 ms` (`CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)`), pauses `80 ms`, Stage 2 expands margins and corner radius to `0` full-screen over `420 ms` (`CubicBezierEasing(0.4f, 0f, 0.2f, 1f)`) while keeping `VideoPlayerMpvView` at stable full-screen dimensions with uniform `enterUniformScale` (no stretching or surface resize jank), and Stage 3 fades in `VideoPlayerOverlay` controls over `250 ms`. `AppEntryActivity` skips its double-slide when entering in landscape (`willEnterPlayerInLandscape`).
+- **Instant Landscape 180° Flip (`VideoPlayerScreenHost.kt`)**: Applied `WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT` while in landscape (`isLandscape && !isExitingPlayer`) and restored `ROTATION_ANIMATION_ROTATE` on player exit/dispose so rotating between opposite landscape sides flips instantaneously without the system spin animation.
+
 
 
