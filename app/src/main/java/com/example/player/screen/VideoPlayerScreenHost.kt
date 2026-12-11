@@ -336,24 +336,6 @@ private fun VideoPlayerScreenImpl(
         }
     }
 
-    // Keep rotationAnimation = JUMPCUT throughout landscape playback so rotating the phone
-    // to the opposite landscape side flips immediately without any spinning screen animation.
-    LaunchedEffect(isLandscape, isExitingPlayer) {
-        if (isExitingPlayer) return@LaunchedEffect
-        activity?.window?.let { window ->
-            val params = window.attributes
-            val desired = if (isLandscape) {
-                WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-            } else {
-                WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
-            }
-            if (params.rotationAnimation != desired) {
-                params.rotationAnimation = desired
-                window.attributes = params
-            }
-        }
-    }
-
     // Hand-off: after the slide-in finishes, switch the window to real landscape without the
     // system rotation animation, then drop the Compose rotation on the very next frame.
     LaunchedEffect(Unit) {
@@ -1996,6 +1978,24 @@ private fun VideoPlayerScreenImpl(
     }
 
     var isExitingPlayer by remember { mutableStateOf(false) }
+
+    // Keep rotationAnimation = JUMPCUT throughout landscape playback so rotating the phone
+    // to the opposite landscape side flips immediately without any spinning screen animation.
+    LaunchedEffect(isLandscape, isExitingPlayer) {
+        if (isExitingPlayer) return@LaunchedEffect
+        activity?.window?.let { window ->
+            val params = window.attributes
+            val desired = if (isLandscape) {
+                WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+            } else {
+                WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
+            }
+            if (params.rotationAnimation != desired) {
+                params.rotationAnimation = desired
+                window.attributes = params
+            }
+        }
+    }
     // Back from a LANDSCAPE player: remembered at the very first frame of Back (before the window turns portrait),
     // together with the side the screen was rotated to, so the player keeps drawing itself landscape while it slides down.
     var exitFromLandscape by remember { mutableStateOf(false) }
