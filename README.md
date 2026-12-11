@@ -6,7 +6,7 @@
 </div>
 
 <p align="center">
-  <b>Language:</b> English &nbsp;·&nbsp; <a href="README.hinglish.md"><b>Hinglish</b></a>
+  <b>Language:</b> English &nbsp;·&nbsp; <a href=".github/readme/README.hinglish.md"><b>Hinglish</b></a>
 </p>
 
 <div align="center">

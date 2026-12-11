@@ -1945,7 +1945,7 @@ fun HomeScreen(
                     }
                     val headerTitle = when (effectiveSelectedTab) {
                         NavigationTab.HOME -> if (isOnlineVideoOpen) "Vitube" else (currentFolder?.name ?: AppStrings.getTitle(lang))
-                        NavigationTab.MUSIC -> if (selectedMusicFolder?.path == com.example.ui.screens.ONLINE_FOLDER_SENTINEL_PATH) "Otube" else (selectedMusicFolder?.name ?: "Music & Audio")
+                        NavigationTab.MUSIC -> if (selectedMusicFolder?.path == com.example.ui.screens.ONLINE_FOLDER_SENTINEL_PATH) "Otube" else (selectedMusicFolder?.name ?: "Audio")
                         NavigationTab.RECENTS -> selectedRecentsFolder?.name ?: "Recently Played"
                         NavigationTab.NETWORK, NavigationTab.DOWNLOADS -> if (showDownloads) "Downloads" else (MediaDetailState.provider?.name ?: "Network")
                         NavigationTab.PLAYLISTS -> selectedPlaylist?.name ?: "Playlists"

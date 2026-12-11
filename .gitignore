@@ -34,3 +34,4 @@ build/
 !debug.keystore
 viaura-release.jks.base64.txt
 my-upload-key.jks
+.agents/

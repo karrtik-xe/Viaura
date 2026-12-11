@@ -3299,7 +3299,8 @@ fun VideoPlayerOverlay(
                 com.example.ui.components.PlayerGlassModalSheet(
                     panelKey = "media_info",
                     isLandscape = isLandscape,
-                    heightFraction = if (isLandscape) 0.86f else 0.80f,
+                    openOnLeftSide = true,
+                    heightFraction = if (isLandscape) 0.88f else 0.78f,
                     glassBlurTransparency = glassBlurTransparency,
                     onDismissRequest = { dismissCurrentPanel() }
                 ) {

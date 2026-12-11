@@ -1,18 +1,18 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/hero-dark.svg">
-    <img src=".github/readme/hero-light.svg" width="430" alt="Viaura — VIDEO + MUSIC">
+    <source media="(prefers-color-scheme: dark)" srcset="hero-dark.svg">
+    <img src="hero-light.svg" width="430" alt="Viaura — VIDEO + MUSIC">
   </picture>
 </div>
 
 <p align="center">
-  <b>Language:</b> <a href="README.md"><b>English</b></a> &nbsp;·&nbsp; <b>Hinglish</b>
+  <b>Language:</b> <a href="../../README.md"><b>English</b></a> &nbsp;·&nbsp; <b>Hinglish</b>
 </p>
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/tagline-dark.svg">
-    <img src=".github/readme/tagline-light.svg" width="840" alt="Liquid Glass &amp; Material 3 Media Player powered by libmpv — 4K Video, Lossless Music &amp; Lyrics, Jellyfin, Plex &amp; Emby, Plugins &amp; Torrents, No Ads.">
+    <source media="(prefers-color-scheme: dark)" srcset="tagline-dark.svg">
+    <img src="tagline-light.svg" width="840" alt="Liquid Glass &amp; Material 3 Media Player powered by libmpv — 4K Video, Lossless Music &amp; Lyrics, Jellyfin, Plex &amp; Emby, Plugins &amp; Torrents, No Ads.">
   </picture>
 </div>
 
@@ -33,10 +33,10 @@
 <p align="center">
   <a href="https://github.com/karrtik-xe/Viaura/releases?q=prerelease%3Atrue"
   ><img src="https://img.shields.io/badge/Nightly-Preview_Builds-E94B9C?style=for-the-badge&logo=githubactions&logoColor=white" alt="Nightly Preview Builds" height="32" align="middle" /></a><img
-    src=".github/readme/badge-gap.svg" alt="" width="14" height="1" align="middle"
+    src="badge-gap.svg" alt="" width="14" height="1" align="middle"
   /><a href="https://t.me/god_kartik_viaura"
   ><img src="https://img.shields.io/badge/Telegram-Join_Community-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Viaura Telegram Community Join Karein" height="32" align="middle" /></a><img
-    src=".github/readme/badge-gap.svg" alt="" width="14" height="1" align="middle"
+    src="badge-gap.svg" alt="" width="14" height="1" align="middle"
   /><a href="https://kotlinlang.org" target="_blank" rel="noopener noreferrer"
   ><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/built-with/kotlin/cozy.svg" alt="Built with Kotlin" height="32" align="middle" /></a>
 </p>
@@ -46,31 +46,31 @@
 ## Showcase
 
 <div align="center">
-  <img src="assets/screenshots/player/video-player-subtitles.jpg" width="100%" alt="Styled ASS subtitles ke saath Viaura video playback">
+  <img src="../../assets/screenshots/player/video-player-subtitles.jpg" width="100%" alt="Styled ASS subtitles ke saath Viaura video playback">
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/player/player-controls.jpg" width="100%" alt="Viaura player controls overlay">
+  <img src="../../assets/screenshots/player/player-controls.jpg" width="100%" alt="Viaura player controls overlay">
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/player/audio-track-panel.jpg" width="49%" alt="Viaura audio track selection panel">
-  <img src="assets/screenshots/player/subtitle-track-panel.jpg" width="49%" alt="Viaura dual subtitle track panel">
+  <img src="../../assets/screenshots/player/audio-track-panel.jpg" width="49%" alt="Viaura audio track selection panel">
+  <img src="../../assets/screenshots/player/subtitle-track-panel.jpg" width="49%" alt="Viaura dual subtitle track panel">
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/player/playlist-panel.jpg" width="100%" alt="Viaura in-player playlist aur episode queue panel">
+  <img src="../../assets/screenshots/player/playlist-panel.jpg" width="100%" alt="Viaura in-player playlist aur episode queue panel">
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/library/home-videos.jpg" width="32%" alt="Viaura Videos library home screen">
-  <img src="assets/screenshots/music/now-playing.jpg" width="32%" alt="Viaura Music Now Playing screen">
-  <img src="assets/screenshots/music/karaoke-lyrics.jpg" width="32%" alt="Viaura full-screen karaoke synced lyrics">
+  <img src="../../assets/screenshots/library/home-videos.jpg" width="32%" alt="Viaura Videos library home screen">
+  <img src="../../assets/screenshots/music/now-playing.jpg" width="32%" alt="Viaura Music Now Playing screen">
+  <img src="../../assets/screenshots/music/karaoke-lyrics.jpg" width="32%" alt="Viaura full-screen karaoke synced lyrics">
 </div>
 
 <div align="center">
-  <img src="assets/screenshots/player/pip-mini-player.jpg" width="32%" alt="Viaura Picture-in-Picture floating player">
-  <img src="assets/screenshots/settings/about-dashboard.jpg" width="32%" alt="Viaura Settings Dashboard About tab">
+  <img src="../../assets/screenshots/player/pip-mini-player.jpg" width="32%" alt="Viaura Picture-in-Picture floating player">
+  <img src="../../assets/screenshots/settings/about-dashboard.jpg" width="32%" alt="Viaura Settings Dashboard About tab">
 </div>
 
 ---
@@ -80,7 +80,7 @@
 Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid Glass** ka dual interface milta hai jo 100% Jetpack Compose mein bana hai. Neeche kisi bhi category par tap karke saare features dekhein:
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/appearance-dark.svg"><img src=".github/readme/icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass (2 UI Styles)</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/appearance-dark.svg"><img src="icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass (2 UI Styles)</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -98,7 +98,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/cinema-dark.svg"><img src=".github/readme/icons/cinema-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Servers — Jellyfin, Plex &amp; Emby</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/cinema-dark.svg"><img src="icons/cinema-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Servers — Jellyfin, Plex &amp; Emby</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -113,7 +113,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/plugins-dark.svg"><img src=".github/readme/icons/plugins-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Plugins — Network → Media aur <code>viaurax</code> Shortcut (CloudStream &amp; Vega)</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/plugins-dark.svg"><img src="icons/plugins-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Media Plugins — Network → Media aur <code>viaurax</code> Shortcut (CloudStream &amp; Vega)</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -130,7 +130,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/network-dark.svg"><img src=".github/readme/icons/network-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Network, LAN Shares (SMB / WebDAV / FTP / SFTP) &amp; Online Streaming</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/network-dark.svg"><img src="icons/network-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Network, LAN Shares (SMB / WebDAV / FTP / SFTP) &amp; Online Streaming</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -142,7 +142,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/library-dark.svg"><img src=".github/readme/icons/library-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>File Browser, Folders, Vault &amp; Storage Cleaner</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/library-dark.svg"><img src="icons/library-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>File Browser, Folders, Vault &amp; Storage Cleaner</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -157,7 +157,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/controls-dark.svg"><img src=".github/readme/icons/controls-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Playback Engine &amp; Player Layout Customizer</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/controls-dark.svg"><img src="icons/controls-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Playback Engine &amp; Player Layout Customizer</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -172,7 +172,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/gestures-dark.svg"><img src=".github/readme/icons/gestures-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Gesture System</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/gestures-dark.svg"><img src="icons/gestures-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Gesture System</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -187,7 +187,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/subtitles-dark.svg"><img src=".github/readme/icons/subtitles-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Subtitle System &amp; Online Subtitles</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/subtitles-dark.svg"><img src="icons/subtitles-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Subtitle System &amp; Online Subtitles</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -203,7 +203,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/music-dark.svg"><img src=".github/readme/icons/music-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Music Library, Audio Player, 10-Band EQ &amp; Lyrics</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/music-dark.svg"><img src="icons/music-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Music Library, Audio Player, 10-Band EQ &amp; Lyrics</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -218,7 +218,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/cast-dark.svg"><img src=".github/readme/icons/cast-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Chromecast &amp; DLNA Casting</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/cast-dark.svg"><img src="icons/cast-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Chromecast &amp; DLNA Casting</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -228,7 +228,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/downloads-dark.svg"><img src=".github/readme/icons/downloads-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Downloads &amp; Torrent Manager</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/downloads-dark.svg"><img src="icons/downloads-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Downloads &amp; Torrent Manager</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -239,7 +239,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/upscaling-dark.svg"><img src=".github/readme/icons/upscaling-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Filters &amp; Skip Intro / Outro</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/upscaling-dark.svg"><img src="icons/upscaling-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Video Filters &amp; Skip Intro / Outro</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -250,7 +250,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/orientation-dark.svg"><img src=".github/readme/icons/orientation-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Smart Orientation, Home Widgets &amp; App Shortcuts</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/orientation-dark.svg"><img src="icons/orientation-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Smart Orientation, Home Widgets &amp; App Shortcuts</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -261,7 +261,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/ai-dark.svg"><img src=".github/readme/icons/ai-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>AI Integration (Apni API Key Use Karein)</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/ai-dark.svg"><img src="icons/ai-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>AI Integration (Apni API Key Use Karein)</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -272,7 +272,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/privacy-dark.svg"><img src=".github/readme/icons/privacy-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Privacy &amp; Security</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/privacy-dark.svg"><img src="icons/privacy-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Privacy &amp; Security</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -283,7 +283,7 @@ Viaura mein **libmpv** ki taqat ke saath **Material 3 Expressive** aur **Liquid 
 </details>
 
 <details>
-<summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/development-dark.svg"><img src=".github/readme/icons/development-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Scripting, Config Editors, Backup &amp; Diagnostics</b></summary>
+<summary><picture><source media="(prefers-color-scheme: dark)" srcset="icons/development-dark.svg"><img src="icons/development-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Scripting, Config Editors, Backup &amp; Diagnostics</b></summary>
 
 | Feature | Detail (Hinglish Mein) |
 |---|---|
@@ -382,7 +382,7 @@ Optional build flags (sab default ON rehte hain): `-PenableCloudstream=false`, `
 
 <table>
   <tr>
-    <td width="96" align="center"><img src="assets/branding/viaura-icon.png" width="72" alt="Viaura"></td>
+    <td width="96" align="center"><img src="../../assets/branding/viaura-icon.png" width="72" alt="Viaura"></td>
     <td>
       <b>GOD KARTiK</b> — Viaura ke creator aur maintainer.<br>
       Viaura ko hamesha free, ad-free, tracker-free aur community feedback ke saath behtar banate rehte hain.<br><br>
@@ -401,7 +401,7 @@ Viaura sirf ek **media player** hai. Yeh koi bhi copyrighted content, streaming 
 
 ---
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/tips-dark.svg"><img src=".github/readme/icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide
+## <picture><source media="(prefers-color-scheme: dark)" srcset="icons/tips-dark.svg"><img src="icons/tips-light.svg" width="30" height="30" align="absmiddle" alt=""></picture> Tips &amp; Quick Guide
 
 <details open>
 <summary><b>Hinglish Tips</b></summary>
@@ -422,12 +422,12 @@ Agar aapko Viaura pasand aaya aur aap iske development ko support karna chahte h
 
 <div align="center">
 
-### <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/coffee-dark.svg"><img src=".github/readme/icons/coffee-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> Support via UPI
+### <picture><source media="(prefers-color-scheme: dark)" srcset="icons/coffee-dark.svg"><img src="icons/coffee-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> Support via UPI
 
 `kartiik.gpay@okicici`
 
 <a href="upi://pay?pa=kartiik.gpay@okicici&pn=GOD%20KARTiK&cu=INR&tn=Support%20Viaura">
-  <img src="assets/branding/upiqr-code.png" width="250" height="250" alt="Viaura UPI QR Code">
+  <img src="../../assets/branding/upiqr-code.png" width="250" height="250" alt="Viaura UPI QR Code">
 </a>
 
 Kisi bhi UPI app (Google Pay, PhonePe, Paytm, BHIM) se scan karein · **Settings → About** mein bhi available hai

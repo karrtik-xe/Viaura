@@ -244,6 +244,7 @@ fun PlayerGlassModalSheet(
     badgeText: String? = null,
     isLandscape: Boolean = false,
     openOnRightSide: Boolean = false,
+    openOnLeftSide: Boolean = false,
     /** Full screen width, bottom-anchored (used by the audio player's Equalizer / Sleep timer in every orientation). */
     fullWidth: Boolean = false,
     heightFraction: Float? = 0.58f,
@@ -282,13 +283,13 @@ fun PlayerGlassModalSheet(
             // Liquid Glass: blurred player behind the sheet (no-op when the style is OFF)
             LiquidDialogBlur()
             PlayerGlassModalSheetContent(
-                panelKey, title, icon, badgeText, isLandscape, openOnRightSide, fullWidth, heightFraction,
+                panelKey, title, icon, badgeText, isLandscape, openOnRightSide, openOnLeftSide, fullWidth, heightFraction,
                 glassBlurTransparency, true, onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
             )
         }
     } else {
         PlayerGlassModalSheetContent(
-            panelKey, title, icon, badgeText, isLandscape, openOnRightSide, fullWidth, heightFraction,
+            panelKey, title, icon, badgeText, isLandscape, openOnRightSide, openOnLeftSide, fullWidth, heightFraction,
             glassBlurTransparency, false, onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
         )
     }
@@ -417,6 +418,7 @@ private fun PlayerGlassModalSheetContent(
     badgeText: String?,
     isLandscape: Boolean,
     openOnRightSide: Boolean,
+    openOnLeftSide: Boolean,
     fullWidth: Boolean,
     heightFraction: Float?,
     glassBlurTransparency: Float,
@@ -523,10 +525,22 @@ private fun PlayerGlassModalSheetContent(
                     }
                 )
             },
-        contentAlignment = if (openOnRightSide) Alignment.BottomEnd else Alignment.BottomCenter
+        contentAlignment = when {
+            openOnLeftSide -> Alignment.BottomStart
+            openOnRightSide -> Alignment.BottomEnd
+            else -> Alignment.BottomCenter
+        }
     ) {
-        val sheetShape = if (appPanelGlass && !(openOnRightSide && !fullWidth)) {
+        val sideDocked = (openOnRightSide || openOnLeftSide) && !fullWidth
+        val sheetShape = if (appPanelGlass && !sideDocked) {
             RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        } else if (openOnLeftSide && !fullWidth) {
+            RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 24.dp,
+                bottomStart = 0.dp,
+                bottomEnd = 0.dp
+            )
         } else if (openOnRightSide && !fullWidth) {
             RoundedCornerShape(
                 topStart = 24.dp,
@@ -559,7 +573,7 @@ private fun PlayerGlassModalSheetContent(
                     Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(animatedHeightFraction)
-                } else if (openOnRightSide) {
+                } else if (openOnRightSide || openOnLeftSide) {
                     Modifier
                         .fillMaxWidth(if (isLandscape) 0.45f else 0.82f)
                         .widthIn(max = if (isLandscape) 380.dp else 330.dp)
