@@ -8,13 +8,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -207,7 +210,7 @@ fun Modifier.landscapeEnterCard(state: LandscapeEnterState): Modifier = this
     }
 
 private fun Modifier.drawWithContentCompat(state: LandscapeEnterState): Modifier =
-    androidx.compose.ui.draw.drawWithContent {
+    drawWithContent {
         drawContent()
         val e = state.expand.value.coerceIn(0f, 1f)
         val borderAlpha = LandscapeEnterSpec.CARD_BORDER_ALPHA * (1f - e)
@@ -215,7 +218,7 @@ private fun Modifier.drawWithContentCompat(state: LandscapeEnterState): Modifier
             val left = size.width * LandscapeEnterSpec.SIDE_MARGIN_FRACTION * (1f - e)
             val top = size.height * LandscapeEnterSpec.TOP_MARGIN_FRACTION * (1f - e)
             val r = LandscapeEnterSpec.START_CORNER_DP * density * (1f - e)
-            val path = androidx.compose.ui.graphics.Path().apply {
+            val path = Path().apply {
                 addRoundRect(
                     RoundRect(
                         rect = Rect(left, top, size.width - left, size.height),
@@ -229,7 +232,7 @@ private fun Modifier.drawWithContentCompat(state: LandscapeEnterState): Modifier
             drawPath(
                 path = path,
                 color = Color.White.copy(alpha = borderAlpha),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f * density)
+                style = Stroke(width = 1f * density)
             )
         }
     }
