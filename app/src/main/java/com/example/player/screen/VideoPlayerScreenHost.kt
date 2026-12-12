@@ -341,7 +341,8 @@ private fun VideoPlayerScreenImpl(
         if (!entryFakeLandscape) return@LaunchedEffect
         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
         // Stage 1 + 2: slide in from the side edge, then expand to full screen (controls stay hidden meanwhile).
-        entryAnim.controls.snapTo(0f)
+        // Controls are part of the card from its first frame (they slide / expand with it).
+        entryAnim.controls.snapTo(1f)
         com.example.util.CrashReporter.breadcrumb("player entry: start (fake landscape card)")
         // The heavy part (creating + initialising the native mpv view, waiting for the previous player's teardown) is done
         // HERE, while the card is still off-screen and the window is portrait. Doing it on the very frame the window turns
@@ -390,13 +391,7 @@ private fun VideoPlayerScreenImpl(
         }
     }
 
-    // Stage 3: once the real landscape window is up, the controls fade in smoothly one time.
-    LaunchedEffect(entryFakeLandscape, isLandscape) {
-        if (!entryFakeLandscape && isLandscape && entryAnim.controls.value < 1f) {
-            kotlinx.coroutines.delay(40)
-            entryAnim.fadeInControls(uiState.animationSpeed.coerceIn(0.25f, 2f))
-        }
-    }
+
 
     // System Action Notification Banner State
     var playerNotificationMessage by remember { mutableStateOf<String?>(null) }
@@ -650,6 +645,12 @@ private fun VideoPlayerScreenImpl(
 
     // MPV Controller integration
     val controller = remember { miniAdopted?.controller ?: MpvPlayerController() }
+
+    // Stage 3: the controls were visible during the whole card entry; once the real landscape window is up an early
+    // opened video simply continues (it was held paused behind the card).
+    LaunchedEffect(entryFakeLandscape) {
+        if (!entryFakeLandscape) controller.setEntryHold(false)
+    }
     LaunchedEffect(myPlayerSessionId) {
         if (miniAdopted == null) {
             MpvPlayerController.prepareForNewPlayer(controller)
@@ -2333,8 +2334,20 @@ private fun VideoPlayerScreenImpl(
             val entryDelayMs = (150 / uiState.animationSpeed.coerceIn(0.25f, 2f)).toLong()
             coroutineScope.launch {
                 if (firstLoad) kotlinx.coroutines.delay(entryDelayMs)
-                // Landscape enter animation: the video opens on the real, stable landscape window (after the hand-off).
-                if (entryFakeLandscape) kotlinx.coroutines.withTimeoutOrNull(3000L) {
+                // Landscape enter animation: a LOCAL file is opened right away (paused) behind the black card, so the picture is
+                // ready when the card is full screen and playback continues at once from the saved position. Everything else
+                // (streams, archives, API < 29) still opens on the real, stable landscape window after the hand-off.
+                var earlyLocal = false
+                if (entryFakeLandscape) {
+                    kotlinx.coroutines.withTimeoutOrNull(700L) {
+                        while (miniViewHolder[0] == null) androidx.compose.runtime.withFrameNanos { }
+                    }
+                    earlyLocal = !targetVideo.isDirectStream && !targetVideo.isNetworkStream && !targetVideo.isOnline &&
+                        !com.example.util.archive.ArchiveStore.isArchivePath(targetVideo.path) &&
+                        !com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(path) &&
+                        controller.allowEarlyLoad()
+                }
+                if (entryFakeLandscape && !earlyLocal) kotlinx.coroutines.withTimeoutOrNull(3000L) {
                     androidx.compose.runtime.snapshotFlow { entryFakeLandscape }.first { !it }
                 }
                 if (lastLoadedVideoKey != key) return@launch
@@ -2358,7 +2371,13 @@ private fun VideoPlayerScreenImpl(
                 } else {
                     controller.setOnlineStream(false)
                     controller.loadVideo(path, startPositionMs = initialPos)
-                    controller.play()
+                    if (earlyLocal && entryFakeLandscape) {
+                        controller.setEntryHold(true)
+                        // the hand-off may have finished while the file was being opened
+                        if (!entryFakeLandscape) controller.setEntryHold(false)
+                    } else {
+                        controller.play()
+                    }
                 }
                 isPlaying = true
 
@@ -3492,7 +3511,7 @@ private fun VideoPlayerScreenImpl(
 
         @androidx.compose.runtime.Composable
         fun RenderVideoPlayerOverlay() {
-            if (!entryFakeLandscape && !drawEntryRotated) VideoPlayerOverlay(
+            VideoPlayerOverlay(
                 glassSource = videoGlassSource,
                 glassCapture = @androidx.compose.runtime.DontMemoize { bmp, done ->
                     // no PixelCopy while the Back animation runs: it only costs frames there
@@ -4284,7 +4303,7 @@ private fun VideoPlayerScreenImpl(
                     }
                 },
                 channelCardMode = channelMode,
-                isLandscape = isLandscape || shouldRotateForExit,
+                isLandscape = isLandscape || shouldRotateForExit || drawEntryRotated,
                 glassBlurTransparency = uiState.glassBlurTransparency,
                 thumbnailStrategy = uiState.thumbnailStrategy,
                 thumbnailQuality = uiState.thumbnailQuality,
@@ -4702,7 +4721,7 @@ private fun VideoPlayerScreenImpl(
                         label = "ThumbnailTransitionAlpha"
                     )
 
-                    if (thumbnailBitmap != null && thumbAlpha > 0.01f) {
+                    if (!entryUsesSideEntry && thumbnailBitmap != null && thumbAlpha > 0.01f) {
                         Image(
                             bitmap = thumbnailBitmap!!.asImageBitmap(),
                             contentDescription = "Video Initial Frame",
@@ -4916,7 +4935,9 @@ private fun VideoPlayerScreenImpl(
         // Streams (online / M3U live TV) always show it so a black screen never looks like a hang.
         // ONE loading indicator for every wait (opening servers of the next episode OR buffering): the two used to be
         // drawn on top of each other (a second one appeared as soon as Play was pressed). No text under it.
-        if (queuedResolving ||
+        // Landscape card entry: the black card shows the spinner from its first frame until the first picture is on screen.
+        val entryWaitingForPicture = entryUsesSideEntry && !hasRenderedInitialFrame && !isExitingPlayer && !localPlaybackFailed
+        if (queuedResolving || entryWaitingForPicture ||
             ((uiState.playerSettings.showLoadingCircle || controller.onlineStreamMode) && isBuffering && isPlaying)) {
             Box(
                 modifier = Modifier
@@ -4938,7 +4959,7 @@ private fun VideoPlayerScreenImpl(
         // -------------------------------------------------------------
         // LIQUID GLASS PLAYER CONTROLS OVERLAY
         // -------------------------------------------------------------
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (entryFakeLandscape || drawEntryRotated) 0f else entryAnim.controls.value }) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = entryAnim.controls.value }) {
             RenderVideoPlayerOverlay()
         }
 

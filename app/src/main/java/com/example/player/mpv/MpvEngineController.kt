@@ -1916,13 +1916,51 @@ class MpvPlayerController {
         }
     }
 
+    /**
+     * Landscape card entry: the native view exists but is still hidden, and the file may already be opened (paused) behind
+     * the animation. With mpv's own persistent surface (API 29+) mpv never needs the host view's surface to open a file.
+     * Returns false when that is not possible (the caller then waits for the real surface as before).
+     */
+    fun allowEarlyLoad(): Boolean {
+        if (isReleased) return false
+        val v = mpvView ?: return false
+        if (v.output == null) return false
+        isSurfaceReady = true
+        earlyLoadAtMs = System.currentTimeMillis()
+        return true
+    }
+
+    @Volatile private var earlyLoadAtMs = 0L
+    @Volatile private var entryHold = false
+
+    /** Keeps an early-opened video paused until the landscape hand-off is finished (state shown to the user is unchanged). */
+    fun setEntryHold(hold: Boolean) {
+        if (isReleased) return
+        if (hold) {
+            entryHold = true
+            try { mpvView?.mpv?.setPropertyBoolean("pause", true) } catch (_: Throwable) {}
+        } else if (entryHold) {
+            entryHold = false
+            try { mpvView?.mpv?.setPropertyBoolean("pause", false) } catch (_: Throwable) {}
+            _isPlaying.value = true
+        }
+    }
+
     private fun onSurfaceCreated() {
         if (isReleased) return
         isSurfaceReady = true
         val path = pendingFilePath ?: currentFilePath
         if (!path.isNullOrBlank() && mpvView != null) {
             val handOver = System.currentTimeMillis() < handOverGuardUntil && _durationMs.value > 0L
-            if (handOver || (currentFilePath == path && _durationMs.value > 0L && pendingStartPositionMs == 0L)) {
+            // The file was opened early behind the entry animation: showing the view must never open it a second time.
+            val loadedEarly = earlyLoadAtMs > 0L && System.currentTimeMillis() - earlyLoadAtMs < 15_000L &&
+                currentFilePath == path && mpvView?.output != null && _errorMessage.value == null
+            if (loadedEarly) {
+                earlyLoadAtMs = 0L
+                pendingFilePath = null
+                pendingStartPositionMs = 0L
+            }
+            if (handOver || loadedEarly || (currentFilePath == path && _durationMs.value > 0L && pendingStartPositionMs == 0L)) {
                 // Video is already actively loaded and playing; seamlessly attach surface without reloading file
                 if (handOver) {
                     pendingFilePath = null

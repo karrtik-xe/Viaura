@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.OrientationEventListener
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Stable
@@ -93,12 +92,13 @@ object LandscapeEnterSpec {
     val SlideEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
     const val EXPAND_DELAY_MS = 80
-    const val EXPAND_DURATION_MS = 420
-    val ExpandEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-
-    /** Spring of stage 2 (card -> full screen): slightly under-damped = small bounce, settles in roughly 0.5 s. */
-    const val EXPAND_SPRING_DAMPING = 0.78f
-    const val EXPAND_SPRING_STIFFNESS = 380f
+    const val EXPAND_DURATION_MS = 480
+    /**
+     * Expand to full screen WITH the bounce: the card grows a few percent past full size and settles back to exactly
+     * full size inside this one curve (a single overshoot, no tail). The animation then ends dead still, so nothing
+     * moves up / down after the card has become full screen.
+     */
+    val ExpandEasing = CubicBezierEasing(0.3f, 1.3f, 0.45f, 1f)
 
     const val CONTROLS_FADE_MS = 250
     val ControlsEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -158,17 +158,7 @@ class LandscapeEnterState {
     suspend fun playSlideAndExpand(speed: Float) {
         slide.animateTo(1f, tween(LandscapeEnterSpec.slideMs(speed), easing = LandscapeEnterSpec.SlideEasing))
         delay(LandscapeEnterSpec.delayMs(speed))
-        // A light spring (about 2% overshoot) gives the card a small, smooth bounce as it fills the screen.
-        // The overshoot only pushes the card 1-2% past the screen edges, where it is clipped by the screen.
-        val s = speed.coerceIn(0.25f, 2f)
-        expand.animateTo(
-            1f,
-            spring(
-                dampingRatio = LandscapeEnterSpec.EXPAND_SPRING_DAMPING,
-                stiffness = LandscapeEnterSpec.EXPAND_SPRING_STIFFNESS * s * s,
-                visibilityThreshold = 0.002f
-            )
-        )
+        expand.animateTo(1f, tween(LandscapeEnterSpec.expandMs(speed), easing = LandscapeEnterSpec.ExpandEasing))
     }
 
     /** Stage 3: the controls fade in once. */
