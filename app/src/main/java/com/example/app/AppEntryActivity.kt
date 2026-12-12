@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Keeps the reason of a crash so it can be shown (and copied) on the next start.
         com.example.util.CrashReporter.install(applicationContext)
-        val previousCrashReport = if (!crashReportCheckedThisProcess || com.example.util.CrashReporter.hasPendingCrashFile(applicationContext)) {
+        val previousCrashReport = if (!crashReportCheckedThisProcess) {
             crashReportCheckedThisProcess = true
             com.example.util.CrashReporter.consume(applicationContext)
         } else null
@@ -264,12 +264,6 @@ class MainActivity : ComponentActivity() {
             SleepTimerManager.expired.collect { handleSleepTimerExpired() }
         }
         setContent {
-            androidx.compose.runtime.DisposableEffect(Unit) {
-                com.example.ui.screens.DeviceGripTracker.acquire(applicationContext)
-                onDispose {
-                    com.example.ui.screens.DeviceGripTracker.release()
-                }
-            }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val currentScreen by viewModel.currentScreenState.collectAsStateWithLifecycle()
             var showLaunchSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
@@ -322,7 +316,6 @@ class MainActivity : ComponentActivity() {
                     glassBlurTransparency = uiState.glassBlurTransparency
                 )
                 if (contentReady) {
-                val entryWindowOrientation = LocalConfiguration.current.orientation
                 AnimatedContent(
                     modifier = if (splashBlurRadius > 0.dp) Modifier.blur(splashBlurRadius) else Modifier,
                     targetState = currentScreen,
@@ -333,29 +326,6 @@ class MainActivity : ComponentActivity() {
                         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
                         val duration = { base: Int -> (base / speed).roundToInt().coerceIn(0, 1400) }
                         if (targetState == Screen.PLAYER) {
-                            val enteringLandscape = com.example.ui.screens.willEnterPlayerInLandscape(
-                                video = viewModel.activeVideoItem,
-                                playerSettings = uiState.playerSettings,
-                                currentOrientation = entryWindowOrientation
-                            )
-                            if (enteringLandscape) {
-                                ContentTransform(
-                                    targetContentEnter = EnterTransition.None,
-                                    initialContentExit = scaleOut(
-                                        targetScale = 0.96f,
-                                        animationSpec = tween(
-                                            durationMillis = com.example.ui.screens.LandscapePlayerEnterDefaults.TOTAL_CONTAINER_DURATION_MS,
-                                            easing = FastOutSlowInEasing
-                                        )
-                                    ) + fadeOut(
-                                        animationSpec = tween(
-                                            durationMillis = 120,
-                                            delayMillis = (com.example.ui.screens.LandscapePlayerEnterDefaults.TOTAL_CONTAINER_DURATION_MS - 120).coerceAtLeast(0)
-                                        )
-                                    ),
-                                    targetContentZIndex = 1f
-                                )
-                            } else {
                             val opening = uiState.videoOpeningAnimation
                             when (opening) {
                                 VideoOpeningAnimation.NONE -> ContentTransform(
@@ -409,7 +379,6 @@ class MainActivity : ComponentActivity() {
                                     ) + fadeOut(tween(duration(160))),
                                     targetContentZIndex = 1f
                                 )
-                            }
                             }
                         } else if (initialState == Screen.PLAYER && targetState != Screen.PLAYER) {
                             // Back always dismisses the player straight downward in the current
@@ -799,24 +768,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        com.example.util.CrashReporter.install(applicationContext)
-        com.example.util.CrashReporter.markSessionForeground(applicationContext, true)
-    }
-
-    override fun onStop() {
-        if (!isChangingConfigurations) {
-            com.example.util.CrashReporter.markSessionForeground(applicationContext, false)
-        }
-        super.onStop()
-    }
-
     override fun onDestroy() {
         // The app is really closing (not a rotation): the video mini player ends with it.
         if (isFinishing) {
             try { com.example.player.VideoMiniPlayerManager.close() } catch (_: Throwable) {}
-            com.example.util.CrashReporter.markCleanExit(applicationContext)
         }
         super.onDestroy()
         PipModeState.requestPipUpdate = null

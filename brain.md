@@ -374,7 +374,6 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | `HapticFeedbackController.kt` | Centralized, global haptic feedback controller for Viaura. | AppHaptics | 145 |
 | `PictureInPictureState.kt` | Lightweight global holder so any Composable can react to Picture-in-Picture mode | PipModeState | 24 |
 | `StartupSplashScreen.kt` | Launch animation shown right after the app is opened from the home screen. | AppLaunchSplash | 236 |
-| `ViauraApplication.kt` | Application entrypoint installing CrashReporter at process startup. | ViauraApplication | 12 |
 
 ### `app/permissions/`  — packages: `com.example.ui.components`
 
@@ -927,8 +926,7 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
 | `ContainerTrackFallbacks.kt` | Contains resolveContainerAudioFallback, resolveContainerSubtitleFallback | resolveContainerAudioFallback, resolveContainerSubtitleFallback | 253 |
-| `LandscapePlayerEnterAnimation.kt` | Pre-tap landscape grip tracker, tweakable constants & landscape enter animation state | DeviceGripTracker, LandscapePlayerEnterDefaults, rememberLandscapePlayerEnterState, willEnterPlayerInLandscape | 212 |
-| `VideoPlayerScreenHost.kt` | Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine | VideoPlayerScreen | 6190 |
+| `VideoPlayerScreenHost.kt` | Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine | VideoPlayerScreen | 5345 |
 
 ### `player/smart/`  — packages: `com.example.player`
 
@@ -2093,16 +2091,5 @@ Format: `Symbol` → file path under `app/src/main/java/com/example/`. Lower-cas
 - **Inline Stepped Permissions (`StoragePermissionHelper.kt`, `HomeLibraryScreen.kt`, `AudioMusicTab.kt`)**: Removed the blocking auto-open full-screen permission popup and the top `"Storage access is restricted"` banner; added `InlineSteppedPermissionsCard` + `PermissionOnboardingState` right below `Vitube` (Home Videos tab) and below `Otube` (Audio tab) while keeping the bottom navigation bar interactive and leaving Playlists / Network / Downloads / Media Servers untouched.
 - **Instant Back -> Immediate Re-Open Freeze Fix (`AppSettingsViewModel.kt`, `AppEntryActivity.kt`, `VideoMiniSessionManager.kt`, `VideoPlayerScreenHost.kt`)**: Added `activePlayerSessionId` + `ActivePlayerSession.currentId` and keyed `Screen.PLAYER` inside `AnimatedContent` with `contentKey = "PLAYER_${viewModel.activePlayerSessionId}"` so exiting `PLAYER_N` never gets reused in an `isExitingPlayer = true` frozen state by `PLAYER_{N+1}`; guarded shared Activity window/orientation/brightness/insets/PiP/haptics disposal to the active session ID and prevented `VideoMiniPlayerManager.claimFor` from adopting unready/zero-duration sessions.
 - **Remember Display Brightness Fix (`VideoPlayerScreenHost.kt`)**: Persisted adjusted `brightness` to `"viaura_display"` (`"remembered_brightness"`) whenever `playerSettings.rememberBrightness` is enabled (and on dispose) so returning to the same or subsequent videos restores the saved brightness level reliably.
-
-## Update 9 — Experimental Video Player Startup, Pre-Rotated Landscape Enter & Instant Landscape Flip
-- **Black + Buffering Startup (`VideoPlayerScreenHost.kt`)**: Removed initial thumbnail poster loading/rendering on playback start and replaced it with a solid `Color.Black` surface cover (`InitialBlackCoverAlpha`) plus the centered buffering indicator (`ViauraExpressiveLoadingIndicator`) until MPV renders its first frame (`hasRenderedInitialFrame`), eliminating any millisecond thumbnail flash.
-- **Pre-Rotated Landscape Enter with Controls & Saved Position (`LandscapePlayerEnterAnimation.kt`, `VideoPlayerScreenHost.kt`, `AppEntryActivity.kt`)**: Added `DeviceGripTracker` (`OrientationEventListener` acquired in `MainActivity`) to detect which landscape side (`+90f` vs `-90f`) the user is holding before tapping a video. While keeping the Activity window Portrait (`entryFakeLandscape = true`), Stage 1 slides a 5%/5%/20% black card (`12.dp` top-rounded corners, square bottom) rotated to the held side from `+105%` below the bottom edge over `350 ms`, showing `VideoPlayerOverlay` controls (with the saved resume seek position) and the centered `ViauraExpressiveLoadingIndicator`; after `80 ms`, Stage 2 expands to full-screen over `420 ms` as controls glide into their final positions (`AppEntryActivity` scales out the underlying screen without double-sliding), and only then switches `requestedOrientation` silently via `ROTATION_ANIMATION_JUMPCUT` so `VideoPlayerMpvView` mounts once on stable landscape bounds with zero OS rotation spin.
-- **Instant Landscape 180° Flip (`VideoPlayerScreenHost.kt`, `LandscapePlayerEnterAnimation.kt`)**: Uses `DeviceGripTracker` + `WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT` for `SENSOR_LANDSCAPE` and wide `VIDEO` playback (and manual orientation toggle), restoring `ROTATION_ANIMATION_ROTATE` on player exit/dispose so switching to the opposite landscape side flips instantaneously without a rotation animation.
-
-## Update 10 — Portrait Controls Flash Fix, 2nd-Video MPV Lifecycle Fix & Always-On Crash Reporting
-- **Zero Portrait Controls Flash (`VideoPlayerScreenHost.kt`)**: Removed `entryFakeLandscape` from `DisposableEffect`'s keys (which previously ran `onDispose { requestedOrientation = PORTRAIT }` at the exact moment `entryFakeLandscape` switched to `false`, causing a brief `LANDSCAPE -> PORTRAIT -> LANDSCAPE` bounce and portrait controls flash); separated session-dispose portrait restoration (`DisposableEffect(myPlayerSessionId)`) from orientation application (`LaunchedEffect`).
-- **2nd-Video Native MPV Crash Fix (`MpvEngineController.kt`, `VideoPlayerScreenHost.kt`)**: Wired `MpvPlayerController.prepareForNewPlayer(controller)` during Stage 1/2 entry and `MpvPlayerController.prepareForNewPlayerSync(controller)` + `synchronized(MpvPlayerController.mpvGlobalLifecycleLock)` around `VideoPlayerMpvView.initialize(...)` so a previous session's `libmpv` teardown (`nativeReleaseExecutor`) can never overlap a newly opening `MPVLib` instance.
-- **Always-On Crash Logs (`ViauraApplication.kt`, `AndroidManifest.xml`, `CrashReasonRecorder.kt`, `AppEntryActivity.kt`)**: Installed `CrashReporter` in `ViauraApplication.onCreate()`, added foreground session & clean-exit tracking (`markSessionForeground`, `markCleanExit`), expanded `ApplicationExitInfo` crash detection to cover foreground `REASON_LOW_MEMORY` / `REASON_EXIT_SELF` / `REASON_UNKNOWN` / `REASON_OTHER` plus breadcrumb/logcat fallback, synced player lifecycle breadcrumbs, and saved external copies to both `Viaura_Last_Crash.txt` and `Viaura/CrashLogs/Viaura_Crash_<timestamp>.txt`.
-
 
 
