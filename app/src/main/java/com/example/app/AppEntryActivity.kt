@@ -264,12 +264,6 @@ class MainActivity : ComponentActivity() {
             SleepTimerManager.expired.collect { handleSleepTimerExpired() }
         }
         setContent {
-            androidx.compose.runtime.DisposableEffect(Unit) {
-                com.example.player.enter.DeviceTiltSideTracker.acquire(applicationContext)
-                onDispose {
-                    com.example.player.enter.DeviceTiltSideTracker.release()
-                }
-            }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val currentScreen by viewModel.currentScreenState.collectAsStateWithLifecycle()
             var showLaunchSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
@@ -354,25 +348,7 @@ class MainActivity : ComponentActivity() {
                                     initialContentExit = scaleOut(targetScale = 0.96f, animationSpec = tween(duration(260))) + fadeOut(tween(duration(180))),
                                     targetContentZIndex = 1f
                                 )
-                                VideoOpeningAnimation.DEFAULT -> if (com.example.player.enter.LandscapeEnterSpec.wanted(
-                                        orientationMode = uiState.playerSettings.orientation,
-                                        videoIsWide = com.example.player.enter.LandscapeEnterSpec.isWide(viewModel.activeVideoItem?.resolution),
-                                        windowIsPortrait = this@MainActivity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
-                                        defaultOpening = !com.example.player.VideoMiniPlayerManager.isActive
-                                    )
-                                ) {
-                                    // Landscape entry: the player draws its own card animation (side edge -> full screen) while the
-                                    // window is still portrait. The page underneath stays exactly as it is until that animation is done.
-                                    ContentTransform(
-                                        targetContentEnter = EnterTransition.None,
-                                        initialContentExit = fadeOut(
-                                            animationSpec = // + the short wait for the hidden native view (<= 700 ms) + the spring settling time of the expand stage
-                                            tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 1400),
-                                            targetAlpha = 0.98f
-                                        ),
-                                        targetContentZIndex = 1f
-                                    )
-                                } else ContentTransform(
+                                VideoOpeningAnimation.DEFAULT -> ContentTransform(
                                     // Always enters bottom -> up in window coordinates: the exact
                                     // opposite of Back. Landscape videos are drawn landscape inside
                                     // the player during the slide (no rotate/flip), see
