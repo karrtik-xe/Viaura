@@ -264,6 +264,12 @@ class MainActivity : ComponentActivity() {
             SleepTimerManager.expired.collect { handleSleepTimerExpired() }
         }
         setContent {
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                com.example.player.enter.DeviceTiltSideTracker.acquire(applicationContext)
+                onDispose {
+                    com.example.player.enter.DeviceTiltSideTracker.release()
+                }
+            }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val currentScreen by viewModel.currentScreenState.collectAsStateWithLifecycle()
             var showLaunchSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
@@ -352,7 +358,7 @@ class MainActivity : ComponentActivity() {
                                         orientationMode = uiState.playerSettings.orientation,
                                         videoIsWide = com.example.player.enter.LandscapeEnterSpec.isWide(viewModel.activeVideoItem?.resolution),
                                         windowIsPortrait = this@MainActivity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
-                                        defaultOpening = true
+                                        defaultOpening = !com.example.player.VideoMiniPlayerManager.isActive
                                     )
                                 ) {
                                     // Landscape entry: the player draws its own card animation (side edge -> full screen) while the
@@ -360,8 +366,8 @@ class MainActivity : ComponentActivity() {
                                     ContentTransform(
                                         targetContentEnter = EnterTransition.None,
                                         initialContentExit = fadeOut(
-                                            animationSpec = tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 80),
-                                            targetAlpha = 1f
+                                            animationSpec = tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 600),
+                                            targetAlpha = 0.98f
                                         ),
                                         targetContentZIndex = 1f
                                     )

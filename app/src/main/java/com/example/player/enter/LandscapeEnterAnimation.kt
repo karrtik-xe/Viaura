@@ -1,32 +1,79 @@
 package com.example.player.enter
 
+import android.content.Context
+import android.view.OrientationEventListener
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.foundation.background
 import kotlinx.coroutines.delay
 import kotlin.math.min
 
 /**
+ * Tracks the phone's physical landscape tilt side while HomeScreen is portrait so a landscape video
+ * emerges from whichever side edge the user is actually holding as the bottom.
+ */
+object DeviceTiltSideTracker {
+    @Volatile private var lastPreferredRotation: Float? = null
+    private var listener: OrientationEventListener? = null
+    private var refCount: Int = 0
+
+    fun acquire(context: Context) {
+        refCount++
+        if (listener == null) {
+            val appCtx = context.applicationContext
+            listener = object : OrientationEventListener(appCtx) {
+                override fun onOrientationChanged(orientation: Int) {
+                    if (orientation == ORIENTATION_UNKNOWN) return
+                    when (orientation) {
+                        in 60..120 -> lastPreferredRotation = -90f
+                        in 240..300 -> lastPreferredRotation = 90f
+                        in 0..35, in 145..215, in 325..359 -> lastPreferredRotation = null
+                    }
+                }
+            }
+        }
+        try {
+            if (listener?.canDetectOrientation() == true) {
+                listener?.enable()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun release() {
+        refCount = (refCount - 1).coerceAtLeast(0)
+        if (refCount == 0) {
+            try {
+                listener?.disable()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** +90f = left edge of portrait phone (camera left), -90f = right edge (camera right), null if upright. */
+    fun preferredRotation(): Float? = lastPreferredRotation
+}
+
+/**
  * Landscape "enter" animation. The phone stays PORTRAIT while it runs: the landscape player is drawn turned by
- * 90 degrees (see VideoPlayerScreenHost "Seamless landscape entry"), so its landscape bottom is the LEFT / RIGHT
- * edge of the phone, and the card comes in from that edge.
+ * 90 degrees, so its landscape bottom is the LEFT / RIGHT edge of the phone, and the card comes in from that edge.
  *
  *  Stage 1: card (5% side margins, 20% top margin, rounded top corners) slides in from the edge.
  *  Stage 2: after a short delay it expands to full screen (margins and corner radius -> 0).
- *  Stage 3: the real window rotates to landscape (no system animation) and the controls fade in once.
+ *  Stage 3: the real window switches to landscape (JUMPCUT, zero portrait flash) and the controls fade in once.
  *
  * Only transforms and one clip are animated (GPU, no re-layout, the video is never stretched).
  * All values are constants: tweak them here.
@@ -34,8 +81,9 @@ import kotlin.math.min
 object LandscapeEnterSpec {
     const val SIDE_MARGIN_FRACTION = 0.05f      // of the landscape width, each side
     const val TOP_MARGIN_FRACTION = 0.20f       // of the landscape height
-    const val START_CORNER_DP = 12f             // top corners only
+    const val START_CORNER_DP = 14f             // rounded top corners on the emerging card
     const val START_TRANSLATE_FRACTION = 1.05f  // fully outside the screen
+    const val CARD_BORDER_ALPHA = 0.14f         // subtle edge on dark mode, fades to 0 as card expands
 
     const val SLIDE_DURATION_MS = 350
     val SlideEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
@@ -47,8 +95,8 @@ object LandscapeEnterSpec {
     const val CONTROLS_FADE_MS = 250
     val ControlsEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
-    /** The page behind the card is dimmed a little while the card comes in. */
-    const val BACKDROP_DIM = 0.35f
+    /** The page behind the card is dimmed while the card slides in. */
+    const val BACKDROP_DIM = 0.45f
 
     /** Stage 1 + delay + stage 2, before the speed setting is applied. */
     const val SLIDE_AND_EXPAND_MS = SLIDE_DURATION_MS + EXPAND_DELAY_MS + EXPAND_DURATION_MS
@@ -80,6 +128,14 @@ object LandscapeEnterSpec {
             else -> false
         }
     }
+
+    /** +90f = card enters from left edge (normal landscape); -90f = right edge (reverse landscape). */
+    fun chooseRotation(mode: String): Float =
+        when (mode.uppercase()) {
+            "REVERSE_LANDSCAPE" -> -90f
+            "LANDSCAPE" -> DeviceTiltSideTracker.preferredRotation() ?: 90f
+            else -> DeviceTiltSideTracker.preferredRotation() ?: 90f
+        }
 }
 
 /** Animation progress of the landscape entry. 0 -> 1 for each stage. */
@@ -108,12 +164,14 @@ private class CardClipShape(private val e: Float) : Shape {
         val left = size.width * LandscapeEnterSpec.SIDE_MARGIN_FRACTION * (1f - e)
         val top = size.height * LandscapeEnterSpec.TOP_MARGIN_FRACTION * (1f - e)
         val r = LandscapeEnterSpec.START_CORNER_DP * density.density * (1f - e)
-        // Bottom edge sits below the layer so the square bottom corners are never visible.
+        // Bottom edge sits flush at the screen edge; top corners are smoothly rounded.
         return Outline.Rounded(
             RoundRect(
                 rect = Rect(left, top, size.width - left, size.height),
-                topLeft = CornerRadius(r), topRight = CornerRadius(r),
-                bottomRight = CornerRadius.Zero, bottomLeft = CornerRadius.Zero
+                topLeft = CornerRadius(r),
+                topRight = CornerRadius(r),
+                bottomRight = CornerRadius.Zero,
+                bottomLeft = CornerRadius.Zero
             )
         )
     }
@@ -133,6 +191,9 @@ fun Modifier.landscapeEnterCard(state: LandscapeEnterState): Modifier = this
         clip = true
     }
     .background(Color.Black)
+    .then(
+        Modifier.drawWithContentCompat(state)
+    )
     .graphicsLayer {
         // The picture fits inside the card (never stretched): uniform scale, centred in the card.
         val e = state.expand.value
@@ -143,4 +204,32 @@ fun Modifier.landscapeEnterCard(state: LandscapeEnterState): Modifier = this
         scaleY = s
         transformOrigin = TransformOrigin.Center
         translationY = size.height * topF / 2f
+    }
+
+private fun Modifier.drawWithContentCompat(state: LandscapeEnterState): Modifier =
+    androidx.compose.ui.draw.drawWithContent {
+        drawContent()
+        val e = state.expand.value.coerceIn(0f, 1f)
+        val borderAlpha = LandscapeEnterSpec.CARD_BORDER_ALPHA * (1f - e)
+        if (borderAlpha > 0.005f) {
+            val left = size.width * LandscapeEnterSpec.SIDE_MARGIN_FRACTION * (1f - e)
+            val top = size.height * LandscapeEnterSpec.TOP_MARGIN_FRACTION * (1f - e)
+            val r = LandscapeEnterSpec.START_CORNER_DP * density * (1f - e)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rect = Rect(left, top, size.width - left, size.height),
+                        topLeft = CornerRadius(r),
+                        topRight = CornerRadius(r),
+                        bottomRight = CornerRadius.Zero,
+                        bottomLeft = CornerRadius.Zero
+                    )
+                )
+            }
+            drawPath(
+                path = path,
+                color = Color.White.copy(alpha = borderAlpha),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f * density)
+            )
+        }
     }
