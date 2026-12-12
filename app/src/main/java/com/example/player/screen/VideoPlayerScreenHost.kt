@@ -107,7 +107,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -281,23 +280,8 @@ private fun VideoPlayerScreenImpl(
         (entryRequestedMode == "VIDEO" && entryVideoIsWide)
     // Open directly in the target orientation so native VideoPlayerMpvView / libmpv initializes once on stable window bounds
     // instead of spawning mid-rotation after a 420 ms Compose rotation delay (which could crash or stutter in landscape).
-    // Side-card entry: only when the window is still portrait, a landscape player is wanted and the opening animation is
-    // "Default". The side (left / right edge) follows the way the phone is tilted at tap time.
-    val entryUsesSideEntry = remember {
-        LandscapeEntry.willUseSideEntry(
-            mode = entryRequestedMode,
-            video = video,
-            windowIsPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
-            opening = uiState.videoOpeningAnimation,
-            miniPlayerActive = com.example.player.VideoMiniPlayerManager.isActive
-        )
-    }
-    var entryFakeLandscape by remember { mutableStateOf(entryUsesSideEntry) }
-    val entryFakeRotation = remember { LandscapeEntry.chooseRotation(entryRequestedMode) }
-    // slide: 1 = card fully below its edge, 0 = in place. expand: 0 = margins + rounded corners, 1 = full screen.
-    val entrySlide = remember { androidx.compose.animation.core.Animatable(if (entryUsesSideEntry) 1f else 0f) }
-    val entryExpand = remember { androidx.compose.animation.core.Animatable(if (entryUsesSideEntry) 0f else 1f) }
-    val overlayAlpha = remember { androidx.compose.animation.core.Animatable(if (entryUsesSideEntry) 0f else 1f) }
+    var entryFakeLandscape by remember { mutableStateOf(false) }
+    val entryFakeRotation = if (entryRequestedMode == "REVERSE_LANDSCAPE") -90f else 90f
 
     LaunchedEffect(isLandscape) {
         if (isLandscape) {
@@ -309,11 +293,11 @@ private fun VideoPlayerScreenImpl(
     // Physical orientation follows the selected Player Settings mode.
     DisposableEffect(uiState.playerSettings.orientation, uiState.playerSettings.portraitChannelPlayer) {
         val requested = when (uiState.playerSettings.orientation) {
-            "VIDEO" -> if (entryVideoIsWide || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "VIDEO" -> if (entryVideoIsWide || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "REVERSE_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             "SENSOR_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            "LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            "LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             "REVERSE_LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
             "SENSOR_LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
@@ -333,63 +317,37 @@ private fun VideoPlayerScreenImpl(
         }
     }
 
-    // Entry: slide the landscape-drawn card in from the side, expand it to full screen, then hand off to the real
-    // landscape window (no system rotation animation) and fade the controls in.
+    // Hand-off: after the slide-in finishes, switch the window to real landscape without the
+    // system rotation animation, then drop the Compose rotation on the very next frame.
     LaunchedEffect(Unit) {
         if (!entryFakeLandscape) return@LaunchedEffect
         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
-        entrySlide.animateTo(
-            0f,
-            androidx.compose.animation.core.tween((LandscapeEntry.SLIDE_MS / speed).toInt(), easing = LandscapeEntry.SlideEasing)
-        )
-        kotlinx.coroutines.delay((LandscapeEntry.GAP_MS / speed).toLong())
-        entryExpand.animateTo(
-            1f,
-            androidx.compose.animation.core.tween((LandscapeEntry.EXPAND_MS / speed).toInt(), easing = LandscapeEntry.ExpandEasing)
-        )
+        kotlinx.coroutines.delay((420 / speed).toLong())
         activity?.window?.let { window ->
             val params = window.attributes
             params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
             window.attributes = params
         }
-        activity?.requestedOrientation = if (entryFakeRotation < 0f) {
+        activity?.requestedOrientation = if (entryRequestedMode == "REVERSE_LANDSCAPE") {
             ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
         // Safety net: never stay in the fake-landscape state if the rotation never arrives.
         kotlinx.coroutines.delay(1800)
-        if (entryFakeLandscape) {
-            entryFakeLandscape = false
-            overlayAlpha.snapTo(1f)
-        }
+        entryFakeLandscape = false
     }
     LaunchedEffect(entryFakeLandscape, isLandscape) {
         if (entryFakeLandscape && isLandscape) {
             androidx.compose.runtime.withFrameNanos { }
             entryFakeLandscape = false
-            // Real landscape reached: from now on the sensor decides left / right and flips happen without animation.
-            if (entryRequestedMode != "REVERSE_LANDSCAPE") {
-                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            }
-            overlayAlpha.snapTo(0f)
-            overlayAlpha.animateTo(1f, androidx.compose.animation.core.tween(LandscapeEntry.CONTROLS_FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
-        }
-    }
-
-    // Any orientation change inside the player (landscape flip 90 <-> 270, portrait <-> landscape) is an instant cut
-    // (no system rotate / flip animation); the controls then fade in softly instead.
-    DisposableEffect(Unit) {
-        activity?.window?.let { window ->
-            val params = window.attributes
-            params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-            window.attributes = params
-        }
-        onDispose {
             activity?.window?.let { window ->
                 val params = window.attributes
                 params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
                 window.attributes = params
+            }
+            if (entryRequestedMode == "SENSOR_LANDSCAPE") {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
         }
     }
@@ -1077,10 +1035,6 @@ private fun VideoPlayerScreenImpl(
     LaunchedEffect(configuration.orientation) {
         if (lastKnownOrientation != configuration.orientation) {
             lastKnownOrientation = configuration.orientation
-            if (!entryFakeLandscape) {
-                overlayAlpha.snapTo(0f)
-                overlayAlpha.animateTo(1f, androidx.compose.animation.core.tween(LandscapeEntry.CONTROLS_FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
-            }
         }
     }
     val resolvedPlayablePath = remember(currentVideo) {
@@ -3360,18 +3314,7 @@ private fun VideoPlayerScreenImpl(
         modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(exitCornerRadius))
-            .then(
-                if (entryFakeLandscape) {
-                    // Entry: the screen behind stays visible and only dims while the card slides in / grows.
-                    Modifier.drawBehind {
-                        val a = LandscapeEntry.SCRIM_DURING_SLIDE * (1f - entrySlide.value) +
-                            (1f - LandscapeEntry.SCRIM_DURING_SLIDE) * entryExpand.value
-                        drawRect(Color.Black, alpha = a.coerceIn(0f, 1f))
-                    }
-                } else {
-                    Modifier.background(if (channelMode) chPageBg else Color.Black)
-                }
-            )
+            .background(if (channelMode) chPageBg else Color.Black)
             .graphicsLayer {
                 val progress = (dismissDragAnim.value / dismissThresholdPx).coerceIn(0f, 1f)
                 // Stay fully opaque while dragging so portrait/landscape look identical.
@@ -3398,28 +3341,6 @@ private fun VideoPlayerScreenImpl(
                     .graphicsLayer {
                         rotationZ = fakeRotation
                     }
-                    .then(
-                        if (entryFakeLandscape && !shouldRotateForExit) {
-                            // Card layer: slides in from the landscape "bottom" (= the phone's side edge), clipped to the
-                            // card (margins + rounded top corners) that grows to full screen.
-                            Modifier
-                                .graphicsLayer {
-                                    translationY = entrySlide.value * size.height *
-                                        (1f - LandscapeEntry.TOP_MARGIN_FRACTION) * LandscapeEntry.HIDDEN_OFFSET_FACTOR
-                                    shape = LandscapeEntryClip(entryExpand.value)
-                                    clip = true
-                                }
-                                .background(Color.Black)
-                                // Content layer: uniform scale (never stretched), bottom edge stays flush.
-                                .graphicsLayer {
-                                    val base = 1f - LandscapeEntry.TOP_MARGIN_FRACTION
-                                    val sc = base + (1f - base) * entryExpand.value
-                                    scaleX = sc
-                                    scaleY = sc
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                                }
-                        } else Modifier
-                    )
             } else if (channelMode) {
                 // The whole player (surface + controls + loading) lives inside the channel-card area:
                 // same side margins, rounded corners and gradient border, height follows the video's ratio.
@@ -3482,8 +3403,7 @@ private fun VideoPlayerScreenImpl(
 
         @androidx.compose.runtime.Composable
         fun RenderVideoPlayerOverlay() {
-            if (!entryFakeLandscape) Box(Modifier.fillMaxSize().graphicsLayer { alpha = overlayAlpha.value }) {
-                VideoPlayerOverlay(
+            if (!entryFakeLandscape) VideoPlayerOverlay(
                 glassSource = videoGlassSource,
                 glassCapture = @androidx.compose.runtime.DontMemoize { bmp, done ->
                     // no PixelCopy while the Back animation runs: it only costs frames there
@@ -4268,10 +4188,10 @@ private fun VideoPlayerScreenImpl(
                 },
                 onToggleOrientation = @androidx.compose.runtime.DontMemoize {
                     val current = activity?.requestedOrientation
-                    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || current == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE || isLandscape) {
+                    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || isLandscape) {
                         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     } else {
-                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     }
                 },
                 channelCardMode = channelMode,
@@ -4411,7 +4331,6 @@ private fun VideoPlayerScreenImpl(
                 },
                 onlinePlaybackInfo = onlinePlayback
             )
-            }
         }
 
         @androidx.compose.runtime.Composable
