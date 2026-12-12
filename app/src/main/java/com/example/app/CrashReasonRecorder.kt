@@ -98,9 +98,12 @@ object CrashReporter {
                 val crashFile = File(app.filesDir, FILE_NAME)
                 // Write the core crash stacktrace immediately before spawning logcat so process teardown cannot drop it.
                 crashFile.writeText(baseText.take(60_000))
-                val recentLog = readRecentLogcat(80)
+                archiveReport(app, stamp, baseText)
+                val recentLog = readRecentLogcat(80, 400L)
                 if (recentLog.isNotBlank()) {
-                    crashFile.writeText("$baseText\n--- RECENT LOGCAT ---\n$recentLog".take(60_000))
+                    val full = "$baseText\n--- RECENT LOGCAT ---\n$recentLog".take(60_000)
+                    crashFile.writeText(full)
+                    archiveReport(app, stamp, full)
                 }
             } catch (_: Throwable) {
             }
@@ -135,32 +138,78 @@ object CrashReporter {
         }
     }
 
+    /** Exit reasons that mean "the app died", as opposed to the user / system closing it normally. */
+    private fun isAbnormalExit(info: ApplicationExitInfo): Boolean = when (info.reason) {
+        ApplicationExitInfo.REASON_CRASH,
+        ApplicationExitInfo.REASON_CRASH_NATIVE,
+        ApplicationExitInfo.REASON_ANR,
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
+        ApplicationExitInfo.REASON_SIGNALED,
+        ApplicationExitInfo.REASON_LOW_MEMORY,
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> true
+        // System.exit() / Process.killProcess() from inside the app: a clean exit has status 0
+        ApplicationExitInfo.REASON_EXIT_SELF -> info.status != 0
+        // Unknown OEM kill: worth a report only if the app was in the foreground
+        ApplicationExitInfo.REASON_OTHER -> info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+        else -> false
+    }
+
+    private fun reasonLabel(info: ApplicationExitInfo): String = when (info.reason) {
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash (libmpv / JNI), signal " + info.status
+        ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
+        ApplicationExitInfo.REASON_CRASH -> "Crash"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "App startup crash"
+        ApplicationExitInfo.REASON_SIGNALED -> "Process killed by OS signal " + info.status
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "Killed by the system: low memory"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Killed by the system: excessive resource usage"
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "Killed because a dependency process died"
+        ApplicationExitInfo.REASON_EXIT_SELF -> "App closed itself with error status " + info.status
+        else -> "Unexpected process exit (reason " + info.reason + ")"
+    }
+
     private fun nativeCrashOfPreviousRun(app: Context): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         return try {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val lastSeen = prefs.getLong(KEY_LAST_EXIT_TS, 0L)
             val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val newest = am.getHistoricalProcessExitReasons(app.packageName, 0, 1).firstOrNull() ?: return null
-            if (newest.timestamp <= lastSeen) return null
-            prefs.edit().putLong(KEY_LAST_EXIT_TS, newest.timestamp).apply()
-            val label = when (newest.reason) {
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> "Native crash (libmpv / JNI)"
-                ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
-                ApplicationExitInfo.REASON_CRASH -> "Crash"
-                ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "App startup crash"
-                ApplicationExitInfo.REASON_SIGNALED -> "Process killed by OS signal"
-                else -> return null
-            }
-            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(newest.timestamp))
+            // Look at the last several exits, not only the newest one: a later harmless exit (swipe from recents, a
+            // service process stopping) used to hide the real crash, so no report was ever shown.
+            val records = am.getHistoricalProcessExitReasons(app.packageName, 0, 8)
+            val newestAny = records.maxByOrNull { it.timestamp }
+            val crashed = records
+                .filter { it.timestamp > lastSeen && isAbnormalExit(it) }
+                .maxByOrNull { it.timestamp }
+            // everything up to now has been looked at
+            if (newestAny != null) prefs.edit().putLong(KEY_LAST_EXIT_TS, newestAny.timestamp).apply()
+            if (crashed == null) return null
+            val label = reasonLabel(crashed)
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(crashed.timestamp))
             // A native crash is a binary protobuf tombstone (Android 12+): decode it, never print the raw bytes
+            var traceNote = ""
             val traceText = try {
-                newest.traceInputStream?.use { CrashTombstoneDecoder.decode(readCapped(it, 6_000_000)) }.orEmpty().take(40_000)
-            } catch (_: Throwable) {
+                val stream = crashed.traceInputStream
+                if (stream == null) {
+                    traceNote = "(the system kept no trace / tombstone for this exit)\n"
+                    ""
+                } else {
+                    val bytes = stream.use { readCapped(it, 6_000_000) }
+                    if (bytes.isEmpty()) traceNote = "(trace is empty)\n"
+                    if (crashed.reason == ApplicationExitInfo.REASON_ANR) {
+                        // ANR traces are plain text
+                        String(bytes, Charsets.UTF_8).take(40_000)
+                    } else {
+                        CrashTombstoneDecoder.decode(bytes).take(40_000)
+                    }
+                }
+            } catch (t: Throwable) {
+                traceNote = "(trace could not be read: " + t::class.java.simpleName + ": " + (t.message ?: "-") + ")\n"
                 ""
             }
-            val logTail = if (traceText.isBlank()) readRecentLogcat(120) else ""
-            buildString {
+            // Always add the app's own log of the previous run: even when the tombstone is empty it names the last actions
+            val logTail = readRecentLogcat(400, 2500L)
+            val text = buildString {
                 append("=== VIAURA CRASH REPORT ===\n")
                 append("Type: ").append(label).append('\n')
                 append("Time: ").append(stamp).append('\n')
@@ -169,22 +218,51 @@ object CrashReporter {
                 append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                     .append(" / Android ").append(Build.VERSION.RELEASE)
                     .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
-                append("Exit Status: ").append(newest.status)
-                    .append(" | Importance: ").append(newest.importance)
-                    .append(" | PSS: ").append(newest.pss / 1024L).append(" MB\n")
-                append("Details: ").append(newest.description ?: "-").append("\n\n")
+                append("Process: ").append(crashed.processName).append(" (pid ").append(crashed.pid).append(")\n")
+                append("Exit Status: ").append(crashed.status)
+                    .append(" | Importance: ").append(crashed.importance)
+                    .append(" | PSS: ").append(crashed.pss / 1024L).append(" MB\n")
+                append("Details: ").append(crashed.description ?: "-").append("\n\n")
                 if (traceText.isNotBlank()) {
                     append("--- SYSTEM TRACE / TOMBSTONE ---\n")
                     append(traceText).append('\n')
-                } else if (logTail.isNotBlank()) {
-                    append("--- RECENT LOGCAT ---\n")
+                } else if (traceNote.isNotBlank()) {
+                    append(traceNote)
+                }
+                if (logTail.isNotBlank()) {
+                    append("\n--- RECENT LOGCAT ---\n")
                     append(logTail).append('\n')
                 }
                 append(takeBreadcrumbs(app))
             }.let { CrashTombstoneDecoder.sanitize(it) }
-        } catch (_: Throwable) {
-            null
+            archiveReport(app, stamp, text)
+            text
+        } catch (t: Throwable) {
+            // Never lose the fact that a crash happened because the report itself failed
+            "=== VIAURA CRASH REPORT ===\nType: previous run ended abnormally\n" +
+                "The detailed report could not be built: " + t::class.java.simpleName + ": " + (t.message ?: "-") + "\n" +
+                takeBreadcrumbs(app)
         }
+    }
+
+    /**
+     * Keeps a copy of every report as a plain text file, so it can still be found if the dialog was never shown:
+     * Android/data/<package>/files/crash_logs/ (visible in a file manager) and the app's private files/crash_logs/.
+     */
+    private fun archiveReport(app: Context, stamp: String, text: String) {
+        val name = "crash_" + stamp.replace(' ', '_').replace(':', '-') + ".txt"
+        fun write(dir: File?) {
+            try {
+                if (dir == null) return
+                dir.mkdirs()
+                File(dir, name).writeText(text.take(120_000))
+                // keep only the 10 newest
+                dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.delete() }
+            } catch (_: Throwable) {
+            }
+        }
+        write(File(app.filesDir, "crash_logs"))
+        write(try { app.getExternalFilesDir(null)?.let { File(it, "crash_logs") } } catch (_: Throwable) { null })
     }
 
     private fun readCapped(input: InputStream, max: Int): ByteArray {
@@ -200,7 +278,7 @@ object CrashReporter {
         return out.toByteArray()
     }
 
-    private fun readRecentLogcat(lines: Int): String {
+    private fun readRecentLogcat(lines: Int, timeoutMs: Long = 350L): String {
         return try {
             val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", lines.toString()))
             var out = ""
@@ -211,7 +289,7 @@ object CrashReporter {
                     ""
                 }
             }.apply { isDaemon = true; start() }
-            readerThread.join(350L)
+            readerThread.join(timeoutMs)
             if (readerThread.isAlive) {
                 try { proc.destroyForcibly() } catch (_: Throwable) {}
                 return ""
@@ -223,13 +301,20 @@ object CrashReporter {
                         line.contains("AndroidRuntime", ignoreCase = true) ||
                         line.contains("FATAL", ignoreCase = true) ||
                         line.contains("Exception", ignoreCase = true) ||
+                        line.contains("signal", ignoreCase = true) ||
+                        line.contains("libc", ignoreCase = true) ||
+                        line.contains("DEBUG", ignoreCase = false) ||
+                        line.contains("mpv", ignoreCase = true) ||
+                        line.contains("SurfaceView", ignoreCase = true) ||
+                        line.contains("SurfaceControl", ignoreCase = true) ||
+                        line.contains("VideoPlayer", ignoreCase = true) ||
                         line.contains("com.example", ignoreCase = true) ||
                         line.contains("viaura", ignoreCase = true)
                 }
                 .toList()
-                .takeLast(60)
+                .takeLast(90)
                 .joinToString("\n")
-                .take(16_000)
+                .take(24_000)
         } catch (_: Throwable) {
             ""
         }

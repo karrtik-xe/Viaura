@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.OrientationEventListener
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Stable
@@ -95,6 +96,10 @@ object LandscapeEnterSpec {
     const val EXPAND_DURATION_MS = 420
     val ExpandEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
+    /** Spring of stage 2 (card -> full screen): slightly under-damped = small bounce, settles in roughly 0.5 s. */
+    const val EXPAND_SPRING_DAMPING = 0.78f
+    const val EXPAND_SPRING_STIFFNESS = 380f
+
     const val CONTROLS_FADE_MS = 250
     val ControlsEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
@@ -153,7 +158,17 @@ class LandscapeEnterState {
     suspend fun playSlideAndExpand(speed: Float) {
         slide.animateTo(1f, tween(LandscapeEnterSpec.slideMs(speed), easing = LandscapeEnterSpec.SlideEasing))
         delay(LandscapeEnterSpec.delayMs(speed))
-        expand.animateTo(1f, tween(LandscapeEnterSpec.expandMs(speed), easing = LandscapeEnterSpec.ExpandEasing))
+        // A light spring (about 2% overshoot) gives the card a small, smooth bounce as it fills the screen.
+        // The overshoot only pushes the card 1-2% past the screen edges, where it is clipped by the screen.
+        val s = speed.coerceIn(0.25f, 2f)
+        expand.animateTo(
+            1f,
+            spring(
+                dampingRatio = LandscapeEnterSpec.EXPAND_SPRING_DAMPING,
+                stiffness = LandscapeEnterSpec.EXPAND_SPRING_STIFFNESS * s * s,
+                visibilityThreshold = 0.002f
+            )
+        )
     }
 
     /** Stage 3: the controls fade in once. */
@@ -166,7 +181,7 @@ private class CardClipShape(private val e: Float) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val left = size.width * LandscapeEnterSpec.SIDE_MARGIN_FRACTION * (1f - e)
         val top = size.height * LandscapeEnterSpec.TOP_MARGIN_FRACTION * (1f - e)
-        val r = LandscapeEnterSpec.START_CORNER_DP * density.density * (1f - e)
+        val r = (LandscapeEnterSpec.START_CORNER_DP * density.density * (1f - e)).coerceAtLeast(0f)
         // Bottom edge sits flush at the screen edge; top corners are smoothly rounded.
         return Outline.Rounded(
             RoundRect(
@@ -217,7 +232,7 @@ private fun Modifier.drawWithContentCompat(state: LandscapeEnterState): Modifier
         if (borderAlpha > 0.005f) {
             val left = size.width * LandscapeEnterSpec.SIDE_MARGIN_FRACTION * (1f - e)
             val top = size.height * LandscapeEnterSpec.TOP_MARGIN_FRACTION * (1f - e)
-            val r = LandscapeEnterSpec.START_CORNER_DP * density * (1f - e)
+            val r = (LandscapeEnterSpec.START_CORNER_DP * density * (1f - e)).coerceAtLeast(0f)
             val path = Path().apply {
                 addRoundRect(
                     RoundRect(

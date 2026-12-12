@@ -342,16 +342,35 @@ private fun VideoPlayerScreenImpl(
         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
         // Stage 1 + 2: slide in from the side edge, then expand to full screen (controls stay hidden meanwhile).
         entryAnim.controls.snapTo(0f)
-        entryAnim.playSlideAndExpand(speed)
-        activity?.window?.let { window ->
-            val params = window.attributes
-            params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-            window.attributes = params
+        com.example.util.CrashReporter.breadcrumb("player entry: start (fake landscape card)")
+        // The heavy part (creating + initialising the native mpv view, waiting for the previous player's teardown) is done
+        // HERE, while the card is still off-screen and the window is portrait. Doing it on the very frame the window turns
+        // landscape blocked the UI thread: that was the short portrait / tiny-video flash, and on a quick re-open the
+        // blocked frame ended in a crash. The view stays INVISIBLE until the hand-off, so nothing is drawn wrongly.
+        kotlinx.coroutines.withTimeoutOrNull(700L) {
+            while (miniViewHolder[0] == null) androidx.compose.runtime.withFrameNanos { }
+            // two calm frames so the init work is fully out of the way before the first animated frame
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
         }
-        activity?.requestedOrientation = if (entryFakeRotation < 0f) {
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        com.example.util.CrashReporter.breadcrumb("player entry: native view ready=${miniViewHolder[0] != null}")
+        entryAnim.playSlideAndExpand(speed)
+        com.example.util.CrashReporter.breadcrumb("player entry: card expanded, switching window to landscape")
+        try {
+            activity?.window?.let { window ->
+                val params = window.attributes
+                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+                window.attributes = params
+            }
+            activity?.requestedOrientation = if (entryFakeRotation < 0f) {
+                ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        } catch (t: Throwable) {
+            android.util.Log.e("VideoPlayerScreen", "landscape hand-off failed", t)
+            entryFakeLandscape = false
+            entryAnim.controls.snapTo(1f)
         }
         // Safety net: never stay in the fake-landscape state if the rotation never arrives.
         kotlinx.coroutines.delay(1800)
@@ -364,6 +383,7 @@ private fun VideoPlayerScreenImpl(
         if (entryFakeLandscape && isLandscape) {
             // Drop fake landscape immediately on the exact frame real landscape arrives (no portrait flash).
             entryFakeLandscape = false
+            com.example.util.CrashReporter.breadcrumb("player entry: real landscape window arrived")
             if (entryRequestedMode == "SENSOR_LANDSCAPE" || entryRequestedMode == "VIDEO") {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
@@ -4613,9 +4633,9 @@ private fun VideoPlayerScreenImpl(
                     // For a landscape exit, shouldRotateForExit becomes true only after the window
                     // is portrait, at which point the native surface is hidden and the frozen frame
                     // carries the rest of the animation.
+                    // During the landscape card entry the native view is already created (hidden, see `update`), so the
+                    // hand-off to the real landscape window only has to make it visible.
                     if (!shouldRotateForExit &&
-                        !entryFakeLandscape &&
-                        !drawEntryRotated &&
                         resolvedPlayablePath.isNotBlank() &&
                         (File(resolvedPlayablePath).exists() || resolvedPlayablePath.startsWith("fd://") || resolvedPlayablePath.startsWith("http://") || resolvedPlayablePath.startsWith("https://"))
                     ) {
@@ -4642,6 +4662,11 @@ private fun VideoPlayerScreenImpl(
                                 }
                             },
                             update = { v ->
+                                // Hidden while the portrait window still draws the rotated entry card (a SurfaceView cannot be
+                                // rotated); shown on the first real landscape frame.
+                                val hideForEntry = entryFakeLandscape || drawEntryRotated
+                                val wantVisibility = if (hideForEntry) android.view.View.INVISIBLE else android.view.View.VISIBLE
+                                if (v.visibility != wantVisibility) v.visibility = wantVisibility
                                 // No reload here. Only the channel-card mode rounds the native surface (it ignores Compose clipping).
                                 if (channelMode) {
                                     v.outlineProvider = object : android.view.ViewOutlineProvider() {

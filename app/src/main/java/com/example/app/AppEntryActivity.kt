@@ -366,7 +366,8 @@ class MainActivity : ComponentActivity() {
                                     ContentTransform(
                                         targetContentEnter = EnterTransition.None,
                                         initialContentExit = fadeOut(
-                                            animationSpec = tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 600),
+                                            animationSpec = // + the short wait for the hidden native view (<= 700 ms) + the spring settling time of the expand stage
+                                            tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 1400),
                                             targetAlpha = 0.98f
                                         ),
                                         targetContentZIndex = 1f
