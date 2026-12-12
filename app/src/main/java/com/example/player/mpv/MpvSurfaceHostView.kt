@@ -83,6 +83,9 @@ class VideoPlayerMpvView @JvmOverloads constructor(
     /** Called after a host surface of this view started showing [output]. */
     var onOutputBound: (() -> Unit)? = null
 
+    private var persistentBindToken = 0
+    private var bindRetryRunnable: Runnable? = null
+
     /** A picture can be copied / the player is live: the persistent output always, otherwise the view's own surface. */
     fun hasLiveSurface(): Boolean = output != null || holder.surface?.isValid == true
 
@@ -97,6 +100,9 @@ class VideoPlayerMpvView @JvmOverloads constructor(
             mpv.setOptionString("force-window", "yes")
             mpv.setPropertyString("vo", "gpu")
             output = o
+            if (width > 0 && height > 0 && holder.surface?.isValid == true) {
+                bindPersistentOutputWithRetry(width, height)
+            }
             true
         } catch (_: Throwable) {
             libCallback?.let { try { holder.addCallback(it) } catch (_: Throwable) {} }
@@ -105,7 +111,57 @@ class VideoPlayerMpvView @JvmOverloads constructor(
         }
     }
 
+    private fun bindPersistentOutputWithRetry(width: Int, height: Int, attempt: Int = 0) {
+        val o = output ?: return
+        bindRetryRunnable?.let { removeCallbacks(it) }
+        bindRetryRunnable = null
+        val w = if (this.width > 0) this.width else width
+        val h = if (this.height > 0) this.height else height
+        if (w > 0 && h > 0 && o.bindTo(this@VideoPlayerMpvView, w, h)) {
+            try { mpv.setPropertyString("android-surface-size", "${w}x${h}") } catch (_: Throwable) {}
+            onOutputBound?.invoke()
+            return
+        }
+        if (attempt < 15) {
+            val token = persistentBindToken
+            val r = Runnable {
+                if (token == persistentBindToken && output === o) {
+                    bindPersistentOutputWithRetry(w, h, attempt + 1)
+                }
+            }
+            bindRetryRunnable = r
+            postDelayed(r, 30L)
+        } else {
+            // If this device's SurfaceControl refused to bind after retries, fall back to the view's own SurfaceHolder
+            // so the user never gets stuck on a black screen while audio plays.
+            fallbackToDirectSurface(w, h)
+        }
+    }
+
+    private fun fallbackToDirectSurface(w: Int, h: Int) {
+        val o = output ?: return
+        output = null
+        val libCallback = this as? SurfaceHolder.Callback
+        libCallback?.let { try { holder.addCallback(it) } catch (_: Throwable) {} }
+        try {
+            val s = holder.surface
+            if (s != null && s.isValid) {
+                mpv.attachSurface(s)
+                mpv.setOptionString("force-window", "yes")
+                mpv.setPropertyString("vo", "gpu")
+                if (w > 0 && h > 0) {
+                    mpv.setPropertyString("android-surface-size", "${w}x${h}")
+                }
+                onSurfaceCreatedCallback?.invoke()
+            }
+        } catch (_: Throwable) {}
+        try { o.release() } catch (_: Throwable) {}
+    }
+
     fun releaseOutput() {
+        persistentBindToken++
+        bindRetryRunnable?.let { removeCallbacks(it) }
+        bindRetryRunnable = null
         val o = output ?: return
         output = null
         o.release()
@@ -118,15 +174,17 @@ class VideoPlayerMpvView @JvmOverloads constructor(
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                val o = output
-                if (o != null && o.bindTo(this@VideoPlayerMpvView, width, height)) {
-                    try { mpv.setPropertyString("android-surface-size", "${width}x${height}") } catch (_: Throwable) {}
-                    onOutputBound?.invoke()
+                if (output != null) {
+                    persistentBindToken++
+                    bindPersistentOutputWithRetry(width, height)
                 }
                 onSurfaceChangedCallback?.invoke()
             }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                persistentBindToken++
+                bindRetryRunnable?.let { removeCallbacks(it) }
+                bindRetryRunnable = null
                 output?.unbind(this@VideoPlayerMpvView)
                 onSurfaceDestroyedCallback?.invoke()
             }

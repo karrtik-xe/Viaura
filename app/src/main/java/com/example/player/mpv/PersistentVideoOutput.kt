@@ -42,6 +42,7 @@ class PersistentVideoOutput private constructor(
                 t.reparent(control, parent)
                 t.setBufferSize(control, w, h)
                 t.setLayer(control, 1)
+                t.setAlpha(control, 1.0f)
                 t.setVisibility(control, true)
                 applyFlip(t, w, h)
                 t.apply()
@@ -123,6 +124,7 @@ class PersistentVideoOutput private constructor(
                     .setName("viaura-video-output")
                     .setBufferSize(INITIAL_W, INITIAL_H)
                     .setFormat(PixelFormat.RGBA_8888)
+                    .setOpaque(true)
                     .build()
                 val s = Surface(sc)
                 if (!s.isValid) {

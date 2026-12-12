@@ -3317,7 +3317,7 @@ private fun VideoPlayerScreenImpl(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .then(if (exitCornerRadius > 0.dp) Modifier.clip(RoundedCornerShape(exitCornerRadius)) else Modifier)
+            .clip(RoundedCornerShape(exitCornerRadius))
             .background(if (channelMode) chPageBg else Color.Black)
             .graphicsLayer {
                 val progress = (dismissDragAnim.value / dismissThresholdPx).coerceIn(0f, 1f)
@@ -4525,18 +4525,14 @@ private fun VideoPlayerScreenImpl(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(
-                            if (effectiveDisplayScale != 1.0f || videoPanOffset != Offset.Zero) {
-                                Modifier.graphicsLayer(
-                                    scaleX = effectiveDisplayScale,
-                                    scaleY = effectiveDisplayScale,
-                                    // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
-                                    // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
-                                    // inside mpv's filter chain via controller.setVideoTransform(...) instead.
-                                    translationX = videoPanOffset.x,
-                                    translationY = videoPanOffset.y
-                                )
-                            } else Modifier
+                        .graphicsLayer(
+                            scaleX = effectiveDisplayScale,
+                            scaleY = effectiveDisplayScale,
+                            // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
+                            // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
+                            // inside mpv's filter chain via controller.setVideoTransform(...) instead.
+                            translationX = videoPanOffset.x,
+                            translationY = videoPanOffset.y
                         )
                         .then(
                             if (isPanAndZoomEnabled && (effectiveDisplayScale > 1.0f || videoZoomScale > 1.0f)) {

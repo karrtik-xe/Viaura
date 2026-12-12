@@ -1650,8 +1650,12 @@ class MpvPlayerController {
         mpvView = view
         controllerScope = scope
         if (advancedAssSyncPending) scheduleAdvancedAssSync(0L)
-        // Use the native SurfaceView SurfaceHolder directly (BaseMPVView) rather than reparenting
-        // an offscreen SurfaceControl child layer, which stays black on several Android 10–14 OEMs/GPUs.
+        // mpv gets its own surface that outlives every screen (API 29+): moving the picture between the full player,
+        // the mini player and PiP then never touches mpv, so the sound never cuts and the picture never jumps.
+        if (view.enablePersistentOutput()) {
+            view.onOutputBound = { onPersistentOutputBound() }
+            startStallWatchdog()
+        }
         view.onSurfaceCreatedCallback = {
             onSurfaceCreated()
         }
@@ -1675,6 +1679,11 @@ class MpvPlayerController {
 
         if (view.holder.surface?.isValid == true) {
             onSurfaceCreated()
+        } else {
+            val path = pendingFilePath ?: currentFilePath
+            if (!path.isNullOrBlank()) {
+                loadVideoInternal(path, pendingStartPositionMs)
+            }
         }
     }
 
@@ -1884,10 +1893,7 @@ class MpvPlayerController {
                     val surface = mpvView?.holder?.surface
                     if (surface != null && surface.isValid && mpvView?.output == null) {
                         if (_isPlaying.value && !handOver) duckAudio()
-                        val voConfigured = try { mpvView?.mpv?.getPropertyBoolean("vo-configured") == true } catch (_: Throwable) { false }
-                        if (!voConfigured) {
-                            mpvView?.mpv?.attachSurface(surface)
-                        }
+                        mpvView?.mpv?.attachSurface(surface)
                         mpvView?.mpv?.setOptionString("force-window", "yes")
                         // Re-assigning an unchanged `vo` re-creates the whole video output; only touch it when mpv really dropped it.
                         if (mpvView?.mpv?.getPropertyString("vo") != "gpu") mpvView?.mpv?.setPropertyString("vo", "gpu")
@@ -2467,7 +2473,6 @@ class MpvPlayerController {
     private var lastSnapshotWasPlaying = true
     private var pollTick = 0
     private var lastHwdecNudgeAt = 0L
-    @Volatile private var videoOutputRecoveredForPath: String? = null
 
     private fun startPolling(scope: CoroutineScope) {
         pollingJob?.cancel()
@@ -2624,30 +2629,6 @@ class MpvPlayerController {
                         } catch (_: Throwable) {
                             // Non-critical metric error
                         }
-                        // Black-screen safety net: if audio/timeline is actively advancing (> 1.5s) on a video stream
-                        // but vo-configured or video-out-params failed to come up, automatically fall back to copyback/SW once.
-                        try {
-                            val watchFile = currentFilePath
-                            if (!paused && posSec != null && posSec > 1.5 && vw > 0 && vh > 0 &&
-                                watchFile != null && videoOutputRecoveredForPath != watchFile
-                            ) {
-                                val voOk = view.mpv.getPropertyBoolean("vo-configured") == true
-                                val outW = view.mpv.getPropertyInt("video-out-params/w") ?: 0
-                                if (!voOk || outW <= 0) {
-                                    videoOutputRecoveredForPath = watchFile
-                                    val curHw = view.mpv.getPropertyString("hwdec-current") ?: ""
-                                    val fallbackHw = if (curHw == "mediacodec-copy") "no" else "mediacodec-copy"
-                                    val surface = view.holder.surface
-                                    if (!voOk && surface != null && surface.isValid) {
-                                        view.mpv.attachSurface(surface)
-                                    }
-                                    view.mpv.setOptionString("force-window", "yes")
-                                    if (view.mpv.getPropertyString("vo") != "gpu") view.mpv.setPropertyString("vo", "gpu")
-                                    view.mpv.setPropertyString("hwdec", fallbackHw)
-                                    nudgeRedrawIfPaused()
-                                }
-                            }
-                        } catch (_: Throwable) {}
                         try { smartPlaybackTick(view, paused) } catch (_: Throwable) {}
                         }
 
@@ -2798,7 +2779,6 @@ class MpvPlayerController {
             onlineStreamMode = true
         }
         _eofReached.value = false
-        videoOutputRecoveredForPath = null
         subtitlesLoadedOnce = false
         subtitleUsesGeneratedAss = false
         _durationMs.value = 0L
