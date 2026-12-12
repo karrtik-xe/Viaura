@@ -83,6 +83,7 @@ private fun isRestrictedPath(file: File): Boolean {
  */
 private object SubtitlePickerMemory {
     private const val PREFS_NAME = "subtitle_picker_last_selected_v1"
+    private const val KEY_LAST_DIR = "__last_picked_dir__"
 
     fun get(context: Context, dirPath: String): String? = try {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(dirPath, null)
@@ -91,9 +92,16 @@ private object SubtitlePickerMemory {
     fun put(context: Context, dirPath: String, fileName: String) {
         try {
             context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putString(dirPath, fileName).apply()
+                .edit()
+                .putString(dirPath, fileName)
+                .putString(KEY_LAST_DIR, dirPath)
+                .apply()
         } catch (_: Throwable) {}
     }
+
+    fun getLastDir(context: Context): String? = try {
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_LAST_DIR, null)
+    } catch (_: Throwable) { null }
 }
 
 data class SubtitleFileItem(
@@ -129,9 +137,16 @@ fun SubtitleFileTreeDialog(
 ) {
     val context = LocalContext.current
 
-    // Determine initial directory: prefer parent of current video if accessible, else Downloads or Storage root
+    // Determine initial directory: stay inside the exact folder where a subtitle was last selected,
+    // else fall back to the current video's folder or default storage root.
     val initialDir = remember(initialVideoPath) {
-        if (!initialVideoPath.isNullOrBlank()) {
+        val lastPickedDir = SubtitlePickerMemory.getLastDir(context)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { File(it) }
+            ?.takeIf { it.exists() && it.isDirectory && it.canRead() && !isRestrictedPath(it) }
+        if (lastPickedDir != null) {
+            lastPickedDir
+        } else if (!initialVideoPath.isNullOrBlank()) {
             val vFile = File(initialVideoPath)
             val parent = vFile.parentFile
             if (parent != null && parent.exists() && parent.canRead() && !isRestrictedPath(parent)) {

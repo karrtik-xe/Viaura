@@ -132,8 +132,11 @@ data class ManualVideoAdjustments(
     val brightness: Int = 0,     // -100 to 100 (Default: 0)
     val contrast: Int = 0,       // -100 to 100 (Default: 0)
     val saturation: Int = 0,     // -100 to 100 (Default: 0)
+    val vibrance: Int = 0,       // -100 to 100 (Default: 0) - skin-safe smart saturation
     val gamma: Int = 0,          // -100 to 100 (Default: 0)
+    val shadows: Int = 0,        // -100 to 100 (Default: 0) - lift dark detail / deepen blacks
     val sharpness: Int = 0,      // 0 to 100 (Default: 0)
+    val denoise: Int = 0,        // 0 to 100 (Default: 0) - GPU grain/noise smoothing
     val hue: Int = 0,            // -100 to 100 (Default: 0)
     val temperature: Int = 0,    // -100 to 100 (Default: 0)
     val tint: Int = 0,           // -100 to 100 (Default: 0)
@@ -141,6 +144,7 @@ data class ManualVideoAdjustments(
     val anime4k: String = "off"  // Anime4K shader mode id ("off" or "a_fast" / "b_hq" ...), see Anime4KShaders
 ) {
     fun isNeutral(): Boolean =
-        brightness == 0 && contrast == 0 && saturation == 0 && gamma == 0 &&
-        sharpness == 0 && hue == 0 && temperature == 0 && tint == 0 && !deband && anime4k == "off"
+        brightness == 0 && contrast == 0 && saturation == 0 && vibrance == 0 && gamma == 0 &&
+        shadows == 0 && sharpness == 0 && denoise == 0 && hue == 0 && temperature == 0 &&
+        tint == 0 && !deband && anime4k == "off"
 }

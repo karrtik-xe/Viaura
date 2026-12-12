@@ -437,6 +437,7 @@ private fun VideoPlayerScreenImpl(
 
     // Video Zoom & Pan State (Realtime Interactive Scaling)
     var videoZoomScale by remember { mutableFloatStateOf(1.0f) }
+    var isPinchZooming by remember { mutableStateOf(false) }
     var videoPanOffset by remember { mutableStateOf(Offset.Zero) }
     var isPanAndZoomEnabled by remember { mutableStateOf(false) }
     var isVideoFlippedVertically by remember(currentVideo) { mutableStateOf(false) }
@@ -517,8 +518,11 @@ private fun VideoPlayerScreenImpl(
                 brightness = uiState.playerSettings.videoBrightness,
                 contrast = uiState.playerSettings.videoContrast,
                 saturation = uiState.playerSettings.videoSaturation,
+                vibrance = uiState.playerSettings.videoVibrance,
                 gamma = uiState.playerSettings.videoGamma,
+                shadows = uiState.playerSettings.videoShadows,
                 sharpness = uiState.playerSettings.videoSharpness,
+                denoise = uiState.playerSettings.videoDenoise,
                 hue = uiState.playerSettings.videoHue,
                 temperature = uiState.playerSettings.videoTemperature,
                 tint = uiState.playerSettings.videoTint,
@@ -3313,7 +3317,7 @@ private fun VideoPlayerScreenImpl(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(exitCornerRadius))
+            .then(if (exitCornerRadius > 0.dp) Modifier.clip(RoundedCornerShape(exitCornerRadius)) else Modifier)
             .background(if (channelMode) chPageBg else Color.Black)
             .graphicsLayer {
                 val progress = (dismissDragAnim.value / dismissThresholdPx).coerceIn(0f, 1f)
@@ -3389,12 +3393,17 @@ private fun VideoPlayerScreenImpl(
             AspectRatioMode.ORIGINAL -> 1.0f
         }
 
+        val targetDisplayScale = baseDisplayScale * videoZoomScale
         val animatedDisplayScale by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = baseDisplayScale * videoZoomScale,
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = 220,
-                easing = androidx.compose.animation.core.FastOutSlowInEasing
-            ),
+            targetValue = targetDisplayScale,
+            animationSpec = if (isPinchZooming) {
+                androidx.compose.animation.core.snap()
+            } else {
+                androidx.compose.animation.core.tween(
+                    durationMillis = 200,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                )
+            },
             label = "VideoDisplayScale"
         )
         val resolveError = queuedResolveError
@@ -3499,7 +3508,15 @@ private fun VideoPlayerScreenImpl(
                     showNotification("Display: ${asp.label}")
                 },
                 videoZoomScale = videoZoomScale,
-                onVideoZoomChange = @androidx.compose.runtime.DontMemoize { z -> videoZoomScale = z },
+                onVideoZoomChange = @androidx.compose.runtime.DontMemoize { z ->
+                    videoZoomScale = z.coerceIn(0.75f, 4.0f)
+                    if (videoZoomScale <= 1.0f && videoPanOffset != Offset.Zero) {
+                        videoPanOffset = Offset.Zero
+                    }
+                },
+                onPinchZoomActiveChange = @androidx.compose.runtime.DontMemoize { active ->
+                    isPinchZooming = active
+                },
                 isVideoFlippedVertically = isVideoFlippedVertically,
                 isVideoMirrored = isVideoMirrored,
                 onToggleVideoFlipVertical = @androidx.compose.runtime.DontMemoize {
@@ -3580,8 +3597,11 @@ private fun VideoPlayerScreenImpl(
                                 videoBrightness = manual.brightness,
                                 videoContrast = manual.contrast,
                                 videoSaturation = manual.saturation,
+                                videoVibrance = manual.vibrance,
                                 videoGamma = manual.gamma,
+                                videoShadows = manual.shadows,
                                 videoSharpness = manual.sharpness,
+                                videoDenoise = manual.denoise,
                                 videoHue = manual.hue,
                                 videoTemperature = manual.temperature,
                                 videoTint = manual.tint,
@@ -4501,20 +4521,25 @@ private fun VideoPlayerScreenImpl(
                     .clipToBounds(),
                 contentAlignment = Alignment.Center
             ) {
+                val effectiveDisplayScale = if (isPinchZooming) targetDisplayScale else animatedDisplayScale
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer(
-                            scaleX = animatedDisplayScale,
-                            scaleY = animatedDisplayScale,
-                            // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
-                            // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
-                            // inside mpv's filter chain via controller.setVideoTransform(...) instead.
-                            translationX = videoPanOffset.x,
-                            translationY = videoPanOffset.y
+                        .then(
+                            if (effectiveDisplayScale != 1.0f || videoPanOffset != Offset.Zero) {
+                                Modifier.graphicsLayer(
+                                    scaleX = effectiveDisplayScale,
+                                    scaleY = effectiveDisplayScale,
+                                    // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
+                                    // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
+                                    // inside mpv's filter chain via controller.setVideoTransform(...) instead.
+                                    translationX = videoPanOffset.x,
+                                    translationY = videoPanOffset.y
+                                )
+                            } else Modifier
                         )
                         .then(
-                            if (isPanAndZoomEnabled && (animatedDisplayScale > 1.0f || videoZoomScale > 1.0f)) {
+                            if (isPanAndZoomEnabled && (effectiveDisplayScale > 1.0f || videoZoomScale > 1.0f)) {
                                 Modifier.pointerInput(Unit) {
                                     detectDragGestures { change, dragAmount ->
                                         change.consume()
@@ -4588,7 +4613,7 @@ private fun VideoPlayerScreenImpl(
                     }
 
                     // VIDEO THUMBNAIL / FIRST FRAME AS INITIAL POSTER (Smoothly fades out when video frame is ready to avoid black screen)
-                    if ((controllerPos > 200L || currentPositionMs > 200L) && !isBuffering) {
+                    if ((controllerPos > 200L || (currentPositionMs > 200L && controller.isResumeSeekVerified)) && !isBuffering) {
                         hasRenderedInitialFrame = true
                     }
                     val thumbAlpha by androidx.compose.animation.core.animateFloatAsState(
@@ -4635,7 +4660,7 @@ private fun VideoPlayerScreenImpl(
         fun RenderAmbienceGlow() {
             val showGlow = isAmbienceEnabled &&
                 aspectRatioMode == AspectRatioMode.FIT &&
-                animatedDisplayScale <= 1.01f &&
+                animatedDisplayScale in 0.99f..1.01f &&
                 !isExitingPlayer &&
                 realVideoWidth > 0 && realVideoHeight > 0
             val glowAlpha by androidx.compose.animation.core.animateFloatAsState(

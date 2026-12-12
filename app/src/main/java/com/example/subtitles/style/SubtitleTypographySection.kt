@@ -6,6 +6,9 @@ import com.example.R
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,9 +33,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -274,58 +285,25 @@ internal fun EnhancedTypographyContent(
     )
 
     // -------------------------------------------------------------------------
-    // 4 Category Tabs: [ Border ]  [ Background ]  [ Shadow ]  [ Font ]
+    // 4 Category Tabs: Border | Background | Shadow | Font (Media Info underline style)
     // -------------------------------------------------------------------------
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        TypographySubTab.entries.forEach { tab ->
-            val isSelected = selectedSubTab == tab
-            val tabTitle = when (tab) {
-                TypographySubTab.BORDER -> "Border"
-                TypographySubTab.BACKGROUND -> "Background"
-                TypographySubTab.SHADOW -> "Shadow"
-                TypographySubTab.FONT -> "Font"
-            }
-
-            val gradientBrush = if (isSelected) {
-                Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                    )
-                )
-            } else null
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .then(
-                        if (gradientBrush != null) Modifier.background(gradientBrush)
-                        else Modifier.background(SheetButtonBgColor)
-                    )
-                    .border(
-                        1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else SheetButtonBorderColor,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable { selectedSubTab = tab }
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tabTitle,
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) Color.White else SheetButtonTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+    SubtitleUnderlineTabsRow(
+        tabs = TypographySubTab.entries.map { tab ->
+            SubtitleUnderlineTab(
+                id = tab.name,
+                label = when (tab) {
+                    TypographySubTab.BORDER -> "Border"
+                    TypographySubTab.BACKGROUND -> "Background"
+                    TypographySubTab.SHADOW -> "Shadow"
+                    TypographySubTab.FONT -> "Font"
+                }
+            )
+        },
+        selectedId = selectedSubTab.name,
+        onSelect = { id ->
+            TypographySubTab.entries.firstOrNull { it.name == id }?.let { selectedSubTab = it }
         }
-    }
+    )
 
     // -------------------------------------------------------------------------
     // Selected Category Sliders & Controls
@@ -345,48 +323,20 @@ internal fun EnhancedTypographyContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Border Style Chips
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            "none" to "None",
-                            "outline" to "Outline",
-                            "shadow" to "Shadow",
-                            "outline_shadow" to "Outline+Shadow"
-                        ).forEach { (styleKey, styleName) ->
-                            val isStyleSelected = settings.subtitleBorderStyle == styleKey
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (isStyleSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                        else Color.Transparent
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isStyleSelected) MaterialTheme.colorScheme.primary else SheetButtonBorderColor,
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable {
-                                        onUpdateSettings { it.copy(subtitleBorderStyle = styleKey) }
-                                    }
-                                    .padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = styleName,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isStyleSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isStyleSelected) MaterialTheme.colorScheme.primary else SheetButtonTextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                    // Border Style Underline Tabs (horizontally scrollable so "Outline+Shadow" never truncates)
+                    SubtitleUnderlineTabsRow(
+                        tabs = listOf(
+                            SubtitleUnderlineTab("none", "None"),
+                            SubtitleUnderlineTab("outline", "Outline"),
+                            SubtitleUnderlineTab("shadow", "Shadow"),
+                            SubtitleUnderlineTab("outline_shadow", "Outline+Shadow")
+                        ),
+                        selectedId = settings.subtitleBorderStyle,
+                        onSelect = { styleKey ->
+                            onUpdateSettings { it.copy(subtitleBorderStyle = styleKey) }
+                        },
+                        compact = true
+                    )
 
                     // Border Size Slider
                     FullSliderCard(
@@ -741,5 +691,121 @@ private fun FontItemRow(
                 modifier = Modifier.size(16.dp)
             )
         }
+    }
+}
+
+internal data class SubtitleUnderlineTab(
+    val id: String,
+    val label: String,
+    val dotColor: Color? = null
+)
+
+/**
+ * Media-Information-style horizontally scrollable underline tab strip for Subtitle Style sections.
+ * Swipes smoothly when tabs extend past the sheet edge and animates the gradient underline to the active tab.
+ */
+@Composable
+internal fun SubtitleUnderlineTabsRow(
+    tabs: List<SubtitleUnderlineTab>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    if (tabs.isEmpty()) return
+    val primaryText = LocalSheetNormalTextColor.current
+    val secondaryText = LocalSheetSecondaryTextColor.current
+    val borderColor = SheetButtonBorderColor
+    val density = LocalDensity.current
+
+    val stripSidePad = if (compact) 2.dp else 4.dp
+    val labelSidePad = if (compact) 11.dp else 14.dp
+    val underlineOverhang = if (compact) 3.dp else 4.dp
+
+    val tabBounds = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
+    val selectedBounds = tabBounds[selectedId]
+    val stripScroll = rememberScrollState()
+    var stripWidthPx by remember { mutableStateOf(0) }
+    val stripInsetPx = with(density) { stripSidePad.toPx() }
+
+    LaunchedEffect(selectedId, selectedBounds, stripWidthPx) {
+        val b = selectedBounds ?: return@LaunchedEffect
+        if (stripWidthPx <= 0) return@LaunchedEffect
+        val target = (stripInsetPx + b.first + b.second / 2f - stripWidthPx / 2f).roundToInt().coerceAtLeast(0)
+        stripScroll.animateScrollTo(target, tween(280, easing = FastOutSlowInEasing))
+    }
+
+    val underlineInsetPx = with(density) { (labelSidePad - underlineOverhang).toPx() }
+    val indicatorX by animateFloatAsState(
+        targetValue = if (selectedBounds != null) stripInsetPx + selectedBounds.first + underlineInsetPx else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "SubTabIndicatorX"
+    )
+    val indicatorWidth by animateFloatAsState(
+        targetValue = if (selectedBounds != null) (selectedBounds.second - 2f * underlineInsetPx).coerceAtLeast(0f) else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "SubTabIndicatorW"
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { stripWidthPx = it.width }
+                .horizontalScroll(stripScroll)
+        ) {
+            Row(modifier = Modifier.padding(horizontal = stripSidePad)) {
+                tabs.forEach { tab ->
+                    val isSelected = tab.id == selectedId
+                    Row(
+                        modifier = Modifier
+                            .onGloballyPositioned { coords ->
+                                tabBounds[tab.id] = coords.positionInParent().x to coords.size.width.toFloat()
+                            }
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelect(tab.id) }
+                            .padding(horizontal = labelSidePad, vertical = if (compact) 8.dp else 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (tab.dotColor != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .clip(CircleShape)
+                                    .background(Neutral.D334155)
+                                    .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(tab.dotColor)
+                                )
+                            }
+                        }
+                        Text(
+                            text = tab.label,
+                            color = if (isSelected) primaryText else secondaryText,
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+            if (selectedBounds != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .offset { IntOffset(indicatorX.roundToInt(), 0) }
+                        .width(with(density) { indicatorWidth.toDp() })
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(AccentGradient)
+                )
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderColor))
     }
 }

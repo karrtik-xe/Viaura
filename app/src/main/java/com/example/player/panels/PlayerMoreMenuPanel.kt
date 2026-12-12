@@ -715,9 +715,14 @@ fun VideoZoomSelectionPanel(
     glassBlurTransparency: Float = 85f,
     onDismissRequest: () -> Unit
 ) {
-    val zoomPresets = listOf(1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f)
+    val zoomPresets = listOf(0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f)
     val context = LocalContext.current
-    val displayZoom = String.format(Locale.US, "%.2fx", zoomScale)
+    val pctDelta = ((zoomScale - 1.0f) * 100f).roundToInt()
+    val displayZoom = when {
+        pctDelta < 0 -> "${pctDelta}% (${String.format(Locale.US, "%.2fx", zoomScale)})"
+        pctDelta > 0 -> "${String.format(Locale.US, "%.2fx", zoomScale)} (+${pctDelta}%)"
+        else -> "1.00x"
+    }
 
     PlayerGlassModalSheet(
         panelKey = "video_zoom",
@@ -749,12 +754,10 @@ fun VideoZoomSelectionPanel(
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Stepper & Real-time Live Zoom Slider: (-) [======|=======] (+)
-            GlassStepperSliderRow(
-                value = zoomScale,
-                onValueChange = onZoomChange,
-                valueRange = 1.0f..4.0f,
-                step = 0.05f
+            // 1. Extended Stepper & Live Zoom Slider (-25% / 0.75x to 4.00x)
+            VideoZoomExtendedSliderRow(
+                zoomScale = zoomScale,
+                onZoomChange = onZoomChange
             )
 
             // 2. Preset Zoom Chips (Horizontal Scrollable)
@@ -768,10 +771,12 @@ fun VideoZoomSelectionPanel(
                 zoomPresets.forEach { preset ->
                     val isSelected = abs(zoomScale - preset) < 0.02f
                     val label = when (preset) {
+                        0.75f -> "-25%"
+                        0.85f -> "-15%"
                         1.0f -> "1.0x"
-                        2.0f -> "2.0f"
-                        3.0f -> "3.0f"
-                        4.0f -> "4.0f"
+                        2.0f -> "2.0x"
+                        3.0f -> "3.0x"
+                        4.0f -> "4.0x"
                         else -> "${String.format(Locale.US, "%.2f", preset).trimEnd('0').trimEnd('.')}x"
                     }
                     GlassPresetChip(
@@ -1227,6 +1232,15 @@ fun ManualVideoAdjustmentPanel(
                 onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(saturation = it.roundToInt())) }
             )
 
+            // 3.5. Vibrance (-100 to 100)
+            ManualAdjustmentSliderItem(
+                title = "Vibrance",
+                value = manualAdjustments.vibrance,
+                valueRange = -100f..100f,
+                valueFormat = { if (it > 0) "+$it" else "$it" },
+                onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(vibrance = it.roundToInt())) }
+            )
+
             // 4. Gamma (-100 to 100)
             ManualAdjustmentSliderItem(
                 title = "Gamma",
@@ -1236,6 +1250,15 @@ fun ManualVideoAdjustmentPanel(
                 onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(gamma = it.roundToInt())) }
             )
 
+            // 4.5. Shadows (-100 to 100)
+            ManualAdjustmentSliderItem(
+                title = "Shadows",
+                value = manualAdjustments.shadows,
+                valueRange = -100f..100f,
+                valueFormat = { if (it > 0) "+$it" else "$it" },
+                onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(shadows = it.roundToInt())) }
+            )
+
             // 5. Sharpness (0 to 100)
             ManualAdjustmentSliderItem(
                 title = "Sharpness",
@@ -1243,6 +1266,15 @@ fun ManualVideoAdjustmentPanel(
                 valueRange = 0f..100f,
                 valueFormat = { "$it" },
                 onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(sharpness = it.roundToInt())) }
+            )
+
+            // 5.5. Denoise (0 to 100)
+            ManualAdjustmentSliderItem(
+                title = "Denoise",
+                value = manualAdjustments.denoise,
+                valueRange = 0f..100f,
+                valueFormat = { "$it" },
+                onValueChange = { onManualAdjustmentsChange(manualAdjustments.copy(denoise = it.roundToInt())) }
             )
 
             // 6. Hue (-100 to 100)
@@ -1420,6 +1452,104 @@ fun ManualVideoAdjustmentPanel(
 }
 
 @Composable
+private fun VideoZoomExtendedSliderRow(
+    zoomScale: Float,
+    onZoomChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Give the -25%..0% (0.75x..1.00x) negative zoom zone a generous 24% of the slider track
+    // so shrinking the video feels just as accurate and elongated as zooming in.
+    val negFraction = 0.24f
+    val clamped = zoomScale.coerceIn(0.75f, 4.0f)
+    val sliderPos = if (clamped <= 1.0f) {
+        ((clamped - 0.75f) / 0.25f) * negFraction
+    } else {
+        negFraction + ((clamped - 1.0f) / 3.0f) * (1f - negFraction)
+    }.coerceIn(0f, 1f)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(SheetButtonBgColor)
+                    .border(1.dp, SheetButtonBorderColor, CircleShape)
+                    .cardBounceClick(scaleDown = 0.88f) {
+                        val next = (((clamped - 0.05f) * 100f).roundToInt() / 100f).coerceIn(0.75f, 4.0f)
+                        onZoomChange(next)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    imageVector = Icons.Outlined.Remove,
+                    contentDescription = "Zoom out",
+                    tint = if (clamped > 0.75f) SheetButtonTextColor else Neutral.S94A3B8,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+
+            ViauraSlider(
+                value = sliderPos,
+                onValueChange = { pos ->
+                    val raw = if (pos <= negFraction) {
+                        0.75f + (pos / negFraction) * 0.25f
+                    } else {
+                        1.0f + ((pos - negFraction) / (1f - negFraction)) * 3.0f
+                    }
+                    val snapped = if (abs(raw - 1.0f) < 0.015f) 1.0f else ((raw * 100f).roundToInt() / 100f)
+                    onZoomChange(snapped.coerceIn(0.75f, 4.0f))
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = AccentPink,
+                    activeTrackColor = AccentSkyBlue,
+                    inactiveTrackColor = if (LocalSheetIsLowGlassOpacity.current) Color(0x33FFFFFF) else AccentSkyBlue.copy(alpha = 0.20f)
+                )
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(SheetButtonBgColor)
+                    .border(1.dp, SheetButtonBorderColor, CircleShape)
+                    .cardBounceClick(scaleDown = 0.88f) {
+                        val next = (((clamped + 0.05f) * 100f).roundToInt() / 100f).coerceIn(0.75f, 4.0f)
+                        onZoomChange(next)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "Zoom in",
+                    tint = if (clamped < 4.0f) SheetButtonTextColor else Neutral.S94A3B8,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 38.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = "-25%", fontSize = 10.5.sp, color = SecondaryTextColor, fontWeight = FontWeight.Medium)
+            Text(text = "100%", fontSize = 10.5.sp, color = SecondaryTextColor, fontWeight = FontWeight.Medium)
+            Text(text = "4.0x", fontSize = 10.5.sp, color = SecondaryTextColor, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
 private fun ManualAdjustmentSliderItem(
     title: String,
     value: Int,
@@ -1427,6 +1557,8 @@ private fun ManualAdjustmentSliderItem(
     valueFormat: (Int) -> String,
     onValueChange: (Float) -> Unit
 ) {
+    val minVal = valueRange.start.roundToInt()
+    val maxVal = valueRange.endInclusive.roundToInt()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1457,17 +1589,61 @@ private fun ManualAdjustmentSliderItem(
                 )
             }
         }
-        ViauraSlider(
-            value = value.toFloat(),
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = AccentPink,
-                activeTrackColor = AccentSkyBlue,
-                inactiveTrackColor = if (LocalSheetIsLowGlassOpacity.current) Color(0x33FFFFFF) else AccentSkyBlue.copy(alpha = 0.20f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(SheetButtonBgColor)
+                    .border(1.dp, SheetButtonBorderColor, CircleShape)
+                    .clickable(enabled = value > minVal) {
+                        onValueChange((value - 1).coerceAtLeast(minVal).toFloat())
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    imageVector = Icons.Outlined.Remove,
+                    contentDescription = "Decrease $title",
+                    tint = if (value > minVal) SheetButtonTextColor else Neutral.S94A3B8,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            ViauraSlider(
+                value = value.toFloat(),
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                colors = SliderDefaults.colors(
+                    thumbColor = AccentPink,
+                    activeTrackColor = AccentSkyBlue,
+                    inactiveTrackColor = if (LocalSheetIsLowGlassOpacity.current) Color(0x33FFFFFF) else AccentSkyBlue.copy(alpha = 0.20f)
+                ),
+                modifier = Modifier.weight(1f)
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(SheetButtonBgColor)
+                    .border(1.dp, SheetButtonBorderColor, CircleShape)
+                    .clickable(enabled = value < maxVal) {
+                        onValueChange((value + 1).coerceAtMost(maxVal).toFloat())
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "Increase $title",
+                    tint = if (value < maxVal) SheetButtonTextColor else Neutral.S94A3B8,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }
 

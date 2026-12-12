@@ -227,8 +227,11 @@ object ViauraSettingsXmlManager {
         writeSetting("videoBrightness", p.videoBrightness)
         writeSetting("videoContrast", p.videoContrast)
         writeSetting("videoSaturation", p.videoSaturation)
+        writeSetting("videoVibrance", p.videoVibrance)
         writeSetting("videoGamma", p.videoGamma)
+        writeSetting("videoShadows", p.videoShadows)
         writeSetting("videoSharpness", p.videoSharpness)
+        writeSetting("videoDenoise", p.videoDenoise)
         writeSetting("videoHue", p.videoHue)
         writeSetting("videoTemperature", p.videoTemperature)
         writeSetting("videoTint", p.videoTint)
@@ -603,8 +606,11 @@ object ViauraSettingsXmlManager {
                     videoBrightness = getInt("videoBrightness", basePlayer.videoBrightness, -100, 100),
                     videoContrast = getInt("videoContrast", basePlayer.videoContrast, -100, 100),
                     videoSaturation = getInt("videoSaturation", basePlayer.videoSaturation, -100, 100),
+                    videoVibrance = getInt("videoVibrance", basePlayer.videoVibrance, -100, 100),
                     videoGamma = getInt("videoGamma", basePlayer.videoGamma, -100, 100),
+                    videoShadows = getInt("videoShadows", basePlayer.videoShadows, -100, 100),
                     videoSharpness = getInt("videoSharpness", basePlayer.videoSharpness, 0, 100),
+                    videoDenoise = getInt("videoDenoise", basePlayer.videoDenoise, 0, 100),
                     videoHue = getInt("videoHue", basePlayer.videoHue, -100, 100),
                     videoTemperature = getInt("videoTemperature", basePlayer.videoTemperature, -100, 100),
                     videoTint = getInt("videoTint", basePlayer.videoTint, -100, 100),

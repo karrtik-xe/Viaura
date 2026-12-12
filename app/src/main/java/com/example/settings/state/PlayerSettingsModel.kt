@@ -102,8 +102,11 @@ data class PlayerSettings(
     val videoBrightness: Int = 0,
     val videoContrast: Int = 0,
     val videoSaturation: Int = 0,
+    val videoVibrance: Int = 0,
     val videoGamma: Int = 0,
+    val videoShadows: Int = 0,
     val videoSharpness: Int = 0,
+    val videoDenoise: Int = 0,
     val videoHue: Int = 0,
     val videoTemperature: Int = 0,
     val videoTint: Int = 0,
@@ -307,8 +310,11 @@ data class PlayerSettings(
                     videoBrightness = o.optInt("videoBrightness", 0).coerceIn(-100, 100),
                     videoContrast = o.optInt("videoContrast", 0).coerceIn(-100, 100),
                     videoSaturation = o.optInt("videoSaturation", 0).coerceIn(-100, 100),
+                    videoVibrance = o.optInt("videoVibrance", 0).coerceIn(-100, 100),
                     videoGamma = o.optInt("videoGamma", 0).coerceIn(-100, 100),
+                    videoShadows = o.optInt("videoShadows", 0).coerceIn(-100, 100),
                     videoSharpness = o.optInt("videoSharpness", 0).coerceIn(0, 100),
+                    videoDenoise = o.optInt("videoDenoise", 0).coerceIn(0, 100),
                     videoHue = o.optInt("videoHue", 0).coerceIn(-100, 100),
                     videoTemperature = o.optInt("videoTemperature", 0).coerceIn(-100, 100),
                     videoTint = o.optInt("videoTint", 0).coerceIn(-100, 100),
@@ -477,8 +483,11 @@ data class PlayerSettings(
             o.put("videoBrightness", value.videoBrightness)
             o.put("videoContrast", value.videoContrast)
             o.put("videoSaturation", value.videoSaturation)
+            o.put("videoVibrance", value.videoVibrance)
             o.put("videoGamma", value.videoGamma)
+            o.put("videoShadows", value.videoShadows)
             o.put("videoSharpness", value.videoSharpness)
+            o.put("videoDenoise", value.videoDenoise)
             o.put("videoHue", value.videoHue)
             o.put("videoTemperature", value.videoTemperature)
             o.put("videoTint", value.videoTint)

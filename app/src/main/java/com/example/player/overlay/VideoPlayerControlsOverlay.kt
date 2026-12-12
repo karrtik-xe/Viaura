@@ -420,6 +420,7 @@ fun VideoPlayerOverlay(
     videoHeight: Int = 0,
     videoZoomScale: Float = 1.0f,
     onVideoZoomChange: (Float) -> Unit = {},
+    onPinchZoomActiveChange: (Boolean) -> Unit = {},
     isVideoFlippedVertically: Boolean = false,
     isVideoMirrored: Boolean = false,
     onToggleVideoFlipVertical: () -> Unit = {},
@@ -740,9 +741,12 @@ fun VideoPlayerOverlay(
     )
 
     var showSwipeSeekHud by remember { mutableStateOf(false) }
+    var isSwipeSeekingActive by remember { mutableStateOf(false) }
     var swipeSeekTargetMs by remember { mutableLongStateOf(0L) }
     var swipeSeekDeltaMs by remember { mutableLongStateOf(0L) }
     var swipeSeekLastInteractionTime by remember { mutableLongStateOf(0L) }
+    var showPinchZoomHud by remember { mutableStateOf(false) }
+    var isPinchZoomingActive by remember { mutableStateOf(false) }
 
     // Keep live Liquid Glass backdrop active whenever ANY glass UI is visible (main controls,
     // volume/brightness HUD, swipe/double-tap seek pill, action notifications, translation banner,
@@ -752,12 +756,14 @@ fun VideoPlayerOverlay(
         showBrightnessSliderOverlay, showBrightnessHud,
         showVolumeSliderOverlay, showVolumeHud,
         showSwipeSeekHud,
+        showZoomLevelFeedback, showPinchZoomHud,
         showDoubleTapSeekFeedback, showDoubleTapSeekLeft, showDoubleTapSeekRight
     ) {
         derivedStateOf {
             (showBrightnessSliderOverlay && (showBrightnessHud || brightnessHudAlpha.value > 0.005f)) ||
                 (showVolumeSliderOverlay && (showVolumeHud || volumeHudAlpha.value > 0.005f)) ||
                 showSwipeSeekHud ||
+                (showZoomLevelFeedback && showPinchZoomHud) ||
                 (showDoubleTapSeekFeedback && (showDoubleTapSeekLeft || showDoubleTapSeekRight || doubleTapLeftAlpha.value > 0.005f || doubleTapRightAlpha.value > 0.005f))
         }
     }
@@ -871,6 +877,7 @@ fun VideoPlayerOverlay(
     val updatedOnSpeedChange by rememberUpdatedState(onSpeedChange)
     val updatedVideoZoomScale by rememberUpdatedState(videoZoomScale)
     val updatedOnVideoZoomChange by rememberUpdatedState(onVideoZoomChange)
+    val updatedOnPinchZoomActiveChange by rememberUpdatedState(onPinchZoomActiveChange)
     val updatedSubtitleScale by rememberUpdatedState(subtitleScale)
     val updatedOnSubtitleScaleChange by rememberUpdatedState(onSubtitleScaleChange)
     val updatedSubtitlePosition by rememberUpdatedState(subtitlePosition)
@@ -1095,8 +1102,10 @@ fun VideoPlayerOverlay(
                                     val changes = event.changes
                                     val change = changes.firstOrNull { it.id == down.id } ?: break
 
-                                    if (changes.count { it.pressed } >= 2 && pinchToZoomEnabled && isStartInsideVideo) {
+                                    val pressedCount = changes.count { it.pressed }
+                                    if (pressedCount >= 2 && pinchToZoomEnabled) {
                                         holdJob?.cancel()
+                                        isSwipeSeekingActive = false
                                         lockMode = GestureLockMode.PINCH_ZOOM
                                         val active = changes.filter { it.pressed }.take(2)
                                         val p1 = active[0].position
@@ -1107,15 +1116,22 @@ fun VideoPlayerOverlay(
                                             pinchInitialDistance = distance
                                             pinchInitialVideoZoom = updatedVideoZoomScale
                                             pinchInitialSubtitleScale = updatedSubtitleScale
+                                            isPinchZoomingActive = true
+                                            updatedOnPinchZoomActiveChange(true)
                                         }
-                                        val ratio = (distance / pinchInitialDistance).coerceIn(0.5f, 3.0f)
-                                        if (pinchToZoomSubtitlesEnabled && startPos.y > h * 0.62f) {
+                                        val ratio = (distance / pinchInitialDistance).coerceIn(0.20f, 5.5f)
+                                        if (pinchToZoomSubtitlesEnabled && updatedHasActiveSubtitle && (startedOnSubtitle || startPos.y > h * 0.62f)) {
                                             updatedOnSubtitleScaleChange((pinchInitialSubtitleScale * ratio).coerceIn(0.5f, 3.0f))
                                         } else {
-                                            updatedOnVideoZoomChange((pinchInitialVideoZoom * ratio).coerceIn(1.0f, 4.0f))
+                                            updatedOnVideoZoomChange((pinchInitialVideoZoom * ratio).coerceIn(0.75f, 4.0f))
+                                            if (showZoomLevelFeedback) showPinchZoomHud = true
                                         }
                                         changes.forEach { it.consume() }
                                         continue
+                                    } else if (isPinching) {
+                                        isPinching = false
+                                        isPinchZoomingActive = false
+                                        updatedOnPinchZoomActiveChange(false)
                                     }
 
                                     if (!change.pressed) {
@@ -1380,9 +1396,11 @@ fun VideoPlayerOverlay(
                                                     lastHapticSeekSec = currentSec
                                                     AppHaptics.performTick(view, haptic)
                                                 }
+                                                isSwipeSeekingActive = true
                                                 showSwipeSeekHud = true
                                                 swipeSeekTargetMs = targetPos
                                                 swipeSeekDeltaMs = seekDelta.toLong()
+                                                swipeSeekLastInteractionTime = System.currentTimeMillis()
                                                 updatedOnSeekTo(targetPos)
                                                 if (areControlsVisible) lastInteractionTime = System.currentTimeMillis()
                                                 change.consume()
@@ -1431,12 +1449,23 @@ fun VideoPlayerOverlay(
                                 }
                             } finally {
                                 holdJob?.cancel()
+                                if (isPinching || isPinchZoomingActive) {
+                                    isPinching = false
+                                    isPinchZoomingActive = false
+                                    updatedOnPinchZoomActiveChange(false)
+                                }
+                                isAdjustingBrightness = false
+                                isAdjustingVolume = false
+                                isSwipeSeekingActive = false
                                 if (isHoldSpeedActive) {
                                     updatedOnSpeedChange(holdOriginalSpeed)
                                     isHoldSpeedActive = false
                                 }
-                                if (lockMode == GestureLockMode.SEEK) {
+                                if (lockMode == GestureLockMode.SEEK || showSwipeSeekHud) {
                                     swipeSeekLastInteractionTime = System.currentTimeMillis()
+                                }
+                                if (showBrightnessHud || showVolumeHud) {
+                                    hudLastInteractedTime = System.currentTimeMillis()
                                 }
                                 if (lockMode == GestureLockMode.SUBTITLE_DRAG && subtitleDragMoved) {
                                     updatedOnSubtitlePositionCommit(subtitleDragLastPos)
@@ -1519,12 +1548,17 @@ fun VideoPlayerOverlay(
             }
         }
 
-        LaunchedEffect(Unit) {
-            snapshotFlow { swipeSeekLastInteractionTime }.collectLatest { t ->
-                if (t > 0L) {
-                    delay(650)
-                    showSwipeSeekHud = false
-                }
+        LaunchedEffect(showSwipeSeekHud, isSwipeSeekingActive) {
+            if (showSwipeSeekHud && !isSwipeSeekingActive) {
+                delay(650)
+                showSwipeSeekHud = false
+            }
+        }
+
+        LaunchedEffect(showPinchZoomHud, isPinchZoomingActive) {
+            if (showPinchZoomHud && !isPinchZoomingActive) {
+                delay(650)
+                showPinchZoomHud = false
             }
         }
 
@@ -1741,6 +1775,42 @@ fun VideoPlayerOverlay(
                         )
                     }
                 }
+            }
+        }
+
+        // -------------------------------------------------------------
+        // PINCH ZOOM NOTIFICATION PILL
+        // -------------------------------------------------------------
+        AnimatedVisibility(
+            visible = showZoomLevelFeedback && showPinchZoomHud && !showSwipeSeekHud,
+            enter = fadeIn(animationSpec = tween(120)) + slideInVertically(animationSpec = tween(120), initialOffsetY = { -24 }),
+            exit = fadeOut(animationSpec = tween(180)) + slideOutVertically(animationSpec = tween(180), targetOffsetY = { -24 }),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = if (inChannelCard) 8.dp else if (isLandscape) 52.dp else 64.dp)
+        ) {
+            val trans = LocalGlassBlurTransparency.current
+            val factor = (trans / 100f).coerceIn(0.10f, 1.0f)
+            val notifBg = Color(0xFF0F172A).copy(alpha = (0.55f + 0.40f * factor).coerceIn(0.45f, 0.95f))
+            val pctDelta = ((videoZoomScale - 1.0f) * 100f).roundToInt()
+            val zoomLabel = when {
+                pctDelta < 0 -> "${pctDelta}% · ${String.format(Locale.US, "%.2fx", videoZoomScale)}"
+                pctDelta > 0 -> "+${pctDelta}% · ${String.format(Locale.US, "%.2fx", videoZoomScale)}"
+                else -> "100% · 1.00x"
+            }
+            Box(
+                modifier = Modifier
+                    .playerNotificationGlass(RoundedCornerShape(12.dp), notifBg)
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Zoom $zoomLabel",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = GlassIconTint
+                )
             }
         }
 

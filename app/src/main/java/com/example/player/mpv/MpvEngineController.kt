@@ -1650,12 +1650,8 @@ class MpvPlayerController {
         mpvView = view
         controllerScope = scope
         if (advancedAssSyncPending) scheduleAdvancedAssSync(0L)
-        // mpv gets its own surface that outlives every screen (API 29+): moving the picture between the full player,
-        // the mini player and PiP then never touches mpv, so the sound never cuts and the picture never jumps.
-        if (view.enablePersistentOutput()) {
-            view.onOutputBound = { onPersistentOutputBound() }
-            startStallWatchdog()
-        }
+        // Use the native SurfaceView SurfaceHolder directly (BaseMPVView) rather than reparenting
+        // an offscreen SurfaceControl child layer, which stays black on several Android 10–14 OEMs/GPUs.
         view.onSurfaceCreatedCallback = {
             onSurfaceCreated()
         }
@@ -1679,11 +1675,6 @@ class MpvPlayerController {
 
         if (view.holder.surface?.isValid == true) {
             onSurfaceCreated()
-        } else {
-            val path = pendingFilePath ?: currentFilePath
-            if (!path.isNullOrBlank()) {
-                loadVideoInternal(path, pendingStartPositionMs)
-            }
         }
     }
 
@@ -1893,7 +1884,10 @@ class MpvPlayerController {
                     val surface = mpvView?.holder?.surface
                     if (surface != null && surface.isValid && mpvView?.output == null) {
                         if (_isPlaying.value && !handOver) duckAudio()
-                        mpvView?.mpv?.attachSurface(surface)
+                        val voConfigured = try { mpvView?.mpv?.getPropertyBoolean("vo-configured") == true } catch (_: Throwable) { false }
+                        if (!voConfigured) {
+                            mpvView?.mpv?.attachSurface(surface)
+                        }
                         mpvView?.mpv?.setOptionString("force-window", "yes")
                         // Re-assigning an unchanged `vo` re-creates the whole video output; only touch it when mpv really dropped it.
                         if (mpvView?.mpv?.getPropertyString("vo") != "gpu") mpvView?.mpv?.setPropertyString("vo", "gpu")
@@ -2473,6 +2467,7 @@ class MpvPlayerController {
     private var lastSnapshotWasPlaying = true
     private var pollTick = 0
     private var lastHwdecNudgeAt = 0L
+    @Volatile private var videoOutputRecoveredForPath: String? = null
 
     private fun startPolling(scope: CoroutineScope) {
         pollingJob?.cancel()
@@ -2613,7 +2608,7 @@ class MpvPlayerController {
                                 // decoder really is not the wanted one, and at most once every 20 s - never as a reaction to
                                 // every few dropped frames (that made the stutter worse).
                                 if (delta >= 2 && nowMs - lastHwdecNudgeAt > 20000L && !smartEnabled) {
-                                    val wanted = if (lastAppliedVfVideoFilter.isNotEmpty()) HwAccelMode.PREFER.mpvValue else "mediacodec"
+                                    val wanted = if (lastAppliedVfVideoFilter.isNotEmpty()) HwAccelMode.PREFER.mpvValue else "mediacodec,mediacodec-copy"
                                     val current = view.mpv.getPropertyString("hwdec") ?: ""
                                     if (current != wanted && !isHw) {
                                         lastHwdecNudgeAt = nowMs
@@ -2629,6 +2624,30 @@ class MpvPlayerController {
                         } catch (_: Throwable) {
                             // Non-critical metric error
                         }
+                        // Black-screen safety net: if audio/timeline is actively advancing (> 1.5s) on a video stream
+                        // but vo-configured or video-out-params failed to come up, automatically fall back to copyback/SW once.
+                        try {
+                            val watchFile = currentFilePath
+                            if (!paused && posSec != null && posSec > 1.5 && vw > 0 && vh > 0 &&
+                                watchFile != null && videoOutputRecoveredForPath != watchFile
+                            ) {
+                                val voOk = view.mpv.getPropertyBoolean("vo-configured") == true
+                                val outW = view.mpv.getPropertyInt("video-out-params/w") ?: 0
+                                if (!voOk || outW <= 0) {
+                                    videoOutputRecoveredForPath = watchFile
+                                    val curHw = view.mpv.getPropertyString("hwdec-current") ?: ""
+                                    val fallbackHw = if (curHw == "mediacodec-copy") "no" else "mediacodec-copy"
+                                    val surface = view.holder.surface
+                                    if (!voOk && surface != null && surface.isValid) {
+                                        view.mpv.attachSurface(surface)
+                                    }
+                                    view.mpv.setOptionString("force-window", "yes")
+                                    if (view.mpv.getPropertyString("vo") != "gpu") view.mpv.setPropertyString("vo", "gpu")
+                                    view.mpv.setPropertyString("hwdec", fallbackHw)
+                                    nudgeRedrawIfPaused()
+                                }
+                            }
+                        } catch (_: Throwable) {}
                         try { smartPlaybackTick(view, paused) } catch (_: Throwable) {}
                         }
 
@@ -2779,6 +2798,7 @@ class MpvPlayerController {
             onlineStreamMode = true
         }
         _eofReached.value = false
+        videoOutputRecoveredForPath = null
         subtitlesLoadedOnce = false
         subtitleUsesGeneratedAss = false
         _durationMs.value = 0L
@@ -3370,6 +3390,10 @@ class MpvPlayerController {
         val mode = if (smartEnabled) (smartHwMode ?: currentHwMode) else currentHwMode
         return if (mode == HwAccelMode.FORCE && lastAppliedVfVideoFilter.isNotEmpty()) {
             HwAccelMode.PREFER.mpvValue
+        } else if (mode == HwAccelMode.FORCE) {
+            // Try direct zero-copy MediaCodec first, and automatically fall back to MediaCodec copyback
+            // so devices/codecs with buggy zero-copy surfaces never render a black screen.
+            "mediacodec,mediacodec-copy"
         } else {
             mode.mpvValue
         }
@@ -3403,11 +3427,14 @@ class MpvPlayerController {
             val anime = Anime4KShaders.resolveMpvValue(ctx, currentManualVideoAdjustments.anime4k)
             val temp = (currentVideoFilterPreset.temperature + currentManualVideoAdjustments.temperature).coerceIn(-100, 100)
             val tint = (currentVideoFilterPreset.tint + currentManualVideoAdjustments.tint).coerceIn(-100, 100)
-            // Mirror / flip and colour temperature / tint as ONE small GPU shader (last in the chain): no filter chain rebuild, no
-            // decoder change, no re-seek, so the sound is never touched and the picture does not stop. The subtitles are drawn
+            val vibrance = currentManualVideoAdjustments.vibrance.coerceIn(-100, 100)
+            val shadows = currentManualVideoAdjustments.shadows.coerceIn(-100, 100)
+            val denoise = currentManualVideoAdjustments.denoise.coerceIn(0, 100)
+            // Mirror / flip and colour/enhancement adjustments as ONE small GPU shader (last in the chain): no filter chain rebuild,
+            // no decoder change, no re-seek, so the sound is never touched and the picture does not stop. The subtitles are drawn
             // after it and are not mirrored.
-            val wantsFx = videoMirrorHorizontal || videoFlipVertical || temp != 0 || tint != 0
-            val fx = if (wantsFx) fxShaderPath(ctx, videoMirrorHorizontal, videoFlipVertical, temp, tint) else null
+            val wantsFx = videoMirrorHorizontal || videoFlipVertical || temp != 0 || tint != 0 || vibrance != 0 || shadows != 0 || denoise > 0
+            val fx = if (wantsFx) fxShaderPath(ctx, videoMirrorHorizontal, videoFlipVertical, temp, tint, vibrance, shadows, denoise) else null
             fxByShader = !wantsFx || fx != null
             val wanted = listOf(anime, fx ?: "").filter { it.isNotEmpty() }.joinToString(":")
             val current = try { view.mpv.getPropertyString("glsl-shaders") ?: "" } catch (_: Throwable) { "" }
@@ -3429,22 +3456,80 @@ class MpvPlayerController {
         return fxByShader
     }
 
-    private fun fxShaderPath(context: android.content.Context, mirror: Boolean, flip: Boolean, temp: Int, tint: Int): String? {
+    private fun fxShaderPath(
+        context: android.content.Context,
+        mirror: Boolean,
+        flip: Boolean,
+        temp: Int,
+        tint: Int,
+        vibrance: Int,
+        shadows: Int,
+        denoise: Int
+    ): String? {
         return try {
             val dir = File(context.filesDir, "viaura_fx").apply { mkdirs() }
-            val name = "viaura_fx_${if (mirror) "h" else ""}${if (flip) "v" else ""}_${temp}_${tint}.glsl"
+            val name = "viaura_fx_${if (mirror) "h" else ""}${if (flip) "v" else ""}_${temp}_${tint}_${vibrance}_${shadows}_${denoise}.glsl"
             val file = File(dir, name)
             if (!file.exists() || file.length() == 0L) {
                 val rs = (temp * 0.003 + tint * 0.0015).coerceIn(-1.0, 1.0)
                 val gs = (-tint * 0.003).coerceIn(-1.0, 1.0)
                 val bs = (-temp * 0.003 + tint * 0.0015).coerceIn(-1.0, 1.0)
+                val vib = (vibrance / 100.0).coerceIn(-1.0, 1.0)
+                val sh = (shadows / 100.0).coerceIn(-1.0, 1.0)
+                val dn = (denoise / 100.0).coerceIn(0.0, 1.0)
                 val body = buildString {
-                    append("//!DESC viaura mirror/flip/colour\n//!HOOK MAIN\n//!BIND HOOKED\n\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n")
+                    append("//!DESC viaura mirror/flip/colour/enhance\n//!HOOK MAIN\n//!BIND HOOKED\n\nvec4 hook() {\n    vec2 p = HOOKED_pos;\n")
                     if (mirror) append("    p.x = 1.0 - p.x;\n")
                     if (flip) append("    p.y = 1.0 - p.y;\n")
                     append("    vec4 c = HOOKED_tex(p);\n")
+                    if (dn > 0.0) {
+                        val sigma = 0.04 + (1.0 - dn) * 0.08
+                        val strength = dn * 0.85
+                        append(
+                            String.format(
+                                java.util.Locale.US,
+                                "    vec2 px = HOOKED_pt;\n" +
+                                    "    vec3 s1 = HOOKED_tex(p + vec2(px.x, 0.0)).rgb;\n" +
+                                    "    vec3 s2 = HOOKED_tex(p - vec2(px.x, 0.0)).rgb;\n" +
+                                    "    vec3 s3 = HOOKED_tex(p + vec2(0.0, px.y)).rgb;\n" +
+                                    "    vec3 s4 = HOOKED_tex(p - vec2(0.0, px.y)).rgb;\n" +
+                                    "    float w1 = exp(-dot(s1 - c.rgb, s1 - c.rgb) / %.5f);\n" +
+                                    "    float w2 = exp(-dot(s2 - c.rgb, s2 - c.rgb) / %.5f);\n" +
+                                    "    float w3 = exp(-dot(s3 - c.rgb, s3 - c.rgb) / %.5f);\n" +
+                                    "    float w4 = exp(-dot(s4 - c.rgb, s4 - c.rgb) / %.5f);\n" +
+                                    "    vec3 blur = (c.rgb + s1 * w1 + s2 * w2 + s3 * w3 + s4 * w4) / (1.0 + w1 + w2 + w3 + w4);\n" +
+                                    "    c.rgb = mix(c.rgb, blur, %.4f);\n",
+                                sigma, sigma, sigma, sigma, strength
+                            )
+                        )
+                    }
                     if (temp != 0 || tint != 0) {
                         append(String.format(java.util.Locale.US, "    c.rgb *= vec3(%.4f, %.4f, %.4f);\n", 1.0 + rs * 0.8, 1.0 + gs * 0.8, 1.0 + bs * 0.8))
+                    }
+                    if (shadows != 0) {
+                        append(
+                            String.format(
+                                java.util.Locale.US,
+                                "    float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));\n" +
+                                    "    float wShadow = pow(clamp(1.0 - luma, 0.0, 1.0), 2.0);\n" +
+                                    "    c.rgb = clamp(c.rgb + c.rgb * (%.4f * wShadow) + vec3(%.4f * wShadow * 0.12), 0.0, 1.0);\n",
+                                sh * 0.9, sh
+                            )
+                        )
+                    }
+                    if (vibrance != 0) {
+                        append(
+                            String.format(
+                                java.util.Locale.US,
+                                "    float mx = max(c.r, max(c.g, c.b));\n" +
+                                    "    float mn = min(c.r, min(c.g, c.b));\n" +
+                                    "    float sat = mx - mn;\n" +
+                                    "    float avg = (c.r + c.g + c.b) / 3.0;\n" +
+                                    "    float amt = %.4f * (1.0 - clamp(sat * 1.4, 0.0, 1.0));\n" +
+                                    "    c.rgb = clamp(mix(vec3(avg), c.rgb, 1.0 + amt), 0.0, 1.0);\n",
+                                vib * 0.85
+                            )
+                        )
                     }
                     append("    return c;\n}\n")
                 }

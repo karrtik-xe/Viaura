@@ -155,7 +155,7 @@ class VideoPlayerMpvView @JvmOverloads constructor(
         mpv.setOptionString("cscale", "bilinear")
         mpv.setOptionString("vo", "gpu")
         mpv.setOptionString("gpu-context", "android")
-        mpv.setOptionString("hwdec", "mediacodec")
+        mpv.setOptionString("hwdec", "mediacodec,mediacodec-copy")
         mpv.setOptionString("hwdec-codecs", "all")
         mpv.setOptionString("ao", "audiotrack,opensles")
         mpv.setOptionString("audio-channels", "auto-safe")

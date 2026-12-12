@@ -123,72 +123,38 @@ internal fun EnhancedColorsContent(
 ) {
     var activeColorTarget by remember { mutableStateOf<ColorTarget>(ColorTarget.TEXT) }
 
-    // 4 Color Swatches: [Text] [Border] [Background] [Shadow] + [Reset Colors]
+    // 4 Color Tabs (Media Info underline style, horizontally swipeable) + [Reset Colors]
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ColorTarget.entries.forEach { target ->
-            val isSelected = activeColorTarget == target
-            val targetLabel = when (target) {
-                ColorTarget.TEXT -> "Text"
-                ColorTarget.BORDER -> "Border"
-                ColorTarget.BACKGROUND -> "Bg"
-                ColorTarget.SHADOW -> "Shadow"
-            }
-            val targetColorLong = when (target) {
-                ColorTarget.TEXT -> settings.subtitleTextColor
-                ColorTarget.BORDER -> settings.subtitleBorderColor
-                ColorTarget.BACKGROUND -> settings.subtitleBackgroundColor
-                ColorTarget.SHADOW -> settings.subtitleShadowColor
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                        else SheetButtonBgColor
-                    )
-                    .border(
-                        1.dp,
-                        if (isSelected) MaterialTheme.colorScheme.primary else SheetButtonBorderColor,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable { activeColorTarget = target }
-                    .padding(horizontal = 6.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(17.dp)
-                            .clip(CircleShape)
-                            .background(Neutral.D334155)
-                            .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(targetColorLong.toInt()))
-                        )
-                    }
-                    Text(
-                        text = targetLabel,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else SheetButtonTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        SubtitleUnderlineTabsRow(
+            tabs = ColorTarget.entries.map { target ->
+                val targetLabel = when (target) {
+                    ColorTarget.TEXT -> "Text"
+                    ColorTarget.BORDER -> "Border"
+                    ColorTarget.BACKGROUND -> "Background"
+                    ColorTarget.SHADOW -> "Shadow"
                 }
-            }
-        }
+                val targetColorLong = when (target) {
+                    ColorTarget.TEXT -> settings.subtitleTextColor
+                    ColorTarget.BORDER -> settings.subtitleBorderColor
+                    ColorTarget.BACKGROUND -> settings.subtitleBackgroundColor
+                    ColorTarget.SHADOW -> settings.subtitleShadowColor
+                }
+                SubtitleUnderlineTab(
+                    id = target.name,
+                    label = targetLabel,
+                    dotColor = Color(targetColorLong.toInt())
+                )
+            },
+            selectedId = activeColorTarget.name,
+            onSelect = { id ->
+                ColorTarget.entries.firstOrNull { it.name == id }?.let { activeColorTarget = it }
+            },
+            modifier = Modifier.weight(1f)
+        )
 
         // Reset Colors Button
         Box(
