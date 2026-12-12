@@ -22,6 +22,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -326,60 +327,14 @@ class MainActivity : ComponentActivity() {
                         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
                         val duration = { base: Int -> (base / speed).roundToInt().coerceIn(0, 1400) }
                         if (targetState == Screen.PLAYER) {
-                            val opening = uiState.videoOpeningAnimation
-                            when (opening) {
-                                VideoOpeningAnimation.NONE -> ContentTransform(
-                                    targetContentEnter = fadeIn(animationSpec = tween(0)),
-                                    initialContentExit = fadeOut(animationSpec = tween(0)),
-                                    targetContentZIndex = 1f
-                                )
-                                VideoOpeningAnimation.FADE_FROM_BLACK -> ContentTransform(
-                                    targetContentEnter = fadeIn(animationSpec = tween(duration(380), easing = FastOutSlowInEasing)),
-                                    initialContentExit = fadeOut(animationSpec = tween(duration(180))),
-                                    targetContentZIndex = 1f
-                                )
-                                VideoOpeningAnimation.ZOOM_BURST -> ContentTransform(
-                                    targetContentEnter = scaleIn(initialScale = 0.85f, animationSpec = tween(duration(320), easing = FastOutSlowInEasing)) + fadeIn(tween(duration(220))),
-                                    initialContentExit = scaleOut(targetScale = 0.96f, animationSpec = tween(duration(240))) + fadeOut(tween(duration(160))),
-                                    targetContentZIndex = 1f
-                                )
-                                VideoOpeningAnimation.CINEMA_BARS -> ContentTransform(
-                                    targetContentEnter = slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(duration(360), easing = CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f))) + fadeIn(tween(duration(220))),
-                                    initialContentExit = scaleOut(targetScale = 0.96f, animationSpec = tween(duration(260))) + fadeOut(tween(duration(180))),
-                                    targetContentZIndex = 1f
-                                )
-                                VideoOpeningAnimation.DEFAULT -> ContentTransform(
-                                    // Always enters bottom -> up in window coordinates: the exact
-                                    // opposite of Back. Landscape videos are drawn landscape inside
-                                    // the player during the slide (no rotate/flip), see
-                                    // VideoPlayerScreen "Seamless landscape entry".
-                                    targetContentEnter = slideInVertically(
-                                        initialOffsetY = { it },
-                                        animationSpec = tween(duration(360), easing = CubicBezierEasing(0.12f, 0.95f, 0.22f, 1.0f))
-                                    ),
-                                    initialContentExit = scaleOut(
-                                        targetScale = 0.97f,
-                                        animationSpec = tween(duration(300), easing = FastOutSlowInEasing)
-                                    ) + fadeOut(tween(duration(180))),
-                                    targetContentZIndex = 1f
-                                )
-                                VideoOpeningAnimation.SLIDE_UP -> ContentTransform(
-                                    // Keep this option genuinely different from Default so every
-                                    // Appearance choice produces a distinct, smooth result.
-                                    targetContentEnter = scaleIn(
-                                        initialScale = 0.965f,
-                                        animationSpec = tween(duration(320), easing = FastOutSlowInEasing)
-                                    ) + slideInVertically(
-                                        initialOffsetY = { it / 3 },
-                                        animationSpec = tween(duration(320), easing = FastOutSlowInEasing)
-                                    ) + fadeIn(tween(duration(180))),
-                                    initialContentExit = scaleOut(
-                                        targetScale = 0.985f,
-                                        animationSpec = tween(duration(260), easing = FastOutSlowInEasing)
-                                    ) + fadeOut(tween(duration(160))),
-                                    targetContentZIndex = 1f
-                                )
-                            }
+                            // No transition here: the player draws its own scale-up entry (VideoPlayerScreen, "Scale-up entry").
+                            // It has to wait for the window to turn landscape first (no flip), so the library below is dropped at once
+                            // and the player's own black background takes over.
+                            ContentTransform(
+                                targetContentEnter = EnterTransition.None,
+                                initialContentExit = ExitTransition.None,
+                                targetContentZIndex = 1f
+                            )
                         } else if (initialState == Screen.PLAYER && targetState != Screen.PLAYER) {
                             // Back always dismisses the player straight downward in the current
                             // window coordinates. The destination screen stays underneath, so

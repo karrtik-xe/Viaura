@@ -89,11 +89,8 @@ enum class ControlsAnimationStyle(val displayName: String, val description: Stri
 }
 
 enum class VideoOpeningAnimation(val displayName: String, val description: String) {
-    DEFAULT("Default", "Standard bottom sheet upwards slide"),
-    FADE_FROM_BLACK("Fade from Black", "Theatrical cinematic blackout dissolve"),
-    ZOOM_BURST("Zoom Burst", "Expands directly from tapped video thumbnail"),
-    SLIDE_UP("Slide Up", "Clean vertical glide covering previous screen"),
-    CINEMA_BARS("Cinema Bars", "Aspect ratio letterbox wipe transition"),
+    // Older saved values (Fade from Black, Zoom Burst, Slide Up, Cinema Bars) fall back to DEFAULT when settings are loaded.
+    DEFAULT("Scale Up", "Grows from the bottom centre of the screen, smooth and clean"),
     NONE("None", "Instant player launch without delay")
 }
 
