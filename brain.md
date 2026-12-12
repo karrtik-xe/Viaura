@@ -870,6 +870,12 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | `ChapterSkipModels.kt` | Contains SkipMarkerType, ChapterSkipMarker | SkipMarkerType, ChapterSkipMarker | 30 |
 | `IntroSkipMarkerClients.kt` | Read-only clients for the public intro/skip marker providers exposed by Player Settings. | OnlineSkipMarkerService | 155 |
 
+### `player/enter/`  — packages: `com.example.player.enter`
+
+| File | What it does | Main symbols | Lines |
+|---|---|---|---|
+| `LandscapeEnterAnimation.kt` | 3-stage landscape enter animation (slide from side edge, expand to full screen, controls fade-in) | LandscapeEnterSpec, LandscapeEnterState, landscapeEnterCard | 146 |
+
 ### `player/filters/`  — packages: `com.example.player`
 
 | File | What it does | Main symbols | Lines |

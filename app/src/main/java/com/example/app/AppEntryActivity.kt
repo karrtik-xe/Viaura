@@ -348,7 +348,24 @@ class MainActivity : ComponentActivity() {
                                     initialContentExit = scaleOut(targetScale = 0.96f, animationSpec = tween(duration(260))) + fadeOut(tween(duration(180))),
                                     targetContentZIndex = 1f
                                 )
-                                VideoOpeningAnimation.DEFAULT -> ContentTransform(
+                                VideoOpeningAnimation.DEFAULT -> if (com.example.player.enter.LandscapeEnterSpec.wanted(
+                                        orientationMode = uiState.playerSettings.orientation,
+                                        videoIsWide = com.example.player.enter.LandscapeEnterSpec.isWide(viewModel.activeVideoItem?.resolution),
+                                        windowIsPortrait = this@MainActivity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+                                        defaultOpening = true
+                                    )
+                                ) {
+                                    // Landscape entry: the player draws its own card animation (side edge -> full screen) while the
+                                    // window is still portrait. The page underneath stays exactly as it is until that animation is done.
+                                    ContentTransform(
+                                        targetContentEnter = EnterTransition.None,
+                                        initialContentExit = fadeOut(
+                                            animationSpec = tween(com.example.player.enter.LandscapeEnterSpec.totalMs(speed) + 80),
+                                            targetAlpha = 1f
+                                        ),
+                                        targetContentZIndex = 1f
+                                    )
+                                } else ContentTransform(
                                     // Always enters bottom -> up in window coordinates: the exact
                                     // opposite of Back. Landscape videos are drawn landscape inside
                                     // the player during the slide (no rotate/flip), see

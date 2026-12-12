@@ -107,6 +107,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import com.example.player.enter.landscapeEnterCard
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -282,6 +285,8 @@ private fun VideoPlayerScreenImpl(
     // instead of spawning mid-rotation after a 420 ms Compose rotation delay (which could crash or stutter in landscape).
     var entryFakeLandscape by remember { mutableStateOf(false) }
     val entryFakeRotation = if (entryRequestedMode == "REVERSE_LANDSCAPE") -90f else 90f
+    // Landscape enter animation (card slides in from the phone's side edge while the window is still portrait).
+    val entryAnim = remember { com.example.player.enter.LandscapeEnterState() }
 
     LaunchedEffect(isLandscape) {
         if (isLandscape) {
@@ -322,7 +327,9 @@ private fun VideoPlayerScreenImpl(
     LaunchedEffect(Unit) {
         if (!entryFakeLandscape) return@LaunchedEffect
         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
-        kotlinx.coroutines.delay((420 / speed).toLong())
+        // Stage 1 + 2: slide in from the side edge, then expand to full screen (controls stay hidden meanwhile).
+        entryAnim.controls.snapTo(0f)
+        entryAnim.playSlideAndExpand(speed)
         activity?.window?.let { window ->
             val params = window.attributes
             params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
@@ -349,6 +356,14 @@ private fun VideoPlayerScreenImpl(
             if (entryRequestedMode == "SENSOR_LANDSCAPE") {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
+        }
+    }
+
+    // Stage 3: once the real landscape window is up, the controls fade in one time (then the normal auto-hide rules apply).
+    LaunchedEffect(entryFakeLandscape) {
+        if (!entryFakeLandscape && entryAnim.controls.value < 1f) {
+            kotlinx.coroutines.delay(60)
+            entryAnim.fadeInControls(uiState.animationSpeed.coerceIn(0.25f, 2f))
         }
     }
 
@@ -536,6 +551,17 @@ private fun VideoPlayerScreenImpl(
     // as they are (no reload, playback continues from the very same frame).
     val miniAdopted = remember { com.example.player.VideoMiniPlayerManager.claimFor(video) }
     val miniViewHolder = remember { arrayOfNulls<VideoPlayerMpvView>(1) }
+    // Arm the landscape enter animation: only for a fresh open (not when the mini player hands its video over).
+    remember {
+        if (miniAdopted == null && com.example.player.enter.LandscapeEnterSpec.wanted(
+                orientationMode = entryRequestedMode,
+                videoIsWide = entryVideoIsWide,
+                windowIsPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+                defaultOpening = uiState.videoOpeningAnimation == com.example.ui.state.VideoOpeningAnimation.DEFAULT
+            )
+        ) entryFakeLandscape = true
+        Unit
+    }
     var miniParkRequested by remember { mutableStateOf(false) }
     var miniParked by remember { mutableStateOf(false) }
 
@@ -2285,6 +2311,10 @@ private fun VideoPlayerScreenImpl(
             val entryDelayMs = (150 / uiState.animationSpeed.coerceIn(0.25f, 2f)).toLong()
             coroutineScope.launch {
                 if (firstLoad) kotlinx.coroutines.delay(entryDelayMs)
+                // Landscape enter animation: the video opens on the real, stable landscape window (after the hand-off).
+                if (entryFakeLandscape) kotlinx.coroutines.withTimeoutOrNull(3000L) {
+                    androidx.compose.runtime.snapshotFlow { entryFakeLandscape }.first { !it }
+                }
                 if (lastLoadedVideoKey != key) return@launch
                 val isArchive = com.example.util.archive.ArchiveStore.isArchivePath(targetVideo.path) ||
                     com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(path)
@@ -3314,7 +3344,12 @@ private fun VideoPlayerScreenImpl(
         modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(exitCornerRadius))
-            .background(if (channelMode) chPageBg else Color.Black)
+            .background(if (channelMode) chPageBg else if (entryFakeLandscape) Color.Transparent else Color.Black)
+            .then(
+                if (entryFakeLandscape) Modifier.drawBehind {
+                    drawRect(Color.Black.copy(alpha = com.example.player.enter.LandscapeEnterSpec.BACKDROP_DIM * entryAnim.slide.value))
+                } else Modifier
+            )
             .graphicsLayer {
                 val progress = (dismissDragAnim.value / dismissThresholdPx).coerceIn(0f, 1f)
                 // Stay fully opaque while dragging so portrait/landscape look identical.
@@ -3341,6 +3376,8 @@ private fun VideoPlayerScreenImpl(
                     .graphicsLayer {
                         rotationZ = fakeRotation
                     }
+                    // Entry only: card bounds / corners / slide (the exit keeps its own plain slide-down).
+                    .let { if (entryFakeLandscape && !shouldRotateForExit) it.landscapeEnterCard(entryAnim) else it }
             } else if (channelMode) {
                 // The whole player (surface + controls + loading) lives inside the channel-card area:
                 // same side margins, rounded corners and gradient border, height follows the video's ratio.
@@ -4836,7 +4873,9 @@ private fun VideoPlayerScreenImpl(
         // -------------------------------------------------------------
         // LIQUID GLASS PLAYER CONTROLS OVERLAY
         // -------------------------------------------------------------
-        RenderVideoPlayerOverlay()
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = entryAnim.controls.value }) {
+            RenderVideoPlayerOverlay()
+        }
 
         if (showSubtitleFileTree) {
             SubtitleFileTreeDialog(
