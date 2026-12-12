@@ -81,50 +81,6 @@ import java.io.File
 import java.util.Locale
 
 class MpvPlayerController {
-    companion object {
-        val mpvGlobalLifecycleLock = Any()
-        private val liveUnparkedControllers = java.util.Collections.synchronizedSet(mutableSetOf<MpvPlayerController>())
-        @Volatile private var pendingReleaseFuture: java.util.concurrent.Future<*>? = null
-
-        /**
-         * Ensures any previous player session's native MPV instance has been released and destroyed
-         * before a new VideoPlayerMpvView initializes (libmpv JNI uses a global native handle).
-         */
-        suspend fun prepareForNewPlayer(newController: MpvPlayerController) {
-            val stale = synchronized(liveUnparkedControllers) {
-                liveUnparkedControllers.filter { it !== newController }.toList()
-            }
-            stale.forEach { it.release() }
-            val fut = pendingReleaseFuture
-            if (fut != null && !fut.isDone) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        fut.get(3500L, java.util.concurrent.TimeUnit.MILLISECONDS)
-                    } catch (_: Throwable) {}
-                }
-            }
-        }
-
-        /** Blocking variant used right before creating/initializing a new [VideoPlayerMpvView]. */
-        fun prepareForNewPlayerSync(newController: MpvPlayerController) {
-            val stale = synchronized(liveUnparkedControllers) {
-                liveUnparkedControllers.filter { it !== newController }.toList()
-            }
-            stale.forEach { it.release() }
-            val fut = pendingReleaseFuture
-            if (fut != null && !fut.isDone) {
-                try {
-                    fut.get(2500L, java.util.concurrent.TimeUnit.MILLISECONDS)
-                } catch (_: Throwable) {}
-            }
-        }
-    }
-
-    /** Marks this controller as handed over to the mini player so [prepareForNewPlayer] does not release it. */
-    fun markParkedInMiniPlayer() {
-        liveUnparkedControllers.remove(this)
-    }
-
     // Guards against use-after-release: once the player screen is exited we tear this
     // controller down immediately (see release()). Any late/queued callback or coroutine
     // tick that still fires afterwards (surface callbacks, polling loop, pending seeks)
@@ -1691,7 +1647,6 @@ class MpvPlayerController {
 
     fun attach(view: VideoPlayerMpvView, scope: CoroutineScope) {
         if (isReleased) return
-        liveUnparkedControllers.add(this)
         mpvView = view
         controllerScope = scope
         if (advancedAssSyncPending) scheduleAdvancedAssSync(0L)
@@ -6806,7 +6761,6 @@ class MpvPlayerController {
         // Idempotent: this can now be called eagerly on back-press AND again from the
         // Compose onDispose safety net. Without this guard the second call could destroy
         // an already-destroyed native surface.
-        liveUnparkedControllers.remove(this)
         if (isReleased) return
         val viewToDestroy: VideoPlayerMpvView? = synchronized(releaseGuard) {
             if (isReleased) return
@@ -6836,28 +6790,23 @@ class MpvPlayerController {
         } catch (_: Throwable) {}
         AppStorageManager.setActivePlaybackPath(null)
         if (viewToDestroy == null) return
-        pendingReleaseFuture = nativeReleaseExecutor.submit {
+        nativeReleaseExecutor.execute {
             // Let every cancelled coroutine leave its current mpv call first (bounded wait, never blocks the UI thread).
             try {
                 kotlinx.coroutines.runBlocking {
-                    kotlinx.coroutines.withTimeoutOrNull(600L) { inFlightJobs.forEach { it.join() } }
+                    kotlinx.coroutines.withTimeoutOrNull(3000L) { inFlightJobs.forEach { it.join() } }
                 }
             } catch (_: Throwable) {}
-            // Serialize global libmpv lifecycle so destroy() never collides with a new initialize().
-            synchronized(mpvGlobalLifecycleLock) {
-                synchronized(advancedAssNativeLock) {
+            // Take the native lock so no Advanced ASS sync is inside an mpv call while we destroy it.
+            synchronized(advancedAssNativeLock) {
+                try {
                     try {
-                        try {
-                            viewToDestroy.mpv.setPropertyBoolean("pause", true)
-                        } catch (_: Throwable) {}
-                        if (VideoPlayerMpvView.current?.get() === viewToDestroy) {
-                            VideoPlayerMpvView.current = null
-                        }
-                        viewToDestroy.destroy()
-                        try { viewToDestroy.releaseOutput() } catch (_: Throwable) {}
-                    } catch (t: Throwable) {
-                        t.printStackTrace()
-                    }
+                        viewToDestroy.mpv.setPropertyBoolean("pause", true)
+                    } catch (_: Throwable) {}
+                    viewToDestroy.destroy()
+                    try { viewToDestroy.releaseOutput() } catch (_: Throwable) {}
+                } catch (t: Throwable) {
+                    t.printStackTrace()
                 }
             }
         }

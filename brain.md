@@ -926,7 +926,6 @@ All folders are under `app/src/main/java/com/example/`. The Kotlin `package` of 
 | File | What it does | Main symbols | Lines |
 |---|---|---|---|
 | `ContainerTrackFallbacks.kt` | Contains resolveContainerAudioFallback, resolveContainerSubtitleFallback | resolveContainerAudioFallback, resolveContainerSubtitleFallback | 253 |
-| `LandscapePlayerEnterAnimation.kt` | 3-stage landscape enter animation (bottom-up slide, expand, controls fade) + held grip tracker | DeviceGripTracker, LandscapePlayerEnterDefaults, LandscapePlayerEnterState, rememberLandscapePlayerEnterState | 280 |
 | `VideoPlayerScreenHost.kt` | Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine | VideoPlayerScreen | 5345 |
 
 ### `player/smart/`  — packages: `com.example.player`

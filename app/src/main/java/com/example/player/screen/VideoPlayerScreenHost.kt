@@ -260,11 +260,13 @@ private fun VideoPlayerScreenImpl(
         }
     }
 
-    // ---- 3-Stage Landscape Enter Animation & Held Grip Tracking --------------------------
-    // When entering in landscape mode, the window silently switches via JUMPCUT to the exact
-    // landscape side the user is holding (normal or reverse). Then Stage 1 slides the 5%/5%/20%
-    // rounded card up from the bottom edge, Stage 2 expands it to full screen without stretching
-    // the playing video, and Stage 3 fades in the player controls.
+    var entryLoadDelayDone by remember { mutableStateOf(false) }
+
+    // ---- Seamless landscape entry -------------------------------------------------------
+    // Exact mirror of the landscape exit: when this player is going to be landscape but the
+    // window is still portrait, the player slides in (bottom -> up) already drawn landscape
+    // via a Compose rotation, and only afterwards is the real window orientation switched
+    // (with the system rotation animation disabled), so the user never sees a rotate/flip.
     val entryRequestedMode = uiState.playerSettings.orientation.uppercase()
     val entryVideoIsWide = remember(video?.path) {
         val m = Regex("(\\d+)\\s*[x\u00D7]\\s*(\\d+)").find(video?.resolution.orEmpty())
@@ -272,18 +274,14 @@ private fun VideoPlayerScreenImpl(
         val h = m?.groupValues?.getOrNull(2)?.toLongOrNull()
         w != null && h != null && w > h
     }
-    val enterInLandscape = remember(myPlayerSessionId) {
-        willEnterPlayerInLandscape(video, uiState.playerSettings, configuration.orientation)
-    }
-    val entryAnimationEnabled = remember(myPlayerSessionId) {
-        enterInLandscape && uiState.videoOpeningAnimation != com.example.ui.state.VideoOpeningAnimation.NONE
-    }
-    val landscapeEnterState = rememberLandscapePlayerEnterState(
-        sessionKey = myPlayerSessionId,
-        enabled = entryAnimationEnabled,
-        isLandscape = isLandscape,
-        animationSpeed = uiState.animationSpeed
-    )
+    val entryWantsLandscape = entryRequestedMode == "LANDSCAPE" ||
+        entryRequestedMode == "REVERSE_LANDSCAPE" ||
+        entryRequestedMode == "SENSOR_LANDSCAPE" ||
+        (entryRequestedMode == "VIDEO" && entryVideoIsWide)
+    // Open directly in the target orientation so native VideoPlayerMpvView / libmpv initializes once on stable window bounds
+    // instead of spawning mid-rotation after a 420 ms Compose rotation delay (which could crash or stutter in landscape).
+    var entryFakeLandscape by remember { mutableStateOf(false) }
+    val entryFakeRotation = if (entryRequestedMode == "REVERSE_LANDSCAPE") -90f else 90f
 
     LaunchedEffect(isLandscape) {
         if (isLandscape) {
@@ -292,42 +290,25 @@ private fun VideoPlayerScreenImpl(
         onLandscapeChanged(isLandscape)
     }
 
-    // Physical orientation follows the selected Player Settings mode and opens directly on the held grip side.
+    // Physical orientation follows the selected Player Settings mode.
     DisposableEffect(uiState.playerSettings.orientation, uiState.playerSettings.portraitChannelPlayer) {
-        val gripSide = DeviceGripTracker.lastLandscapeRotationSign
         val requested = when (uiState.playerSettings.orientation) {
-            "VIDEO" -> if (entryVideoIsWide || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || DeviceGripTracker.isPhysicallyLandscapeNow) {
-                DeviceGripTracker.activityOrientationForSign(gripSide)
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+            "VIDEO" -> if (entryVideoIsWide || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "REVERSE_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             "SENSOR_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             "LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             "REVERSE_LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-            "SENSOR_LANDSCAPE" -> DeviceGripTracker.activityOrientationForSign(gripSide)
-            else -> if (DeviceGripTracker.isPhysicallyLandscapeNow) {
-                DeviceGripTracker.activityOrientationForSign(gripSide)
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-            }
+            "SENSOR_LANDSCAPE" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         }
-        val wantsLandscapeOrientation = requested == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
-            requested == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
-            requested == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        if (!waitForPortraitBeforeBack && (wantsLandscapeOrientation || isLandscape)) {
-            try {
-                activity?.window?.let { window ->
-                    val params = window.attributes
-                    params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-                    window.attributes = params
-                }
-            } catch (_: Throwable) {
-            }
-        }
-        if (!waitForPortraitBeforeBack) {
-            activity?.requestedOrientation = requested
+        // While the fake-landscape entry is running the window stays portrait; the real
+        // orientation is applied by the hand-off effect below.
+        // Pinned video layout: the selected orientation is applied exactly as chosen (a Landscape mode
+        // opens the video in landscape right away, the pinned layout only exists in portrait).
+        val requestedFinal = requested
+        if (!entryFakeLandscape) {
+            activity?.requestedOrientation = requestedFinal
         }
         onDispose {
             if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
@@ -336,32 +317,38 @@ private fun VideoPlayerScreenImpl(
         }
     }
 
-    // Instant 180-degree landscape side flip (like Flip Vertical, no OS rotation spin/flick)
-    // whenever the user holds/rotates the phone from the opposite side while in landscape.
-    val trackedGripSign = DeviceGripTracker.lastLandscapeRotationSign
-    val isPhysicallyLandscapeNow = DeviceGripTracker.isPhysicallyLandscapeNow
-    LaunchedEffect(trackedGripSign, isPhysicallyLandscapeNow, waitForPortraitBeforeBack, uiState.playerSettings.orientation, entryVideoIsWide, isLandscape) {
-        if (waitForPortraitBeforeBack || !isLandscape) return@LaunchedEffect
-        val mode = uiState.playerSettings.orientation.uppercase()
-        val autoFlipLandscape = mode == "SENSOR_LANDSCAPE" ||
-            (mode == "VIDEO" && entryVideoIsWide) ||
-            (mode != "LANDSCAPE" && mode != "REVERSE_LANDSCAPE" && mode != "PORTRAIT" && mode != "REVERSE_PORTRAIT" && mode != "SENSOR_PORTRAIT" && mode != "VIDEO")
-        if (!autoFlipLandscape) return@LaunchedEffect
-        val targetOrientation = if (mode != "SENSOR_LANDSCAPE" && mode != "VIDEO" && !isPhysicallyLandscapeNow) {
-            ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        } else {
-            DeviceGripTracker.activityOrientationForSign(trackedGripSign)
+    // Hand-off: after the slide-in finishes, switch the window to real landscape without the
+    // system rotation animation, then drop the Compose rotation on the very next frame.
+    LaunchedEffect(Unit) {
+        if (!entryFakeLandscape) return@LaunchedEffect
+        val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
+        kotlinx.coroutines.delay((420 / speed).toLong())
+        activity?.window?.let { window ->
+            val params = window.attributes
+            params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+            window.attributes = params
         }
-        if (activity?.requestedOrientation != targetOrientation) {
-            try {
-                activity?.window?.let { window ->
-                    val params = window.attributes
-                    params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-                    window.attributes = params
-                }
-            } catch (_: Throwable) {
+        activity?.requestedOrientation = if (entryRequestedMode == "REVERSE_LANDSCAPE") {
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        // Safety net: never stay in the fake-landscape state if the rotation never arrives.
+        kotlinx.coroutines.delay(1800)
+        entryFakeLandscape = false
+    }
+    LaunchedEffect(entryFakeLandscape, isLandscape) {
+        if (entryFakeLandscape && isLandscape) {
+            androidx.compose.runtime.withFrameNanos { }
+            entryFakeLandscape = false
+            activity?.window?.let { window ->
+                val params = window.attributes
+                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
+                window.attributes = params
             }
-            activity?.requestedOrientation = targetOrientation
+            if (entryRequestedMode == "SENSOR_LANDSCAPE") {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
         }
     }
 
@@ -621,11 +608,6 @@ private fun VideoPlayerScreenImpl(
 
     // MPV Controller integration
     val controller = remember { miniAdopted?.controller ?: MpvPlayerController() }
-    LaunchedEffect(myPlayerSessionId) {
-        if (miniAdopted == null) {
-            MpvPlayerController.prepareForNewPlayer(controller)
-        }
-    }
     // A controller taken over from the mini player already has the user's delays: the panels start from those values
     androidx.compose.runtime.LaunchedEffect(controller) {
         subtitleOffsetMs = controller.userSubtitleDelayMs
@@ -2035,8 +2017,8 @@ private fun VideoPlayerScreenImpl(
     fun exitPlayerNow(skipPersist: Boolean = false, toMini: Boolean = false) {
         if (isExitingPlayer) return
         val exitDisplayRot = readDisplayRotationForExit()
-        exitUpsideDown = !isLandscape && exitDisplayRot == Surface.ROTATION_180
-        exitFromLandscape = isLandscape || exitUpsideDown
+        exitUpsideDown = !isLandscape && !entryFakeLandscape && exitDisplayRot == Surface.ROTATION_180
+        exitFromLandscape = (isLandscape && !entryFakeLandscape) || exitUpsideDown
         exitRotationSign = when {
             exitUpsideDown -> 180f
             exitDisplayRot == Surface.ROTATION_270 -> -90f
@@ -2115,7 +2097,6 @@ private fun VideoPlayerScreenImpl(
             var parkSession: com.example.player.VideoMiniSession? = null
             if (miniParkRequested && parkVideo != null && parkView != null && controller.isAlive) {
                 miniParked = true
-                controller.markParkedInMiniPlayer()
                 parkSession = com.example.player.VideoMiniSession(controller, parkView, parkVideo, currentPlaylist, lastLoadedVideoKey)
             }
             onBack()
@@ -2296,14 +2277,14 @@ private fun VideoPlayerScreenImpl(
                 title = targetVideo.displayName
             )
             controller.holdSubtitleAutoSelect = savedSubtitleSelection != null
-            // Start playback as soon as the window finishes switching to landscape (no delay through
-            // Stage 1 & 2, so the video plays smoothly during the entire enter animation).
+            // Opening a file (demuxer probe, hwdec init, GL surface) is heavy. Doing it while the
+            // slide-in animation is still running is what made the entry stutter, so on the very
+            // first load of this screen the animation is allowed to finish first.
+            val firstLoad = !entryLoadDelayDone
+            entryLoadDelayDone = true
+            val entryDelayMs = (150 / uiState.animationSpeed.coerceIn(0.25f, 2f)).toLong()
             coroutineScope.launch {
-                if (landscapeEnterState.isWaitingForLandscape) {
-                    withTimeoutOrNull(LandscapePlayerEnterDefaults.LANDSCAPE_WAIT_TIMEOUT_MS + 100L) {
-                        while (landscapeEnterState.isWaitingForLandscape) kotlinx.coroutines.delay(16L)
-                    }
-                }
+                if (firstLoad) kotlinx.coroutines.delay(entryDelayMs)
                 if (lastLoadedVideoKey != key) return@launch
                 val isArchive = com.example.util.archive.ArchiveStore.isArchivePath(targetVideo.path) ||
                     com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(path)
@@ -2780,7 +2761,6 @@ private fun VideoPlayerScreenImpl(
                     insetsController.show(WindowInsetsCompat.Type.systemBars())
                     val lp = win.attributes
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                    lp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
                     win.attributes = lp
                 }
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -3293,7 +3273,7 @@ private fun VideoPlayerScreenImpl(
     }
 
     // ---- Portrait channel player geometry (same margins / header / gradient card as the channel screen) ----
-    val channelMode = channelEligible && !isLandscape && !shouldRotateForExit
+    val channelMode = channelEligible && !isLandscape && !entryFakeLandscape && !shouldRotateForExit
     val chIsDark = uiState.themeMode == ThemeMode.DARK ||
         (uiState.themeMode == ThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
     val chPageBg = when {
@@ -3330,33 +3310,6 @@ private fun VideoPlayerScreenImpl(
         label = "PlayerExitCornerRadius"
     )
 
-    LaunchedEffect(isExitingPlayer) {
-        if (isExitingPlayer && landscapeEnterState.isAnimating) {
-            landscapeEnterState.snapFinished()
-        }
-    }
-
-    // Keep rotationAnimation = JUMPCUT throughout landscape playback so rotating the phone
-    // to the opposite landscape side flips smoothly without any spinning screen flick.
-    LaunchedEffect(isLandscape, isExitingPlayer) {
-        if (isExitingPlayer) return@LaunchedEffect
-        try {
-            activity?.window?.let { window ->
-                val params = window.attributes
-                val desired = if (isLandscape) {
-                    WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-                } else {
-                    WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
-                }
-                if (params.rotationAnimation != desired) {
-                    params.rotationAnimation = desired
-                    window.attributes = params
-                }
-            }
-        } catch (_: Throwable) {
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -3377,12 +3330,12 @@ private fun VideoPlayerScreenImpl(
         BoxWithConstraints(
             // Back from landscape: the window turns portrait instantly (so the library behind is portrait) while this
             // whole player stays drawn landscape (rotated layer) and only slides down - no flip, no portrait re-layout.
-            modifier = if (shouldRotateForExit) {
-                // Back slide-out: the window is portrait, the player is drawn landscape inside it
+            modifier = if (entryFakeLandscape || shouldRotateForExit) {
+                // Entry slide-in AND Back slide-out: the window is portrait, the player is drawn landscape inside it
                 // (turned 90 degrees as ONE layer: video + controls together), so nothing ever flips or re-lays out.
                 val screenW = currentConfig.screenWidthDp.dp
                 val screenH = currentConfig.screenHeightDp.dp
-                val fakeRotation = exitRotationSign
+                val fakeRotation = if (shouldRotateForExit) exitRotationSign else entryFakeRotation
                 // Upside-down portrait keeps the full portrait size (only turned 180); landscape swaps width / height.
                 (if (shouldRotateForExit && exitUpsideDown) Modifier.fillMaxSize() else Modifier.requiredSize(screenH, screenW))
                     .graphicsLayer {
@@ -3406,17 +3359,6 @@ private fun VideoPlayerScreenImpl(
             contentAlignment = Alignment.Center
         ) {
         val isFirstFrameReady = !isBuffering && (currentPositionMs > 100L)
-        val fullPlayerWidth = maxWidth
-        val fullPlayerHeight = maxHeight
-        val enterScreenW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val enterScreenH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        val enterUniformScale = computeLandscapeEnterUniformScale(landscapeEnterState, isExitingPlayer)
-        val enterCardBoxModifier = landscapeEnterCardModifier(
-            state = landscapeEnterState,
-            isExitingPlayer = isExitingPlayer,
-            screenWidthPx = enterScreenW,
-            screenHeightPx = enterScreenH
-        )
         val posterAlpha by androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (isFirstFrameReady) 0f else 1f,
             animationSpec = androidx.compose.animation.core.tween(
@@ -3461,18 +3403,12 @@ private fun VideoPlayerScreenImpl(
 
         @androidx.compose.runtime.Composable
         fun RenderVideoPlayerOverlay() {
-            if (!landscapeEnterState.isWaitingForLandscape && landscapeEnterState.isEnterContainerFinished) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = landscapeEnterState.stage3ControlsAlpha.value }
-                ) {
-                    VideoPlayerOverlay(
-                        glassSource = videoGlassSource,
-                        glassCapture = @androidx.compose.runtime.DontMemoize { bmp, done ->
-                            // no PixelCopy while the Back or enter animation runs: it only costs frames there
-                            if (isExitingPlayer || landscapeEnterState.isContainerAnimating) done(false) else controller.captureGlassSample(bmp, done)
-                        },
+            if (!entryFakeLandscape) VideoPlayerOverlay(
+                glassSource = videoGlassSource,
+                glassCapture = @androidx.compose.runtime.DontMemoize { bmp, done ->
+                    // no PixelCopy while the Back animation runs: it only costs frames there
+                    if (isExitingPlayer) done(false) else controller.captureGlassSample(bmp, done)
+                },
                 videoTitle = videoTitle,
                 currentEpisodeIndex = currentEpisodeIndex,
                 totalEpisodes = totalEpisodes,
@@ -4251,22 +4187,11 @@ private fun VideoPlayerScreenImpl(
                     }
                 },
                 onToggleOrientation = @androidx.compose.runtime.DontMemoize {
-                    try {
-                        activity?.window?.let { window ->
-                            val params = window.attributes
-                            params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
-                            window.attributes = params
-                        }
-                    } catch (_: Throwable) {
-                    }
                     val current = activity?.requestedOrientation
-                    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
-                        current == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
-                        isLandscape
-                    ) {
+                    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || isLandscape) {
                         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     } else {
-                        activity?.requestedOrientation = DeviceGripTracker.activityOrientationForSign(DeviceGripTracker.lastLandscapeRotationSign)
+                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     }
                 },
                 channelCardMode = channelMode,
@@ -4406,8 +4331,6 @@ private fun VideoPlayerScreenImpl(
                 },
                 onlinePlaybackInfo = onlinePlayback
             )
-                }
-            }
         }
 
         @androidx.compose.runtime.Composable
@@ -4579,14 +4502,11 @@ private fun VideoPlayerScreenImpl(
                 contentAlignment = Alignment.Center
             ) {
                 Box(
-                    modifier = (if (landscapeEnterState.isContainerAnimating && !isExitingPlayer) {
-                        Modifier.requiredSize(fullPlayerWidth, fullPlayerHeight)
-                    } else {
-                        Modifier.fillMaxSize()
-                    })
+                    modifier = Modifier
+                        .fillMaxSize()
                         .graphicsLayer(
-                            scaleX = animatedDisplayScale * enterUniformScale,
-                            scaleY = animatedDisplayScale * enterUniformScale,
+                            scaleX = animatedDisplayScale,
+                            scaleY = animatedDisplayScale,
                             // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
                             // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
                             // inside mpv's filter chain via controller.setVideoTransform(...) instead.
@@ -4625,7 +4545,7 @@ private fun VideoPlayerScreenImpl(
                     // is portrait, at which point the native surface is hidden and the frozen frame
                     // carries the rest of the animation.
                     if (!shouldRotateForExit &&
-                        !landscapeEnterState.isWaitingForLandscape &&
+                        !entryFakeLandscape &&
                         resolvedPlayablePath.isNotBlank() &&
                         (File(resolvedPlayablePath).exists() || resolvedPlayablePath.startsWith("fd://") || resolvedPlayablePath.startsWith("http://") || resolvedPlayablePath.startsWith("https://"))
                     ) {
@@ -4639,11 +4559,8 @@ private fun VideoPlayerScreenImpl(
                                     controller.resumePolling(coroutineScope)
                                     parkedView
                                 } else {
-                                    MpvPlayerController.prepareForNewPlayerSync(controller)
                                     VideoPlayerMpvView(ctx).also { mpv ->
-                                        synchronized(MpvPlayerController.mpvGlobalLifecycleLock) {
-                                            mpv.initialize(ctx.filesDir.path, ctx.cacheDir.path)
-                                        }
+                                        mpv.initialize(ctx.filesDir.path, ctx.cacheDir.path)
                                         // playEpisodeAtIndex() queues the pending path before the native view is attached.
                                         // The surface callback owns the single initial MPV load.
                                         controller.attach(mpv, coroutineScope)
@@ -4683,22 +4600,14 @@ private fun VideoPlayerScreenImpl(
                         label = "ThumbnailTransitionAlpha"
                     )
 
-                    // A poster that arrives late (it is loaded in the background) fades IN instead of popping in.
-                    // A recycled bitmap is never drawn (drawing one crashes the app).
-                    val posterBitmap = thumbnailBitmap?.takeIf { !it.isRecycled }
-                    val posterInAlpha by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (posterBitmap != null) 1f else 0f,
-                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
-                        label = "ThumbnailFadeIn"
-                    )
-                    if (posterBitmap != null && thumbAlpha > 0.01f) {
+                    if (thumbnailBitmap != null && thumbAlpha > 0.01f) {
                         Image(
-                            bitmap = posterBitmap.asImageBitmap(),
+                            bitmap = thumbnailBitmap!!.asImageBitmap(),
                             contentDescription = "Video Initial Frame",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer(alpha = thumbAlpha * posterInAlpha)
+                                .graphicsLayer(alpha = thumbAlpha)
                         )
                     }
 
@@ -4893,13 +4802,6 @@ private fun VideoPlayerScreenImpl(
         }
 
         // -------------------------------------------------------------
-        // EMERGING LANDSCAPE PLAYER CARD & LIVE VIDEO CONTENT
-        // -------------------------------------------------------------
-        Box(
-            modifier = enterCardBoxModifier,
-            contentAlignment = Alignment.Center
-        ) {
-        // -------------------------------------------------------------
         // LIVE SCALABLE & PANNABLE VIDEO RENDERING CONTAINER
         // -------------------------------------------------------------
         RenderScalableVideoSurface()
@@ -4912,13 +4814,8 @@ private fun VideoPlayerScreenImpl(
         // Streams (online / M3U live TV) always show it so a black screen never looks like a hang.
         // ONE loading indicator for every wait (opening servers of the next episode OR buffering): the two used to be
         // drawn on top of each other (a second one appeared as soon as Play was pressed). No text under it.
-        // It fades in and out (a short buffering blink no longer flashes the circle on and off).
-        androidx.compose.animation.AnimatedVisibility(
-            visible = queuedResolving ||
-                ((uiState.playerSettings.showLoadingCircle || controller.onlineStreamMode) && isBuffering && isPlaying),
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
-        ) {
+        if (queuedResolving ||
+            ((uiState.playerSettings.showLoadingCircle || controller.onlineStreamMode) && isBuffering && isPlaying)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -4935,7 +4832,6 @@ private fun VideoPlayerScreenImpl(
         RenderResolveError()
 
         RenderAllServersFailed()
-        }
 
         // -------------------------------------------------------------
         // LIQUID GLASS PLAYER CONTROLS OVERLAY
