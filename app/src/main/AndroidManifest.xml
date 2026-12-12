@@ -42,6 +42,7 @@
     </queries>
 
     <application
+        android:name=".ViauraApplication"
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

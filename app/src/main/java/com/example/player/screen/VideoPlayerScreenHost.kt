@@ -240,6 +240,7 @@ private fun VideoPlayerScreenImpl(
     val coroutineScope = rememberCoroutineScope {
         kotlinx.coroutines.CoroutineExceptionHandler { _, t ->
             android.util.Log.e("VideoPlayerScreen", "Uncaught error in a player job (ignored)", t)
+            com.example.util.CrashReporter.recordNonFatal(context, "VideoPlayerScreen", t)
         }
     }
     val configuration = LocalConfiguration.current
@@ -303,9 +304,20 @@ private fun VideoPlayerScreenImpl(
         onLandscapeChanged(isLandscape)
     }
 
+    // Restore portrait only when this player session actually leaves composition (never on entryFakeLandscape flip).
+    DisposableEffect(myPlayerSessionId) {
+        com.example.util.CrashReporter.breadcrumb("player open session=$myPlayerSessionId video=${video?.displayName ?: "-"}", sync = true)
+        onDispose {
+            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+    }
+
     // Physical orientation follows the selected Player Settings mode.
     // While entryFakeLandscape is active, keep the window Portrait until Stage 2 finishes.
-    DisposableEffect(uiState.playerSettings.orientation, uiState.playerSettings.portraitChannelPlayer, entryFakeLandscape) {
+    LaunchedEffect(uiState.playerSettings.orientation, uiState.playerSettings.portraitChannelPlayer, entryFakeLandscape, waitForPortraitBeforeBack) {
+        if (entryFakeLandscape || waitForPortraitBeforeBack) return@LaunchedEffect
         val gripSide = DeviceGripTracker.lastLandscapeRotationSign
         val requested = when (uiState.playerSettings.orientation) {
             "VIDEO" -> if (entryVideoIsWide || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || DeviceGripTracker.isPhysicallyLandscapeNow) {
@@ -335,14 +347,7 @@ private fun VideoPlayerScreenImpl(
                 window.attributes = params
             }
         }
-        if (!entryFakeLandscape) {
-            activity?.requestedOrientation = requestedFinal
-        }
-        onDispose {
-            if (com.example.player.ActivePlayerSession.currentId == myPlayerSessionId) {
-                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
-        }
+        activity?.requestedOrientation = requestedFinal
     }
 
     // Instant 180-degree landscape side flip (like Flip Vertical, no OS rotation spin) whenever
@@ -368,6 +373,7 @@ private fun VideoPlayerScreenImpl(
     // real landscape side with JUMPCUT, then drop the Compose rotation on the next frame.
     LaunchedEffect(myPlayerSessionId, landscapeEnterState.isEnterContainerFinished) {
         if (!entryFakeLandscape || waitForPortraitBeforeBack || !landscapeEnterState.isEnterContainerFinished) return@LaunchedEffect
+        com.example.util.CrashReporter.breadcrumb("player stage2 handoff session=$myPlayerSessionId rot=$entryFakeRotation", sync = true)
         activity?.window?.let { window ->
             val params = window.attributes
             params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
@@ -381,8 +387,8 @@ private fun VideoPlayerScreenImpl(
             DeviceGripTracker.activityOrientationForSign(entryFakeRotation)
         }
         // Safety net: never stay in fake-landscape if orientation change never arrives.
-        kotlinx.coroutines.delay(900)
-        entryFakeLandscape = false
+        kotlinx.coroutines.delay(2500)
+        if (!waitForPortraitBeforeBack) entryFakeLandscape = false
     }
     LaunchedEffect(entryFakeLandscape, isLandscape) {
         if (entryFakeLandscape && isLandscape) {
@@ -632,6 +638,11 @@ private fun VideoPlayerScreenImpl(
 
     // MPV Controller integration
     val controller = remember { miniAdopted?.controller ?: MpvPlayerController() }
+    LaunchedEffect(myPlayerSessionId) {
+        if (miniAdopted == null) {
+            MpvPlayerController.prepareForNewPlayer(controller)
+        }
+    }
     // A controller taken over from the mini player already has the user's delays: the panels start from those values
     androidx.compose.runtime.LaunchedEffect(controller) {
         subtitleOffsetMs = controller.userSubtitleDelayMs
@@ -2058,6 +2069,7 @@ private fun VideoPlayerScreenImpl(
      */
     fun exitPlayerNow(skipPersist: Boolean = false, toMini: Boolean = false) {
         if (isExitingPlayer) return
+        com.example.util.CrashReporter.breadcrumb("player exit session=$myPlayerSessionId toMini=$toMini", sync = true)
         val exitDisplayRot = readDisplayRotationForExit()
         exitUpsideDown = !isLandscape && !entryFakeLandscape && exitDisplayRot == Surface.ROTATION_180
         exitFromLandscape = (isLandscape && !entryFakeLandscape) || exitUpsideDown
@@ -2786,6 +2798,7 @@ private fun VideoPlayerScreenImpl(
             persistPlaybackPosition()
             controller.resetFrameRateHint() // refresh rate back to normal when the player closes (or parks in the mini player)
             // Parked in the video mini player: it keeps playing there and is released by the mini player.
+            com.example.util.CrashReporter.breadcrumb("player dispose session=$myPlayerSessionId miniParked=$miniParked", sync = true)
             if (!miniParked) controller.release()
         }
     }
@@ -4636,12 +4649,17 @@ private fun VideoPlayerScreenImpl(
                                     controller.resumePolling(coroutineScope)
                                     parkedView
                                 } else {
+                                    com.example.util.CrashReporter.breadcrumb("mpv init start session=$myPlayerSessionId", sync = true)
+                                    MpvPlayerController.prepareForNewPlayerSync(controller)
                                     VideoPlayerMpvView(ctx).also { mpv ->
-                                        mpv.initialize(ctx.filesDir.path, ctx.cacheDir.path)
+                                        synchronized(MpvPlayerController.mpvGlobalLifecycleLock) {
+                                            mpv.initialize(ctx.filesDir.path, ctx.cacheDir.path)
+                                        }
                                         // playEpisodeAtIndex() queues the pending path before the native view is attached.
                                         // The surface callback owns the single initial MPV load.
                                         controller.attach(mpv, coroutineScope)
                                         miniViewHolder[0] = mpv
+                                        com.example.util.CrashReporter.breadcrumb("mpv attach done session=$myPlayerSessionId", sync = true)
                                     }
                                 }
                             },

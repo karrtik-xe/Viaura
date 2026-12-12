@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Keeps the reason of a crash so it can be shown (and copied) on the next start.
         com.example.util.CrashReporter.install(applicationContext)
-        val previousCrashReport = if (!crashReportCheckedThisProcess) {
+        val previousCrashReport = if (!crashReportCheckedThisProcess || com.example.util.CrashReporter.hasPendingCrashFile(applicationContext)) {
             crashReportCheckedThisProcess = true
             com.example.util.CrashReporter.consume(applicationContext)
         } else null
@@ -799,10 +799,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.example.util.CrashReporter.install(applicationContext)
+        com.example.util.CrashReporter.markSessionForeground(applicationContext, true)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) {
+            com.example.util.CrashReporter.markSessionForeground(applicationContext, false)
+        }
+        super.onStop()
+    }
+
     override fun onDestroy() {
         // The app is really closing (not a rotation): the video mini player ends with it.
         if (isFinishing) {
             try { com.example.player.VideoMiniPlayerManager.close() } catch (_: Throwable) {}
+            com.example.util.CrashReporter.markCleanExit(applicationContext)
         }
         super.onDestroy()
         PipModeState.requestPipUpdate = null
