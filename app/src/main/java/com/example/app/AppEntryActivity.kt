@@ -265,6 +265,12 @@ class MainActivity : ComponentActivity() {
             SleepTimerManager.expired.collect { handleSleepTimerExpired() }
         }
         setContent {
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                com.example.ui.screens.DeviceGripTracker.acquire(applicationContext)
+                onDispose {
+                    com.example.ui.screens.DeviceGripTracker.release()
+                }
+            }
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val currentScreen by viewModel.currentScreenState.collectAsStateWithLifecycle()
             var showLaunchSplash by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(savedInstanceState == null) }
@@ -317,6 +323,7 @@ class MainActivity : ComponentActivity() {
                     glassBlurTransparency = uiState.glassBlurTransparency
                 )
                 if (contentReady) {
+                val entryWindowOrientation = LocalConfiguration.current.orientation
                 AnimatedContent(
                     modifier = if (splashBlurRadius > 0.dp) Modifier.blur(splashBlurRadius) else Modifier,
                     targetState = currentScreen,
@@ -327,14 +334,30 @@ class MainActivity : ComponentActivity() {
                         val speed = uiState.animationSpeed.coerceIn(0.25f, 2f)
                         val duration = { base: Int -> (base / speed).roundToInt().coerceIn(0, 1400) }
                         if (targetState == Screen.PLAYER) {
-                            // No transition here: the player draws its own scale-up entry (VideoPlayerScreen, "Scale-up entry").
-                            // It has to wait for the window to turn landscape first (no flip), so the library below is dropped at once
-                            // and the player's own black background takes over.
-                            ContentTransform(
-                                targetContentEnter = EnterTransition.None,
-                                initialContentExit = ExitTransition.None,
-                                targetContentZIndex = 1f
+                            val enteringLandscape = com.example.ui.screens.willEnterPlayerInLandscape(
+                                video = viewModel.activeVideoItem,
+                                playerSettings = uiState.playerSettings,
+                                currentOrientation = entryWindowOrientation
                             )
+                            if (enteringLandscape || uiState.videoOpeningAnimation == VideoOpeningAnimation.NONE) {
+                                // Landscape player owns its 3-stage bottom-up enter animation after switching
+                                // silently to the held landscape side via JUMPCUT (zero flip / zero portrait UI leak).
+                                ContentTransform(
+                                    targetContentEnter = EnterTransition.None,
+                                    initialContentExit = ExitTransition.None,
+                                    targetContentZIndex = 1f
+                                )
+                            } else {
+                                // Portrait enter: clean subtle scale + fade (3-stage animation is landscape-only).
+                                ContentTransform(
+                                    targetContentEnter = scaleIn(
+                                        initialScale = 0.96f,
+                                        animationSpec = tween(duration(240), easing = FastOutSlowInEasing)
+                                    ) + fadeIn(tween(duration(180))),
+                                    initialContentExit = fadeOut(tween(duration(160))),
+                                    targetContentZIndex = 1f
+                                )
+                            }
                         } else if (initialState == Screen.PLAYER && targetState != Screen.PLAYER) {
                             // Back always dismisses the player straight downward in the current
                             // window coordinates. The destination screen stays underneath, so

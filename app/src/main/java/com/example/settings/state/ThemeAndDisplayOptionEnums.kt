@@ -90,7 +90,7 @@ enum class ControlsAnimationStyle(val displayName: String, val description: Stri
 
 enum class VideoOpeningAnimation(val displayName: String, val description: String) {
     // Older saved values (Fade from Black, Zoom Burst, Slide Up, Cinema Bars) fall back to DEFAULT when settings are loaded.
-    DEFAULT("Scale Up", "Grows from the bottom centre of the screen, smooth and clean"),
+    DEFAULT("Default", "Smooth landscape bottom-up slide and expand transition"),
     NONE("None", "Instant player launch without delay")
 }
 
