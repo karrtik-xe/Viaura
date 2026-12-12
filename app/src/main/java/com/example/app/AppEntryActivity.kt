@@ -348,7 +348,25 @@ class MainActivity : ComponentActivity() {
                                     initialContentExit = scaleOut(targetScale = 0.96f, animationSpec = tween(duration(260))) + fadeOut(tween(duration(180))),
                                     targetContentZIndex = 1f
                                 )
-                                VideoOpeningAnimation.DEFAULT -> ContentTransform(
+                                VideoOpeningAnimation.DEFAULT -> if (com.example.ui.screens.LandscapeEntry.willUseSideEntry(
+                                        mode = uiState.playerSettings.orientation,
+                                        video = viewModel.activeVideoItem,
+                                        windowIsPortrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+                                        opening = opening,
+                                        miniPlayerActive = com.example.player.VideoMiniPlayerManager.isActive
+                                    )) {
+                                    // Landscape video from a portrait window: the player animates itself (card from the
+                                    // phone's side edge, then expand). The screen behind must simply stay put for that
+                                    // time, so it only dims by 2% over the whole animation instead of disappearing.
+                                    ContentTransform(
+                                        targetContentEnter = EnterTransition.None,
+                                        initialContentExit = fadeOut(
+                                            animationSpec = tween(duration(com.example.ui.screens.LandscapeEntry.TOTAL_MS + 150)),
+                                            targetAlpha = 0.98f
+                                        ),
+                                        targetContentZIndex = 1f
+                                    )
+                                } else ContentTransform(
                                     // Always enters bottom -> up in window coordinates: the exact
                                     // opposite of Back. Landscape videos are drawn landscape inside
                                     // the player during the slide (no rotate/flip), see
@@ -632,6 +650,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Which side the phone is tilted to: decides the side the landscape player emerges from.
+        com.example.ui.screens.TiltSideTracker.start(this)
         val hasPerm = hasVideoPermission(this)
         val permissionJustChanged = hasPerm != viewModel.hasMediaPermission.value
         viewModel.setHasMediaPermission(hasPerm)
@@ -766,6 +786,11 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Throwable) {}
         }
+    }
+
+    override fun onPause() {
+        com.example.ui.screens.TiltSideTracker.stop()
+        super.onPause()
     }
 
     override fun onDestroy() {
