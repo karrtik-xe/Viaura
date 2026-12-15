@@ -1,0 +1,42 @@
+# Category: Media3 ExoPlayer Engine & assrender Surface
+
+## 1. Purpose & Folders Covered
+Wraps AndroidX Media3 `ExoPlayer` playback (`:assrender` `AssRenderersFactory`, `AssExtractorsFactory`, `AssHandler`, `SubtitleOverlayView` for libass ASS/SSA rendering), `SurfaceView` + `TextureView` fallback inside `AspectRatioFrameLayout`, hardware/software decoder selection, track/chapter discovery, live/online stream merging, `Equalizer` / `LoudnessEnhancer` audio FX, `ColorMatrix` video adjustments, live libass selective style overrides, PGS/`.sup` parsing, and local MKV subtitle track preloading for seek-accurate playback and instant raw/advanced editing.
+Folder: `player/xe/`.
+
+## 2. File Table
+| File | Responsibility | Main Symbols | Lines |
+|---|---|---|---:|
+| `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 240 |
+| `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 200 |
+| `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 290 |
+| `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 220 |
+| `player/xe/XePlayerMediaAndStreaming.kt` | ExoPlayer creation, OkHttp/fd DataSource, MergingMediaSource, HLS & polling | `ensureExoPlayerCreated`, `loadVideoInternal`, `startPollingLoop` | 480 |
+| `player/xe/XePlayerSubtitlePipeline.kt` | assrender + SubtitleView coordination, external `.sup` PGS parser, dual subs, raw/adv ASS & AI translate | `selectSubtitleTracksAtomicImpl`, `addExternalSubtitleImpl`, `translateSubtitleTrackImpl` | 960 |
+| `player/xe/XeSubtitleStyleAndMkvHelper.kt` | Live libass style override bridge, persisted raw text lookup, and local MKV track preloader | `pushAssStyleOverrideNow`, `preloadLocalMkvTrackAsync`, `argbToAssColor` | 195 |
+| `player/xe/XePlayerTrackDiscovery.kt` | ExoPlayer Tracks mapping, audio switching, chapters & cue seek | `refreshTracksAndChaptersImpl`, `setAudioTrackImpl`, `seekToChapterImpl` | 210 |
+| `player/xe/XeTrackAndChapterModels.kt` | Track, online audio source, live seek range & chapter data models | `PlayerMediaTrack`, `OnlineAudioSource`, `LiveSeekRange`, `PlayerVideoChapter` | 40 |
+| `player/xe/XeVideoEngineView.kt` | Hosts `AspectRatioFrameLayout`, `TextureView`, `AssHandler` overlays & `SubtitleView` | `VideoPlayerEngineView` | 180 |
+
+## 3. Quick Answers ("If you want to change…")
+- **Public API or `StateFlow` fields**: open `player/xe/XePlayerEngineController.kt`.
+- **ExoPlayer loading, `OkHttpDataSource`, `fd://`, or polling loop**: open `player/xe/XePlayerMediaAndStreaming.kt`.
+- **Decoder failures ("Decoder failed: c2.…"), decoder order or retry ladder**: open `player/xe/XePlayerDecoderFallback.kt`.
+- **Audio EQ, LoudnessEnhancer, ColorMatrix filters, or SW/HW decoder choice**: open `player/xe/XePlayerAudioAndVideoFx.kt`.
+- **Subtitle rendering (`assrender` vs `SubtitleView`), dual subs, or AI translation**: open `player/xe/XePlayerSubtitlePipeline.kt`.
+- **Surface capture, mini/PiP handover, or Auto Frame Rate**: open `player/xe/XePlayerLifecycleAndSurface.kt` and `XeVideoEngineView.kt`.
+
+## 4. Data Flow
+`VideoPlayerScreenHost.kt` creates `ViauraPlayerController` and binds `VideoPlayerEngineView` via `controller.attach(view, scope)`. `VideoPlayerEngineView` hosts `TextureView`, `SubtitleOverlayView` (primary/secondary ASS via `AssHandler`), and Media3 `SubtitleView`. `startPollingLoop` publishes playback state into `StateFlow`s observed by Compose UI.
+
+## 5. Related Categories & Files
+- `categories/player-video.md`: `player/screen/VideoPlayerScreenHost.kt`, `player/mini/VideoMiniSessionManager.kt`, `player/smart/SmartAutoPlaybackAdvisor.kt`, `VideoFilterPresets.kt`.
+- `categories/subtitles.md`: `subtitles/ass/AssStyleRewriteEngine.kt`, `subtitles/engine/SubtitleFormatToAssConverter.kt`, `subtitles/store/ExternalSubtitleSelectionStore.kt`.
+- `categories/settings.md`: `ai/AiSubtitleTranslator.kt`, `settings/advanced/AdvancedEngineSettings.kt`.
+- `categories/network-and-media-server.md`: `network/stream/StreamRequestHeaderOptions.kt`.
+
+## 6. Hazards
+- Keep `AssMatroskaExtractor`, `AssDirectBridge`, and `NativeBridge` protected by `assrender/consumer-rules.pro` for release R8 builds.
+
+## 7. Zipped Parts
+- None (`:assrender` module lives in `assrender/`).

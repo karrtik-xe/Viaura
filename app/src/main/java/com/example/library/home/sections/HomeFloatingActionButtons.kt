@@ -1,0 +1,349 @@
+package com.example.ui.screens
+
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.player.AudioPlaybackManager
+import com.example.player.VideoMiniPlayerManager
+import com.example.ui.components.LocalMaterial3Expressive
+import com.example.ui.components.MinimizedAudioPlayer
+import com.example.ui.components.MinimizedVideoPlayer
+import com.example.ui.components.NavigationTab
+import com.example.ui.components.PlayGradientLogoIcon
+import com.example.ui.components.StyledIcon
+import com.example.ui.components.bounceClick
+import com.example.ui.components.liquidGlassOr
+import com.example.ui.components.shadow
+import com.example.ui.theme.AccentGradient
+import com.example.ui.theme.AccentPink
+import com.example.ui.theme.AccentSkyBlue
+import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.Neutral
+import com.example.util.AudioLibraryCache
+import com.example.util.AudioPlaybackHistoryManager
+import com.example.util.AudioPlaybackResume
+import com.example.util.NaturalOrderComparator
+import com.example.util.PlaybackHistoryManager
+import com.example.util.PlaylistManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Floating Recent/Resume action buttons (Home, Music, Playlist) plus Create Playlist FAB,
+ * minimized audio/video player bars, and the full-screen audio player expand host.
+ * Feature: Home Floating Controls & Mini Players. Entry point: HomeScreen (library/home/HomeLibraryScreen.kt).
+ * Documented in: brain/categories/library-home-and-scan.md.
+ */
+@Composable
+internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
+    state: HomeScreenState,
+    lists: HomeLibraryDerivedLists,
+    isDark: Boolean,
+    onPlayVideo: (VideoItem, List<VideoItem>) -> Unit
+) {
+    val context = state.context
+    val uiState = state.uiState
+    val currentAudioPlaying by AudioPlaybackManager.currentTrack.collectAsState()
+    val miniVideoSession by VideoMiniPlayerManager.session.collectAsState()
+    val miniActive = currentAudioPlaying != null || miniVideoSession != null
+    val fabBottomPadding = when {
+        state.isSelectionMode -> 112.dp
+        state.activeTabs.isNotEmpty() -> if (miniActive) 144.dp else 84.dp
+        else -> if (miniActive) 86.dp else 22.dp
+    }
+
+    AnimatedVisibility(
+        visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.HOME,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .navigationBarsPadding()
+            .padding(end = 20.dp, bottom = fabBottomPadding)
+    ) {
+        val fabShape = RoundedCornerShape(20.dp)
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
+                    this
+                        .shadow(
+                            elevation = 18.dp,
+                            shape = fabShape,
+                            ambientColor = AccentSkyBlue.copy(alpha = 0.50f),
+                            spotColor = AccentPink.copy(alpha = 0.60f)
+                        )
+                        .clip(fabShape)
+                        .background(
+                            if (isDark) {
+                                Brush.linearGradient(listOf(Neutral.D1E293B.copy(alpha = 0.95f), Neutral.D0F172A.copy(alpha = 0.95f)))
+                            } else {
+                                Brush.linearGradient(listOf(LightGlassSurface, LightGlassSurface))
+                            }
+                        )
+                        .then(if (isDark) Modifier.border(1.5.dp, AccentGradient, fabShape) else Modifier.border(1.5.dp, LightGlassBorder, fabShape))
+                }
+                .bounceClick(scaleDown = 0.88f) {
+                    val curFolder = state.currentFolder
+                    val source = curFolder?.getAllVideos() ?: lists.allLibraryVideos
+                    var targetVideo: VideoItem? = null
+                    val inFolderRecords = PlaybackHistoryManager.getAllPlaybackRecords(context)
+                    for (rec in inFolderRecords) {
+                        val found = (if (rec.path.isNotBlank()) source.firstOrNull { it.path == rec.path } else null)
+                            ?: (if (rec.uriString.isNotBlank()) source.firstOrNull { it.uri.toString() == rec.uriString } else null)
+                            ?: (if (rec.path.isBlank() && rec.uriString.isBlank() && rec.videoId > 0) source.firstOrNull { it.id == rec.videoId } else null)
+                        if (found != null) { targetVideo = found; break }
+                    }
+                    if (targetVideo == null && curFolder == null) {
+                        targetVideo = PlaybackHistoryManager.getLastWatchedRecord(context)?.let { record ->
+                            if (record.path.isNotBlank()) VideoItem(
+                                id = if (record.videoId > 0) record.videoId else 1L,
+                                uri = if (record.uriString.isNotBlank()) runCatching { Uri.parse(record.uriString) }.getOrDefault(Uri.EMPTY) else Uri.EMPTY,
+                                displayName = record.title.ifBlank { record.path.substringAfterLast('/').ifBlank { "Recent Video" } },
+                                path = record.path,
+                                sizeBytes = 0L,
+                                durationMs = record.durationMs,
+                                dateModified = record.lastWatchedTimestamp / 1000L,
+                                isNew = false
+                            ) else null
+                        }
+                    }
+                    if (targetVideo != null) {
+                        val chosen: VideoItem = targetVideo!!
+                        val shown = if (curFolder != null && lists.displayedVideos.isNotEmpty()) lists.displayedVideos else source
+                        val queue = if (shown.any { it.path == chosen.path }) shown else source
+                        onPlayVideo(chosen, if (queue.isNotEmpty()) queue else listOf(chosen))
+                    } else if (source.isNotEmpty()) {
+                        val ordered = source.sortedWith { a, b -> NaturalOrderComparator.compare(a.displayName, b.displayName) }
+                        onPlayVideo(ordered.first(), ordered)
+                    }
+                }
+                .testTag("resume_fab"),
+            contentAlignment = Alignment.Center
+        ) {
+            PlayGradientLogoIcon(size = 32.dp)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.MUSIC,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .navigationBarsPadding()
+            .padding(end = 20.dp, bottom = fabBottomPadding)
+    ) {
+        val fabShape = RoundedCornerShape(20.dp)
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
+                    this
+                        .shadow(18.dp, fabShape, ambientColor = AccentSkyBlue.copy(alpha = 0.50f), spotColor = AccentPink.copy(alpha = 0.60f))
+                        .clip(fabShape)
+                        .background(if (isDark) Brush.linearGradient(listOf(Neutral.D1E293B.copy(alpha = 0.95f), Neutral.D0F172A.copy(alpha = 0.95f))) else Brush.linearGradient(listOf(LightGlassSurface, LightGlassSurface)))
+                        .then(if (isDark) Modifier.border(1.5.dp, AccentGradient, fabShape) else Modifier.border(1.5.dp, LightGlassBorder, fabShape))
+                }
+                .bounceClick(scaleDown = 0.88f) {
+                    state.coroutineScope.launch(Dispatchers.IO) {
+                        val folderPath = state.selectedMusicFolder?.path
+                        val inOnlineFolder = folderPath == ONLINE_FOLDER_SENTINEL_PATH
+                        val resume = if (inOnlineFolder) AudioPlaybackHistoryManager.getLastOnlineTrack(context)
+                        else AudioPlaybackHistoryManager.getLastTrack(context, folderPath)
+                        val sessionQueue = if (resume != null) AudioPlaybackManager.queueOfLastSession(context, resume) else emptyList()
+                        val firstRun: List<AudioTrackItem> = if (resume == null && !inOnlineFolder) {
+                            val all = AudioLibraryCache.getCachedTracks().orEmpty()
+                            val inFolder = if (folderPath.isNullOrBlank()) all else all.filter { it.path.startsWith(folderPath) }
+                            inFolder.sortedWith { a, b -> NaturalOrderComparator.compare(a.title, b.title) }
+                        } else emptyList()
+                        withContext(Dispatchers.Main) {
+                            if (resume != null) {
+                                AudioPlaybackManager.playRecentTrack(context, resume, sessionQueue = sessionQueue)
+                            } else if (firstRun.isNotEmpty()) {
+                                AudioPlaybackManager.playTrack(context, firstRun.first(), firstRun)
+                                AudioPlaybackManager.openFullScreen()
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            PlayGradientLogoIcon(size = 32.dp)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.PLAYLISTS && state.selectedPlaylist != null,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .navigationBarsPadding()
+            .padding(end = 20.dp, bottom = fabBottomPadding)
+    ) {
+        val fabShape = RoundedCornerShape(20.dp)
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
+                    this
+                        .shadow(18.dp, fabShape, ambientColor = AccentSkyBlue.copy(alpha = 0.50f), spotColor = AccentPink.copy(alpha = 0.60f))
+                        .clip(fabShape)
+                        .background(if (isDark) Brush.linearGradient(listOf(Neutral.D1E293B.copy(alpha = 0.95f), Neutral.D0F172A.copy(alpha = 0.95f))) else Brush.linearGradient(listOf(LightGlassSurface, LightGlassSurface)))
+                        .then(if (isDark) Modifier.border(1.5.dp, AccentGradient, fabShape) else Modifier.border(1.5.dp, LightGlassBorder, fabShape))
+                }
+                .bounceClick(scaleDown = 0.88f) {
+                    val pl = state.selectedPlaylist ?: return@bounceClick
+                    if (pl.isAudio) {
+                        state.coroutineScope.launch(Dispatchers.IO) {
+                            val tracks = PlaylistManager.getAudioTracksForPlaylist(context, pl)
+                            var target: AudioTrackItem? = null
+                            var resumeRec: AudioPlaybackResume? = null
+                            for (rec in AudioPlaybackHistoryManager.getAllHistory(context)) {
+                                val found = if (rec.path.isNotBlank()) tracks.firstOrNull { it.path == rec.path } else null
+                                if (found != null) { target = found; resumeRec = rec; break }
+                            }
+                            val chosen = target ?: tracks.firstOrNull()
+                            val startAt = resumeRec?.takeIf { !it.isFinished }?.positionMs ?: 0L
+                            withContext(Dispatchers.Main) {
+                                if (chosen != null) {
+                                    AudioPlaybackManager.playTrack(context, chosen, tracks, startAt)
+                                    AudioPlaybackManager.openFullScreen()
+                                }
+                            }
+                        }
+                        return@bounceClick
+                    }
+                    state.coroutineScope.launch(Dispatchers.IO) {
+                        val source = PlaylistManager.getVideosForPlaylist(pl, lists.allLibraryVideos)
+                        var target: VideoItem? = null
+                        for (rec in PlaybackHistoryManager.getAllPlaybackRecords(context)) {
+                            val found = (if (rec.path.isNotBlank()) source.firstOrNull { it.path == rec.path } else null)
+                                ?: (if (rec.uriString.isNotBlank()) source.firstOrNull { it.uri.toString() == rec.uriString } else null)
+                            if (found != null) { target = found; break }
+                        }
+                        val chosen = target ?: source.firstOrNull()
+                        withContext(Dispatchers.Main) {
+                            if (chosen != null) onPlayVideo(chosen, source)
+                        }
+                    }
+                }
+                .testTag("playlist_resume_fab"),
+            contentAlignment = Alignment.Center
+        ) {
+            PlayGradientLogoIcon(size = 32.dp)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.PLAYLISTS && state.selectedPlaylist == null,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .navigationBarsPadding()
+            .padding(end = 20.dp, bottom = fabBottomPadding)
+    ) {
+        val fabShape = if (LocalMaterial3Expressive.current) CircleShape else RoundedCornerShape(20.dp)
+        Row(
+            modifier = Modifier
+                .height(60.dp)
+                .liquidGlassOr(fabShape, isDark, elevation = 8.dp, backdropBlur = true) {
+                    this
+                        .shadow(18.dp, fabShape, ambientColor = AccentSkyBlue.copy(alpha = 0.50f), spotColor = AccentPink.copy(alpha = 0.60f))
+                        .clip(fabShape)
+                        .background(if (isDark) Brush.linearGradient(listOf(Neutral.D1E293B.copy(alpha = 0.95f), Neutral.D0F172A.copy(alpha = 0.95f))) else Brush.linearGradient(listOf(LightGlassSurface, LightGlassSurface)))
+                        .then(if (isDark) Modifier.border(1.5.dp, AccentGradient, fabShape) else Modifier.border(1.5.dp, LightGlassBorder, fabShape))
+                }
+                .bounceClick(scaleDown = 0.92f) { state.playlistCreateRequest++ }
+                .padding(horizontal = 20.dp)
+                .testTag("playlist_create_fab"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StyledIcon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = "Create Playlist",
+                tint = AccentSkyBlue,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "Create Playlist",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) Color.White else Neutral.D0F172A
+            )
+        }
+    }
+
+    val miniPlayerBottomPadding by androidx.compose.animation.core.animateDpAsState(
+        targetValue = when {
+            state.isSelectionMode -> 112.dp
+            state.activeTabs.isNotEmpty() -> 70.dp
+            else -> 12.dp
+        },
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+        ),
+        label = "mini_player_bottom_padding"
+    )
+
+    MinimizedAudioPlayer(
+        isDark = isDark,
+        glassBlurTransparency = uiState.glassBlurTransparency,
+        onExpand = { AudioPlaybackManager.openFullScreen() },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = miniPlayerBottomPadding)
+    )
+
+    MinimizedVideoPlayer(
+        isDark = isDark,
+        glassBlurTransparency = uiState.glassBlurTransparency,
+        onExpand = {
+            VideoMiniPlayerManager.session.value?.let { s ->
+                state.viewModel?.startPlaying(s.video, s.playlist)
+            }
+        },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = miniPlayerBottomPadding)
+    )
+}

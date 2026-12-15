@@ -1,0 +1,289 @@
+package com.example.player
+
+import android.graphics.ColorMatrix
+import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
+import com.example.ui.state.HwAccelMode
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Audio FX (Equalizer, LoudnessEnhancer volume boost/normalization, pitch correction),
+ * Video ColorMatrix presets/adjustments, geometric flip/mirror, and HW/SW decoder selection.
+ * Feature: Media3 ExoPlayer Engine. Entry point: ViauraPlayerController (player/xe/XePlayerEngineController.kt).
+ * Documented in: brain/categories/player-xe-engine.md.
+ */
+
+internal fun ViauraPlayerController.attachAudioEffectsSession(sessionId: Int) {
+    if (sessionId <= 0) return
+    if (attachedAudioSessionId != sessionId) {
+        releaseAudioFx()
+        attachedAudioSessionId = sessionId
+    }
+    applyAudioEffectsNow()
+}
+
+private fun ViauraPlayerController.computeExtraLoudnessDb(): Float =
+    (if (currentEqualizerEnabled) currentVolumeBoostDb else 0f) +
+        (if (currentVolumeNormalization) 3.5f else 0f) +
+        (if (currentDynamicRangeCompression) 2.5f else 0f) +
+        (if (currentNightMode) 2.0f else 0f)
+
+internal fun ViauraPlayerController.releaseAudioFx() {
+    try { audioEqualizer?.release() } catch (_: Throwable) {}
+    try { loudnessEnhancer?.release() } catch (_: Throwable) {}
+    audioEqualizer = null
+    loudnessEnhancer = null
+    attachedAudioSessionId = 0
+}
+
+internal fun ViauraPlayerController.applyAudioEffectsNow() {
+    val sessionId = attachedAudioSessionId
+    if (sessionId <= 0) return
+
+    // Lazy-attach Equalizer only when EQ is enabled so bypass audio stays on fast/direct path
+    if (currentEqualizerEnabled) {
+        if (audioEqualizer == null) {
+            audioEqualizer = try { Equalizer(0, sessionId) } catch (_: Throwable) { null }
+        }
+    } else if (audioEqualizer != null) {
+        try { audioEqualizer?.release() } catch (_: Throwable) {}
+        audioEqualizer = null
+    }
+
+    try {
+        val eq = audioEqualizer
+        if (eq != null) {
+            eq.enabled = true
+            val range = eq.bandLevelRange
+            val minMb = range[0].toInt()
+            val maxMb = range[1].toInt()
+            val numBands = eq.numberOfBands.toInt()
+            val bandFreqs = intArrayOf(60, 230, 910, 3600, 14000)
+            val bandGains = floatArrayOf(currentEq60Hz, currentEq230Hz, currentEq910Hz, currentEq3600Hz, currentEq14000Hz)
+            for (b in 0 until numBands) {
+                val centerHz = (eq.getCenterFreq(b.toShort()) / 1000).coerceAtLeast(20)
+                var bestIdx = 0
+                var bestDist = Int.MAX_VALUE
+                for (i in bandFreqs.indices) {
+                    val d = kotlin.math.abs(centerHz - bandFreqs[i])
+                    if (d < bestDist) {
+                        bestDist = d
+                        bestIdx = i
+                    }
+                }
+                val mb = (bandGains[bestIdx] * 100f).roundToInt().coerceIn(minMb, maxMb)
+                eq.setBandLevel(b.toShort(), mb.toShort())
+            }
+        }
+    } catch (_: Throwable) {}
+
+    val extraDb = computeExtraLoudnessDb()
+    val needsLoudness = extraDb > 0.1f
+    if (needsLoudness) {
+        if (loudnessEnhancer == null) {
+            loudnessEnhancer = try { LoudnessEnhancer(sessionId) } catch (_: Throwable) { null }
+        }
+    } else if (loudnessEnhancer != null) {
+        try { loudnessEnhancer?.release() } catch (_: Throwable) {}
+        loudnessEnhancer = null
+    }
+
+    try {
+        val le = loudnessEnhancer
+        if (le != null) {
+            le.enabled = true
+            le.setTargetGain((extraDb * 100f).roundToInt().coerceIn(0, 1500))
+        }
+    } catch (_: Throwable) {}
+}
+
+internal fun ViauraPlayerController.setEqualizerImpl(
+    enabled: Boolean,
+    eq60Hz: Float,
+    eq230Hz: Float,
+    eq910Hz: Float,
+    eq3600Hz: Float,
+    eq14000Hz: Float,
+    volumeBoostDb: Float,
+    immediate: Boolean
+) {
+    currentEqualizerEnabled = enabled
+    currentEq60Hz = eq60Hz
+    currentEq230Hz = eq230Hz
+    currentEq910Hz = eq910Hz
+    currentEq3600Hz = eq3600Hz
+    currentEq14000Hz = eq14000Hz
+    currentVolumeBoostDb = volumeBoostDb
+    mainHandler.post { applyAudioEffectsNow() }
+}
+
+internal fun ViauraPlayerController.setAudioPitchCorrectionImpl(enabled: Boolean) {
+    currentAudioPitchCorrection = enabled
+    mainHandler.post {
+        exoPlayer?.let { applyPlaybackParametersNow(it) }
+    }
+}
+
+internal fun ViauraPlayerController.setAudioProcessingImpl(
+    mode: AudioChannelMode,
+    normalization: Boolean,
+    drc: Boolean,
+    nightMode: Boolean
+) {
+    currentAudioChannelMode = mode
+    currentVolumeNormalization = normalization
+    currentDynamicRangeCompression = drc
+    currentNightMode = nightMode
+    mainHandler.post { applyAudioEffectsNow() }
+}
+
+internal fun ViauraPlayerController.setNightModeImpl(enabled: Boolean) {
+    currentNightMode = enabled
+    mainHandler.post { applyAudioEffectsNow() }
+}
+
+internal fun ViauraPlayerController.setAudioChannelModeImpl(mode: AudioChannelMode) {
+    currentAudioChannelMode = mode
+}
+
+internal fun ViauraPlayerController.setVolumeNormalizationImpl(enabled: Boolean) {
+    currentVolumeNormalization = enabled
+    mainHandler.post { applyAudioEffectsNow() }
+}
+
+internal fun ViauraPlayerController.setDynamicRangeCompressionImpl(enabled: Boolean) {
+    currentDynamicRangeCompression = enabled
+    mainHandler.post { applyAudioEffectsNow() }
+}
+
+internal fun ViauraPlayerController.setVideoTransformImpl(flipVertical: Boolean, mirrorHorizontal: Boolean) {
+    videoFlipVertical = flipVertical
+    videoMirrorHorizontal = mirrorHorizontal
+    engineView?.setVideoTransform(flipVertical, mirrorHorizontal)
+}
+
+internal fun ViauraPlayerController.setVideoFilterAndAdjustmentsImpl(
+    preset: VideoFilterPreset,
+    manual: ManualVideoAdjustments,
+    immediate: Boolean
+) {
+    currentVideoFilterPreset = preset
+    currentManualVideoAdjustments = manual
+    applyColorMatrixToView()
+}
+
+internal fun ViauraPlayerController.applyColorMatrixToView() {
+    val v = engineView ?: return
+    val brightness = (currentVideoFilterPreset.brightness + currentManualVideoAdjustments.brightness).coerceIn(-100, 100)
+    val contrast = (currentVideoFilterPreset.contrast + currentManualVideoAdjustments.contrast).coerceIn(-100, 100)
+    val saturation = (currentVideoFilterPreset.saturation + currentManualVideoAdjustments.saturation).coerceIn(-100, 100)
+    val gamma = (currentVideoFilterPreset.gamma + currentManualVideoAdjustments.gamma).coerceIn(-100, 100)
+    val hue = (currentVideoFilterPreset.hue + currentManualVideoAdjustments.hue).coerceIn(-100, 100)
+    val temp = (currentVideoFilterPreset.temperature + currentManualVideoAdjustments.temperature).coerceIn(-100, 100)
+    val tint = (currentVideoFilterPreset.tint + currentManualVideoAdjustments.tint).coerceIn(-100, 100)
+    val vibrance = currentManualVideoAdjustments.vibrance.coerceIn(-100, 100)
+    val shadows = currentManualVideoAdjustments.shadows.coerceIn(-100, 100)
+
+    if (brightness == 0 && contrast == 0 && saturation == 0 && gamma == 0 &&
+        hue == 0 && temp == 0 && tint == 0 && vibrance == 0 && shadows == 0
+    ) {
+        v.setVideoColorMatrix(null)
+        return
+    }
+
+    val cm = ColorMatrix()
+
+    // Saturation + Vibrance
+    val totalSat = (1f + (saturation + vibrance * 0.5f) / 100f).coerceIn(0f, 2.5f)
+    if (kotlin.math.abs(totalSat - 1f) > 0.001f) {
+        val satM = ColorMatrix()
+        satM.setSaturation(totalSat)
+        cm.postConcat(satM)
+    }
+
+    // Contrast & Brightness + Gamma/Shadows lift
+    val cScale = (1f + contrast / 100f).coerceIn(0.2f, 2.5f)
+    val bShift = (brightness * 1.4f + gamma * 0.45f + shadows * 0.35f)
+    val translate = (1f - cScale) * 128f + bShift
+    val bcM = ColorMatrix(
+        floatArrayOf(
+            cScale, 0f, 0f, 0f, translate,
+            0f, cScale, 0f, 0f, translate,
+            0f, 0f, cScale, 0f, translate,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+    cm.postConcat(bcM)
+
+    // Temperature & Tint
+    if (temp != 0 || tint != 0) {
+        val rGain = (1f + temp * 0.0028f + tint * 0.0014f).coerceIn(0.4f, 1.8f)
+        val gGain = (1f - tint * 0.0028f).coerceIn(0.4f, 1.8f)
+        val bGain = (1f - temp * 0.0028f + tint * 0.0014f).coerceIn(0.4f, 1.8f)
+        val ttM = ColorMatrix(
+            floatArrayOf(
+                rGain, 0f, 0f, 0f, 0f,
+                0f, gGain, 0f, 0f, 0f,
+                0f, 0f, bGain, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        cm.postConcat(ttM)
+    }
+
+    // Hue rotation
+    if (hue != 0) {
+        val rad = (hue / 100f) * Math.PI.toFloat()
+        val cosA = cos(rad)
+        val sinA = sin(rad)
+        val lumR = 0.213f
+        val lumG = 0.715f
+        val lumB = 0.072f
+        val hueM = ColorMatrix(
+            floatArrayOf(
+                lumR + cosA * (1f - lumR) + sinA * (-lumR), lumG + cosA * (-lumG) + sinA * (-lumG), lumB + cosA * (-lumB) + sinA * (1f - lumB), 0f, 0f,
+                lumR + cosA * (-lumR) + sinA * 0.143f, lumG + cosA * (1f - lumG) + sinA * 0.140f, lumB + cosA * (-lumB) + sinA * (-0.283f), 0f, 0f,
+                lumR + cosA * (-lumR) + sinA * (-(1f - lumR)), lumG + cosA * (-lumG) + sinA * lumG, lumB + cosA * (1f - lumB) + sinA * lumB, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        cm.postConcat(hueM)
+    }
+
+    v.setVideoColorMatrix(cm)
+}
+
+internal fun ViauraPlayerController.setDecoderChoiceImpl(auto: Boolean, manualMode: HwAccelMode) {
+    val prevPreferSw = !smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE
+    smartAutoDecoder = auto
+    currentHwMode = manualMode
+    val nextPreferSw = !smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE
+    if (prevPreferSw != nextPreferSw) {
+        decoderPolicy.reset()
+        recreatePlayerPreservingPosition()
+    }
+}
+
+internal fun ViauraPlayerController.setHwAccelModeImpl(mode: HwAccelMode) {
+    setDecoderChoiceImpl(auto = false, manualMode = mode)
+}
+
+private fun ViauraPlayerController.recreatePlayerPreservingPosition() {
+    val view = engineView ?: return
+    val path = currentFilePath ?: return
+    mainHandler.post {
+        if (isReleased) return@post
+        val p = exoPlayer ?: return@post
+        val pos = p.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = p.isPlaying
+        releaseAudioFx()
+        try { p.release() } catch (_: Throwable) {}
+        exoPlayer = null
+        ensureExoPlayerCreated(view)
+        view.bindVideoSurface(exoPlayer, force = true)
+        loadVideoInternal(path, pos)
+        if (wasPlaying) exoPlayer?.play()
+    }
+}

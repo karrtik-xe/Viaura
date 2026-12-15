@@ -1,0 +1,734 @@
+package com.example.player
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import com.example.ui.state.HwAccelMode
+import com.example.util.NetworkBypass
+import com.example.util.StreamRequestOptions
+import io.github.assrender.AssExtractorsFactory
+import io.github.assrender.AssHandler
+import io.github.assrender.AssRenderersFactory
+import io.github.assrender.AssSubtitleParserFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+private const val XE_TAG = "ViauraXeEngine"
+
+/**
+ * ExoPlayer creation, DataSource (OkHttp + DoH/AntiDPI proxy + fd://), media loading,
+ * separate online audio merging, HLS bitrate control, proxy retry, and polling loop.
+ * Feature: Media3 Xe Engine. Entry point: ViauraPlayerController (player/xe/XePlayerEngineController.kt).
+ * Documented in: brain/categories/player-xe-engine.md.
+ */
+
+@OptIn(UnstableApi::class)
+private class ViauraRenderersFactory(
+    context: Context,
+    handler: AssHandler,
+    policy: DecoderPolicy
+) : AssRenderersFactory(context, handler) {
+    init {
+        setEnableDecoderFallback(true)
+        // all device decoders (HW first, SW first if the user chose so); decoders that already failed are skipped
+        setMediaCodecSelector(buildViauraCodecSelector(policy))
+        if (policy.syncCodecQueueing) forceDisableMediaCodecAsynchronousQueueing()
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class FdDataSource : BaseDataSource(false) {
+    private var pfd: ParcelFileDescriptor? = null
+    private var fis: FileInputStream? = null
+    private var uri: Uri? = null
+    private var bytesRemaining: Long = C.LENGTH_UNSET.toLong()
+    private var opened = false
+
+    override fun open(dataSpec: DataSpec): Long {
+        uri = dataSpec.uri
+        transferInitializing(dataSpec)
+        val fdNum = dataSpec.uri.toString().removePrefix("fd://").substringBefore('/').toIntOrNull()
+            ?: throw IOException("Invalid fd URI: ${dataSpec.uri}")
+        try {
+            val dup = ParcelFileDescriptor.fromFd(fdNum)
+            pfd = dup
+            val stream = FileInputStream(dup.fileDescriptor)
+            fis = stream
+            val channel = stream.channel
+            val totalSize = try { channel.size() } catch (_: Throwable) { -1L }
+            if (dataSpec.position > 0L) {
+                channel.position(dataSpec.position)
+            }
+            bytesRemaining = when {
+                dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+                totalSize > 0L -> (totalSize - dataSpec.position).coerceAtLeast(0L)
+                else -> C.LENGTH_UNSET.toLong()
+            }
+            opened = true
+            transferStarted(dataSpec)
+            return bytesRemaining
+        } catch (t: Throwable) {
+            close()
+            throw IOException("Failed to open fd://$fdNum", t)
+        }
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+        val stream = fis ?: return C.RESULT_END_OF_INPUT
+        val toRead = if (bytesRemaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), bytesRemaining).toInt()
+        val readCount = stream.read(buffer, offset, toRead)
+        if (readCount <= 0) return C.RESULT_END_OF_INPUT
+        if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
+            bytesRemaining -= readCount
+        }
+        bytesTransferred(readCount)
+        return readCount
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun close() {
+        uri = null
+        try { fis?.close() } catch (_: Throwable) {}
+        try { pfd?.close() } catch (_: Throwable) {}
+        fis = null
+        pfd = null
+        if (opened) {
+            opened = false
+            transferEnded()
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngineView) {
+    if (exoPlayer != null) return
+    val appCtx = view.context.applicationContext
+    val policy = decoderPolicy
+    policy.preferSoftware = !smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE
+    val renderersFactory = ViauraRenderersFactory(appCtx, view.primaryAssHandler, policy)
+
+    val loadControlBuilder = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            if (onlineStreamMode || directStreamMode) 25_000 else 12_000,
+            if (onlineStreamMode || directStreamMode) 90_000 else 36_000,
+            if (providerVodMode) 2_500 else 600,
+            if (providerVodMode) 5_000 else 1_200
+        )
+    if (!onlineStreamMode && !directStreamMode) {
+        loadControlBuilder.setTargetBufferBytes(64 * 1024 * 1024)
+    }
+    val loadControl = loadControlBuilder.build()
+
+    val extractorsFactory = if (localFallbackStage >= 2) {
+        DefaultExtractorsFactory().setSubtitleParserFactory(AssSubtitleParserFactory())
+    } else {
+        AssExtractorsFactory(view.primaryAssHandler)
+    }
+
+    val mediaSourceFactory = DefaultMediaSourceFactory(
+        buildDataSourceFactory(appCtx),
+        extractorsFactory
+    )
+
+    val player = ExoPlayer.Builder(appCtx, renderersFactory)
+        .setMediaSourceFactory(mediaSourceFactory)
+        .setLoadControl(loadControl)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+
+    if (policy.disabledTrackTypes.isNotEmpty()) {
+        val tsp = player.trackSelectionParameters.buildUpon()
+        policy.disabledTrackTypes.forEach { tsp.setTrackTypeDisabled(it, true) }
+        player.trackSelectionParameters = tsp.build()
+    }
+
+    view.primaryAssHandler.player = player
+    view.secondaryAssHandler.player = player
+    view.primaryAssHandler.onAssTrackDetected = {
+        mainHandler.post {
+            if (!isReleased) syncSubtitleRenderersVisibility()
+        }
+    }
+
+    player.addListener(object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (isReleased) return
+            when (playbackState) {
+                Player.STATE_BUFFERING -> {
+                    _isBuffering.value = true
+                    if (lastBufferingStartedAt == 0L) lastBufferingStartedAt = System.currentTimeMillis()
+                    rebufferTimes.add(System.currentTimeMillis())
+                }
+                Player.STATE_READY -> {
+                    _isBuffering.value = false
+                    lastBufferingStartedAt = 0L
+                    mediaReady = true
+                    directStreamStarted = true
+                    isResumeSeekVerified = true
+                    val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+                    if (dur > 0L) _durationMs.value = dur
+                    _isLiveStream.value = player.isCurrentMediaItemLive
+                    applyFrameRateHintForCurrentVideo()
+                    refreshTracksAndChaptersImpl()
+                    attachAudioEffectsSession(player.audioSessionId)
+                    if (player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) {
+                        _hasRenderedFirstFrame.value = true
+                        _isInitialStreamLoading.value = false
+                    } else if (_hasRenderedFirstFrame.value) {
+                        _isInitialStreamLoading.value = false
+                    }
+                }
+                Player.STATE_ENDED -> {
+                    _isBuffering.value = false
+                    _isInitialStreamLoading.value = false
+                    _isPlaying.value = false
+                    _eofReached.value = true
+                }
+                Player.STATE_IDLE -> {
+                    _isBuffering.value = false
+                }
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (isReleased) return
+            _playWhenReady.value = playWhenReady
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isReleased) return
+            _isPlaying.value = isPlaying
+            if (isPlaying) {
+                directStreamStarted = true
+                _eofReached.value = false
+            }
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (isReleased) return
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                _videoWidth.value = videoSize.width
+                _videoHeight.value = videoSize.height
+                view.setVideoAspectRatio(videoSize.width, videoSize.height, videoSize.pixelWidthHeightRatio)
+                updateSmartPlaybackReport(player.videoFormat, videoSize)
+            }
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (!isReleased) {
+                _hasRenderedFirstFrame.value = true
+                _isInitialStreamLoading.value = false
+            }
+        }
+
+        override fun onCues(cueGroup: CueGroup) {
+            if (isReleased) return
+            if ((externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) ||
+                preloadedAssTrackIds.contains(selectedPrimarySubId)
+            ) return
+            latestEmbeddedCues = cueGroup.cues
+            pushSubtitleViewCues(cueGroup.cues)
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            if (isReleased) return
+            val posMs = newPosition.positionMs.coerceAtLeast(0L)
+            view.primaryAssHandler.onSeekDiscontinuity(posMs)
+            view.secondaryAssHandler.onSeekDiscontinuity(posMs)
+            if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+                lastSupWindowIdx = -2
+                tickExternalSupOverlay(posMs)
+            }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            if (isReleased) return
+            refreshTracksAndChaptersImpl()
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            if (isReleased) return
+            attachAudioEffectsSession(audioSessionId)
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (isReleased) return
+            Log.e(XE_TAG, "Playback error (stage=$localFallbackStage): ${error.errorCodeName}", error)
+            val path = currentFilePath.orEmpty()
+            val isRemote = path.startsWith("http://", true) || path.startsWith("https://", true)
+            if (isRemote && !forceProxyForCurrentStream && streamRetryCount < directStreamMaxRetries) {
+                val proxy = NetworkBypass.okHttpProxy(appCtx)
+                if (proxy != null) {
+                    streamRetryCount++
+                    forceProxyForCurrentStream = true
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    Log.w(XE_TAG, "Retrying remote stream through AntiDPI/DoH proxy at $pos ms")
+                    loadVideoInternal(path, pos, keepFallbackStage = true)
+                    return
+                }
+            }
+            if (!isRemote && !archiveStreamMode && tryLocalPlaybackFallback(error, player, path)) return
+            _isBuffering.value = false
+            _isInitialStreamLoading.value = false
+            _isPlaying.value = false
+            val msg = error.cause?.localizedMessage ?: error.localizedMessage ?: error.errorCodeName
+            _errorMessage.value = if (!isRemote && !archiveStreamMode) decoderFailureSummary(msg) else msg
+            if (!isRemote && !archiveStreamMode) {
+                _playbackFailed.value = true
+            }
+        }
+    })
+
+    player.volume = if (castMirrorMuted) 0f else (currentVolumeLevel.coerceIn(0, 100) / 100f)
+    applyPlaybackParametersNow(player)
+    applyHlsTrackSelectionParams(player)
+    exoPlayer = player
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.buildDataSourceFactory(context: Context): DataSource.Factory {
+    val headers = LinkedHashMap<String, String>()
+    networkRequestOptions?.userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
+    networkRequestOptions?.referrer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+    networkRequestOptions?.extraHeaders?.let { headers.putAll(it) }
+    headers.putAll(networkHeaderMap)
+
+    com.example.util.network.ViauraDns.init(context)
+    val okBuilder = com.example.util.network.ViauraHttpClient.get().newBuilder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .dns(com.example.util.network.ViauraDns)
+
+    val host = currentFilePath?.let { runCatching { Uri.parse(it).host }.getOrNull() }
+    val useProxy = forceProxyForCurrentStream || (host != null && streamHostUsesProxy[host] == true)
+    if (useProxy) {
+        NetworkBypass.okHttpProxy(context)?.let { okBuilder.proxy(it) }
+    }
+
+    val okClient = okBuilder.build()
+    val httpFactory = OkHttpDataSource.Factory(okClient)
+        .setDefaultRequestProperties(headers)
+    headers["User-Agent"]?.let { httpFactory.setUserAgent(it) }
+
+    val defaultFactory = DefaultDataSource.Factory(context, httpFactory)
+    return DataSource.Factory {
+        val delegate = defaultFactory.createDataSource()
+        val fdSource = FdDataSource()
+        object : DataSource {
+            private var active: DataSource = delegate
+            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+                delegate.addTransferListener(transferListener)
+                fdSource.addTransferListener(transferListener)
+            }
+            override fun open(dataSpec: DataSpec): Long {
+                active = if (dataSpec.uri.scheme == "fd") fdSource else delegate
+                return active.open(dataSpec)
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = active.read(buffer, offset, length)
+            override fun getUri(): Uri? = active.uri
+            override fun getResponseHeaders(): MutableMap<String, MutableList<String>> = active.responseHeaders
+            override fun close() = active.close()
+        }
+    }
+}
+
+internal fun ViauraPlayerController.loadVideoImpl(filePath: String, startPositionMs: Long) {
+    currentFilePath = filePath
+    _isInitialStreamLoading.value = true
+    _isBuffering.value = true
+    _hasRenderedFirstFrame.value = false
+    val v = engineView
+    if (v == null) {
+        pendingFilePath = filePath
+        pendingStartPositionMs = startPositionMs
+        return
+    }
+    mainHandler.post {
+        if (!isReleased) loadVideoInternal(filePath, startPositionMs)
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.loadVideoInternal(
+    filePath: String,
+    startPositionMs: Long,
+    keepFallbackStage: Boolean = false
+) {
+    if (!keepFallbackStage) localFallbackStage = 0
+    val view = engineView ?: return
+    lastLoadStartMs = startPositionMs
+    if (!keepFallbackStage && decoderPolicy.isDirty()) {
+        // new media: forget the previous file's decoder blacklist / disabled tracks and rebuild the player clean
+        decoderPolicy.reset()
+        discardPlayerForFallback()
+        ensureExoPlayerCreated(view)
+        view.bindVideoSurface(exoPlayer, force = true)
+    }
+    ensureExoPlayerCreated(view)
+    val player = exoPlayer ?: return
+
+    currentFilePath = filePath
+    mediaReady = false
+    directStreamStarted = false
+    _eofReached.value = false
+    _playbackFailed.value = false
+    _errorMessage.value = null
+    _hasRenderedFirstFrame.value = false
+    _isInitialStreamLoading.value = true
+    _isBuffering.value = true
+    _currentPositionMs.value = startPositionMs.coerceAtLeast(0L)
+    if (externalChapters.isNullOrEmpty()) {
+        _chapters.value = emptyList()
+    } else {
+        _chapters.value = externalChapters.orEmpty()
+    }
+
+    selectedPrimarySubId = 0
+    selectedSecondarySubId = 0
+    _secondarySubtitleTrackId.value = 0
+    externalSubtitles.clear()
+    externalAudios.clear()
+    exoTrackMapping.clear()
+    audioOverrideMap.clear()
+    subOverrideMap.clear()
+    rawOverrides.clear()
+    extractedEmbeddedSubCache.clear()
+    preloadedAssTrackIds.clear()
+    preloadingTrackIds.clear()
+    latestEmbeddedCues = emptyList()
+    externalSupCues = emptyList()
+    externalSupTrackId = 0
+    lastSupWindowIdx = -1
+    lastSyncedPrimarySubKey = ""
+    view.subtitleView.setCues(emptyList())
+    view.primaryAssHandler.resetForNewMedia()
+    view.secondaryAssHandler.resetForNewMedia()
+
+    val appCtx = view.context.applicationContext
+    playerScope.launch(Dispatchers.IO) {
+        try {
+            SubtitleFontManager.syncFonts(appCtx, filePath)
+            val fontDir = SubtitleFontManager.getSubFontsDir(appCtx).absolutePath
+            view.primaryAssHandler.setFontDirs(listOfNotNull(subtitleFontDirectory, fontDir).distinct())
+            view.secondaryAssHandler.setFontDirs(listOfNotNull(subtitleFontDirectory, fontDir).distinct())
+            view.primaryAssHandler.reloadFonts()
+            view.secondaryAssHandler.reloadFonts()
+        } catch (_: Throwable) {}
+    }
+    val dsFactory = buildDataSourceFactory(appCtx)
+    val msFactory = DefaultMediaSourceFactory(
+        dsFactory,
+        if (localFallbackStage >= 2) {
+            DefaultExtractorsFactory().setSubtitleParserFactory(AssSubtitleParserFactory())
+        } else {
+            AssExtractorsFactory(view.primaryAssHandler)
+        }
+    )
+    val mediaItem = buildMediaItem(filePath)
+    val baseSource: MediaSource = msFactory.createMediaSource(mediaItem)
+
+    val sourcesToMerge = mutableListOf(baseSource)
+    if (onlineStreamMode && onlineAudioSources.isNotEmpty()) {
+        val chosenAudio = onlineAudioSources.getOrNull(onlineAudioSelectedIndex) ?: onlineAudioSources.first()
+        sourcesToMerge.add(msFactory.createMediaSource(buildMediaItem(chosenAudio.url)))
+    }
+    for (extA in externalAudios) {
+        sourcesToMerge.add(msFactory.createMediaSource(buildMediaItem(extA.path)))
+    }
+
+    val finalSource = if (sourcesToMerge.size == 1) {
+        baseSource
+    } else {
+        MergingMediaSource(true, true, *sourcesToMerge.toTypedArray())
+    }
+
+    probeLocalChaptersAsync(appCtx, filePath)
+    player.setMediaSource(finalSource, startPositionMs.coerceAtLeast(0L))
+    player.prepare()
+}
+
+internal fun buildMediaItem(pathOrUri: String): MediaItem {
+    val uri = when {
+        pathOrUri.startsWith("/") -> Uri.fromFile(java.io.File(pathOrUri))
+        else -> Uri.parse(pathOrUri)
+    }
+    return MediaItem.fromUri(uri)
+}
+
+private fun ViauraPlayerController.probeLocalChaptersAsync(context: Context, filePath: String) {
+    if (onlineStreamMode || directStreamMode || !externalChapters.isNullOrEmpty()) return
+    if (filePath.startsWith("http://", true) || filePath.startsWith("https://", true)) return
+    playerScope.launch(Dispatchers.IO) {
+        try {
+            val f = java.io.File(filePath)
+            if (!f.isFile || f.extension.lowercase() !in setOf("mkv", "mk3d", "mka", "webm")) return@launch
+            val (_, _, extras) = com.example.util.MkvManagerEngine.parseMkvFile(context, Uri.fromFile(f), scanSizes = false)
+            val chapters = extras.first
+            if (chapters.isNotEmpty() && currentFilePath == filePath) {
+                val mapped = chapters.mapIndexed { idx, ch ->
+                    val ms = ch.startTimeMs.coerceAtLeast(0L)
+                    PlayerVideoChapter(
+                        index = idx,
+                        title = ch.title.ifBlank { "Chapter ${idx + 1}" },
+                        timeMs = ms,
+                        formattedTime = formatChapterMs(ms)
+                    )
+                }
+                _chapters.value = mapped
+            }
+        } catch (_: Throwable) {}
+    }
+}
+
+private fun formatChapterMs(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val s = totalSec % 60L
+    val m = (totalSec / 60L) % 60L
+    val h = totalSec / 3600L
+    return if (h > 0L) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
+    pollingJob?.cancel()
+    pollingJob = scope.launch(Dispatchers.Main.immediate) {
+        while (isActive && !isReleased) {
+            val p = exoPlayer
+            if (p != null) {
+                val pos = p.currentPosition.coerceAtLeast(0L)
+                val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: _durationMs.value
+                _currentPositionMs.value = pos
+                if (dur > 0L) _durationMs.value = dur
+                _bufferedPositionMs.value = p.bufferedPosition.coerceAtLeast(0L)
+                _isPlaying.value = p.isPlaying
+                _playWhenReady.value = p.playWhenReady
+                if (p.playbackState == Player.STATE_READY &&
+                    (_hasRenderedFirstFrame.value || p.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO })
+                ) {
+                    _isInitialStreamLoading.value = false
+                }
+                val live = p.isCurrentMediaItemLive
+                _isLiveStream.value = live
+                if (live && dur > 0L) {
+                    _liveSeekRange.value = LiveSeekRange(0L, dur)
+                } else {
+                    _liveSeekRange.value = null
+                }
+                if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+                    tickExternalSupOverlay(pos)
+                }
+            }
+            val interval = if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId && p?.isPlaying == true) 60L else 200L
+            delay(interval)
+        }
+    }
+}
+
+internal suspend fun ViauraPlayerController.awaitFileLoadedImpl(timeoutMs: Long): Boolean {
+    val start = System.currentTimeMillis()
+    while (!isReleased && !mediaReady && (System.currentTimeMillis() - start) < timeoutMs) {
+        delay(50L)
+    }
+    return mediaReady && !isReleased
+}
+
+internal fun ViauraPlayerController.playImpl() {
+    _playWhenReady.value = true
+    mainHandler.post {
+        if (!isReleased) exoPlayer?.play()
+    }
+}
+
+internal fun ViauraPlayerController.pauseImpl() {
+    _playWhenReady.value = false
+    mainHandler.post {
+        if (!isReleased) exoPlayer?.pause()
+    }
+}
+
+internal fun ViauraPlayerController.togglePlayPauseImpl() {
+    mainHandler.post {
+        val p = exoPlayer ?: return@post
+        val next = !p.playWhenReady
+        _playWhenReady.value = next
+        if (next) p.play() else p.pause()
+    }
+}
+
+internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
+    val target = timeMs.coerceAtLeast(0L)
+    _currentPositionMs.value = target
+    _eofReached.value = false
+    val now = System.currentTimeMillis()
+    val rapidScrub = (now - lastSeekRequestAtMs) < 220L
+    lastSeekRequestAtMs = now
+    mainHandler.post {
+        val p = exoPlayer ?: return@post
+        p.setSeekParameters(
+            if (preciseSeekingEnabled && !rapidScrub) androidx.media3.exoplayer.SeekParameters.EXACT
+            else androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC
+        )
+        p.seekTo(target)
+        engineView?.let { v ->
+            v.primaryAssHandler.onSeekDiscontinuity(target)
+            v.secondaryAssHandler.onSeekDiscontinuity(target)
+        }
+        if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+            lastSupWindowIdx = -2
+            tickExternalSupOverlay(target)
+        }
+    }
+}
+
+internal fun ViauraPlayerController.setVolumeImpl(volume: Int) {
+    currentVolumeLevel = volume.coerceIn(0, 100)
+    mainHandler.post {
+        exoPlayer?.volume = if (castMirrorMuted) 0f else (currentVolumeLevel / 100f)
+    }
+}
+
+internal fun ViauraPlayerController.setCastMirrorMutedImpl(muted: Boolean) {
+    castMirrorMuted = muted
+    mainHandler.post {
+        exoPlayer?.volume = if (muted) 0f else (currentVolumeLevel / 100f)
+    }
+}
+
+internal fun ViauraPlayerController.setPlaybackSpeedImpl(speed: Double) {
+    val clamped = speed.coerceIn(0.25, 4.0)
+    _playbackSpeed.value = clamped
+    mainHandler.post {
+        exoPlayer?.let { applyPlaybackParametersNow(it) }
+    }
+}
+
+internal fun ViauraPlayerController.applyPlaybackParametersNow(player: ExoPlayer) {
+    val spd = _playbackSpeed.value.toFloat().coerceIn(0.25f, 4.0f)
+    val pitch = if (currentAudioPitchCorrection) 1.0f else spd
+    player.playbackParameters = PlaybackParameters(spd, pitch)
+}
+
+internal fun ViauraPlayerController.setOnlineStreamImpl(
+    enabled: Boolean,
+    audios: List<OnlineAudioSource>,
+    selectedAudioIndex: Int,
+    chapters: List<PlayerVideoChapter>?
+) {
+    onlineStreamMode = enabled
+    onlineAudioSources = audios
+    onlineAudioSelectedIndex = selectedAudioIndex.coerceAtLeast(0)
+    externalChapters = chapters
+    if (!chapters.isNullOrEmpty()) _chapters.value = chapters
+    if (!enabled) {
+        webLinkMode = false
+        ytdlpMode = false
+        archiveStreamMode = false
+        directStreamMode = false
+        providerVodMode = false
+        networkRequestOptions = null
+        networkHeaderMap = emptyMap()
+    }
+}
+
+internal fun ViauraPlayerController.setArchiveStreamImpl(enabled: Boolean) { archiveStreamMode = enabled }
+internal fun ViauraPlayerController.setWebLinkStreamImpl(enabled: Boolean) { webLinkMode = enabled }
+internal fun ViauraPlayerController.updateExternalChaptersImpl(chapters: List<PlayerVideoChapter>) {
+    externalChapters = chapters
+    _chapters.value = chapters
+}
+internal fun ViauraPlayerController.setYtdlpStreamImpl(enabled: Boolean) { ytdlpMode = enabled }
+internal fun ViauraPlayerController.setDirectStreamImpl(enabled: Boolean) { directStreamMode = enabled }
+internal fun ViauraPlayerController.setProviderVodImpl(enabled: Boolean, startWaitSec: Double, rebufferWaitSec: Double) {
+    providerVodMode = enabled
+}
+
+internal fun ViauraPlayerController.reloadCurrentStreamImpl(positionMs: Long) {
+    val path = currentFilePath ?: return
+    loadVideoImpl(path, positionMs)
+}
+
+internal fun ViauraPlayerController.setHlsBitrateImpl(bandwidth: Long?) {
+    hlsMaxBitrate = bandwidth?.toInt()?.coerceAtLeast(100_000) ?: Int.MAX_VALUE
+    mainHandler.post {
+        exoPlayer?.let { applyHlsTrackSelectionParams(it) }
+    }
+}
+
+internal fun ViauraPlayerController.applyHlsTrackSelectionParams(player: ExoPlayer) {
+    player.trackSelectionParameters = player.trackSelectionParameters
+        .buildUpon()
+        .setMaxVideoBitrate(hlsMaxBitrate)
+        .build()
+}
+
+internal fun ViauraPlayerController.setNetworkRequestHeadersImpl(headers: Map<String, String>) {
+    networkHeaderMap = headers
+}
+
+internal fun ViauraPlayerController.resetStreamRouteImpl(url: String) {
+    streamRetryCount = 0
+    forceProxyForCurrentStream = false
+}
+
+internal fun ViauraPlayerController.rebuffersWithinImpl(windowMs: Long): Int {
+    val cutoff = System.currentTimeMillis() - windowMs
+    rebufferTimes.removeAll { it < cutoff }
+    return rebufferTimes.size
+}
+
+private fun ViauraPlayerController.updateSmartPlaybackReport(format: Format?, size: VideoSize) {
+    val codec = format?.sampleMimeType?.substringAfter('/')?.uppercase() ?: "H264"
+    val modeLabel = if (!smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE) "SW" else "HW (MediaCodec)"
+    _smartPlaybackReport.value = SmartPlaybackReport(
+        summary = "${size.height}p $codec · $modeLabel",
+        tier = SmartTier.COMFORTABLE,
+        note = null
+    )
+}

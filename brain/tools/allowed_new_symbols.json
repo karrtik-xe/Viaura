@@ -1,0 +1,2698 @@
+{
+  "allowed_new_symbols": [
+    {
+      "package": "com.example",
+      "name": "MainActivity.handleIncomingIntent"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.handleSharedGenericLink"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.handleSharedSingleMedia"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.handleSharedSpotifyTrack"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.playSharedSong"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.playSharedVideo"
+    },
+    {
+      "package": "com.example",
+      "name": "MainActivity.resolveMediaUri"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AdvancedAssBinding"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AdvancedAssPlan"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AdvancedAssTrackInfo"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AppearanceParams"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AssStyleKey"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.abandonAudioFocus"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.applyAudioFxImmediately"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.applyEditedLyricsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.applyEditedTrackMetadataImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.applyOutputVolume"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.applySpeedTo"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.attachGaplessIfEnabled"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.ensureAudioEffectsCreated"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.expectedDurationMs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.fadeInPlayer"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.fadeOutAndRelease"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.handleAudioFocusChange"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.handleOnlineStreamStall"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.handleTrackCompletion"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.hasActiveBassBoost"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.hasActiveEqualizerBands"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.loadLyricsForImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.playLastImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.playNextAllImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.playNextImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.playRecentTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.playTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.prefetchLyricsForImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.prefetchUpcomingLyricsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.preloadUpcomingOnlineStreams"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.prepareStandbyForUpcoming"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.rampOutputVolume"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.releaseAudioEffects"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.releaseStandby"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.removeFromQueueImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.reorderQueueImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.requestAudioFocus"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.retireCurrentPlayer"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.selectLyricsSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.setLyricsForCurrentTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.setupAudioEffects"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.standbyMatches"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.startMediaPlayer"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.startProgressTracker"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.stopProgressTracker"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.takeStandbyPlayer"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.targetOutputVolume"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.upcomingOnlineTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.upcomingTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.updateNotification"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AudioPlaybackManager.updateQueueImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ExternalAudioEntry"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ExternalSubtitleEntry"
+    },
+    {
+      "package": "com.example.player",
+      "name": "FdDataSource"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.addExternalAudioImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.addExternalSubtitleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyAnime4kShaders"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyAudioPassthroughNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyFrameRateHint"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyPassthroughBeforeLoad"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applySafeNetworkFallback"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyStreamRequestOptions"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyStreamingProfile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applySubtitleAppearanceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applySubtitleSelectionToMpv"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applySubtitleSettingsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyVideoAdjustments"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.applyVideoOutputNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.attachImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.attachOnlineAudios"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.awaitAddedExternalTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.awaitFileLoadedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.beginHandOverPause"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.captureCurrentFrameImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.captureGlassSampleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.captureVideoRegionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.clearErrorImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.clearRebufferHistoryImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.clearStartOption"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.currentOnlineAudioIndexImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.currentSubtitleTrackIds"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.currentSubtitleTrackIdsUnlocked"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.discoverTracksPromptly"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.duckAudio"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.effectiveOverrideForTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.enforceUserDelays"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.ensureAdvancedAssSourceText"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.externalSubtitleKey"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.extractEmbeddedSubtitleToTemp"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.extractRealTracksFromFileImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.findAdvancedAssTrackIdByPath"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.findExternalTrackIdByPath"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.findExternalTrackIdByPathUnlocked"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.findNewSubtitleTrackId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.findUserSelectedSubtitle"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.finishHandOver"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.formatSrtTime"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.fxShaderPath"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.holdPreciseSeekForTrackSwitch"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.isAdvancedAssCodec"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.isAdvancedAssEligible"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.isBuiltInSubtitleName"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.isCurrentSubtitleNativeAssSsa"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.isTrackNativeAssSsa"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.liveAdjustedSeek"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.loadVideoImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.loadVideoInternal"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.markBuiltInSubtitleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.markSeamlessHandOverImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.markSubtitleOp"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.markSubtitleReload"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.mpvColorFromArgb"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.mpvSetVerified"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.muteForScrub"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.nudgeRedrawIfPaused"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onGoogleFontsInstalled"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onPauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onPersistentOutputBound"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onResumeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onSelectedSubtitleFontChanged"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onStartImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onStopImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onSurfaceCreated"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.onVideoReadyForOutputOptions"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.parseSeekableRange"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.pauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.pickLegacyDisplayModeId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.playImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.proxied"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.publishPolledPosition"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.readAdvancedAssSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.readAdvancedAssTrackInfo"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.readRawSubtitleSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.reapplyAppearanceForTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.rebuffersWithinImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.refreshSurfaceByReload"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.refreshSurfaceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.refreshTracksAndChaptersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.refreshTracksAndChaptersLocked"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.releaseHeldSecondary"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.releaseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.releaseSubtitleAutoSelectHoldImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.reloadCurrentStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.reloadExternalSubtitleSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.removeAdvancedAssDerived"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.removeAudioTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.removeOrphanedAdvancedAssTracks"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.removeRawDerived"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.removeSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resetAdvancedAssBindings"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resetFrameRateHintImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resetStreamRouteImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resolveAdvancedAssBinding"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resolveAdvancedAssOriginalId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resolveAdvancedAssPlaybackId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resolveHwdecValue"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resolveRawBinding"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resumeAfterHandOver"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.resumePollingImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.runSeamlessChange"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.scheduleAdvancedAssSync"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.scheduleFrameRateMatch"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.scheduleNativeAssSelectionRecovery"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.schedulePassthroughWatchdog"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.scheduleVideoOutputApply"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.seekToAdjacentSubtitleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.seekToChapterImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.seekToImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.seekToInternal"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.selectSubtitleTracksAtomicImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAdvancedAssActive"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAdvancedAssStateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setArchiveStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioChannelModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioDelayImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioPassthroughImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioPitchCorrectionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioProcessingImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAudioTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setAutoFrameRateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setCastMirrorMutedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setDecoderChoiceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setDirectStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setDynamicRangeCompressionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setEqualizerImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setHlsBitrateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setHwAccelModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setMpvStringIfChanged"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setNetworkRequestHeadersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setNightModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setOnlineStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setPlaybackSpeedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setProviderVodImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setRawSubtitleEditorEnabledImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setRawSubtitlePreviewImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setSubtitleDelayImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setSubtitlePositionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setSubtitleScaleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setSubtitleVisibilityImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setVideoFilterAndAdjustmentsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setVideoOutputOptionsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setVideoTransformImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setVolumeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setVolumeNormalizationImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setWebLinkStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.setYtdlpStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartApplyPlan"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartApplySoftwareTuning"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartDecoderName"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartEmitAdvice"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartMonitor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartOnNewFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartPlaybackTick"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartPublishReport"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartReadStream"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartRestoreTuning"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.smartSet"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.startPolling"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.startSmoothMotionMonitor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.startStallWatchdog"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.stopSmoothMotion"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.subtitleIdentity"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.switchAudioTrackSmoothly"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.syncAdvancedAssNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.syncHwdecWithVideoFilters"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.syncRawSubtitleNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.syncSecondaryAdvancedAssCore"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.syncSecondaryAdvancedAssNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.togglePlayPauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.translateSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.unmuteAfterScrub"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.updateAudioFilters"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.updateDirectStreamState"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.updateExternalChaptersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.updateOpenWatchdog"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController.waitForMediaLoaded"
+    },
+    {
+      "package": "com.example.player",
+      "name": "RawBinding"
+    },
+    {
+      "package": "com.example.player",
+      "name": "RawPlan"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SecondaryAdvancedAssPlan"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.addAndroidSystemFonts"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.applyGlyphFallbackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.buildSystemFallbacks"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.bundledFallbackFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.bundledFallbackName"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.cleanupLegacyGeneratedFonts"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.coverageOf"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.coverageOfFace"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.decodeAssFontData"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.downloadedFaces"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.ensureVisibleToLibass"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractEmbeddedAssFontsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractEmbeddedMkvFontsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractFontNamesFromTtfBytesImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractFontNamesFromTtfFileImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.faceFont"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.forceSelectedFontEverywhereImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.injectFallbackIntoText"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.linkFontsForEmbeddedTextImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.onlineFontFor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.parseAndSaveMkvAttachedFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.parseCmapRanges"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.parseSystemFontsXml"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.pickSystemFallback"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.prepareSystemFallbackFonts"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.readEbmlId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.readEbmlVint"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.readFaceNames"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.removeStaleBundledFont"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.replaceMissingFontsKeepingLayoutImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.requestOnlineFont"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.sanitizeAssForFallbackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.saveEncodedFontFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.scanAllSystemFaces"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.scanSystemFontDirs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.stripGlyphFallbackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.ttcFaceCount"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.writeFontconfigConfig"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.addExternalAudioImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.addExternalSubtitleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyAudioEffectsNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyColorMatrixToView"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyFrameRateHintForCurrentVideo"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyHlsTrackSelectionParams"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyPlaybackParametersNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applyRewrittenEmbeddedAssIfNeeded"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applySubtitleAppearanceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applySubtitleSettingsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applySubtitleViewStyle"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.attachAudioEffectsSession"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.attachImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.awaitFileLoadedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.buildDataSourceFactory"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.captureCurrentFrameImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.captureGlassSampleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.captureVideoRegionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.computeExtraLoudnessDb"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.ensureExoPlayerCreated"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.extractEmbeddedSubtitleToTemp"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.loadExternalSupTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.loadExternalTrackIntoAssHandler"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.loadVideoImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.loadVideoInternal"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.markSeamlessHandOverImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onGoogleFontsInstalledImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onPauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onResumeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onStartImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onStopImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.pauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.playImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.preloadLocalMkvTrackAsync"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.probeLocalChaptersAsync"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.pushAssStyleOverrideNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.pushSubtitleViewCues"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.readAdvancedAssSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.readRawSubtitleSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.rebuffersWithinImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.recreatePlayerPreservingPosition"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.refreshSurfaceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.refreshTracksAndChaptersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.releaseAudioFx"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.releaseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.releaseSubtitleAutoSelectHoldImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.reloadCurrentStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.reloadExternalSubtitleSourceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.removeAudioTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.removeSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.resetFrameRateHintImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.resetStreamRouteImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.resolvePersistedRawSubtitleText"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.resumePollingImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.seekToAdjacentSubtitleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.seekToChapterImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.seekToImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.selectSubtitleTracksAtomicImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAdvancedAssStateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setArchiveStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAudioChannelModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAudioPitchCorrectionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAudioProcessingImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAudioTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAutoFrameRateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setCastMirrorMutedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setDecoderChoiceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setDirectStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setDynamicRangeCompressionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setEqualizerImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setHlsBitrateImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setHwAccelModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setNetworkRequestHeadersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setNightModeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setOnlineStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setPlaybackSpeedImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setProviderVodImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setRawSubtitleEditorEnabledImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setRawSubtitlePreviewImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setSubtitleDelayImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setSubtitlePositionImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setSubtitleScaleImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setSubtitleVisibilityImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setVideoFilterAndAdjustmentsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setVideoTransformImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setVolumeImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setVolumeNormalizationImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setWebLinkStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setYtdlpStreamImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.startPollingLoop"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.syncActivePrimarySubtitle"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.syncActiveSecondarySubtitle"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.syncSubtitleRenderersVisibility"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.tickExternalSupOverlay"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.togglePlayPauseImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.transformBitmapCuesForSettings"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.translateSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.updateExternalChaptersImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.updateSmartPlaybackReport"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraRenderersFactory"
+    },
+    {
+      "package": "com.example.player",
+      "name": "VideoPlayerEngineView"
+    },
+    {
+      "package": "com.example.player",
+      "name": "argbToAssColor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "buildMediaItem"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ensureLocalSubtitleFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "formatChapterMs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "formatCodecLabel"
+    },
+    {
+      "package": "com.example.player",
+      "name": "formatSrtTimeMs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "googleDisplayNameFor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isAssFormat"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isImageSubtitleCodec"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isSupSubtitleFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "parseExternalSupFile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "readExact"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.FoldersSettingsBlockAndVaultSections"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.FoldersSettingsVideoAndAudioSections"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsAppearanceEffectsSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsAppearanceThemeSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsAudioTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsCategoryPageBody"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsDecoderTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsLiquidGlassTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsPlayerLayoutTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsPlayerTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SettingsSubtitlesCallerTabSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SubtitleLoadedFontsSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ColumnScope.SubtitleSearchResultsListSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FoldersSettingsTabState"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Modifier.liquidGlassOr"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "OnlineMusicBrowseAndSearchContent"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SettingsSheetHostState"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SortAndViewFieldsChipsSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SubtitlePreferredLanguageSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "rememberFoldersSettingsTabState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioMusicTabFolderRootView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioMusicTabTrackListView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlaybackResume.toAudioTrackItem"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerCenterArtworkSection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerControlsAndToolSheets"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerControlsSection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerInfoModalSheets"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerInfoSection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerLyricsLanguagePickerOverlay"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerLyricsModalSheets"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerQueueSheetSection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "AudioPlayerScreenState.AudioPlayerTopBarSection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BindAudioPlayerTrackRuntime"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.HomeFloatingActionButtonsAndMiniPlayers"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.HomeSelectionActionBarHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.PlayerOverlayControlsHud"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.PlayerOverlayFeedbackHuds"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.PlayerOverlayPanelsHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "BoxScope.PlayerOverlayTouchGestureSurface"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ChannelQuickActionOverlay"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "CustomPlaylistsTabState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "CustomPlaylistsTabState.CustomPlaylistActionBarsAndDialogs"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "CustomPlaylistsTabState.CustomPlaylistDetailView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "CustomPlaylistsTabState.CustomPlaylistGridRootView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeFileMutationDialogsHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeFolderDetailView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeHeaderAndSearchBar"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeInfoAndSettingsOverlays"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeLibraryDerivedLists"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeRootFolderView"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenEffects"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState.handleFolderRename"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState.handleVideoRename"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState.reloadFolders"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState.reloadFoldersAndWaitAfterMutation"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeSortAndViewDialogHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeTabContentHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeVisualPalette"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "MediaDetailModalSheets"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "Modifier.slideDownForFullScreenLyrics"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "PlayerOverlayDynamicControlItem"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoAllServersFailedOverlay"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoAmbienceGlowLayer"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoFailureExplanationCard"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerLifecycleEffects"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerOverlayHost"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerOverlayProps"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerOverlayState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerPlaybackEffects"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.addMissingHlsRenditions"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.addOnlineExtras"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.applyHlsVariant"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.applyOnlineQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.applySavedSubtitleSelection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.attachPluginSubtitles"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.attachUploadedSubtitle"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.beginResolvedPlayback"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.buildAvailableVideoQualities"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.buildPluginStreamPanelData"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.buildSelectedVideoQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.currentDisplayRotation"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.exitPlayerNow"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.failoverToWorkingServer"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleImportSubtitleFile"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleManualVideoAdjustmentsChange"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handlePasteSubtitleFromClipboard"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleRemoveSubtitleTrack"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleReorderPlaylist"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleResetEqualizer"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleSelectEqualizerPreset"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleSelectVideoFilterPreset"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleSelectVideoQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleSkipToPosition"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleTakeScreenshot"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleToggleOrientation"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleTogglePip"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.handleToggleSubtitleVisibility"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.importSubtitleFileSafely"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.measureHlsSpeed"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.openDirectStream"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.openPluginStream"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.persistPlaybackPosition"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.persistTrackAudioConfig"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.pickAutoHlsVariant"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.playEpisodeAtIndex"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.promoteNewSubtitleToPrimary"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.readDisplayRotationForExit"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.restoreSubtitlesForVideo"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.sameServerQualities"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.saveAudioSelection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.saveSubtitleSelection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.selectSubtitleTracks"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.startNetworkPlayback"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.startOnlinePlayback"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.switchHlsQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.switchOnlineQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.switchPluginQuality"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.switchPluginServer"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.translateSubtitleTrackAction"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoResolveErrorOverlay"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoScalableSurfaceLayer"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoSubtitleAndAudioFileTrees"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "hlsKey"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "onlineChaptersOf"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "providerHeaders"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberAudioPlayerScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberCustomPlaylistsTabState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberHomeLibraryDerivedLists"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberHomeScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberHomeVisualPalette"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberVideoPlayerOverlayState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "rememberVideoPlayerScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "resolveSavedSubtitle"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "sortVideoFolders"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "sortVideoItems"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "toSavedSubtitleRef"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.addExtractedCue"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.extractBlocksForTrackImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.extractSegmentBlocksForTrack"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseContentEncodings"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseCueFromPayload"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseKaraokeDurationCentis"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseTag"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseTags"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseTrackEntry"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.scanSegmentForTrackBytes"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.skipUnknownSizeCluster"
+    },
+    {
+      "package": "com.example.util",
+      "name": "LATEST_VIDEOS_TTL_MS"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMkvAttachedFileName"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMkvContainer"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMkvSegmentInfo"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMkvTracks"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMp4Container"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMp4Moov"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.parseMp4Trak"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.readEbmlId"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.readEbmlUint"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MediaMetadataExtractor.readEbmlVint"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.exportChaptersImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.extractAttachmentImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.extractSubtitleTrackImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.extractSubtitleTrackToStringImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.extractTextCuesFromEbml"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.formatAssTimeImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.formatSrtTime"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.formatVttTime"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.parseSimpleTextCues"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.prepareSubtitleMuxBlocksImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.readSubtitleTextImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.remuxMkvImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.resolveCueDurationsImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.writeAllSubtitleClustersImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "MkvManagerEngine.xmlEscape"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.canonicalWatchUrlImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.collectKey"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.extractBestThumbnailUrlImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.extractUrlFromTextImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.extractVideoIdImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchChannelDetailImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchChannelLatestVideosImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchChannelPostsImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchChannelSectionTracksImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchChannelVideoCountTextImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchNextChannelTrackPageImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchPlaylistDetailsImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchPlaylistTracksImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchSingleVideoInfoImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.fetchSpotifyPlaylistDetails"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.findVideosTab"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.getHighQualityThumbnailUrlImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.innertubeBrowse"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.isMusicPlaylistOrTrackUrlImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.isYouTubeMusicUrlImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.lastThumbUrl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.parsePost"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.parsePostPage"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.resolveChannelId"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.runsText"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.searchArtistChannelImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "OnlineMusicService.searchHomePlaylistsImpl"
+    },
+    {
+      "package": "com.example.util",
+      "name": "ParsedMkvData"
+    },
+    {
+      "package": "com.example.util",
+      "name": "ParsedMp4Data"
+    },
+    {
+      "package": "com.example.util",
+      "name": "String.cleanUploaderName"
+    },
+    {
+      "package": "com.example.util",
+      "name": "channelIdCache"
+    },
+    {
+      "package": "com.example.util",
+      "name": "latestVideosCache"
+    },
+    {
+      "package": "com.example.util",
+      "name": "videoCountCache"
+    },
+    {
+      "package": "com.example.player",
+      "name": "TrackSubtitleStyleMemory"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applySecondarySubtitleAppearanceImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XE_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeSupCueWindow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeTrackBinding"
+    },
+    {
+      "package": "com.example.player",
+      "name": "buildStyleOverrideValues"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isNativeAssSubtitleTrack"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AssOverrideLockableBox"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isSoftwareDecoder"
+    },
+    {
+      "package": "com.example.player",
+      "name": "DecoderFailure"
+    },
+    {
+      "package": "com.example.player",
+      "name": "DecoderPolicy"
+    },
+    {
+      "package": "com.example.player",
+      "name": "FB_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MAX_DECODER_RETRIES"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.decoderFailureSummary"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.discardPlayerForFallback"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.tryLocalPlaybackFallback"
+    },
+    {
+      "package": "com.example.player",
+      "name": "analyzeDecoderFailure"
+    },
+    {
+      "package": "com.example.player",
+      "name": "buildViauraCodecSelector"
+    },
+    {
+      "package": "com.example.player",
+      "name": "remainingDecoders"
+    },
+    {
+      "package": "com.example.player",
+      "name": "HUGE_CONTAINER_SKIP_PRELOAD_BYTES"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_ATTACHED_FILE"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_ATTACHMENTS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_CLUSTER"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_SEEK"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_SEEK_HEAD"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_SEEK_ID"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_SEEK_POSITION"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MKV_ID_SEGMENT"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractEmbeddedMkvFontsLegacyScan"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.extractMkvAttachmentsStructured"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.saveAttachmentsElement"
+    },
+    {
+      "package": "com.example.player",
+      "name": "findAttachmentsInSeekHead"
+    },
+    {
+      "package": "com.example.player",
+      "name": "readMkvElementId"
+    },
+    {
+      "package": "com.example.player",
+      "name": "readMkvElementSize"
+    },
+    {
+      "package": "com.example.util",
+      "name": "ByteBudgetInputStream"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.checkFontSupportsCodePointsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.collectStyleSampleCodePointsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SubtitleFontManager.sanitizeAdvancedAssOverridesImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "animateSubtitleViewVisibility"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AssMarginVSlider"
+    },
+    {
+      "package": "com.example.util",
+      "name": "EbmlStreamReader.parseContentEncodingsFull"
+    },
+    {
+      "package": "com.example.util",
+      "name": "ParsedContentEncoding"
+    },
+    {
+      "package": "com.example.util",
+      "name": "decodeSubtitlePacketText"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AssFontSizeStepButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AssFontSizeStepperField"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ChannelDetailSessionState"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ChannelDetailSessionStore"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ChannelDetailSkeleton"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ChannelPostsSkeleton"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ChannelTracksSkeleton"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "trackButtonRevealModifier"
+    }
+  ],
+  "allowed_removed_symbols": [
+    {
+      "package": "com.example.player",
+      "name": "ADVANCED_ASS_DEBOUNCE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "Anime4KShaders"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MpvPlayerController"
+    },
+    {
+      "package": "com.example.player",
+      "name": "PersistentVideoOutput"
+    },
+    {
+      "package": "com.example.player",
+      "name": "RAW_PREVIEW_DEBOUNCE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "VideoPlayerMpvView"
+    },
+    {
+      "package": "com.example.player",
+      "name": "formatPlaybackTime"
+    },
+    {
+      "package": "com.example.player",
+      "name": "nativeReleaseExecutor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "setupFontconfigCache"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "BulkChip"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ConfigEditorDialog"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ScriptsManagerDialog"
+    },
+    {
+      "package": "com.example.util",
+      "name": "TlsCaBundle"
+    }
+  ]
+}
