@@ -107,8 +107,20 @@ object MediaPlayback {
                 return Result.failure(lastError ?: PluginException("No playable link was found"))
             }
 
+            // streams this phone's hardware decoders cannot play in real time (a 4K link on a 1080p chip) go last: the best
+            // quality that plays smoothly is chosen first, the heavy ones stay as the final alternatives
+            val deviceSplit = DeviceQualityCap.split(ranked)
+            var beyondDevice = deviceSplit.second
+            if (beyondDevice.isNotEmpty()) ranked = deviceSplit.first
+
             if (verify && ranked.isNotEmpty()) {
-                val outcome = StreamProbe.verify(context, plugin.value, ranked)
+                var outcome = StreamProbe.verify(context, plugin.value, ranked)
+                if (!outcome.anyWorks && beyondDevice.isNotEmpty()) {
+                    // nothing that fits the phone answered: the heavier streams are better than no playback
+                    ranked = ranked + beyondDevice
+                    beyondDevice = emptyList()
+                    outcome = StreamProbe.verify(context, plugin.value, ranked)
+                }
                 if (!outcome.anyWorks) {
                     MediaProviderRepository.forgetStreams(plugin.value, link)
                 }
@@ -124,6 +136,7 @@ object MediaPlayback {
                 }
                 ranked = outcome.ordered
             }
+            if (beyondDevice.isNotEmpty()) ranked = ranked + beyondDevice
 
             val chosen = ranked.firstOrNull()
             if (chosen == null) {

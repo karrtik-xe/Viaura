@@ -8,7 +8,7 @@ Folder: `player/xe/`.
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
 | `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 240 |
-| `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 200 |
+| `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (container error → restart; next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 219 |
 | `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 290 |
 | `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 220 |
 | `player/xe/XePlayerMediaAndStreaming.kt` | ExoPlayer creation, OkHttp/fd DataSource, MergingMediaSource, HLS & polling | `ensureExoPlayerCreated`, `loadVideoInternal`, `startPollingLoop` | 480 |

@@ -146,7 +146,8 @@ internal fun ViauraPlayerController.discardPlayerForFallback() {
  *  1. blacklist the decoder that failed and retry with the next one the device offers (hardware, then software)
  *  2. all decoders failed -> retry them once in MediaCodec synchronous mode (+ plain extractors)
  *  3. still failing -> disable only the failing track type (video or audio) so the rest keeps playing
- * Non-decoder errors (container/parser) go straight to the plain-extractor stage once.
+ * Container/parser errors first restart the player at the same position once, then use the plain-extractor stage once;
+ * other non-decoder errors go straight to the plain-extractor stage once.
  */
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.tryLocalPlaybackFallback(
@@ -194,8 +195,17 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
         }
     } else {
         if (localFallbackStage >= 2) return false
-        localFallbackStage = 2
-        Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")
+        val containerError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
+            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+        if (containerError && localFallbackStage < 1) {
+            // a container parse error ("Invalid integer size ...") on a big file is often a desynced read after a seek or a
+            // hiccup of the storage: a clean player restarted at the same position fixes it before the extractors are swapped
+            localFallbackStage = 1
+            Log.w(FB_TAG, "Container error ${error.errorCodeName}; restarting the player at $resumeAt ms")
+        } else {
+            localFallbackStage = 2
+            Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")
+        }
     }
 
     policy.retries++
