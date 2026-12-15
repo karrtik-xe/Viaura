@@ -142,6 +142,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 surfaceViewAvailable = false
+                invalidateSurfaceBinding()
                 if (!usingTextureView) onSurfaceDestroyedCallback?.invoke()
             }
         })
@@ -154,6 +155,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {}
 
             override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                invalidateSurfaceBinding()
                 if (usingTextureView) onSurfaceDestroyedCallback?.invoke()
                 return true
             }
@@ -167,6 +169,11 @@ class VideoPlayerEngineView @JvmOverloads constructor(
     fun activeVideoWidth(): Int = if (usingTextureView) textureView.width else surfaceView.width
 
     fun activeVideoHeight(): Int = if (usingTextureView) textureView.height else surfaceView.height
+
+    fun invalidateSurfaceBinding() {
+        boundPlayerRef = null
+        boundModeTexture = null
+    }
 
     fun bindVideoSurface(player: ExoPlayer?, force: Boolean = false) {
         if (player == null) return

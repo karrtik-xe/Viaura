@@ -144,10 +144,10 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
     val loadControlBuilder = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            if (onlineStreamMode || directStreamMode) 25_000 else 12_000,
-            if (onlineStreamMode || directStreamMode) 90_000 else 36_000,
-            if (providerVodMode) 2_500 else if (onlineStreamMode || directStreamMode) 600 else 300,
-            if (providerVodMode) 5_000 else if (onlineStreamMode || directStreamMode) 1_200 else 600
+            if (onlineStreamMode || directStreamMode) 25_000 else 15_000,
+            if (onlineStreamMode || directStreamMode) 90_000 else 45_000,
+            if (providerVodMode) 2_500 else if (onlineStreamMode || directStreamMode) 600 else 150,
+            if (providerVodMode) 5_000 else if (onlineStreamMode || directStreamMode) 1_200 else 300
         )
     if (!onlineStreamMode && !directStreamMode) {
         loadControlBuilder.setTargetBufferBytes(64 * 1024 * 1024)
@@ -571,7 +571,7 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
             }
             val interval = when {
                 externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId && p?.isPlaying == true -> 60L
-                recovery.badRanges.isNotEmpty() && p?.isPlaying == true -> 100L
+                recovery.badRanges.isNotEmpty() && p?.playWhenReady == true -> 100L
                 else -> 200L
             }
             delay(interval)
@@ -590,7 +590,10 @@ internal suspend fun ViauraPlayerController.awaitFileLoadedImpl(timeoutMs: Long)
 internal fun ViauraPlayerController.playImpl() {
     _playWhenReady.value = true
     mainHandler.post {
-        if (!isReleased) exoPlayer?.play()
+        if (!isReleased) {
+            exoPlayer?.play()
+            if (recovery.surfaceLost) onVideoSurfaceRestoredImpl()
+        }
     }
 }
 

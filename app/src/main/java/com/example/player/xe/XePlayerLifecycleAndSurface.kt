@@ -42,7 +42,7 @@ internal fun ViauraPlayerController.attachImpl(view: VideoPlayerEngineView, scop
         }
     }
     view.onSurfaceDestroyedCallback = {
-        // Keep audio/player alive; just remember that the surface was lost so it can be restored and repainted
+        // Keep audio/player alive; detach the dying surface cleanly before Android abandons its BufferQueue
         onVideoSurfaceLostImpl()
     }
 
@@ -106,12 +106,11 @@ internal fun ViauraPlayerController.onResumeImpl() {
     if (isReleased) return
     engineView?.let { v ->
         mainHandler.post {
-            if (!isReleased) {
+            if (!isReleased && v.hasLiveSurface()) {
                 v.bindVideoSurface(exoPlayer, force = true)
             }
         }
     }
-    scheduleVideoOutputCheck(500L)
     if (lifecyclePauseRecorded && stoppedSinceLifecyclePause) {
         lifecyclePauseRecorded = false
         stoppedSinceLifecyclePause = false
@@ -120,6 +119,7 @@ internal fun ViauraPlayerController.onResumeImpl() {
         lifecyclePauseRecorded = false
         stoppedSinceLifecyclePause = false
     }
+    scheduleVideoOutputCheck(250L)
 }
 
 internal fun ViauraPlayerController.refreshSurfaceImpl() {

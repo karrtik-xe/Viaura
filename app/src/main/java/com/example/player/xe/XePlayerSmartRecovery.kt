@@ -22,19 +22,19 @@ import kotlin.math.min
 private const val SR_TAG = "ViauraSmartRecovery"
 
 /** Local file: buffering this long is abnormal (a decoder / reader stall, not a network wait). */
-private const val LOCAL_BUFFER_STALL_MS = 1_500L
+private const val LOCAL_BUFFER_STALL_MS = 750L
 /** Position did not move although the player says it is playing. */
-private const val FREEZE_MS = 1_800L
+private const val FREEZE_MS = 1_100L
 /** Online: data is buffered ahead but the decoder does not start. */
 private const val REMOTE_DECODE_STALL_MS = 4_000L
 /** Online: nothing arrives from the network at all. */
 private const val REMOTE_NET_STALL_MS = 12_000L
 /** Minimum gap between two recovery actions so each one gets time to work. */
-private const val ACTION_GAP_MS = 1_200L
+private const val ACTION_GAP_MS = 650L
 /** Clock keeps running but no video frame reached the screen. */
-private const val FRAME_FREEZE_MS = 3_500L
+private const val FRAME_FREEZE_MS = 2_000L
 /** Small forward steps (ms) used to get past an unplayable spot. Never big jumps. */
-private val NUDGE_STEPS_MS = longArrayOf(250L, 700L, 1_500L)
+private val NUDGE_STEPS_MS = longArrayOf(200L, 450L, 900L, 1_800L)
 /** Resolution ladder (short side, in lines) used when frames are being dropped. */
 private const val DROP_WINDOW_MS = 5_000L
 private const val DROP_LIMIT = 25
@@ -80,7 +80,9 @@ internal class SmartRecoveryState {
     @Volatile var capShortSide = Int.MAX_VALUE
     @Volatile var dropWindowStart = 0L
     @Volatile var dropsInWindow = 0
+    @Volatile var consecutiveDropWindows = 0
     @Volatile var lastCapStepAt = 0L
+    @Volatile var singleFileDecoderSwitched = false
 
     fun onUserSeek() {
         val now = SystemClock.elapsedRealtime()
@@ -129,7 +131,9 @@ internal class SmartRecoveryState {
             surfaceLost = false
             dropsInWindow = 0
             dropWindowStart = 0L
+            consecutiveDropWindows = 0
             lastCapStepAt = 0L
+            singleFileDecoderSwitched = false
             decoderName = null
         }
     }
@@ -184,9 +188,13 @@ internal fun ViauraPlayerController.smartOnNewMedia(player: ExoPlayer, keepHisto
 
 @OptIn(UnstableApi::class)
 private fun applyMaxVideoSize(player: ExoPlayer, shortSide: Int) {
-    val edge = if (shortSide == Int.MAX_VALUE) Int.MAX_VALUE else shortSide * 2
+    val maxEdge = if (shortSide == Int.MAX_VALUE) {
+        Int.MAX_VALUE
+    } else {
+        ((shortSide.toLong() * 16L) / 9L).toInt().coerceAtLeast(shortSide)
+    }
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-        .setMaxVideoSize(edge, edge)
+        .setMaxVideoSize(maxEdge, maxEdge)
         .build()
 }
 
@@ -225,9 +233,20 @@ private fun ViauraPlayerController.onDroppedFramesAdapt(player: ExoPlayer, dropp
     s.dropsInWindow = 0
     s.dropWindowStart = now
     if (lower <= 0) {
-        Log.w(SR_TAG, "Frames dropping at ${currentShort}p but no lower quality is offered")
+        s.consecutiveDropWindows++
+        if (s.consecutiveDropWindows >= 2 && !s.singleFileDecoderSwitched &&
+            hasAlternativeDecoder(format.sampleMimeType, s.decoderName, decoderPolicy)
+        ) {
+            s.singleFileDecoderSwitched = true
+            s.lastCapStepAt = now
+            Log.w(SR_TAG, "Persistent frame drops at ${currentShort}p with no lower quality; trying next decoder")
+            switchDecoderAndReload(player, player.currentPosition.coerceAtLeast(0L), keepHardwarePreference = false)
+        } else {
+            Log.w(SR_TAG, "Frames dropping at ${currentShort}p but no lower quality is offered")
+        }
         return
     }
+    s.consecutiveDropWindows = 0
     s.lastCapStepAt = now
     s.capShortSide = lower
     Log.w(SR_TAG, "Frames dropping at ${currentShort}p; capping video at ${lower}p")
@@ -344,9 +363,18 @@ private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Lo
         }
         stage == NUDGE_STEPS_MS.size + 1 -> {
             Log.w(SR_TAG, "Stall at $pos ms persists; switching decoder")
-            switchDecoderAndReload(p, pos + NUDGE_STEPS_MS.last(), keepHardwarePreference = false)
+            switchDecoderAndReload(p, pos, keepHardwarePreference = false)
         }
-        else -> Unit
+        else -> {
+            if (!canSkip) return
+            val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+            var target = pos + 900L
+            if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
+            if (target > pos) {
+                s.addBadRange((pos - 200L).coerceAtLeast(0L), target)
+                seekExact(p, target)
+            }
+        }
     }
 }
 
@@ -363,11 +391,15 @@ private fun seekExact(p: ExoPlayer, targetMs: Long) {
 @OptIn(UnstableApi::class)
 private fun ViauraPlayerController.skipKnownBadRange(p: ExoPlayer, pos: Long, now: Long): Boolean {
     val s = recovery
-    if (s.badRanges.isEmpty() || !p.isPlaying || now - s.lastBadSkipAt < 400L) return false
+    val state = p.playbackState
+    if (s.badRanges.isEmpty() || !p.playWhenReady || state == Player.STATE_IDLE || state == Player.STATE_ENDED || now - s.lastBadSkipAt < 350L) {
+        return false
+    }
     for (r in s.badRanges) {
         if (pos >= r[0] && pos < r[1] - 40L) {
             s.lastBadSkipAt = now
             s.lastProgressAt = now
+            s.bufferingSince = 0L
             seekExact(p, r[1])
             return true
         }
@@ -481,9 +513,11 @@ private fun ViauraPlayerController.checkVideoFrames(p: ExoPlayer, pos: Long, now
 }
 
 /**
- * Video output ladder (audio is never restarted in steps 1 and 2):
- *  1) detach + re-attach the render surface,  2) re-sync at the same position (flushes and redraws the codec),
- *  3) rebuild the player at the same position with the same decoder,  4) same but with the next decoder.
+ * Video output ladder (audio is never restarted in steps 0 and 1):
+ *  0) rebind the render surface + flush codec at exact position,
+ *  1) re-sync + clear/rebind surface again,
+ *  2) rebuild the player at the same position with the same decoder,
+ *  3) same but with the next decoder.
  */
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.recoverVideoOutput(reason: String) {
@@ -501,8 +535,14 @@ internal fun ViauraPlayerController.recoverVideoOutput(reason: String) {
         0 -> {
             p.clearVideoSurface()
             view.bindVideoSurface(p, force = true)
+            seekExact(p, pos)
         }
-        1 -> seekExact(p, pos)
+        1 -> {
+            view.invalidateSurfaceBinding()
+            p.clearVideoSurface()
+            view.bindVideoSurface(p, force = true)
+            seekExact(p, pos)
+        }
         2 -> reloadPlayerAt(pos, rebuildPlayer = true, play = _playWhenReady.value)
         else -> switchDecoderAndReload(p, pos, keepHardwarePreference = false)
     }
@@ -513,6 +553,7 @@ internal fun ViauraPlayerController.recoverVideoOutput(reason: String) {
 internal fun ViauraPlayerController.onVideoSurfaceLostImpl() {
     recovery.surfaceLost = true
     recovery.checkToken++
+    try { exoPlayer?.clearVideoSurface() } catch (_: Throwable) {}
 }
 
 internal fun ViauraPlayerController.onVideoSurfaceRestoredImpl() {
@@ -567,5 +608,5 @@ private fun ViauraPlayerController.runVideoOutputCheck(token: Int, startedAt: Lo
                 s.surfaceLost = false
             }
         }
-    }, 700L)
+    }, 280L)
 }

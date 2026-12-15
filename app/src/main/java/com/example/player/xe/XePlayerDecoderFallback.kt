@@ -38,8 +38,8 @@ internal class DecoderPolicy {
     @Volatile var preferSoftware: Boolean = false
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
-    /** Jumps (ms) made past a damaged spot of a local file when the container can't be read there; the 3rd one is the last. */
-    val skipAheadSteps: LongArray = longArrayOf(400L, 800L, 1_500L, 3_000L, 6_000L, 12_000L)
+    /** Jumps (ms) made past a damaged spot of a local file when the container can't be read there; small steps first. */
+    val skipAheadSteps: LongArray = longArrayOf(250L, 500L, 1_000L, 2_000L, 4_000L, 8_000L)
     /** How many times playback jumped over a damaged part of the file. */
     @Volatile var skipAheadCount: Int = 0
 
