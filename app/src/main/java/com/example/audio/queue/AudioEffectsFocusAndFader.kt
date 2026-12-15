@@ -40,6 +40,7 @@ internal fun AudioPlaybackManager.hasActiveBassBoost(): Boolean =
 
 internal fun AudioPlaybackManager.setupAudioEffects(sessionId: Int) {
     // Detach any lingering effect refs (old retiring effects are released cleanly after audio settles).
+    try { smartAudioSessionDsp.release() } catch (_: Exception) {}
     val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
     equalizer = null
     bassBoost = null
@@ -115,6 +116,7 @@ internal fun AudioPlaybackManager.releaseAudioEffects() {
     activeAudioSessionId = 0
     runCatching { activeVolumeShaper?.close() }
     activeVolumeShaper = null
+    try { smartAudioSessionDsp.release() } catch (_: Exception) {}
     val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
     equalizer = null
     bassBoost = null
@@ -188,31 +190,36 @@ internal fun AudioPlaybackManager.applyAudioFxImmediately() {
 
     try {
         bassBoost?.let { bb ->
-            val active = isEqEnabled && (eqVolumeBoostDb > 0.05f)
-            val bbKey = if (active) "on|${(eqVolumeBoostDb * 100f).toInt()}" else "off"
-            if (bbKey == fxAppliedBassKey) return@let
-            fxAppliedBassKey = bbKey
-            if (active) {
-                val strength = (eqVolumeBoostDb * 100f).toInt().coerceIn(0, 1000)
-                bb.setStrength(strength.toShort())
+            if (fxAppliedBassKey != "off") {
+                fxAppliedBassKey = "off"
+                bb.enabled = false
             }
-            bb.enabled = active
         }
     } catch (_: Exception) {}
 
     try {
         loudnessEnhancer?.let { le ->
-            val active = isEqEnabled && (eqVolumeBoostDb > 0.05f)
-            val targetMb = if (active) (eqVolumeBoostDb * 70f).toInt().coerceIn(0, 700) else 0
-            val leKey = if (active) "on|$targetMb" else "off"
-            if (leKey == fxAppliedLoudnessKey) return@let
-            fxAppliedLoudnessKey = leKey
-            if (active) {
-                le.setTargetGain(targetMb)
+            if (fxAppliedLoudnessKey != "off") {
+                fxAppliedLoudnessKey = "off"
+                le.enabled = false
             }
-            le.enabled = active
         }
     } catch (_: Exception) {}
+
+    val boostActiveDb = if (isEqEnabled) eqVolumeBoostDb.coerceIn(0f, 10f) else 0f
+    val maxEqPosDb = if (isEqEnabled) {
+        val gains = if (eqUse10Band) eqGains10 else floatArrayOf(eqGain60, eqGain230, eqGain910, eqGain3600, eqGain14000)
+        gains.maxOrNull()?.coerceAtLeast(0f) ?: 0f
+    } else 0f
+    smartAudioSessionDsp.attachAndApply(
+        sessionId = activeAudioSessionId,
+        boostDb = boostActiveDb,
+        drc = boostActiveDb > 1.5f,
+        normalization = boostActiveDb > 0.05f,
+        nightMode = false,
+        maxPositiveEqDb = maxEqPosDb,
+        limiterOnly = false
+    )
 
     try {
         virtualizer?.let { v ->
@@ -468,6 +475,7 @@ internal fun AudioPlaybackManager.retireCurrentPlayer(fadeDurationMs: Long = 0L)
     speedAppliedTo = null
     speedApplied = 1.0f
 
+    try { smartAudioSessionDsp.release() } catch (_: Exception) {}
     val oldFx = listOfNotNull<android.media.audiofx.AudioEffect>(equalizer, bassBoost, loudnessEnhancer, virtualizer)
     equalizer = null
     bassBoost = null

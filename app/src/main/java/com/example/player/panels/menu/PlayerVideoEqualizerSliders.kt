@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ui.theme.AccentSkyBlue
+import com.example.ui.theme.AccentMid
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
@@ -96,51 +101,45 @@ fun VerticalEqChunkySlider(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     height: androidx.compose.ui.unit.Dp = 140.dp,
-    trackWidth: androidx.compose.ui.unit.Dp = 14.dp,
-    centerNotchWidth: androidx.compose.ui.unit.Dp = 32.dp,
-    centerNotchHeight: androidx.compose.ui.unit.Dp = 3.5.dp,
+    trackWidth: androidx.compose.ui.unit.Dp = 10.dp,
+    centerNotchWidth: androidx.compose.ui.unit.Dp = 24.dp,
+    centerNotchHeight: androidx.compose.ui.unit.Dp = 2.5.dp,
     isLowGlassOpacity: Boolean = false
 ) {
     val trackWidthPx = with(LocalDensity.current) { trackWidth.toPx() }
     val centerNotchWidthPx = with(LocalDensity.current) { centerNotchWidth.toPx() }
     val centerNotchHeightPx = with(LocalDensity.current) { centerNotchHeight.toPx() }
-    val thumbDotRadiusPx = with(LocalDensity.current) { 3.2.dp.toPx() }
+    val thumbW = with(LocalDensity.current) { 22.dp.toPx() }
+    val thumbH = with(LocalDensity.current) { 11.dp.toPx() }
+    val thumbPadPx = with(LocalDensity.current) { 8.dp.toPx() }
 
-    // Liquid Glass ON: frosted see-through track with a bright rim, tinted glass fill and a glass bead thumb.
-    // Liquid Glass OFF: the normal solid look.
     val liquid = LocalLiquidGlass.current
     val glassDark = isAppInDarkTheme()
-    val baseTrackColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.42f))
+    val laneBgColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.24f))
+        else if (isLowGlassOpacity) Color.White.copy(alpha = 0.05f) else Neutral.F1F5F9.copy(alpha = 0.65f)
+    val laneBorderColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f))
+        else if (isLowGlassOpacity) Color.White.copy(alpha = 0.10f) else Neutral.CBD5E1.copy(alpha = 0.6f)
+    val baseTrackColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.48f))
         else if (isLowGlassOpacity) Neutral.D334155 else Neutral.CBD5E1
-    val activeTrackColor = if (isLowGlassOpacity) Neutral.S64748B else Neutral.S94A3B8
-    val activeGlassBrush = Brush.verticalGradient(listOf(AccentSkyBlue.copy(alpha = 0.85f), com.example.ui.theme.AccentMid.copy(alpha = 0.85f)))
-    val glassRimColor = if (glassDark) Color.White.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.95f)
-    val glassEdgeColor = if (glassDark) Color.Black.copy(alpha = 0.25f) else Color(0x240F172A)
-    val centerNotchColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.85f) else Color(0xCC334155))
+    val activeTrackColor = AccentSkyBlue
+    val activeGlassBrush = Brush.verticalGradient(listOf(AccentSkyBlue.copy(alpha = 0.92f), AccentMid.copy(alpha = 0.92f)))
+    val tickColor = if (glassDark || isLowGlassOpacity) Color.White.copy(alpha = 0.22f) else Neutral.S64748B.copy(alpha = 0.30f)
+    val centerNotchColor = if (liquid) (if (glassDark) Color.White.copy(alpha = 0.78f) else Color(0xCC334155))
         else if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B
-    val thumbDotColor = if (isLowGlassOpacity) Neutral.F1F5F9 else Neutral.S475569
 
     val gestureModifier = if (enabled) {
         Modifier
             .pointerInput(valueRange) {
                 fun updateFromY(y: Float, totalHeight: Float) {
-                    val halfTrack = trackWidthPx / 2f
-                    val usableHeight = (totalHeight - 2 * halfTrack).coerceAtLeast(1f)
-                    val clampedY = y.coerceIn(halfTrack.coerceAtMost(totalHeight / 2f), (totalHeight - halfTrack).coerceAtLeast(totalHeight / 2f))
-                    val fraction = 1f - ((clampedY - halfTrack) / usableHeight)
+                    val usableHeight = (totalHeight - 2 * thumbPadPx).coerceAtLeast(1f)
+                    val clampedY = y.coerceIn(thumbPadPx.coerceAtMost(totalHeight / 2f), (totalHeight - thumbPadPx).coerceAtLeast(totalHeight / 2f))
+                    val fraction = 1f - ((clampedY - thumbPadPx) / usableHeight)
                     val rangeSpan = valueRange.endInclusive - valueRange.start
                     val rawVal = valueRange.start + fraction * rangeSpan
                     val snappedVal = ((rawVal * 2).roundToInt() / 2f).coerceIn(valueRange)
                     onValueChange(snappedVal)
                 }
 
-                // Tap-to-set and drag-to-adjust are combined in ONE pointerInput
-                // block (both launched as sibling coroutines sharing the same
-                // pointer event stream) instead of two separate stacked
-                // pointerInput modifiers. Two independent modifiers here used to
-                // race for the very first touch down, which is why a single tap
-                // or the start of a drag on this slider sometimes needed to be
-                // repeated before it registered.
                 kotlinx.coroutines.coroutineScope {
                     launch {
                         detectTapGestures { offset ->
@@ -161,7 +160,7 @@ fun VerticalEqChunkySlider(
 
     BoxWithConstraints(
         modifier = modifier
-            .width(44.dp)
+            .width(46.dp)
             .height(height)
             .alpha(if (enabled) 1f else 0.4f)
             .then(gestureModifier),
@@ -169,78 +168,128 @@ fun VerticalEqChunkySlider(
     ) {
         val totalHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
         val halfTrackPx = trackWidthPx / 2f
-        val usableHeightPx = (totalHeightPx - 2 * halfTrackPx).coerceAtLeast(1f)
+        val usableHeightPx = (totalHeightPx - 2 * thumbPadPx).coerceAtLeast(1f)
         val rangeSpan = valueRange.endInclusive - valueRange.start
         val fraction = ((value - valueRange.start) / rangeSpan).coerceIn(0f, 1f)
-        val thumbY = totalHeightPx - halfTrackPx - (fraction * usableHeightPx)
+        val thumbY = totalHeightPx - thumbPadPx - (fraction * usableHeightPx)
         val zeroFraction = ((0f - valueRange.start) / rangeSpan).coerceIn(0f, 1f)
-        val zeroY = totalHeightPx - halfTrackPx - (zeroFraction * usableHeightPx)
+        val zeroY = totalHeightPx - thumbPadPx - (zeroFraction * usableHeightPx)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val centerX = size.width / 2f
+            val laneW = 34.dp.toPx()
+            val laneR = 14.dp.toPx()
 
-            // 1. Thick base capsule track
+            // 0. Subtle frosted lane container
             drawRoundRect(
-                color = baseTrackColor,
-                topLeft = Offset(centerX - halfTrackPx, 0f),
-                size = androidx.compose.ui.geometry.Size(trackWidthPx, totalHeightPx),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(halfTrackPx, halfTrackPx)
+                color = laneBgColor,
+                topLeft = Offset(centerX - laneW / 2f, 0f),
+                size = Size(laneW, totalHeightPx),
+                cornerRadius = CornerRadius(laneR, laneR)
             )
-            if (liquid) {
-                val edgePx = 0.8.dp.toPx()
+            drawRoundRect(
+                color = laneBorderColor,
+                topLeft = Offset(centerX - laneW / 2f, 0f),
+                size = Size(laneW, totalHeightPx),
+                cornerRadius = CornerRadius(laneR, laneR),
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+
+            // 0.5. Subtle dB scale tick marks along the sides
+            val tickW = 4.dp.toPx()
+            val tickH = 1.4.dp.toPx()
+            for (step in listOf(0.0f, 0.25f, 0.75f, 1.0f)) {
+                val ty = totalHeightPx - thumbPadPx - (step * usableHeightPx)
                 drawRoundRect(
-                    color = glassEdgeColor,
-                    topLeft = Offset(centerX - halfTrackPx, 0f),
-                    size = androidx.compose.ui.geometry.Size(trackWidthPx, totalHeightPx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(halfTrackPx, halfTrackPx),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = edgePx)
+                    color = tickColor,
+                    topLeft = Offset(centerX - halfTrackPx - tickW - 3.dp.toPx(), ty - tickH / 2f),
+                    size = Size(tickW, tickH),
+                    cornerRadius = CornerRadius(tickH / 2f, tickH / 2f)
                 )
                 drawRoundRect(
-                    color = glassRimColor,
-                    topLeft = Offset(centerX - halfTrackPx + edgePx, edgePx),
-                    size = androidx.compose.ui.geometry.Size(trackWidthPx - 2 * edgePx, totalHeightPx - 2 * edgePx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(halfTrackPx - edgePx, halfTrackPx - edgePx),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx())
+                    color = tickColor,
+                    topLeft = Offset(centerX + halfTrackPx + 3.dp.toPx(), ty - tickH / 2f),
+                    size = Size(tickW, tickH),
+                    cornerRadius = CornerRadius(tickH / 2f, tickH / 2f)
                 )
             }
 
-            // 2. Active highlight between 0 dB and current thumb
-            if (kotlin.math.abs(thumbY - zeroY) > 1.5f) {
+            // 1. Inner vertical capsule rail
+            val railTop = thumbPadPx - halfTrackPx
+            val railHeight = (totalHeightPx - 2 * railTop).coerceAtLeast(trackWidthPx)
+            drawRoundRect(
+                color = baseTrackColor,
+                topLeft = Offset(centerX - halfTrackPx, railTop),
+                size = Size(trackWidthPx, railHeight),
+                cornerRadius = CornerRadius(halfTrackPx, halfTrackPx)
+            )
+
+            // 2. Active gradient highlight between 0 dB and current thumb
+            if (abs(thumbY - zeroY) > 1.5f) {
                 val topActiveY = kotlin.math.min(thumbY, zeroY)
-                val activeHeight = kotlin.math.abs(thumbY - zeroY)
+                val activeHeight = abs(thumbY - zeroY)
+                drawRoundRect(
+                    color = AccentSkyBlue.copy(alpha = 0.22f),
+                    topLeft = Offset(centerX - halfTrackPx - 2.dp.toPx(), topActiveY),
+                    size = Size(trackWidthPx + 4.dp.toPx(), activeHeight),
+                    cornerRadius = CornerRadius(halfTrackPx + 2.dp.toPx(), halfTrackPx + 2.dp.toPx())
+                )
                 if (liquid) {
                     drawRoundRect(
                         brush = activeGlassBrush,
                         topLeft = Offset(centerX - halfTrackPx, topActiveY),
-                        size = androidx.compose.ui.geometry.Size(trackWidthPx, activeHeight),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(halfTrackPx, halfTrackPx)
+                        size = Size(trackWidthPx, activeHeight),
+                        cornerRadius = CornerRadius(halfTrackPx, halfTrackPx)
                     )
-                } else drawRoundRect(
-                    color = activeTrackColor,
-                    topLeft = Offset(centerX - halfTrackPx, topActiveY),
-                    size = androidx.compose.ui.geometry.Size(trackWidthPx, activeHeight),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(halfTrackPx, halfTrackPx)
-                )
+                } else {
+                    drawRoundRect(
+                        color = activeTrackColor,
+                        topLeft = Offset(centerX - halfTrackPx, topActiveY),
+                        size = Size(trackWidthPx, activeHeight),
+                        cornerRadius = CornerRadius(halfTrackPx, halfTrackPx)
+                    )
+                }
             }
 
-            // 3. Center 0 dB prominent crossbar line
+            // 3. Center 0 dB reference crossbar
             drawRoundRect(
                 color = centerNotchColor,
                 topLeft = Offset(centerX - centerNotchWidthPx / 2f, zeroY - centerNotchHeightPx / 2f),
-                size = androidx.compose.ui.geometry.Size(centerNotchWidthPx, centerNotchHeightPx),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(centerNotchHeightPx / 2f, centerNotchHeightPx / 2f)
+                size = Size(centerNotchWidthPx, centerNotchHeightPx),
+                cornerRadius = CornerRadius(centerNotchHeightPx / 2f, centerNotchHeightPx / 2f)
             )
 
-            // 4. Thumb small dot indicator (Liquid Glass: a bright glass bead)
-            val thumbCenter = Offset(centerX, thumbY.coerceIn(halfTrackPx.coerceAtMost(totalHeightPx / 2f), (totalHeightPx - halfTrackPx).coerceAtLeast(totalHeightPx / 2f)))
-            if (liquid) {
-                drawCircle(color = Color.Black.copy(alpha = 0.14f), radius = thumbDotRadiusPx * 2.3f, center = thumbCenter.copy(y = thumbCenter.y + 1.5.dp.toPx()))
-                drawCircle(color = Color.White.copy(alpha = 0.92f), radius = thumbDotRadiusPx * 2.1f, center = thumbCenter)
-                drawCircle(color = AccentSkyBlue.copy(alpha = 0.9f), radius = thumbDotRadiusPx * 0.9f, center = thumbCenter)
-            } else drawCircle(
-                color = thumbDotColor,
-                radius = thumbDotRadiusPx,
-                center = thumbCenter
+            // 4. Luminous Liquid Glass pill thumb
+            val cy = thumbY.coerceIn(thumbPadPx, (totalHeightPx - thumbPadPx).coerceAtLeast(thumbPadPx))
+            val thumbLeft = centerX - thumbW / 2f
+            val thumbTop = cy - thumbH / 2f
+            val thumbR = thumbH / 2f
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.18f),
+                topLeft = Offset(thumbLeft, thumbTop + 1.5.dp.toPx()),
+                size = Size(thumbW, thumbH),
+                cornerRadius = CornerRadius(thumbR, thumbR)
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.96f),
+                topLeft = Offset(thumbLeft, thumbTop),
+                size = Size(thumbW, thumbH),
+                cornerRadius = CornerRadius(thumbR, thumbR)
+            )
+            drawRoundRect(
+                color = if (abs(value) > 0.05f) AccentSkyBlue.copy(alpha = 0.85f) else tickColor,
+                topLeft = Offset(thumbLeft + 0.7.dp.toPx(), thumbTop + 0.7.dp.toPx()),
+                size = Size(thumbW - 1.4.dp.toPx(), thumbH - 1.4.dp.toPx()),
+                cornerRadius = CornerRadius(thumbR, thumbR),
+                style = Stroke(width = 1.dp.toPx())
+            )
+            val gripW = 10.dp.toPx()
+            val gripH = 2.2.dp.toPx()
+            drawRoundRect(
+                color = if (abs(value) > 0.05f) AccentSkyBlue else Neutral.S64748B,
+                topLeft = Offset(centerX - gripW / 2f, cy - gripH / 2f),
+                size = Size(gripW, gripH),
+                cornerRadius = CornerRadius(gripH / 2f, gripH / 2f)
             )
         }
     }
@@ -367,31 +416,61 @@ fun HorizontalBoostChunkySlider(
             // 3. Active highlight
             if (fraction > 0.01f) {
                 val activeWidth = (thumbX - trackStartX).coerceAtLeast(trackHeightPx)
+                drawRoundRect(
+                    color = AccentSkyBlue.copy(alpha = 0.22f),
+                    topLeft = Offset(trackStartX, centerY - trackHeightPx / 2f - 2.dp.toPx()),
+                    size = Size(activeWidth, trackHeightPx + 4.dp.toPx()),
+                    cornerRadius = CornerRadius(trackHeightPx / 2f + 2.dp.toPx(), trackHeightPx / 2f + 2.dp.toPx())
+                )
                 if (liquid) {
                     drawRoundRect(
                         brush = activeGlassBrush,
                         topLeft = Offset(trackStartX, centerY - trackHeightPx / 2f),
-                        size = androidx.compose.ui.geometry.Size(activeWidth, trackHeightPx),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
+                        size = Size(activeWidth, trackHeightPx),
+                        cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
                     )
                 } else drawRoundRect(
                     color = activeTrackColor,
                     topLeft = Offset(trackStartX, centerY - trackHeightPx / 2f),
-                    size = androidx.compose.ui.geometry.Size(activeWidth, trackHeightPx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
+                    size = Size(activeWidth, trackHeightPx),
+                    cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
                 )
             }
 
-            // 4. Thumb dot indicator (Liquid Glass: a bright glass bead)
-            val thumbCenter = Offset(thumbX.coerceIn((trackStartX + trackHeightPx / 2f).coerceAtMost((trackStartX + trackEndX) / 2f), (trackEndX - trackHeightPx / 2f).coerceAtLeast((trackStartX + trackEndX) / 2f)), centerY)
-            if (liquid) {
-                drawCircle(color = Color.Black.copy(alpha = 0.14f), radius = thumbDotRadiusPx * 2.3f, center = thumbCenter.copy(y = thumbCenter.y + 1.5.dp.toPx()))
-                drawCircle(color = Color.White.copy(alpha = 0.92f), radius = thumbDotRadiusPx * 2.1f, center = thumbCenter)
-                drawCircle(color = AccentSkyBlue.copy(alpha = 0.9f), radius = thumbDotRadiusPx * 0.9f, center = thumbCenter)
-            } else drawCircle(
-                color = thumbDotColor,
-                radius = thumbDotRadiusPx,
-                center = thumbCenter
+            // 4. Luminous Liquid Glass pill thumb
+            val pillW = 11.dp.toPx()
+            val pillH = 22.dp.toPx()
+            val pillR = pillW / 2f
+            val clampedX = thumbX.coerceIn(
+                (trackStartX + pillW / 2f).coerceAtMost((trackStartX + trackEndX) / 2f),
+                (trackEndX - pillW / 2f).coerceAtLeast((trackStartX + trackEndX) / 2f)
+            )
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.18f),
+                topLeft = Offset(clampedX - pillW / 2f, centerY - pillH / 2f + 1.5.dp.toPx()),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(pillR, pillR)
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.96f),
+                topLeft = Offset(clampedX - pillW / 2f, centerY - pillH / 2f),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(pillR, pillR)
+            )
+            drawRoundRect(
+                color = if (fraction > 0.01f) AccentSkyBlue.copy(alpha = 0.85f) else startNotchColor.copy(alpha = 0.55f),
+                topLeft = Offset(clampedX - pillW / 2f + 0.7.dp.toPx(), centerY - pillH / 2f + 0.7.dp.toPx()),
+                size = Size(pillW - 1.4.dp.toPx(), pillH - 1.4.dp.toPx()),
+                cornerRadius = CornerRadius(pillR, pillR),
+                style = Stroke(width = 1.dp.toPx())
+            )
+            val gripW = 2.2.dp.toPx()
+            val gripH = 10.dp.toPx()
+            drawRoundRect(
+                color = if (fraction > 0.01f) AccentSkyBlue else Neutral.S64748B,
+                topLeft = Offset(clampedX - gripW / 2f, centerY - gripH / 2f),
+                size = Size(gripW, gripH),
+                cornerRadius = CornerRadius(gripW / 2f, gripW / 2f)
             )
         }
     }
@@ -411,17 +490,33 @@ internal fun ChunkyEqBandColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.alpha(if (enabled) 1f else 0.45f)
     ) {
-        // Gain value number on top (e.g. 0, +4, -2)
+        // Gain value badge on top (e.g. 0, +4, -2)
         val gainText = if (gain > 0f) "+${if (gain % 1f == 0f) gain.toInt().toString() else "%.1f".format(java.util.Locale.US, gain)}"
         else if (gain < 0f) "${if (gain % 1f == 0f) gain.toInt().toString() else "%.1f".format(java.util.Locale.US, gain)}"
         else "0"
+        val isBoostedOrCut = abs(gain) > 0.05f
 
-        Text(
-            text = gainText,
-            color = if (isLowGlassOpacity) Neutral.F8FAFC else Neutral.D1E293B,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Box(
+            modifier = Modifier
+                .background(
+                    color = if (isBoostedOrCut) AccentSkyBlue.copy(alpha = 0.18f) else Color.Transparent,
+                    shape = RoundedCornerShape(50)
+                )
+                .border(
+                    width = if (isBoostedOrCut) 0.8.dp else 0.dp,
+                    color = if (isBoostedOrCut) AccentSkyBlue.copy(alpha = 0.45f) else Color.Transparent,
+                    shape = RoundedCornerShape(50)
+                )
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = gainText,
+                color = if (isBoostedOrCut) AccentSkyBlue else if (isLowGlassOpacity) Neutral.F8FAFC else Neutral.D1E293B,
+                fontSize = 11.5.sp,
+                fontWeight = if (isBoostedOrCut) FontWeight.Bold else FontWeight.Medium
+            )
+        }
 
         // Chunky Vertical Slider
         VerticalEqChunkySlider(

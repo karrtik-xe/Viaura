@@ -24,21 +24,25 @@ internal fun ViauraPlayerController.attachAudioEffectsSession(sessionId: Int) {
     applyAudioEffectsNow()
 }
 
-private fun ViauraPlayerController.computeExtraLoudnessDb(): Float =
-    (if (currentEqualizerEnabled) currentVolumeBoostDb else 0f) +
-        (if (currentVolumeNormalization) 3.5f else 0f) +
-        (if (currentDynamicRangeCompression) 2.5f else 0f) +
-        (if (currentNightMode) 2.0f else 0f)
-
 internal fun ViauraPlayerController.releaseAudioFx() {
     try { audioEqualizer?.release() } catch (_: Throwable) {}
     try { loudnessEnhancer?.release() } catch (_: Throwable) {}
+    try { smartSessionDsp.release() } catch (_: Throwable) {}
     audioEqualizer = null
     loudnessEnhancer = null
     attachedAudioSessionId = 0
 }
 
 internal fun ViauraPlayerController.applyAudioEffectsNow() {
+    val boostDb = if (currentEqualizerEnabled) currentVolumeBoostDb.coerceIn(0f, 10f) else 0f
+    // Real-time 32-bit float AGC + Soft-Knee DRC/Compressor + True-Peak Limiter inside ExoPlayer AudioSink
+    smartAudioProcessor.updateSettings(
+        boostDb = boostDb,
+        drc = currentDynamicRangeCompression,
+        normalization = currentVolumeNormalization,
+        nightMode = currentNightMode
+    )
+
     val sessionId = attachedAudioSessionId
     if (sessionId <= 0) return
 
@@ -52,6 +56,7 @@ internal fun ViauraPlayerController.applyAudioEffectsNow() {
         audioEqualizer = null
     }
 
+    var maxPositiveEqDb = 0f
     try {
         val eq = audioEqualizer
         if (eq != null) {
@@ -73,30 +78,30 @@ internal fun ViauraPlayerController.applyAudioEffectsNow() {
                         bestIdx = i
                     }
                 }
-                val mb = (bandGains[bestIdx] * 100f).roundToInt().coerceIn(minMb, maxMb)
+                val gain = bandGains[bestIdx]
+                if (gain > maxPositiveEqDb) maxPositiveEqDb = gain
+                val mb = (gain * 100f).roundToInt().coerceIn(minMb, maxMb)
                 eq.setBandLevel(b.toShort(), mb.toShort())
             }
         }
     } catch (_: Throwable) {}
 
-    val extraDb = computeExtraLoudnessDb()
-    val needsLoudness = extraDb > 0.1f
-    if (needsLoudness) {
-        if (loudnessEnhancer == null) {
-            loudnessEnhancer = try { LoudnessEnhancer(sessionId) } catch (_: Throwable) { null }
-        }
-    } else if (loudnessEnhancer != null) {
+    // Release raw uncapped LoudnessEnhancer (gain/AGC/DRC/limiting now run cleanly in SmartAudioBoosterProcessor)
+    if (loudnessEnhancer != null) {
         try { loudnessEnhancer?.release() } catch (_: Throwable) {}
         loudnessEnhancer = null
     }
 
-    try {
-        val le = loudnessEnhancer
-        if (le != null) {
-            le.enabled = true
-            le.setTargetGain((extraDb * 100f).roundToInt().coerceIn(0, 1500))
-        }
-    } catch (_: Throwable) {}
+    // Session output true-peak safety limiter + EQ headroom compensation (API 28+ DynamicsProcessing)
+    smartSessionDsp.attachAndApply(
+        sessionId = sessionId,
+        boostDb = 0f,
+        drc = currentDynamicRangeCompression,
+        normalization = currentVolumeNormalization,
+        nightMode = currentNightMode,
+        maxPositiveEqDb = maxPositiveEqDb,
+        limiterOnly = true
+    )
 }
 
 internal fun ViauraPlayerController.setEqualizerImpl(

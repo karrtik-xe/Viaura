@@ -130,6 +130,21 @@ internal fun VideoPlayerScreenState.selectSubtitleTracks(
         primaryId to if (secondaryId > 0 && secondaryId != primaryId) secondaryId else 0
     }
 
+    val allTracksBeforeSwitch = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
+    val outgoingPrimaryId = selectedSubtitleTrackId
+    if (outgoingPrimaryId > 0 && outgoingPrimaryId != finalPrimaryId) {
+        val outgoingPrimaryTrack = allTracksBeforeSwitch.firstOrNull { it.id == outgoingPrimaryId }
+        if (outgoingPrimaryTrack != null) {
+            com.example.player.TrackSubtitleStyleMemory.save(
+                context = context,
+                videoPath = currentVideo?.path,
+                videoId = currentVideo?.id ?: 0L,
+                track = outgoingPrimaryTrack,
+                settings = liveSubtitleSettings
+            )
+        }
+    }
+
     selectedSubtitleTrackId = finalPrimaryId
     if (finalPrimaryId > 0) {
         lastTouchedSubtitleTrackId = finalPrimaryId

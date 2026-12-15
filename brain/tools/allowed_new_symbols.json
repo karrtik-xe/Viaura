@@ -2771,6 +2771,46 @@
     {
       "package": "com.example.player",
       "name": "seekExact"
+    },
+    {
+      "package": "com.example.player",
+      "name": "LOCAL_FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SAB_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SecondaryAssStyleArgs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SmartAudioBoosterProcessor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SmartAudioSessionDsp"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.applySecondaryEmbeddedPgsIfPossible"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.isPrimaryUsingAssHandler"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.isSecondaryImageSubtitle"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.pushSecondaryAssStyleOverrideNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "resolveSubtitleRenderFontFamily"
     }
   ],
   "allowed_removed_symbols": [

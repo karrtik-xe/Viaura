@@ -536,13 +536,26 @@ fun AudioEqualizerPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "VOLUME BOOST",
-                        color = if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "VOLUME BOOST",
+                            color = if (isLowGlassOpacity) Neutral.S94A3B8 else Neutral.S64748B,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        if (volumeBoostDb > 0.05f) {
+                            Text(
+                                text = "Smart Anti-Clip DSP",
+                                color = com.example.ui.theme.AccentSkyBlue,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                     Text(
                         text = if (volumeBoostDb <= 0.05f) "Off" else "+${volumeBoostDb.roundToInt()} dB",
                         color = if (volumeBoostDb > 0.05f) {

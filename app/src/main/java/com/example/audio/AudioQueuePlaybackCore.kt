@@ -77,6 +77,7 @@ object AudioPlaybackManager {
     internal var bassBoost: BassBoost? = null
     internal var loudnessEnhancer: LoudnessEnhancer? = null
     internal var virtualizer: Virtualizer? = null
+    internal val smartAudioSessionDsp = SmartAudioSessionDsp()
     internal var activeAudioSessionId: Int = 0
     internal var activeVolumeShaper: VolumeShaper? = null
     internal var retiringFadeJob: Job? = null

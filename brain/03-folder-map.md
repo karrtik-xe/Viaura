@@ -8,7 +8,7 @@
 | `app/` | 9 | `com.example`, `com.example.ui.components`, `com.example.util` | App entry (`MainActivity`), intent/share routing, splash screen, crash reporting, haptics, PiP state, storage |
 | `app/permissions/` | 1 | `com.example.ui.components` | Stepped storage/media/notification permissions onboarding UI |
 | `app/update/` | 4 | `com.example.ui.components`, `com.example.update` | GitHub Releases in-app updater, release notes Markdown viewer, settings UI |
-| `audio/` | 5 | `com.example.player`, `com.example.util` | Core audio playback queue engine, tag metadata reader, resume history, per-video audio choice, online cache |
+| `audio/` | 6 | `com.example.player`, `com.example.util` | Core audio playback queue engine, Smart Audio Booster DSP, tag metadata reader, resume history, per-video audio choice, online cache |
 | `audio/artwork/` | 3 | `com.example.ui.components` | Audio album artwork loader, disk caches, adaptive color extractor |
 | `audio/library/` | 11 | `com.example.ui.components`, `com.example.ui.screens`, `com.example.util` | Audio tab UI, folder/track list views, cards, file operations, picker dialog, library disk cache |
 | `audio/notification/` | 4 | `com.example.player` | Audio foreground service, MediaSession notification builder, Android Auto `MediaBrowserService` |

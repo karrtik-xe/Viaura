@@ -390,18 +390,11 @@ internal fun rememberVideoPlayerScreenState(
             val selectedFamily = if (cachedFontKeyAndFamily[0] == fontCacheKey) {
                 cachedFontKeyAndFamily[1]
             } else {
-                val resolved = settings.selectedSubtitleFont
-                    .takeIf { it.isNotBlank() }
-                    ?.let { name ->
-                        val installed = SubtitleFontManager.getInstalledFonts(
-                            context,
-                            includeVideoExtracted = settings.showVideoEmbeddedSubtitleFonts
-                        )
-                        val matchedFile = installed.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                            ?: installed.firstOrNull { it.nameWithoutExtension.equals(name, ignoreCase = true) }
-                            ?: installed.firstOrNull { SubtitleFontManager.getOriginalFontName(it).equals(name, ignoreCase = true) }
-                        matchedFile?.let { file -> SubtitleFontManager.getRenderFontName(file) } ?: name
-                    }
+                val resolved = com.example.player.resolveSubtitleRenderFontFamily(
+                    context = context,
+                    rawFontName = settings.selectedSubtitleFont,
+                    includeVideoEmbedded = settings.showVideoEmbeddedSubtitleFonts
+                )
                 cachedFontKeyAndFamily[0] = fontCacheKey
                 cachedFontKeyAndFamily[1] = resolved
                 resolved

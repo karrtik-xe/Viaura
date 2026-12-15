@@ -24,6 +24,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -58,7 +60,8 @@ private const val XE_TAG = "ViauraXeEngine"
 private class ViauraRenderersFactory(
     context: Context,
     handler: AssHandler,
-    policy: DecoderPolicy
+    policy: DecoderPolicy,
+    private val audioProcessor: SmartAudioBoosterProcessor
 ) : AssRenderersFactory(context, handler) {
     init {
         setEnableDecoderFallback(true)
@@ -66,6 +69,16 @@ private class ViauraRenderersFactory(
         setMediaCodecSelector(buildViauraCodecSelector(policy))
         if (policy.syncCodecQueueing) forceDisableMediaCodecAsynchronousQueueing()
     }
+
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean
+    ): AudioSink = DefaultAudioSink.Builder(context)
+        .setEnableFloatOutput(enableFloatOutput)
+        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        .setAudioProcessors(arrayOf(audioProcessor))
+        .build()
 }
 
 @OptIn(UnstableApi::class)
@@ -140,7 +153,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     val appCtx = view.context.applicationContext
     val policy = decoderPolicy
     policy.preferSoftware = !smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE
-    val renderersFactory = ViauraRenderersFactory(appCtx, view.primaryAssHandler, policy)
+    val renderersFactory = ViauraRenderersFactory(appCtx, view.primaryAssHandler, policy, smartAudioProcessor)
 
     val loadControlBuilder = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -197,7 +210,13 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
             if (isReleased) return
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
-                    _isBuffering.value = true
+                    val path = currentFilePath.orEmpty()
+                    val isRemote = path.startsWith("http://", true) || path.startsWith("https://", true)
+                    val isLocalMedia = !onlineStreamMode && !directStreamMode && !archiveStreamMode && !isRemote
+                    val suppressLocalSpinner = isLocalMedia && mediaReady && !recovery.isInUserSeekWindow()
+                    if (!suppressLocalSpinner) {
+                        _isBuffering.value = true
+                    }
                     if (lastBufferingStartedAt == 0L) lastBufferingStartedAt = System.currentTimeMillis()
                     rebufferTimes.add(System.currentTimeMillis())
                 }
@@ -265,9 +284,10 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
         override fun onCues(cueGroup: CueGroup) {
             if (isReleased) return
-            if ((externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) ||
-                preloadedAssTrackIds.contains(selectedPrimarySubId)
-            ) return
+            val supActive = externalSupTrackId > 0 &&
+                (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)
+            val secondaryOwnsSubtitleView = isSecondaryImageSubtitle() && externalSupTrackId <= 0
+            if (supActive || (preloadedAssTrackIds.contains(selectedPrimarySubId) && !secondaryOwnsSubtitleView)) return
             latestEmbeddedCues = cueGroup.cues
             pushSubtitleViewCues(cueGroup.cues)
         }
@@ -281,7 +301,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
             val posMs = newPosition.positionMs.coerceAtLeast(0L)
             view.primaryAssHandler.onSeekDiscontinuity(posMs)
             view.secondaryAssHandler.onSeekDiscontinuity(posMs)
-            if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+            if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
                 lastSupWindowIdx = -2
                 tickExternalSupOverlay(posMs)
             }
@@ -329,6 +349,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     player.volume = if (castMirrorMuted) 0f else (currentVolumeLevel.coerceIn(0, 100) / 100f)
     applyPlaybackParametersNow(player)
     applyHlsTrackSelectionParams(player)
+    applyAudioEffectsNow()
     installSmartPlaybackHooks(player, appCtx)
     exoPlayer = player
 }
@@ -564,14 +585,14 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 } else {
                     _liveSeekRange.value = null
                 }
-                if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+                if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
                     tickExternalSupOverlay(pos)
                 }
                 try { smartRecoveryTick(p, pos) } catch (_: Throwable) {}
             }
             val interval = when {
-                externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId && p?.isPlaying == true -> 60L
-                recovery.badRanges.isNotEmpty() && p?.playWhenReady == true -> 100L
+                externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 60L
+                (recovery.badRanges.isNotEmpty() || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 50L
                 else -> 200L
             }
             delay(interval)
@@ -614,8 +635,18 @@ internal fun ViauraPlayerController.togglePlayPauseImpl() {
 }
 
 internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
-    val target = timeMs.coerceAtLeast(0L)
-    recovery.onUserSeek()
+    var target = timeMs.coerceAtLeast(0L)
+    val pStr = currentFilePath.orEmpty()
+    val isNet = pStr.startsWith("http://", true) || pStr.startsWith("https://", true)
+    if (!archiveStreamMode && !isNet) {
+        for (r in recovery.badRanges) {
+            if (target >= r[0] && target < r[1] - 30L) {
+                target = r[1]
+                break
+            }
+        }
+    }
+    recovery.onUserSeek(isLocalMedia = !isNet)
     _currentPositionMs.value = target
     _eofReached.value = false
     val now = System.currentTimeMillis()
@@ -632,7 +663,7 @@ internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
             v.primaryAssHandler.onSeekDiscontinuity(target)
             v.secondaryAssHandler.onSeekDiscontinuity(target)
         }
-        if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+        if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
             lastSupWindowIdx = -2
             tickExternalSupOverlay(target)
         }

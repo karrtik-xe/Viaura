@@ -11,8 +11,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.extractor.text.pgs.PgsParser
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.example.ai.AiFeaturesSettings
@@ -22,10 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.net.URL
 import java.util.Locale
 
@@ -84,19 +79,23 @@ internal fun ViauraPlayerController.syncActivePrimarySubtitle() {
     if (id <= 0 || !subtitlesVisibleFlag) {
         view.primaryAssHandler.clearOverlay()
         latestEmbeddedCues = emptyList()
-        externalSupTrackId = 0
-        lastSupWindowIdx = -1
+        if (externalSupTrackId > 0 && externalSupTrackId != selectedSecondarySubId) {
+            externalSupTrackId = 0
+            externalSupCues = emptyList()
+            lastSupWindowIdx = -1
+        }
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
+        applySecondaryEmbeddedPgsIfPossible(p)
         syncSubtitleRenderersVisibility()
         return
     }
 
     if (trackChanged) {
         latestEmbeddedCues = emptyList()
-        view.subtitleView.setCues(emptyList())
+        if (!isSecondaryImageSubtitle()) view.subtitleView.setCues(emptyList())
         view.primaryAssOverlay.prepareFadeInOnContent()
     }
 
@@ -111,19 +110,24 @@ internal fun ViauraPlayerController.syncActivePrimarySubtitle() {
             view.primaryAssHandler.clearOverlay()
             loadExternalSupTrack(ext)
         } else {
-            externalSupTrackId = 0
-            externalSupCues = emptyList()
-            lastSupWindowIdx = -1
-            view.subtitleView.setCues(emptyList())
+            if (externalSupTrackId > 0 && externalSupTrackId != selectedSecondarySubId) {
+                externalSupTrackId = 0
+                externalSupCues = emptyList()
+                lastSupWindowIdx = -1
+                view.subtitleView.setCues(emptyList())
+            }
+            applySecondaryEmbeddedPgsIfPossible(p)
             loadExternalTrackIntoAssHandler(ext, isSecondary = false)
         }
         syncSubtitleRenderersVisibility()
         return
     }
 
-    externalSupTrackId = 0
-    externalSupCues = emptyList()
-    lastSupWindowIdx = -1
+    if (externalSupTrackId > 0 && externalSupTrackId != selectedSecondarySubId) {
+        externalSupTrackId = 0
+        externalSupCues = emptyList()
+        lastSupWindowIdx = -1
+    }
 
     val binding = exoTrackMapping[id]
     val override = subOverrideMap[id]
@@ -146,7 +150,8 @@ internal fun ViauraPlayerController.syncActivePrimarySubtitle() {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .build()
             latestEmbeddedCues = emptyList()
-            view.subtitleView.setCues(emptyList())
+            if (!isSecondaryImageSubtitle()) view.subtitleView.setCues(emptyList())
+            applySecondaryEmbeddedPgsIfPossible(p)
         } else {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
@@ -156,7 +161,7 @@ internal fun ViauraPlayerController.syncActivePrimarySubtitle() {
             val fmt = p.currentTracks.groups.getOrNull(binding.groupIndex)?.getTrackFormat(binding.trackIndex)
             if (binding.isAss && fmt != null) {
                 latestEmbeddedCues = emptyList()
-                view.subtitleView.setCues(emptyList())
+                if (!isSecondaryImageSubtitle()) view.subtitleView.setCues(emptyList())
                 if (!applyRewrittenEmbeddedAssIfNeeded(fmt, id, isSecondary = false)) {
                     view.primaryAssHandler.selectTrackByFormat(fmt)
                 }
@@ -176,32 +181,59 @@ private fun ViauraPlayerController.syncActiveSecondarySubtitle() {
     val id = selectedSecondarySubId
     if (id <= 0 || !subtitlesVisibleFlag) {
         view.secondaryAssHandler.clearOverlay()
+        if (externalSupTrackId > 0 && externalSupTrackId != selectedPrimarySubId) {
+            externalSupTrackId = 0
+            externalSupCues = emptyList()
+            lastSupWindowIdx = -1
+        }
+        syncSubtitleRenderersVisibility()
         return
     }
-    view.secondaryAssHandler.setLinePosition(88.0)
     val ext = externalSubtitles.firstOrNull { it.id == id }
     if (ext != null) {
-        if (!ext.isPgs) loadExternalTrackIntoAssHandler(ext, isSecondary = true)
+        if (ext.isPgs) {
+            view.secondaryAssHandler.clearOverlay()
+            loadExternalSupTrack(ext)
+            syncSubtitleRenderersVisibility()
+        } else {
+            view.secondaryAssHandler.setLinePosition(88.0)
+            loadExternalTrackIntoAssHandler(ext, isSecondary = true)
+        }
         return
     }
     val p = exoPlayer ?: return
     val binding = exoTrackMapping[id] ?: return
     val trackObj = _subtitleTracks.value.firstOrNull { it.id == id }
     if (trackObj != null && isImageSubtitleCodec(trackObj.codec)) {
+        // Keep image-based (PGS/.sup/VobSub/DVB) secondary subtitle running in its native SubtitleView position
         view.secondaryAssHandler.clearOverlay()
+        val primId = selectedPrimarySubId
+        val primBinding = exoTrackMapping[primId]
+        val primTrack = _subtitleTracks.value.firstOrNull { it.id == primId }
+        if (primId > 0 && primBinding != null && primTrack != null &&
+            !isImageSubtitleCodec(primTrack.codec) && !preloadedAssTrackIds.contains(primId)
+        ) {
+            // Move primary MKV text/ASS track to primaryAssHandler so C.TRACK_TYPE_TEXT stays free for secondary PGS
+            preloadLocalMkvTrackAsync(view.context, primId, primTrack, primBinding.isAss, immediate = true)
+        }
+        applySecondaryEmbeddedPgsIfPossible(p)
+        syncSubtitleRenderersVisibility()
         return
     }
+    view.secondaryAssHandler.setLinePosition(88.0)
     val fmt = p.currentTracks.groups.getOrNull(binding.groupIndex)?.getTrackFormat(binding.trackIndex)
     if (binding.isAss && fmt != null) {
         val script = view.primaryAssHandler.exportCapturedTrackScript(fmt)
         if (!script.isNullOrBlank()) {
             view.secondaryAssHandler.loadExternalAssScript(script)
+            pushSecondaryAssStyleOverrideNow()
         }
     }
     // Also preload the full local MKV track (both ASS and SRT/VTT) so secondary works across seeks
     if (trackObj != null) {
         preloadLocalMkvTrackAsync(view.context, id, trackObj, binding.isAss, isSecondary = true)
     }
+    syncSubtitleRenderersVisibility()
 }
 
 private fun ViauraPlayerController.applyRewrittenEmbeddedAssIfNeeded(
@@ -298,7 +330,7 @@ private fun ViauraPlayerController.loadExternalTrackIntoAssHandler(ext: External
         handler.loadExternalAssScript(scriptText)
         mainHandler.post {
             if (!isReleased) {
-                if (!isSecondary) pushAssStyleOverrideNow() else handler.setLinePosition(88.0)
+                if (!isSecondary) pushAssStyleOverrideNow() else pushSecondaryAssStyleOverrideNow()
                 syncSubtitleRenderersVisibility()
             }
         }
@@ -335,14 +367,13 @@ private fun ensureLocalSubtitleFile(context: Context, ext: ExternalSubtitleEntry
 internal fun ViauraPlayerController.syncSubtitleRenderersVisibility() {
     val view = engineView ?: return
     val visible = subtitlesVisibleFlag && selectedPrimarySubId > 0
-    val ext = externalSubtitles.firstOrNull { it.id == selectedPrimarySubId }
-    val isExtAss = ext != null && !ext.isPgs
-    val isEmbeddedAss = exoTrackMapping[selectedPrimarySubId]?.isAss == true
-    val isPreloadedAss = preloadedAssTrackIds.contains(selectedPrimarySubId)
-    val useAss = visible && (isExtAss || isEmbeddedAss || isPreloadedAss)
+    val useAss = visible && isPrimaryUsingAssHandler()
+    val secondaryIsImage = subtitlesVisibleFlag && isSecondaryImageSubtitle()
+    val useSecondaryAss = subtitlesVisibleFlag && selectedSecondarySubId > 0 && !secondaryIsImage
+    val showSubtitleView = (visible && !useAss) || secondaryIsImage
 
     view.primaryAssHandler.subtitlesVisible = useAss
-    view.secondaryAssHandler.subtitlesVisible = subtitlesVisibleFlag && selectedSecondarySubId > 0
+    view.secondaryAssHandler.subtitlesVisible = useSecondaryAss
     if (useAss) {
         if (view.primaryAssOverlay.visibility != View.VISIBLE || view.primaryAssOverlay.alpha < 0.05f) {
             view.primaryAssOverlay.prepareFadeInOnContent()
@@ -350,7 +381,6 @@ internal fun ViauraPlayerController.syncSubtitleRenderersVisibility() {
     } else {
         view.primaryAssOverlay.fadeOutAndClear(150L, hideAfter = true)
     }
-    val useSecondaryAss = subtitlesVisibleFlag && selectedSecondarySubId > 0
     if (useSecondaryAss) {
         if (view.secondaryAssOverlay.visibility != View.VISIBLE || view.secondaryAssOverlay.alpha < 0.05f) {
             view.secondaryAssOverlay.prepareFadeInOnContent()
@@ -358,7 +388,10 @@ internal fun ViauraPlayerController.syncSubtitleRenderersVisibility() {
     } else {
         view.secondaryAssOverlay.fadeOutAndClear(150L, hideAfter = true)
     }
-    animateSubtitleViewVisibility(view.subtitleView, visible && !useAss)
+    if (secondaryIsImage && useAss) {
+        view.subtitleView.setBottomPaddingFraction(0.04f)
+    }
+    animateSubtitleViewVisibility(view.subtitleView, showSubtitleView)
 }
 
 internal fun ViauraPlayerController.setSubtitleVisibilityImpl(visible: Boolean) {
@@ -367,7 +400,7 @@ internal fun ViauraPlayerController.setSubtitleVisibilityImpl(visible: Boolean) 
         if (!isReleased) {
             syncSubtitleRenderersVisibility()
             if (visible) {
-                if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+                if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
                     lastSupWindowIdx = -2
                     tickExternalSupOverlay(_currentPositionMs.value)
                 } else {
@@ -384,7 +417,7 @@ internal fun ViauraPlayerController.setSubtitleDelayImpl(delayMs: Long) {
         v.primaryAssHandler.subtitleDelayMs = delayMs
         v.secondaryAssHandler.subtitleDelayMs = delayMs
     }
-    if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+    if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
         lastSupWindowIdx = -2
         mainHandler.post {
             if (!isReleased) tickExternalSupOverlay(_currentPositionMs.value)
@@ -528,9 +561,15 @@ internal fun ViauraPlayerController.applySubtitleViewStyle() {
     )
     val scaledSp = (subtitleFontSize * 0.42f * subtitleScale.toFloat()).coerceIn(10f, 72f)
     sv.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, scaledSp)
-    val bottomFraction = ((100.0 - subtitlePosition) / 100.0).toFloat().coerceIn(0.02f, 0.85f)
+    val secondaryIsImage = subtitlesVisibleFlag && isSecondaryImageSubtitle()
+    val primaryIsAss = selectedPrimarySubId > 0 && isPrimaryUsingAssHandler()
+    val bottomFraction = if (secondaryIsImage && primaryIsAss) {
+        0.04f
+    } else {
+        ((100.0 - subtitlePosition) / 100.0).toFloat().coerceIn(0.02f, 0.85f)
+    }
     sv.setBottomPaddingFraction(bottomFraction)
-    if (externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId) {
+    if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
         lastSupWindowIdx = -2
         tickExternalSupOverlay(_currentPositionMs.value)
     } else if (latestEmbeddedCues.isNotEmpty()) {
@@ -541,15 +580,14 @@ internal fun ViauraPlayerController.applySubtitleViewStyle() {
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.pushSubtitleViewCues(rawCues: List<Cue>) {
     val sv = engineView?.subtitleView ?: return
-    val ext = externalSubtitles.firstOrNull { it.id == selectedPrimarySubId }
-    val isAss = (ext != null && !ext.isPgs) ||
-        exoTrackMapping[selectedPrimarySubId]?.isAss == true ||
-        preloadedAssTrackIds.contains(selectedPrimarySubId)
-    if (!subtitlesVisibleFlag || selectedPrimarySubId <= 0 || isAss) {
+    val primaryIsAss = selectedPrimarySubId > 0 && isPrimaryUsingAssHandler()
+    val secondaryIsImage = isSecondaryImageSubtitle()
+    if (!subtitlesVisibleFlag || (selectedPrimarySubId <= 0 && !secondaryIsImage) || (primaryIsAss && !secondaryIsImage)) {
         sv.setCues(emptyList())
         return
     }
-    sv.setCues(transformBitmapCuesForSettings(rawCues))
+    // Secondary PGS / .sup renders directly at its natural position without shifting to primary's position
+    sv.setCues(if (primaryIsAss && secondaryIsImage) rawCues else transformBitmapCuesForSettings(rawCues))
 }
 
 @OptIn(UnstableApi::class)
@@ -587,13 +625,6 @@ private fun ViauraPlayerController.transformBitmapCuesForSettings(cues: List<Cue
     }
 }
 
-private fun isSupSubtitleFile(path: String, title: String?): Boolean {
-    val cleanPath = path.substringBefore('?').lowercase(Locale.ROOT)
-    val cleanTitle = title.orEmpty().lowercase(Locale.ROOT)
-    return cleanPath.endsWith(".sup") || cleanPath.endsWith(".pgs") ||
-        cleanTitle.endsWith(".sup") || cleanTitle.endsWith(".pgs")
-}
-
 @OptIn(UnstableApi::class)
 private fun ViauraPlayerController.loadExternalSupTrack(ext: ExternalSubtitleEntry) {
     val view = engineView ?: return
@@ -613,7 +644,7 @@ private fun ViauraPlayerController.loadExternalSupTrack(ext: ExternalSubtitleEnt
         externalSupCues = parsed
         lastSupWindowIdx = -2
         mainHandler.post {
-            if (!isReleased && selectedPrimarySubId == ext.id) {
+            if (!isReleased && (selectedPrimarySubId == ext.id || selectedSecondarySubId == ext.id)) {
                 tickExternalSupOverlay(_currentPositionMs.value)
             }
         }
@@ -622,7 +653,10 @@ private fun ViauraPlayerController.loadExternalSupTrack(ext: ExternalSubtitleEnt
 
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.tickExternalSupOverlay(positionMs: Long) {
-    if (externalSupTrackId <= 0 || externalSupTrackId != selectedPrimarySubId || !subtitlesVisibleFlag) return
+    if (externalSupTrackId <= 0 ||
+        (externalSupTrackId != selectedPrimarySubId && externalSupTrackId != selectedSecondarySubId) ||
+        !subtitlesVisibleFlag
+    ) return
     val list = externalSupCues
     if (list.isEmpty()) return
     val targetMs = (positionMs - currentSubtitleDelayMs).coerceAtLeast(0L)
@@ -645,67 +679,6 @@ internal fun ViauraPlayerController.tickExternalSupOverlay(positionMs: Long) {
     lastSupWindowIdx = foundIdx
     val rawCues = if (foundIdx >= 0) list[foundIdx].cues else emptyList()
     pushSubtitleViewCues(rawCues)
-}
-
-@OptIn(UnstableApi::class)
-private fun parseExternalSupFile(file: File): List<XeSupCueWindow> {
-    val windows = ArrayList<XeSupCueWindow>()
-    val parser = PgsParser()
-    val dsStream = ByteArrayOutputStream(8192)
-    var dsStartMs = -1L
-    val hdr = ByteArray(13)
-
-    BufferedInputStream(FileInputStream(file), 32 * 1024).use { input ->
-        while (readExact(input, hdr, 13)) {
-            if (hdr[0].toInt() != 0x50 || hdr[1].toInt() != 0x47) break
-            val pts90k = ((hdr[2].toLong() and 0xFFL) shl 24) or
-                ((hdr[3].toLong() and 0xFFL) shl 16) or
-                ((hdr[4].toLong() and 0xFFL) shl 8) or
-                (hdr[5].toLong() and 0xFFL)
-            val ptsMs = (pts90k * 1000L) / 90L
-            val segType = hdr[10].toInt() and 0xFF
-            val payloadLen = ((hdr[11].toInt() and 0xFF) shl 8) or (hdr[12].toInt() and 0xFF)
-
-            if (dsStartMs < 0L) dsStartMs = ptsMs
-            dsStream.write(segType)
-            dsStream.write(hdr[11].toInt() and 0xFF)
-            dsStream.write(hdr[12].toInt() and 0xFF)
-
-            if (payloadLen > 0) {
-                val payload = ByteArray(payloadLen)
-                if (!readExact(input, payload, payloadLen)) break
-                dsStream.write(payload)
-            }
-
-            if (segType == 0x80) {
-                val bytes = dsStream.toByteArray()
-                val currentStart = dsStartMs.coerceAtLeast(0L)
-                dsStream.reset()
-                dsStartMs = -1L
-
-                if (windows.isNotEmpty() && windows.last().endMs == Long.MAX_VALUE) {
-                    windows.last().endMs = currentStart.coerceAtLeast(windows.last().startMs)
-                }
-
-                parser.parse(bytes, 0, bytes.size, SubtitleParser.OutputOptions.allCues()) { cwt ->
-                    if (cwt.cues.isNotEmpty()) {
-                        windows.add(XeSupCueWindow(startMs = currentStart, endMs = Long.MAX_VALUE, cues = cwt.cues))
-                    }
-                }
-            }
-        }
-    }
-    return windows
-}
-
-private fun readExact(input: BufferedInputStream, dst: ByteArray, len: Int): Boolean {
-    var off = 0
-    while (off < len) {
-        val n = input.read(dst, off, len - off)
-        if (n <= 0) return false
-        off += n
-    }
-    return true
 }
 
 internal fun ViauraPlayerController.addExternalSubtitleImpl(
@@ -771,7 +744,7 @@ internal fun ViauraPlayerController.reloadExternalSubtitleSourceImpl(trackId: In
     if (ext.isPgs) {
         externalSupTrackId = 0
         externalSupCues = emptyList()
-        if (selectedPrimarySubId == trackId) loadExternalSupTrack(ext)
+        if (selectedPrimarySubId == trackId || selectedSecondarySubId == trackId) loadExternalSupTrack(ext)
         return
     }
     if (selectedPrimarySubId == trackId) {

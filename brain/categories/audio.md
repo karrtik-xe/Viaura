@@ -12,6 +12,7 @@ Folders: `audio/`, `audio/artwork/`, `audio/library/`, `audio/notification/`, `a
 | `audio/AudioTagMetadataReader.kt` | Reads audio tags, bitrates, artwork, and embedded lyrics | `AudioMetadataExtractor` | 660 |
 | `audio/DisabledOnlineAudioCacheStub.kt` | 250 MB LRU persistent online audio disk cache & URL refresher | `OnlineAudioCache` | 347 |
 | `audio/PerVideoAudioChoiceStore.kt` | Remembers chosen audio track language per video | `SavedAudioRef`, `VideoAudioSelectionMemory` | 195 |
+| `audio/SmartAudioBoosterEngine.kt` | Distortion-free 32-bit float AGC/DRC/Compressor/Limiter processor & `DynamicsProcessing` session DSP | `SmartAudioBoosterProcessor`, `SmartAudioSessionDsp` | 309 |
 | `audio/artwork/ArtworkColorExtractor.kt` | Extracts top/bottom adaptive palette colors from album art | `ArtworkColors`, `extractArtworkColors` | 78 |
 | `audio/artwork/AudioArtworkDiskCaches.kt` | Disk caches for remote and local audio album artwork | `RemoteAudioThumbnailDiskCache`, `LocalAudioThumbnailDiskCache` | 141 |
 | `audio/artwork/AudioArtworkLoader.kt` | Async multi-tier artwork loader and composable thumbnail | `getCachedAudioArtwork`, `loadAudioThumbnail`, `AudioTrackThumbnail` | 408 |

@@ -21,20 +21,22 @@ import kotlin.math.min
 
 private const val SR_TAG = "ViauraSmartRecovery"
 
-/** Local file: buffering this long is abnormal (a decoder / reader stall, not a network wait). */
-private const val LOCAL_BUFFER_STALL_MS = 750L
-/** Position did not move although the player says it is playing. */
+/** Local file: buffering this long means the spot is damaged -> auto-jump immediately without waiting to buffer. */
+private const val LOCAL_BUFFER_STALL_MS = 220L
+/** Local file: position did not move while playing. */
+private const val LOCAL_FREEZE_MS = 550L
+/** Online: position did not move while playing. */
 private const val FREEZE_MS = 1_100L
 /** Online: data is buffered ahead but the decoder does not start. */
 private const val REMOTE_DECODE_STALL_MS = 4_000L
 /** Online: nothing arrives from the network at all. */
 private const val REMOTE_NET_STALL_MS = 12_000L
 /** Minimum gap between two recovery actions so each one gets time to work. */
-private const val ACTION_GAP_MS = 650L
+private const val ACTION_GAP_MS = 280L
 /** Clock keeps running but no video frame reached the screen. */
 private const val FRAME_FREEZE_MS = 2_000L
 /** Small forward steps (ms) used to get past an unplayable spot. Never big jumps. */
-private val NUDGE_STEPS_MS = longArrayOf(200L, 450L, 900L, 1_800L)
+private val NUDGE_STEPS_MS = longArrayOf(250L, 450L, 800L, 1_500L, 2_500L)
 /** Resolution ladder (short side, in lines) used when frames are being dropped. */
 private const val DROP_WINDOW_MS = 5_000L
 private const val DROP_LIMIT = 25
@@ -84,9 +86,11 @@ internal class SmartRecoveryState {
     @Volatile var lastCapStepAt = 0L
     @Volatile var singleFileDecoderSwitched = false
 
-    fun onUserSeek() {
+    fun isInUserSeekWindow(): Boolean = SystemClock.elapsedRealtime() < quietUntil
+
+    fun onUserSeek(isLocalMedia: Boolean = true) {
         val now = SystemClock.elapsedRealtime()
-        quietUntil = now + 2_500L
+        quietUntil = now + if (isLocalMedia) 700L else 2_200L
         stallStage = 0
         stallSpotMs = -1L
         bufferingSince = 0L
@@ -109,9 +113,9 @@ internal class SmartRecoveryState {
     }
 
     /** Called for every new media item; [keepHistory] = the same media is being reloaded by a recovery step. */
-    fun onNewMedia(keepHistory: Boolean) {
+    fun onNewMedia(keepHistory: Boolean, isLocalMedia: Boolean = true) {
         val now = SystemClock.elapsedRealtime()
-        quietUntil = now + 4_000L
+        quietUntil = now + if (keepHistory) 500L else if (isLocalMedia) 1_200L else 3_500L
         lastPosMs = -1L
         lastProgressAt = now
         bufferingSince = 0L
@@ -179,7 +183,7 @@ internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer,
 /** Called from [loadVideoInternal] right after the player exists. */
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.smartOnNewMedia(player: ExoPlayer, keepHistory: Boolean) {
-    recovery.onNewMedia(keepHistory)
+    recovery.onNewMedia(keepHistory, isLocalMedia = !isNetworkSource())
     if (!keepHistory) {
         recovery.capShortSide = DeviceQualityCap.maxDecodableHeight() ?: Int.MAX_VALUE
         applyMaxVideoSize(player, recovery.capShortSide)
@@ -323,7 +327,7 @@ internal fun ViauraPlayerController.smartRecoveryTick(p: ExoPlayer, pos: Long) {
             s.netReloads = 0
             s.netReloadSpotMs = -1L
         }
-    } else if (state == Player.STATE_READY && p.isPlaying && now - s.lastProgressAt >= FREEZE_MS) {
+    } else if (state == Player.STATE_READY && p.isPlaying && now - s.lastProgressAt >= (if (network) FREEZE_MS else LOCAL_FREEZE_MS)) {
         recoverStall(p, pos, now, canSkip = true)
     }
     if (state == Player.STATE_READY) checkVideoFrames(p, pos, now)
@@ -337,10 +341,12 @@ internal fun ViauraPlayerController.smartRecoveryTick(p: ExoPlayer, pos: Long) {
 @OptIn(UnstableApi::class)
 private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Long, canSkip: Boolean) {
     val s = recovery
+    val network = isNetworkSource()
     if (now - s.lastActionAt < ACTION_GAP_MS) return
     if (s.stallSpotMs < 0L || abs(pos - s.stallSpotMs) > 4_000L) {
         s.stallSpotMs = pos
-        s.stallStage = 0
+        // Local/downloaded files never benefit from re-seeking to the same broken millisecond: jump ahead immediately
+        s.stallStage = if (!network) 1 else 0
     }
     s.lastActionAt = now
     s.lastProgressAt = now
@@ -357,8 +363,9 @@ private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Lo
             val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
             var target = pos + step
             if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
-            Log.w(SR_TAG, "Stall at $pos ms; moving ahead to $target ms")
-            s.addBadRange((pos - 250L).coerceAtLeast(0L), target)
+            if (!network) _isBuffering.value = false
+            Log.w(SR_TAG, "Stall at $pos ms; silent auto-skip to $target ms")
+            s.addBadRange((pos - 200L).coerceAtLeast(0L), target)
             seekExact(p, target)
         }
         stage == NUDGE_STEPS_MS.size + 1 -> {
@@ -371,6 +378,7 @@ private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Lo
             var target = pos + 900L
             if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
             if (target > pos) {
+                if (!network) _isBuffering.value = false
                 s.addBadRange((pos - 200L).coerceAtLeast(0L), target)
                 seekExact(p, target)
             }
@@ -396,10 +404,11 @@ private fun ViauraPlayerController.skipKnownBadRange(p: ExoPlayer, pos: Long, no
         return false
     }
     for (r in s.badRanges) {
-        if (pos >= r[0] && pos < r[1] - 40L) {
+        if (pos >= r[0] && pos < r[1] - 30L) {
             s.lastBadSkipAt = now
             s.lastProgressAt = now
             s.bufferingSince = 0L
+            if (!isNetworkSource()) _isBuffering.value = false
             seekExact(p, r[1])
             return true
         }

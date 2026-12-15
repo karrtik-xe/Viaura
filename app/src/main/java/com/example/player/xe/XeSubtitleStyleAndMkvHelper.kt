@@ -7,13 +7,19 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.extractor.text.SubtitleParser
+import androidx.media3.extractor.text.pgs.PgsParser
 import com.example.ui.state.PlayerSettings
 import com.example.util.MkvManagerEngine
 import com.example.util.MkvTrackType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.util.Locale
 
 /**
@@ -307,6 +313,68 @@ internal fun ViauraPlayerController.pushAssStyleOverrideNow() {
     )
 }
 
+internal data class SecondaryAssStyleArgs(
+    val overrideEnabled: Boolean,
+    val fontName: String,
+    val fontScale: Float,
+    val fontSize: Float,
+    val bold: Boolean,
+    val italic: Boolean,
+    val underline: Boolean,
+    val alignment: String,
+    val borderStyle: String,
+    val borderSize: Float,
+    val shadowOffset: Float,
+    val backgroundPadding: Float,
+    val letterSpacing: Float,
+    val textColorArgb: Int,
+    val borderColorArgb: Int,
+    val backgroundColorArgb: Int,
+    val shadowColorArgb: Int
+)
+
+internal fun resolveSubtitleRenderFontFamily(
+    context: Context,
+    rawFontName: String?,
+    includeVideoEmbedded: Boolean
+): String? {
+    val name = rawFontName?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val installed = SubtitleFontManager.getInstalledFonts(
+        context,
+        includeVideoExtracted = includeVideoEmbedded
+    )
+    val matchedFile = installed.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        ?: installed.firstOrNull { it.nameWithoutExtension.equals(name, ignoreCase = true) }
+        ?: installed.firstOrNull { SubtitleFontManager.getOriginalFontName(it).equals(name, ignoreCase = true) }
+    return matchedFile?.let { file -> SubtitleFontManager.getRenderFontName(file) } ?: name
+}
+
+internal fun ViauraPlayerController.pushSecondaryAssStyleOverrideNow() {
+    val view = engineView ?: return
+    val args = secondarySubStyleSnapshot ?: return
+    view.secondaryAssHandler.setFontScale(args.fontScale)
+    view.secondaryAssHandler.setLinePosition(88.0)
+    buildStyleOverrideValues(
+        overrideEnabled = args.overrideEnabled,
+        fontName = args.fontName,
+        fontSize = args.fontSize,
+        bold = args.bold,
+        italic = args.italic,
+        underline = args.underline,
+        alignment = args.alignment,
+        borderStyle = args.borderStyle,
+        borderSize = args.borderSize,
+        shadowOffset = args.shadowOffset,
+        backgroundPadding = args.backgroundPadding,
+        letterSpacing = args.letterSpacing,
+        textColorArgb = args.textColorArgb,
+        borderColorArgb = args.borderColorArgb,
+        backgroundColorArgb = args.backgroundColorArgb,
+        shadowColorArgb = args.shadowColorArgb,
+        handler = view.secondaryAssHandler
+    )
+}
+
 internal fun ViauraPlayerController.applySecondarySubtitleAppearanceImpl(
     context: Context,
     videoPath: String?,
@@ -321,15 +389,25 @@ internal fun ViauraPlayerController.applySecondarySubtitleAppearanceImpl(
         exoTrackMapping[secondaryTrack.id]?.isAss == true ||
         externalSubtitles.firstOrNull { it.id == secondaryTrack.id }?.isAss == true
     val effectiveOverride = if (isNativeAss) (s.overrideAssSsaSubtitles && !s.advancedAssEnabled) else true
-    val fontName = s.selectedSubtitleFont.takeIf { it.isNotBlank() }
-        ?: SubtitleFontManager.selectedFontRenderName?.takeIf { it.isNotBlank() }
+    val resolvedFont = resolveSubtitleRenderFontFamily(
+        context = context,
+        rawFontName = s.selectedSubtitleFont,
+        includeVideoEmbedded = s.showVideoEmbeddedSubtitleFonts
+    )
+    val fontName = resolvedFont?.takeIf { it.isNotBlank() }
         ?: SubtitleFontManager.BUNDLED_FALLBACK_FONT_FAMILY
 
-    view.secondaryAssHandler.setFontScale(if (isNativeAss && !s.overrideAssSsaSubtitles) 1.0f else s.subtitleScale)
-    view.secondaryAssHandler.setLinePosition(88.0) // Secondary subtitle always renders at TOP
-    buildStyleOverrideValues(
+    try {
+        val fontDir = SubtitleFontManager.getSubFontsDir(context).absolutePath
+        val dirs = listOfNotNull(subtitleFontDirectory, fontDir).distinct()
+        view.secondaryAssHandler.setFontDirs(dirs)
+        view.secondaryAssHandler.reloadFonts()
+    } catch (_: Throwable) {}
+
+    secondarySubStyleSnapshot = SecondaryAssStyleArgs(
         overrideEnabled = effectiveOverride,
         fontName = fontName,
+        fontScale = if (isNativeAss && !s.overrideAssSsaSubtitles) 1.0f else s.subtitleScale,
         fontSize = s.subtitleFontSize,
         bold = s.subtitleBold,
         italic = s.subtitleItalic,
@@ -343,9 +421,9 @@ internal fun ViauraPlayerController.applySecondarySubtitleAppearanceImpl(
         textColorArgb = (s.subtitleTextColor and 0xFFFFFFFFL).toInt(),
         borderColorArgb = (s.subtitleBorderColor and 0xFFFFFFFFL).toInt(),
         backgroundColorArgb = (s.subtitleBackgroundColor and 0xFFFFFFFFL).toInt(),
-        shadowColorArgb = (s.subtitleShadowColor and 0xFFFFFFFFL).toInt(),
-        handler = view.secondaryAssHandler
+        shadowColorArgb = (s.subtitleShadowColor and 0xFFFFFFFFL).toInt()
     )
+    pushSecondaryAssStyleOverrideNow()
 }
 
 internal fun ViauraPlayerController.resolvePersistedRawSubtitleText(
@@ -409,11 +487,7 @@ internal fun ViauraPlayerController.preloadLocalMkvTrackAsync(
             if (extractedContent.isBlank() || isReleased || currentFilePath != path) return@launch
 
             val rawKey = "emb_$trackId"
-            val effectiveText = if (!isSecondary) {
-                resolvePersistedRawSubtitleText(appCtx, trackId, rawKey) ?: extractedContent
-            } else {
-                extractedContent
-            }
+            val effectiveText = resolvePersistedRawSubtitleText(appCtx, trackId, rawKey) ?: extractedContent
             val textIsAss = effectiveText.contains("[Script Info]", ignoreCase = true)
             SubtitleFontManager.preservePerStyleFontsOnAss = advancedAssEnabled
 
@@ -464,6 +538,7 @@ internal fun ViauraPlayerController.preloadLocalMkvTrackAsync(
                     mainHandler.post {
                         if (!isReleased && selectedSecondarySubId == trackId) {
                             targetHandler.setLinePosition(88.0)
+                            pushSecondaryAssStyleOverrideNow()
                             syncSubtitleRenderersVisibility()
                         }
                     }
@@ -574,4 +649,107 @@ private fun formatSrtTimeMs(ms: Long): String {
     val s = (safe % 60_000L) / 1000L
     val rem = safe % 1000L
     return String.format(Locale.US, "%02d:%02d:%02d,%03d", h, m, s, rem)
+}
+
+internal fun isSupSubtitleFile(path: String, title: String?): Boolean {
+    val cleanPath = path.substringBefore('?').lowercase(Locale.ROOT)
+    val cleanTitle = title.orEmpty().lowercase(Locale.ROOT)
+    return cleanPath.endsWith(".sup") || cleanPath.endsWith(".pgs") ||
+        cleanTitle.endsWith(".sup") || cleanTitle.endsWith(".pgs")
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.isPrimaryUsingAssHandler(): Boolean {
+    if (selectedPrimarySubId <= 0) return false
+    val ext = externalSubtitles.firstOrNull { it.id == selectedPrimarySubId }
+    if (ext != null) return !ext.isPgs
+    return exoTrackMapping[selectedPrimarySubId]?.isAss == true ||
+        preloadedAssTrackIds.contains(selectedPrimarySubId)
+}
+
+internal fun ViauraPlayerController.isSecondaryImageSubtitle(): Boolean {
+    if (selectedSecondarySubId <= 0) return false
+    val ext = externalSubtitles.firstOrNull { it.id == selectedSecondarySubId }
+    if (ext != null) return ext.isPgs
+    val trackObj = _subtitleTracks.value.firstOrNull { it.id == selectedSecondarySubId } ?: return false
+    return isImageSubtitleCodec(trackObj.codec)
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.applySecondaryEmbeddedPgsIfPossible(p: ExoPlayer) {
+    val secId = selectedSecondarySubId
+    if (!subtitlesVisibleFlag || secId <= 0) return
+    val extSec = externalSubtitles.firstOrNull { it.id == secId }
+    if (extSec != null) return
+    val secTrack = _subtitleTracks.value.firstOrNull { it.id == secId } ?: return
+    if (!isImageSubtitleCodec(secTrack.codec)) return
+    val secOverride = subOverrideMap[secId] ?: return
+    if (selectedPrimarySubId <= 0 || isPrimaryUsingAssHandler() || (externalSubtitles.firstOrNull { it.id == selectedPrimarySubId }?.isPgs == true)) {
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .addOverride(secOverride)
+            .build()
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun parseExternalSupFile(file: File): List<XeSupCueWindow> {
+    val windows = ArrayList<XeSupCueWindow>()
+    val parser = PgsParser()
+    val dsStream = ByteArrayOutputStream(8192)
+    var dsStartMs = -1L
+    val hdr = ByteArray(13)
+
+    BufferedInputStream(FileInputStream(file), 32 * 1024).use { input ->
+        while (readExact(input, hdr, 13)) {
+            if (hdr[0].toInt() != 0x50 || hdr[1].toInt() != 0x47) break
+            val pts90k = ((hdr[2].toLong() and 0xFFL) shl 24) or
+                ((hdr[3].toLong() and 0xFFL) shl 16) or
+                ((hdr[4].toLong() and 0xFFL) shl 8) or
+                (hdr[5].toLong() and 0xFFL)
+            val ptsMs = (pts90k * 1000L) / 90L
+            val segType = hdr[10].toInt() and 0xFF
+            val payloadLen = ((hdr[11].toInt() and 0xFF) shl 8) or (hdr[12].toInt() and 0xFF)
+
+            if (dsStartMs < 0L) dsStartMs = ptsMs
+            dsStream.write(segType)
+            dsStream.write(hdr[11].toInt() and 0xFF)
+            dsStream.write(hdr[12].toInt() and 0xFF)
+
+            if (payloadLen > 0) {
+                val payload = ByteArray(payloadLen)
+                if (!readExact(input, payload, payloadLen)) break
+                dsStream.write(payload)
+            }
+
+            if (segType == 0x80) {
+                val bytes = dsStream.toByteArray()
+                val currentStart = dsStartMs.coerceAtLeast(0L)
+                dsStream.reset()
+                dsStartMs = -1L
+
+                if (windows.isNotEmpty() && windows.last().endMs == Long.MAX_VALUE) {
+                    windows.last().endMs = currentStart.coerceAtLeast(windows.last().startMs)
+                }
+
+                parser.parse(bytes, 0, bytes.size, SubtitleParser.OutputOptions.allCues()) { cwt ->
+                    if (cwt.cues.isNotEmpty()) {
+                        windows.add(XeSupCueWindow(startMs = currentStart, endMs = Long.MAX_VALUE, cues = cwt.cues))
+                    }
+                }
+            }
+        }
+    }
+    return windows
+}
+
+private fun readExact(input: BufferedInputStream, dst: ByteArray, len: Int): Boolean {
+    var off = 0
+    while (off < len) {
+        val n = input.read(dst, off, len - off)
+        if (n <= 0) return false
+        off += n
+    }
+    return true
 }

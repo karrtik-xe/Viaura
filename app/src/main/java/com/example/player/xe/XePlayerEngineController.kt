@@ -216,7 +216,10 @@ class ViauraPlayerController {
     internal var currentVolumeBoostDb: Float = 0f
     internal var audioEqualizer: Equalizer? = null
     internal var loudnessEnhancer: LoudnessEnhancer? = null
+    internal val smartAudioProcessor = SmartAudioBoosterProcessor()
+    internal val smartSessionDsp = SmartAudioSessionDsp()
     internal var attachedAudioSessionId: Int = 0
+    internal var secondarySubStyleSnapshot: SecondaryAssStyleArgs? = null
 
     // ---- Video FX state ----
     internal var currentVideoFilterPreset: VideoFilterPreset = VideoFilterPreset.NONE
