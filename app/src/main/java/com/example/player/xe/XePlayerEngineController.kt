@@ -192,6 +192,7 @@ class ViauraPlayerController {
     @Volatile internal var smartAutoDecoder: Boolean = true
     @Volatile internal var localFallbackStage: Int = 0
     internal val decoderPolicy = DecoderPolicy()
+    internal val recovery = SmartRecoveryState()
     @Volatile internal var lastLoadStartMs: Long = 0L
     @Volatile internal var optAutoFrameRate: Boolean = false
     @Volatile internal var optFrameRateSuspended: Boolean = false

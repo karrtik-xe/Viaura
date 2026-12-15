@@ -1,0 +1,571 @@
+package com.example.player
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import com.example.util.media.DeviceQualityCap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
+import kotlin.math.min
+
+private const val SR_TAG = "ViauraSmartRecovery"
+
+/** Local file: buffering this long is abnormal (a decoder / reader stall, not a network wait). */
+private const val LOCAL_BUFFER_STALL_MS = 1_500L
+/** Position did not move although the player says it is playing. */
+private const val FREEZE_MS = 1_800L
+/** Online: data is buffered ahead but the decoder does not start. */
+private const val REMOTE_DECODE_STALL_MS = 4_000L
+/** Online: nothing arrives from the network at all. */
+private const val REMOTE_NET_STALL_MS = 12_000L
+/** Minimum gap between two recovery actions so each one gets time to work. */
+private const val ACTION_GAP_MS = 1_200L
+/** Clock keeps running but no video frame reached the screen. */
+private const val FRAME_FREEZE_MS = 3_500L
+/** Small forward steps (ms) used to get past an unplayable spot. Never big jumps. */
+private val NUDGE_STEPS_MS = longArrayOf(250L, 700L, 1_500L)
+/** Resolution ladder (short side, in lines) used when frames are being dropped. */
+private const val DROP_WINDOW_MS = 5_000L
+private const val DROP_LIMIT = 25
+private const val CAP_STEP_COOLDOWN_MS = 10_000L
+
+/**
+ * Per-controller state of the Smart Playback Recovery, the Smart Resolution Adaptation and the video-surface
+ * restore logic. Everything is reset for a new media item.
+ * Feature: Media3 Xe Engine. Documented in: brain/categories/player-xe-engine.md.
+ */
+internal class SmartRecoveryState {
+    /** Frames that reached the screen (incremented by the frame metadata listener). */
+    val frameCounter = AtomicLong(0L)
+    @Volatile var decoderName: String? = null
+
+    // ---- stall tracking ----
+    @Volatile var lastPosMs = -1L
+    @Volatile var lastProgressAt = 0L
+    @Volatile var bufferingSince = 0L
+    @Volatile var lastBufferedMs = -1L
+    @Volatile var lastBufferedChangeAt = 0L
+    @Volatile var stallStage = 0
+    @Volatile var stallSpotMs = -1L
+    @Volatile var lastActionAt = 0L
+    @Volatile var quietUntil = 0L
+    @Volatile var netReloads = 0
+    @Volatile var netReloadSpotMs = -1L
+
+    /** Parts of the media that were jumped over; when playback reaches one again it is skipped silently. */
+    val badRanges = CopyOnWriteArrayList<LongArray>()
+    @Volatile var lastBadSkipAt = 0L
+
+    // ---- video output / surface ----
+    @Volatile var frameMarkCount = -1L
+    @Volatile var frameMarkPos = 0L
+    @Volatile var frameMarkAt = 0L
+    @Volatile var videoStage = 0
+    @Volatile var lastVideoRecoveryAt = 0L
+    @Volatile var surfaceLost = false
+    @Volatile var checkToken = 0
+
+    // ---- resolution adaptation ----
+    @Volatile var capShortSide = Int.MAX_VALUE
+    @Volatile var dropWindowStart = 0L
+    @Volatile var dropsInWindow = 0
+    @Volatile var lastCapStepAt = 0L
+
+    fun onUserSeek() {
+        val now = SystemClock.elapsedRealtime()
+        quietUntil = now + 2_500L
+        stallStage = 0
+        stallSpotMs = -1L
+        bufferingSince = 0L
+        lastProgressAt = now
+        frameMarkAt = now
+        frameMarkCount = -1L
+    }
+
+    fun addBadRange(startMs: Long, endMs: Long) {
+        if (endMs <= startMs) return
+        for (r in badRanges) {
+            if (startMs <= r[1] && endMs >= r[0]) {
+                r[0] = min(r[0], startMs)
+                if (endMs > r[1]) r[1] = endMs
+                return
+            }
+        }
+        if (badRanges.size >= 40) badRanges.removeAt(0)
+        badRanges.add(longArrayOf(startMs, endMs))
+    }
+
+    /** Called for every new media item; [keepHistory] = the same media is being reloaded by a recovery step. */
+    fun onNewMedia(keepHistory: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        quietUntil = now + 4_000L
+        lastPosMs = -1L
+        lastProgressAt = now
+        bufferingSince = 0L
+        lastBufferedMs = -1L
+        lastBufferedChangeAt = now
+        frameMarkCount = -1L
+        frameMarkAt = now
+        checkToken++
+        if (!keepHistory) {
+            badRanges.clear()
+            stallStage = 0
+            stallSpotMs = -1L
+            netReloads = 0
+            netReloadSpotMs = -1L
+            videoStage = 0
+            lastVideoRecoveryAt = 0L
+            surfaceLost = false
+            dropsInWindow = 0
+            dropWindowStart = 0L
+            lastCapStepAt = 0L
+            decoderName = null
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hooks installed on every ExoPlayer instance
+// ---------------------------------------------------------------------------------------------
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer, appCtx: Context) {
+    val s = recovery
+    player.setVideoFrameMetadataListener(VideoFrameMetadataListener { _, _, _, _ ->
+        s.frameCounter.incrementAndGet()
+    })
+    player.addAnalyticsListener(object : AnalyticsListener {
+        override fun onVideoDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long
+        ) {
+            s.decoderName = decoderName
+        }
+
+        override fun onDroppedVideoFrames(
+            eventTime: AnalyticsListener.EventTime,
+            droppedFrames: Int,
+            elapsedMs: Long
+        ) {
+            if (!isReleased) onDroppedFramesAdapt(player, droppedFrames)
+        }
+    })
+    // Resolution adaptation, step 0: never ask a multi-quality stream for more than the display shows or the
+    // hardware decoder can decode in real time. Single-quality files are untouched (constraints are soft).
+    s.capShortSide = DeviceQualityCap.maxDecodableHeight() ?: Int.MAX_VALUE
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setViewportSizeToPhysicalDisplaySize(appCtx, true)
+        .build()
+    applyMaxVideoSize(player, s.capShortSide)
+}
+
+/** Called from [loadVideoInternal] right after the player exists. */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.smartOnNewMedia(player: ExoPlayer, keepHistory: Boolean) {
+    recovery.onNewMedia(keepHistory)
+    if (!keepHistory) {
+        recovery.capShortSide = DeviceQualityCap.maxDecodableHeight() ?: Int.MAX_VALUE
+        applyMaxVideoSize(player, recovery.capShortSide)
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun applyMaxVideoSize(player: ExoPlayer, shortSide: Int) {
+    val edge = if (shortSide == Int.MAX_VALUE) Int.MAX_VALUE else shortSide * 2
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setMaxVideoSize(edge, edge)
+        .build()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Smart Resolution Adaptation
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * When the device keeps dropping frames, a multi-quality stream (HLS / DASH / provider) is moved one step down to
+ * the next lower quality it offers. Adaptive tracks switch without a seek, so audio and video stay in sync and the
+ * picture keeps its aspect ratio. The original file / stream is never touched. A single-quality file has nothing to
+ * step down to; for it the decoder fallback (hardware first, then software) is the safety net.
+ */
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.onDroppedFramesAdapt(player: ExoPlayer, dropped: Int) {
+    val s = recovery
+    val now = SystemClock.elapsedRealtime()
+    if (now - s.dropWindowStart > DROP_WINDOW_MS) {
+        s.dropWindowStart = now
+        s.dropsInWindow = 0
+    }
+    s.dropsInWindow += dropped
+    if (s.dropsInWindow < DROP_LIMIT || now - s.lastCapStepAt < CAP_STEP_COOLDOWN_MS || !player.isPlaying) return
+    val format = player.videoFormat ?: return
+    val currentShort = min(format.width, format.height).takeIf { it > 0 } ?: return
+    var lower = 0
+    for (g in player.currentTracks.groups) {
+        if (g.type != C.TRACK_TYPE_VIDEO) continue
+        for (i in 0 until g.length) {
+            if (!g.isTrackSupported(i)) continue
+            val f = g.getTrackFormat(i)
+            val short = min(f.width, f.height)
+            if (short in 1 until currentShort && short > lower) lower = short
+        }
+    }
+    s.dropsInWindow = 0
+    s.dropWindowStart = now
+    if (lower <= 0) {
+        Log.w(SR_TAG, "Frames dropping at ${currentShort}p but no lower quality is offered")
+        return
+    }
+    s.lastCapStepAt = now
+    s.capShortSide = lower
+    Log.w(SR_TAG, "Frames dropping at ${currentShort}p; capping video at ${lower}p")
+    applyMaxVideoSize(player, lower)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Smart Playback Recovery: detection (called from the polling loop) and silent recovery
+// ---------------------------------------------------------------------------------------------
+
+private fun ViauraPlayerController.isNetworkSource(): Boolean {
+    if (archiveStreamMode) return false
+    val p = currentFilePath.orEmpty()
+    return p.startsWith("http://", true) || p.startsWith("https://", true)
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.smartRecoveryTick(p: ExoPlayer, pos: Long) {
+    if (isReleased) return
+    val s = recovery
+    val now = SystemClock.elapsedRealtime()
+
+    if (skipKnownBadRange(p, pos, now)) return
+
+    val state = p.playbackState
+    if (!mediaReady || !p.playWhenReady || state == Player.STATE_ENDED || state == Player.STATE_IDLE || now < s.quietUntil) {
+        s.lastPosMs = pos
+        s.lastProgressAt = now
+        s.bufferingSince = 0L
+        s.frameMarkCount = -1L
+        s.frameMarkAt = now
+        return
+    }
+
+    val network = isNetworkSource()
+    if (state == Player.STATE_BUFFERING) {
+        if (s.bufferingSince == 0L) {
+            s.bufferingSince = now
+            s.lastBufferedChangeAt = now
+            s.lastBufferedMs = p.bufferedPosition
+        }
+        val buffered = p.bufferedPosition
+        if (buffered != s.lastBufferedMs) {
+            s.lastBufferedMs = buffered
+            s.lastBufferedChangeAt = now
+        }
+        val waited = now - s.bufferingSince
+        val dataAhead = buffered - pos >= 400L
+        if (!network) {
+            if (waited >= LOCAL_BUFFER_STALL_MS) recoverStall(p, pos, now, canSkip = true)
+        } else if (dataAhead) {
+            if (waited >= REMOTE_DECODE_STALL_MS) recoverStall(p, pos, now, canSkip = true)
+        } else if (waited >= REMOTE_NET_STALL_MS && now - s.lastBufferedChangeAt >= REMOTE_NET_STALL_MS) {
+            if (s.netReloads < 2 && now - s.lastActionAt >= ACTION_GAP_MS) {
+                s.netReloads++
+                s.lastActionAt = now
+                s.bufferingSince = now
+                Log.w(SR_TAG, "Network stalled at $pos ms; reconnecting")
+                reloadPlayerAt(pos, rebuildPlayer = false, play = true)
+            }
+        }
+        return
+    }
+
+    s.bufferingSince = 0L
+    if (pos != s.lastPosMs) {
+        s.lastPosMs = pos
+        s.lastProgressAt = now
+        if (s.stallSpotMs >= 0L && pos - s.stallSpotMs > 2_500L) {
+            s.stallStage = 0
+            s.stallSpotMs = -1L
+        }
+        if (s.netReloadSpotMs >= 0L && abs(pos - s.netReloadSpotMs) > 8_000L) {
+            s.netReloads = 0
+            s.netReloadSpotMs = -1L
+        }
+    } else if (state == Player.STATE_READY && p.isPlaying && now - s.lastProgressAt >= FREEZE_MS) {
+        recoverStall(p, pos, now, canSkip = true)
+    }
+    if (state == Player.STATE_READY) checkVideoFrames(p, pos, now)
+}
+
+/**
+ * Silent ladder: 1) re-sync at the same position, 2-4) tiny forward steps (250 ms, 700 ms, 1.5 s) to the nearest
+ * playable spot, 5) switch to another decoder (hardware, then software) and continue from there.
+ * No toast, no message: the viewer only notices a fraction of a second at most.
+ */
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Long, canSkip: Boolean) {
+    val s = recovery
+    if (now - s.lastActionAt < ACTION_GAP_MS) return
+    if (s.stallSpotMs < 0L || abs(pos - s.stallSpotMs) > 4_000L) {
+        s.stallSpotMs = pos
+        s.stallStage = 0
+    }
+    s.lastActionAt = now
+    s.lastProgressAt = now
+    s.bufferingSince = if (p.playbackState == Player.STATE_BUFFERING) now else 0L
+    val stage = s.stallStage++
+    when {
+        stage == 0 -> {
+            Log.w(SR_TAG, "Stall at $pos ms; re-syncing in place")
+            resyncInPlace(p, pos)
+        }
+        stage in 1..NUDGE_STEPS_MS.size -> {
+            if (!canSkip) return
+            val step = NUDGE_STEPS_MS[stage - 1]
+            val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+            var target = pos + step
+            if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
+            Log.w(SR_TAG, "Stall at $pos ms; moving ahead to $target ms")
+            s.addBadRange((pos - 250L).coerceAtLeast(0L), target)
+            seekExact(p, target)
+        }
+        stage == NUDGE_STEPS_MS.size + 1 -> {
+            Log.w(SR_TAG, "Stall at $pos ms persists; switching decoder")
+            switchDecoderAndReload(p, pos + NUDGE_STEPS_MS.last(), keepHardwarePreference = false)
+        }
+        else -> Unit
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun resyncInPlace(p: ExoPlayer, pos: Long) = seekExact(p, pos)
+
+@OptIn(UnstableApi::class)
+private fun seekExact(p: ExoPlayer, targetMs: Long) {
+    p.setSeekParameters(SeekParameters.EXACT)
+    p.seekTo(targetMs.coerceAtLeast(0L))
+}
+
+/** When playback reaches a spot that was already jumped over (e.g. after the user slid back), skip it again silently. */
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.skipKnownBadRange(p: ExoPlayer, pos: Long, now: Long): Boolean {
+    val s = recovery
+    if (s.badRanges.isEmpty() || !p.isPlaying || now - s.lastBadSkipAt < 400L) return false
+    for (r in s.badRanges) {
+        if (pos >= r[0] && pos < r[1] - 40L) {
+            s.lastBadSkipAt = now
+            s.lastProgressAt = now
+            seekExact(p, r[1])
+            return true
+        }
+    }
+    return false
+}
+
+@OptIn(UnstableApi::class)
+private fun hasAlternativeDecoder(mime: String?, failing: String?, policy: DecoderPolicy): Boolean {
+    if (mime.isNullOrBlank() || failing.isNullOrBlank()) return false
+    return try {
+        MediaCodecSelector.DEFAULT.getDecoderInfos(mime, false, false)
+            .any { it.name != failing && !policy.blacklist.contains(it.name) }
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.switchDecoderAndReload(p: ExoPlayer, resumeMs: Long, keepHardwarePreference: Boolean) {
+    val name = recovery.decoderName
+    val mime = p.videoFormat?.sampleMimeType
+    if (!keepHardwarePreference && hasAlternativeDecoder(mime, name, decoderPolicy)) {
+        decoderPolicy.blacklist.add(name!!)
+        decoderPolicy.triedNames.add(name)
+        decoderPolicy.retries++
+    }
+    reloadPlayerAt(resumeMs, rebuildPlayer = true, play = _playWhenReady.value)
+}
+
+/** Rebuilds the media source (and optionally the whole player / codec) at [positionMs]. Last-resort step. */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.reloadPlayerAt(positionMs: Long, rebuildPlayer: Boolean, play: Boolean) {
+    if (isReleased) return
+    val view = engineView ?: return
+    val path = currentFilePath ?: return
+    if (rebuildPlayer) {
+        discardPlayerForFallback()
+        ensureExoPlayerCreated(view)
+        view.bindVideoSurface(exoPlayer, force = true)
+    }
+    loadVideoInternal(path, positionMs.coerceAtLeast(0L), keepFallbackStage = true)
+    if (play) try { exoPlayer?.play() } catch (_: Throwable) {}
+}
+
+/**
+ * Online streams: decoder errors go through the same hardware -> software ladder as local files; short network
+ * hiccups reconnect at the same position (twice at most) before the error is shown to the rest of the app.
+ */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.smartRecoverFromPlayerError(
+    error: PlaybackException,
+    player: ExoPlayer,
+    path: String
+): Boolean {
+    if (!isNetworkSource() || path.isBlank()) return false
+    if (analyzeDecoderFailure(error).isDecoderError) {
+        return tryLocalPlaybackFallback(error, player, path)
+    }
+    when (error.errorCode) {
+        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
+            player.seekToDefaultPosition()
+            player.prepare()
+            return true
+        }
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> {
+            val s = recovery
+            if (s.netReloads >= 2) return false
+            s.netReloads++
+            val pos = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs
+            s.netReloadSpotMs = pos
+            val delayMs = 400L * s.netReloads
+            Log.w(SR_TAG, "Network error ${error.errorCodeName}; reconnecting at $pos ms (try ${s.netReloads})")
+            mainHandler.postDelayed({
+                if (!isReleased && currentFilePath == path) {
+                    reloadPlayerAt(pos, rebuildPlayer = false, play = _playWhenReady.value)
+                }
+            }, delayMs)
+            return true
+        }
+    }
+    return false
+}
+
+// ---------------------------------------------------------------------------------------------
+// Video output: freeze with running clock, and black screen after screen OFF/ON
+// ---------------------------------------------------------------------------------------------
+
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.checkVideoFrames(p: ExoPlayer, pos: Long, now: Long) {
+    val s = recovery
+    val view = engineView
+    val fps = p.videoFormat?.frameRate ?: -1f
+    val applicable = p.isPlaying && view != null && view.hasLiveSurface() &&
+        p.videoFormat != null && p.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+        (fps <= 0f || fps >= 5f)
+    val frames = s.frameCounter.get()
+    if (!applicable || frames != s.frameMarkCount) {
+        s.frameMarkCount = frames
+        s.frameMarkPos = pos
+        s.frameMarkAt = now
+        return
+    }
+    if (pos - s.frameMarkPos >= FRAME_FREEZE_MS && now - s.frameMarkAt >= FRAME_FREEZE_MS) {
+        s.frameMarkPos = pos
+        s.frameMarkAt = now
+        recoverVideoOutput("no frames while the clock runs")
+    }
+}
+
+/**
+ * Video output ladder (audio is never restarted in steps 1 and 2):
+ *  1) detach + re-attach the render surface,  2) re-sync at the same position (flushes and redraws the codec),
+ *  3) rebuild the player at the same position with the same decoder,  4) same but with the next decoder.
+ */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.recoverVideoOutput(reason: String) {
+    if (isReleased) return
+    val p = exoPlayer ?: return
+    val view = engineView ?: return
+    val s = recovery
+    val now = SystemClock.elapsedRealtime()
+    val stage = if (now - s.lastVideoRecoveryAt > 20_000L) 0 else s.videoStage
+    s.lastVideoRecoveryAt = now
+    s.videoStage = stage + 1
+    val pos = p.currentPosition.coerceAtLeast(0L)
+    Log.w(SR_TAG, "Video output recovery stage $stage ($reason) at $pos ms")
+    when (stage) {
+        0 -> {
+            p.clearVideoSurface()
+            view.bindVideoSurface(p, force = true)
+        }
+        1 -> seekExact(p, pos)
+        2 -> reloadPlayerAt(pos, rebuildPlayer = true, play = _playWhenReady.value)
+        else -> switchDecoderAndReload(p, pos, keepHardwarePreference = false)
+    }
+    s.frameMarkCount = -1L
+    s.frameMarkAt = now
+}
+
+internal fun ViauraPlayerController.onVideoSurfaceLostImpl() {
+    recovery.surfaceLost = true
+    recovery.checkToken++
+}
+
+internal fun ViauraPlayerController.onVideoSurfaceRestoredImpl() {
+    if (isReleased) return
+    scheduleVideoOutputCheck(120L)
+}
+
+/**
+ * After the screen turns ON / the app returns / the surface is re-created: make sure the player is bound to the live
+ * surface and that frames really reach it. Paused video gets its current frame redrawn (a fresh surface is empty);
+ * playing video that shows no frames goes through [recoverVideoOutput]. The playback position is never changed.
+ */
+internal fun ViauraPlayerController.scheduleVideoOutputCheck(delayMs: Long) {
+    val token = ++recovery.checkToken
+    val startedAt = SystemClock.elapsedRealtime()
+    mainHandler.postDelayed({ runVideoOutputCheck(token, startedAt, 0) }, delayMs)
+}
+
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.runVideoOutputCheck(token: Int, startedAt: Long, attempt: Int) {
+    val s = recovery
+    if (isReleased || token != s.checkToken) return
+    val p = exoPlayer ?: return
+    val view = engineView ?: return
+    if (p.videoFormat == null || !p.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) return
+    val now = SystemClock.elapsedRealtime()
+    if (!view.hasLiveSurface()) {
+        if (now - startedAt < 4_000L) {
+            mainHandler.postDelayed({ runVideoOutputCheck(token, startedAt, attempt) }, 250L)
+        }
+        return
+    }
+    view.bindVideoSurface(p, force = true)
+    if (p.playbackState != Player.STATE_READY) {
+        if (attempt < 6) mainHandler.postDelayed({ runVideoOutputCheck(token, startedAt, attempt + 1) }, 500L)
+        return
+    }
+    if (!p.playWhenReady) {
+        if (s.surfaceLost) {
+            s.surfaceLost = false
+            seekExact(p, p.currentPosition)
+        }
+        return
+    }
+    val base = s.frameCounter.get()
+    mainHandler.postDelayed({
+        if (!isReleased && token == s.checkToken) {
+            val pl = exoPlayer
+            if (pl != null && pl.isPlaying && s.frameCounter.get() == base) {
+                recoverVideoOutput("no frames after the surface came back")
+            } else {
+                s.surfaceLost = false
+            }
+        }
+    }, 700L)
+}

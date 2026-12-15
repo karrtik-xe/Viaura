@@ -36,11 +36,14 @@ internal fun ViauraPlayerController.attachImpl(view: VideoPlayerEngineView, scop
         if (!isReleased) {
             mainHandler.post {
                 view.bindVideoSurface(exoPlayer, force = true)
+                // surface came back (screen ON / app foreground / re-parenting): verify frames really reach it
+                onVideoSurfaceRestoredImpl()
             }
         }
     }
     view.onSurfaceDestroyedCallback = {
-        // Keep audio/player alive during mini/PiP view reparenting
+        // Keep audio/player alive; just remember that the surface was lost so it can be restored and repainted
+        onVideoSurfaceLostImpl()
     }
 
     mainHandler.post {
@@ -108,6 +111,7 @@ internal fun ViauraPlayerController.onResumeImpl() {
             }
         }
     }
+    scheduleVideoOutputCheck(500L)
     if (lifecyclePauseRecorded && stoppedSinceLifecyclePause) {
         lifecyclePauseRecorded = false
         stoppedSinceLifecyclePause = false

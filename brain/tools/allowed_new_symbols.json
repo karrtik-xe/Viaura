@@ -2643,6 +2643,134 @@
     {
       "package": "com.example.util.media",
       "name": "DeviceQualityCap"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ACTION_GAP_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "CAP_STEP_COOLDOWN_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "DROP_LIMIT"
+    },
+    {
+      "package": "com.example.player",
+      "name": "DROP_WINDOW_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "FRAME_FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "LOCAL_BUFFER_STALL_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "NUDGE_STEPS_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "REMOTE_DECODE_STALL_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "REMOTE_NET_STALL_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SR_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "SmartRecoveryState"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.checkVideoFrames"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.installSmartPlaybackHooks"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.isNetworkSource"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onDroppedFramesAdapt"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onVideoSurfaceLostImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.onVideoSurfaceRestoredImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.recoverStall"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.recoverVideoOutput"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.reloadPlayerAt"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.runVideoOutputCheck"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.scheduleVideoOutputCheck"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.skipKnownBadRange"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.smartOnNewMedia"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.smartRecoverFromPlayerError"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.smartRecoveryTick"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.switchDecoderAndReload"
+    },
+    {
+      "package": "com.example.player",
+      "name": "applyMaxVideoSize"
+    },
+    {
+      "package": "com.example.player",
+      "name": "hasAlternativeDecoder"
+    },
+    {
+      "package": "com.example.player",
+      "name": "resyncInPlace"
+    },
+    {
+      "package": "com.example.player",
+      "name": "seekExact"
     }
   ],
   "allowed_removed_symbols": [

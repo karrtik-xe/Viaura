@@ -39,7 +39,7 @@ internal class DecoderPolicy {
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
     /** Jumps (ms) made past a damaged spot of a local file when the container can't be read there; the 3rd one is the last. */
-    val skipAheadSteps: LongArray = longArrayOf(3_000L, 8_000L, 20_000L)
+    val skipAheadSteps: LongArray = longArrayOf(400L, 800L, 1_500L, 3_000L, 6_000L, 12_000L)
     /** How many times playback jumped over a damaged part of the file. */
     @Volatile var skipAheadCount: Int = 0
 
@@ -151,8 +151,7 @@ internal fun ViauraPlayerController.discardPlayerForFallback() {
  *  1. blacklist the decoder that failed and retry with the next one the device offers (hardware, then software)
  *  2. all decoders failed -> retry them once in MediaCodec synchronous mode (+ plain extractors)
  *  3. still failing -> disable only the failing track type (video or audio) so the rest keeps playing
- * Container/parser errors first restart the player at the same position once, then jump over the unreadable spot (3 s, 8 s,
- * 20 s further), then use the plain-extractor stage once;
+ * Container/parser errors first restart the player at the same position once, then jump over the unreadable spot (small steps, 0.4 s up to 12 s), then use the plain-extractor stage once;
  * other non-decoder errors go straight to the plain-extractor stage once.
  */
 @OptIn(UnstableApi::class)
@@ -213,10 +212,8 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             val jump = policy.skipAheadSteps[policy.skipAheadCount++]
             resumeAt += jump
             Log.w(FB_TAG, "Damaged part of the file near ${resumeAt - jump} ms; skipping ahead to $resumeAt ms")
-            val ctx = view.context.applicationContext
-            mainHandler.post {
-                try { Toast.makeText(ctx, "Damaged part of the file skipped", Toast.LENGTH_SHORT).show() } catch (_: Throwable) {}
-            }
+            // silent: no message; remembered so the same spot is skipped again if the user slides back over it
+            recovery.addBadRange((resumeAt - jump - 250L).coerceAtLeast(0L), resumeAt)
         } else {
             localFallbackStage = 2
             Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")
