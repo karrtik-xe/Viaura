@@ -17,8 +17,8 @@ local.properties
 /app/src/ytdlp/assets/cacert.pem
 /app/src/main/assets/fonts/GoNotoCurrent-Regular.ttf
 /app/src/main/assets/anime4k/
-/assrender/src/main/jniLibs/
-/assrender/prebuilt/
+/xe/src/main/jniLibs/
+/xe/prebuilt/
 # module build outputs (app/build, app/src/cloudstream-lib/build)
 build/
 # unpacked from app/src/packed/cloudstream-lib.zip by .github/workflows/build-apk.yml (keeps the file list short)

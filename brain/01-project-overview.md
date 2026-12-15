@@ -11,7 +11,7 @@
 
 ## Tech Stack
 - **UI**: 100% Jetpack Compose + Material 3 + custom Liquid Glass design system (`glass/`, `theme/`, `background/`, `widgets/`).
-- **Video Engine**: AndroidX Media3 `ExoPlayer` + `:assrender` (`libass` ASS/SSA renderer) wrapped by `ViauraPlayerController` (`player/xe/XePlayerEngineController.kt`) and `VideoPlayerEngineView`.
+- **Video Engine**: AndroidX Media3 `ExoPlayer` + `:xe` (`libass` ASS/SSA renderer) wrapped by `ViauraPlayerController` (`player/xe/XePlayerEngineController.kt`) and `VideoPlayerEngineView`.
 - **Subtitles**: Custom SRT/VTT/ASS conversion, per-style ASS/SSA override engine, font resolver (embedded, user, Google Fonts, Go-Noto fallback), Bazarr-style online search, and optional AI translation.
 - **Audio & Lyrics**: Standalone `AudioPlaybackManager` queue/EQ engine, Android Auto `MediaBrowserService`, synchronized LRC/TTML/karaoke lyrics racing 20+ providers (`lyrics/providers/`).
 - **Online Media**: NewPipeExtractor (YouTube Video & YouTube Music, zero API key) + optional signed-in YouTube Music cookies (`YtmSession`), local interest profile & recommendation blenders.

@@ -337,14 +337,14 @@ jobs:
           fi
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
 
-      # assrender native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) are kept outside git
-      # in release tag assrender-prebuilts-v1 so the repository ZIP stays lightweight (~4-5 MB).
-      - name: Fetch assrender prebuilts (arm64-v8a, armeabi-v7a, x86, x86_64)
+      # Xe native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) are kept outside git
+      # in release tag Xe-prebuilts-v1 so the repository ZIP stays lightweight (~4-5 MB).
+      - name: Fetch Xe prebuilts (arm64-v8a, armeabi-v7a, x86, x86_64)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="assrender-prebuilts-v1"
+          TAG="Xe-prebuilts-v1"
           fetch_asset() {
             local asset="$1" dest="$2"
             rm -f "$dest"
@@ -360,35 +360,35 @@ jobs:
             return 1
           }
 
-          if [ ! -s assrender/src/main/jniLibs/arm64-v8a/libass.so ] || [ ! -s assrender/src/main/jniLibs/armeabi-v7a/libass.so ]; then
-            fetch_asset "assrender-prebuilts-arm.tar.gz" /tmp/assrender-arm.tar.gz || {
-              echo "::error::Missing assrender-prebuilts-arm.tar.gz in release $TAG"; exit 1;
+          if [ ! -s xe/src/main/jniLibs/arm64-v8a/libass.so ] || [ ! -s xe/src/main/jniLibs/armeabi-v7a/libass.so ]; then
+            fetch_asset "Xe-prebuilts-arm.tar.gz" /tmp/xe-arm.tar.gz || {
+              echo "::error::Missing Xe-prebuilts-arm.tar.gz in release $TAG"; exit 1;
             }
-            tar -xzf /tmp/assrender-arm.tar.gz -C .
-            rm -f /tmp/assrender-arm.tar.gz
+            tar -xzf /tmp/xe-arm.tar.gz -C .
+            rm -f /tmp/xe-arm.tar.gz
           fi
 
-          if [ ! -s assrender/src/main/jniLibs/x86/libass.so ] || [ ! -s assrender/src/main/jniLibs/x86_64/libass.so ]; then
-            if fetch_asset "assrender-prebuilts-x86.tar.gz" /tmp/assrender-x86.tar.gz; then
-              tar -xzf /tmp/assrender-x86.tar.gz -C .
-              rm -f /tmp/assrender-x86.tar.gz
+          if [ ! -s xe/src/main/jniLibs/x86/libass.so ] || [ ! -s xe/src/main/jniLibs/x86_64/libass.so ]; then
+            if fetch_asset "Xe-prebuilts-x86.tar.gz" /tmp/xe-x86.tar.gz; then
+              tar -xzf /tmp/xe-x86.tar.gz -C .
+              rm -f /tmp/xe-x86.tar.gz
             else
-              echo "assrender-prebuilts-x86.tar.gz not cached yet - building x86 and x86_64 native libs once..."
+              echo "Xe-prebuilts-x86.tar.gz not cached yet - building x86 and x86_64 native libs once..."
               export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/27.3.13750724"
-              chmod +x .github/scripts/build_assrender_x86.sh
-              bash .github/scripts/build_assrender_x86.sh
-              tar -czf /tmp/assrender-prebuilts-x86.tar.gz \
-                assrender/src/main/jniLibs/x86 assrender/src/main/jniLibs/x86_64 \
-                assrender/prebuilt/x86 assrender/prebuilt/x86_64
-              gh release upload "$TAG" /tmp/assrender-prebuilts-x86.tar.gz --clobber || true
-              rm -f /tmp/assrender-prebuilts-x86.tar.gz
+              chmod +x .github/scripts/build_xe_x86.sh
+              bash .github/scripts/build_xe_x86.sh
+              tar -czf /tmp/Xe-prebuilts-x86.tar.gz \
+                xe/src/main/jniLibs/x86 xe/src/main/jniLibs/x86_64 \
+                xe/prebuilt/x86 xe/prebuilt/x86_64
+              gh release upload "$TAG" /tmp/Xe-prebuilts-x86.tar.gz --clobber || true
+              rm -f /tmp/Xe-prebuilts-x86.tar.gz
             fi
           fi
 
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
-            test -s "assrender/src/main/jniLibs/$ABI/libass.so"
-            test -s "assrender/prebuilt/$ABI/include/ass/ass.h"
-            echo "assrender prebuilts ready for $ABI"
+            test -s "xe/src/main/jniLibs/$ABI/libass.so"
+            test -s "xe/prebuilt/$ABI/include/ass/ass.h"
+            echo "Xe prebuilts ready for $ABI"
           done
 
       - name: Setup Gradle (with caching)

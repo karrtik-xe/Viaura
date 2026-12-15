@@ -117,13 +117,22 @@ internal fun EnhancedMiscContent(
         // embedded styling) — hidden for every other subtitle format, where the typography/
         // colour settings above always apply directly with no toggle needed.
         if (isAssSsaTrack) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             // Detailed Switch: Override ASS/SSA
             DetailedSwitchRow(
                 title = "Override ASS/SSA Styles",
                 description = "Force custom styling over embedded ASS subtitles",
                 checked = settings.overrideAssSsaSubtitles,
                 onCheckedChange = { isChecked ->
-                    onUpdateSettings { it.copy(overrideAssSsaSubtitles = isChecked) }
+                    if (isChecked) {
+                        val normalDefaults = PlayerSettings.load(ctx)
+                        onUpdateSettings {
+                            com.example.player.mergeNormalSubtitleStyleFields(it, normalDefaults)
+                                .copy(overrideAssSsaSubtitles = true)
+                        }
+                    } else {
+                        onUpdateSettings { it.copy(overrideAssSsaSubtitles = false) }
+                    }
                 }
             )
         }

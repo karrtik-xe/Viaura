@@ -286,13 +286,22 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
             state.lastTouchedSubtitleTrackId = active.id
             state.isSubtitleVisible = SubtitleSessionMemory.isSubtitlesEnabled
             if (changed) {
-                val loaded = com.example.player.TrackSubtitleStyleMemory.load(
-                    context = context,
-                    videoPath = state.currentVideo?.path,
-                    videoId = state.currentVideo?.id ?: 0L,
-                    track = active,
-                    baseDefaults = baseDefaults
-                )
+                val loaded = if (com.example.player.isNormalSubtitleTrack(active, controller)) {
+                    baseDefaults
+                } else {
+                    val trackStyle = com.example.player.TrackSubtitleStyleMemory.load(
+                        context = context,
+                        videoPath = state.currentVideo?.path,
+                        videoId = state.currentVideo?.id ?: 0L,
+                        track = active,
+                        baseDefaults = baseDefaults
+                    )
+                    if (com.example.player.isNativeAssSubtitleTrack(active) && trackStyle.overrideAssSsaSubtitles) {
+                        com.example.player.mergeNormalSubtitleStyleFields(trackStyle, baseDefaults)
+                    } else {
+                        trackStyle
+                    }
+                }
                 state.liveSubtitleSettings = loaded
                 state.subtitleScale = loaded.subtitleScale
                 state.subtitlePosition = loaded.subtitlePosition

@@ -47,6 +47,42 @@ internal fun isNativeAssSubtitleTrack(track: PlayerMediaTrack?): Boolean {
     return codec == "ass" || codec == "ssa"
 }
 
+internal fun isNormalSubtitleTrack(track: PlayerMediaTrack?, controller: ViauraPlayerController? = null): Boolean {
+    if (track == null) return false
+    if (isImageSubtitleCodec(track.codec) || isSupSubtitleFile(track.originalFilename, track.title)) return false
+    if (isNativeAssSubtitleTrack(track)) return false
+    if (controller?.exoTrackMapping?.get(track.id)?.isAss == true) return false
+    return true
+}
+
+internal fun mergeNormalSubtitleStyleFields(target: PlayerSettings, normalDefaults: PlayerSettings): PlayerSettings =
+    target.copy(
+        selectedSubtitleFont = normalDefaults.selectedSubtitleFont,
+        subtitleBold = normalDefaults.subtitleBold,
+        subtitleItalic = normalDefaults.subtitleItalic,
+        subtitleUnderline = normalDefaults.subtitleUnderline,
+        subtitleAlignment = normalDefaults.subtitleAlignment,
+        subtitleFontSize = normalDefaults.subtitleFontSize,
+        subtitleBorderStyle = normalDefaults.subtitleBorderStyle,
+        subtitleBorderSize = normalDefaults.subtitleBorderSize,
+        subtitleShadowOffset = normalDefaults.subtitleShadowOffset,
+        subtitleShadowOffsetX = normalDefaults.subtitleShadowOffsetX,
+        subtitleShadowOffsetY = normalDefaults.subtitleShadowOffsetY,
+        subtitleShadowBlur = normalDefaults.subtitleShadowBlur,
+        subtitleBackgroundPadding = normalDefaults.subtitleBackgroundPadding,
+        subtitleBackgroundCornerRadius = normalDefaults.subtitleBackgroundCornerRadius,
+        subtitleLetterSpacing = normalDefaults.subtitleLetterSpacing,
+        subtitleTextColor = normalDefaults.subtitleTextColor,
+        subtitleBorderColor = normalDefaults.subtitleBorderColor,
+        subtitleBackgroundColor = normalDefaults.subtitleBackgroundColor,
+        subtitleShadowColor = normalDefaults.subtitleShadowColor,
+        subtitleScale = normalDefaults.subtitleScale,
+        subtitlePosition = normalDefaults.subtitlePosition,
+        subtitlePositionDirection = normalDefaults.subtitlePositionDirection,
+        scaleSubtitlesByWindow = normalDefaults.scaleSubtitlesByWindow,
+        subtitleBlendWithVideo = normalDefaults.subtitleBlendWithVideo
+    )
+
 /** Converts Android ARGB (0xAARRGGBB, 255=opaque) to libass 0xRRGGBBTT (0=opaque, 255=transparent). */
 internal fun argbToAssColor(argb: Int): Int {
     val alpha = (argb ushr 24) and 0xFF
@@ -168,7 +204,7 @@ private fun buildStyleOverrideValues(
     borderColorArgb: Int,
     backgroundColorArgb: Int,
     shadowColorArgb: Int,
-    handler: io.github.assrender.AssHandler
+    handler: io.github.xe.AssHandler
 ) {
     val alignInt = when (alignment.lowercase(Locale.ROOT)) {
         "left" -> 1

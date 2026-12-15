@@ -31,6 +31,11 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
     val persistActiveSubtitleSettings: (PlayerSettings) -> Unit = { updated ->
         val primaryTrack = (state.realSubtitleTracks.ifEmpty { controller.subtitleTracks.value })
             .firstOrNull { it.id == state.selectedSubtitleTrackId }
+        val isNormal = primaryTrack == null || com.example.player.isNormalSubtitleTrack(primaryTrack, controller)
+        if (isNormal) {
+            state.saveSubtitleSettingsDebounced(updated)
+            state.onPlayerSettingsChange(updated)
+        }
         if (primaryTrack != null) {
             com.example.player.TrackSubtitleStyleMemory.save(
                 state.context,
@@ -39,9 +44,6 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
                 primaryTrack,
                 updated
             )
-        } else {
-            state.saveSubtitleSettingsDebounced(updated)
-            state.onPlayerSettingsChange(updated)
         }
     }
 

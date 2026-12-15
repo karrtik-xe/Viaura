@@ -25,7 +25,7 @@ import java.net.URL
 import java.util.Locale
 
 /**
- * Subtitle pipeline for ViauraPlayerController: coordinates assrender (libass) for ASS/SSA
+ * Subtitle pipeline for ViauraPlayerController: coordinates Xe (:xe libass) for ASS/SSA
  * and converted external subtitles, Media3 SubtitleView for non-ASS embedded tracks,
  * dual primary/secondary tracks, live styling, raw/advanced ASS editors, and AI translation.
  * Feature: Media3 ExoPlayer Engine. Entry point: ViauraPlayerController (player/xe/XePlayerEngineController.kt).

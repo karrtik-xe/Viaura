@@ -163,13 +163,23 @@ internal fun VideoPlayerScreenState.selectSubtitleTracks(
     if (finalPrimaryId > 0) {
         val primaryTrackForStyle = allTracksForStyles.firstOrNull { it.id == finalPrimaryId }
         if (primaryTrackForStyle != null) {
-            val loadedPrimaryStyle = com.example.player.TrackSubtitleStyleMemory.load(
-                context = context,
-                videoPath = currentVideo?.path,
-                videoId = currentVideo?.id ?: 0L,
-                track = primaryTrackForStyle,
-                baseDefaults = baseDefaults
-            )
+            val loadedPrimaryStyle = if (com.example.player.isNormalSubtitleTrack(primaryTrackForStyle, controller)) {
+                // Normal subtitles (SRT/VTT/etc.) always inherit the global normal subtitle settings across episodes
+                baseDefaults
+            } else {
+                val trackStyle = com.example.player.TrackSubtitleStyleMemory.load(
+                    context = context,
+                    videoPath = currentVideo?.path,
+                    videoId = currentVideo?.id ?: 0L,
+                    track = primaryTrackForStyle,
+                    baseDefaults = baseDefaults
+                )
+                if (com.example.player.isNativeAssSubtitleTrack(primaryTrackForStyle) && trackStyle.overrideAssSsaSubtitles) {
+                    com.example.player.mergeNormalSubtitleStyleFields(trackStyle, baseDefaults)
+                } else {
+                    trackStyle
+                }
+            }
             liveSubtitleSettings = loadedPrimaryStyle
             subtitleScale = loadedPrimaryStyle.subtitleScale
             subtitlePosition = loadedPrimaryStyle.subtitlePosition

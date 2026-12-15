@@ -33,10 +33,10 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import com.example.ui.state.HwAccelMode
 import com.example.util.NetworkBypass
 import com.example.util.StreamRequestOptions
-import io.github.assrender.AssExtractorsFactory
-import io.github.assrender.AssHandler
-import io.github.assrender.AssRenderersFactory
-import io.github.assrender.AssSubtitleParserFactory
+import io.github.xe.AssExtractorsFactory
+import io.github.xe.AssHandler
+import io.github.xe.AssRenderersFactory
+import io.github.xe.AssSubtitleParserFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -446,8 +446,10 @@ internal fun ViauraPlayerController.loadVideoInternal(
     _playbackFailed.value = false
     _errorMessage.value = null
     _hasRenderedFirstFrame.value = false
-    _isInitialStreamLoading.value = true
-    _isBuffering.value = true
+    val isLocalFallbackReload = keepFallbackStage && !onlineStreamMode && !directStreamMode && !archiveStreamMode &&
+        !filePath.startsWith("http://", true) && !filePath.startsWith("https://", true)
+    _isInitialStreamLoading.value = !isLocalFallbackReload
+    _isBuffering.value = !isLocalFallbackReload
     _currentPositionMs.value = startPositionMs.coerceAtLeast(0L)
     if (externalChapters.isNullOrEmpty()) {
         _chapters.value = emptyList()

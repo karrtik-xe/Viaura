@@ -2811,6 +2811,18 @@
     {
       "package": "com.example.player",
       "name": "resolveSubtitleRenderFontFamily"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isChunkOrContainerError"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isNormalSubtitleTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "mergeNormalSubtitleStyleFields"
     }
   ],
   "allowed_removed_symbols": [

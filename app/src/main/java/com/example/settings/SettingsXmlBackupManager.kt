@@ -217,6 +217,9 @@ object ViauraSettingsXmlManager {
         writeSetting("subtitlePosition", p.subtitlePosition)
         writeSetting("subtitlePositionDirection", p.subtitlePositionDirection)
         writeSetting("subtitleBlendWithVideo", p.subtitleBlendWithVideo)
+        writeSetting("advancedAssEnabled", p.advancedAssEnabled)
+        writeSetting("assStyleOverridesJson", p.assStyleOverridesJson)
+        writeSetting("rawSubtitleEditorEnabled", p.rawSubtitleEditorEnabled)
         serializer.endTag(null, "Subtitles")
 
         // 5. DECODER
@@ -688,7 +691,10 @@ object ViauraSettingsXmlManager {
                     subtitleScale = getFloat("subtitleScale", basePlayer.subtitleScale, 0.2f, 3.0f),
                     subtitlePosition = getFloat("subtitlePosition", basePlayer.subtitlePosition, 0f, 100f),
                     subtitlePositionDirection = getStr("subtitlePositionDirection", basePlayer.subtitlePositionDirection),
-                    subtitleBlendWithVideo = getBool("subtitleBlendWithVideo", basePlayer.subtitleBlendWithVideo)
+                    subtitleBlendWithVideo = getBool("subtitleBlendWithVideo", basePlayer.subtitleBlendWithVideo),
+                    advancedAssEnabled = getBool("advancedAssEnabled", basePlayer.advancedAssEnabled),
+                    assStyleOverridesJson = getStr("assStyleOverridesJson", basePlayer.assStyleOverridesJson),
+                    rawSubtitleEditorEnabled = getBool("rawSubtitleEditorEnabled", basePlayer.rawSubtitleEditorEnabled)
                 )
 
                 // 3. Audio UI State

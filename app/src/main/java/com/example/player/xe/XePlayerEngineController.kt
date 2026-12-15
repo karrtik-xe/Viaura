@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Main Media3 ExoPlayer + assrender (libass) controller facade for Viaura video playback.
+ * Main Media3 ExoPlayer + Xe (:xe libass) controller facade for Viaura video playback.
  * Replaces the legacy mpv controller while keeping the same clean StateFlow and method contract.
  * Feature: Media3 ExoPlayer Engine. Entry point: VideoPlayerScreen (player/screen/VideoPlayerScreenHost.kt).
  * Documented in: brain/categories/player-xe-engine.md.

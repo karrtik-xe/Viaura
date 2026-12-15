@@ -12,13 +12,13 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/tagline-dark.svg">
-    <img src=".github/readme/tagline-light.svg" width="840" alt="Liquid Glass &amp; Material 3 Media Player powered by Media3 ExoPlayer &amp; assrender — 4K Video, Lossless Music &amp; Lyrics, Jellyfin, Plex &amp; Emby, Plugins &amp; Torrents, No Ads.">
+    <img src=".github/readme/tagline-light.svg" width="840" alt="Liquid Glass &amp; Material 3 Media Player powered by Media3 ExoPlayer &amp; Xe — 4K Video, Lossless Music &amp; Lyrics, Jellyfin, Plex &amp; Emby, Plugins &amp; Torrents, No Ads.">
   </picture>
 </div>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android_8.0%2B-brightgreen.svg" />
-  <img src="https://img.shields.io/badge/Engine-Media3_%2B_assrender-8A2BE2.svg" />
+  <img src="https://img.shields.io/badge/Engine-Media3_%2B_Xe-8A2BE2.svg" />
   <img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg" />
   <img src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4.svg" />
   <img src="https://img.shields.io/github/v/release/karrtik-xe/Viaura.svg?logo=github&label=Release&cacheSeconds=3600" />
@@ -77,7 +77,7 @@
 
 ## Features
 
-Viaura combines **AndroidX Media3 ExoPlayer** and its custom **assrender** (`libass`) ASS/SSA subtitle decoder with a dual **Material 3 Expressive** and **Liquid Glass** interface built 100% in Jetpack Compose. Tap any category below to inspect every feature:
+Viaura combines **AndroidX Media3 ExoPlayer** and its custom **Xe** (`libass`) ASS/SSA subtitle decoder with a dual **Material 3 Expressive** and **Liquid Glass** interface built 100% in Jetpack Compose. Tap any category below to inspect every feature:
 
 <details>
 <summary><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/icons/appearance-dark.svg"><img src=".github/readme/icons/appearance-light.svg" width="28" height="28" align="absmiddle" alt=""></picture> <b>Theme, Material 3 Expressive &amp; Liquid Glass (2 UI Styles)</b></summary>
@@ -161,7 +161,7 @@ Viaura combines **AndroidX Media3 ExoPlayer** and its custom **assrender** (`lib
 
 | Feature | Description |
 |---|---|
-| **Media3 ExoPlayer + Hardware Decoding** | Powered by **AndroidX Media3 ExoPlayer** and Viaura's custom **assrender** (`libass`) module with **Smart Auto Playback**, **Force MediaCodec**, **Prefer (Auto Copy)**, and **Software CPU** decoder modes, an in-player decoder switcher, and automatic decoder recovery fallback. |
+| **Media3 ExoPlayer + Hardware Decoding** | Powered by **AndroidX Media3 ExoPlayer** and Viaura's custom **Xe** (`libass`) module with **Smart Auto Playback**, **Force MediaCodec**, **Prefer (Auto Copy)**, and **Software CPU** decoder modes, an in-player decoder switcher, and automatic decoder recovery fallback. |
 | **Control Layout Customizer** | Drag-and-drop tools across **5 zones** (*Top Right, Bottom Left, Bottom Right* for landscape; *Portrait Top Bar, Portrait Bottom Bar*) under **Settings → Player Layout**. Includes **Skip Back / Skip Forward** layout buttons, Cast, Chapters, Decoder, Audio, Subtitles, Seekbar Style, Audio-Only, Lock, Rotate, Speed, Repeat, Shuffle, A-B Loop, Screenshot, Zoom, PiP, Display Mode, Flip, Mirror, Filters, Pitch, and Playlist. |
 | **6 Seek Bar Styles** | **Normal** (sleek line + knob), **Standard** (rounded bar + pill divider), **Wavy** (animated sine curve), **Thick** (bold pill), **Slim** (flat continuous pill), and **Material** (Material 3 slider with stop dots and rounded glass thumb) — with ThumbFast scrub preview and buffered range indicator. |
 | **Playback Precision &amp; Speed** | Frame-accurate seeking, `0.25×`–`4.0×` playback speed with audio pitch correction, **A-B Loop**, **Frame-by-Frame** stepping (1–30 frames), **50%–500% Pan &amp; Zoom**, Fit/Fill/Zoom/Full-screen modes, Vertical Flip &amp; Horizontal Mirror, and Side-by-Side dual view. |
@@ -191,7 +191,7 @@ Viaura combines **AndroidX Media3 ExoPlayer** and its custom **assrender** (`lib
 
 | Feature | Description |
 |---|---|
-| **Wide Format Support &amp; assrender (`libass`)** | Renders **ASS/SSA, SRT, WebVTT, SAMI, LRC, MPL2, TTML/DFXP, STL, PGS (`.sup`), and MicroDVD** through Viaura's custom **assrender** (`libass` + FFmpeg + FreeType + FriBidi + HarfBuzz) ASS/SSA subtitle decoder alongside Media3 `SubtitleView`. |
+| **Wide Format Support &amp; Xe (`libass`)** | Renders **ASS/SSA, SRT, WebVTT, SAMI, LRC, MPL2, TTML/DFXP, STL, PGS (`.sup`), and MicroDVD** through Viaura's custom **Xe** (`libass` + FFmpeg + FreeType + FriBidi + HarfBuzz) ASS/SSA subtitle decoder alongside Media3 `SubtitleView`. |
 | **Dual Subtitles** | Display **Primary** and **Secondary** subtitle tracks simultaneously with independent track selection and positioning. |
 | **Online Subtitle Search &amp; Download** | Search and download matching subtitles online directly from inside the player without leaving your video. |
 | **Preferred Languages &amp; Signs/Songs** | Priority-ordered language codes (e.g., `eng, hin, jpn`) with folder/video-specific scopes and **Signs &amp; Songs** priority. |
@@ -307,7 +307,7 @@ Open the searchable **Settings Dashboard** from the gear button to jump straight
 | **Player** | Resume, Autoplay Next, Repeat, Close After Playback, Precise Seeking, ThumbFast Preview, Copy Timestamp, Sleep Timer, Auto-PiP, Brightness Memory, Safe Area, Screenshots, Skip Intro/Outro |
 | **Audio** | Preferred Audio Languages &amp; Scopes, Pitch Correction, Volume Normalization, Background Playback, **Gapless Playback &amp; Crossfade (0–12s)**, Channel Modes, Volume Boost Cap, **Audio Passthrough** |
 | **Subtitles** | Preferred Languages &amp; Scopes, Signs &amp; Songs, Auto-load external, Override ASS, Dual Subtitles, Full Style Editor, Font Manager, AI Subtitle Translation |
-| **Decoder** | Smart Auto Playback, Hardware Acceleration Mode (Force MediaCodec / Prefer Auto Copy / Software CPU), Render Engine (`assrender` / `libass` Subtitle Renderer, Embedded Font Extraction, Video Setting) |
+| **Decoder** | Smart Auto Playback, Hardware Acceleration Mode (Force MediaCodec / Prefer Auto Copy / Software CPU), Render Engine (`Xe` / `libass` Subtitle Renderer, Embedded Font Extraction, Video Setting) |
 | **Gestures** | Brightness &amp; Volume Swipes, Swap Sides, Sensitivity Curves (Linear / Exponential), Horizontal Seek, Hold-to-Speed, Single/Double-Tap Zones, Subtitle Drag/Zoom/Seek, Lock Tap Behavior |
 | **Player Layout** | **Control Layout Customizer** (5 drag-and-drop zones + Skip Back/Forward buttons), **6 Seekbar Styles**, Play-Button Position, Hide Button Backgrounds, Always-Dark Buttons, Auto-Hide Timeout, Top Clock &amp; System Bars |
 | **Folders** | **Storage &amp; Duplicate Cleaner**, Private Vault, Folder Block List, Tree Path Compression, Auto-Scroll to Last Played, NEW Badge, Unplayed Counter, Watched Threshold, Smart Thumbnails &amp; Quality |
@@ -379,7 +379,7 @@ To cut signed releases in GitHub Actions, configure repository secrets `RELEASE_
 
 - **Kotlin** · **Jetpack Compose** · **Material 3 Expressive** (100% Compose UI)
 - **[AndroidX Media3 ExoPlayer](https://developer.android.com/media/media3)** — core hardware &amp; software video/audio playback engine
-- **assrender** (`libass` + FFmpeg + FreeType + FriBidi + HarfBuzz) — custom native ASS/SSA subtitle decoder &amp; renderer
+- **Xe** (`libass` + FFmpeg + FreeType + FriBidi + HarfBuzz) — custom native ASS/SSA subtitle decoder &amp; renderer
 - **NewPipeExtractor** — online music &amp; video search
 - **libtorrent4j** — magnet &amp; `.torrent` downloads
 - **CloudStream runtime** (GPL-3.0) &amp; **Vega providers** — plugin runtime support

@@ -53,7 +53,7 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 `VideoPlayerScreenHost.kt` opens `SubtitleSelectionPanel`, `SubtitleStylePanel`, or `SubtitleDelayPanel` inside `PlayerGlassModalSheet`. Track selections and style settings flow to `ViauraPlayerController` (`player/xe/XePlayerEngineController.kt`), which consults `SubtitleFontManager`, `AdvancedAssStyleEngine`, `AssParser`, and `CustomSubtitlePersistenceManager`.
 
 ## 5. Related Categories & Files
-- `categories/player-xe-engine.md`: `player/xe/XePlayerEngineController.kt` (`assrender` `AssHandler` + `SubtitleView` sync).
+- `categories/player-xe-engine.md`: `player/xe/XePlayerEngineController.kt` (`Xe` `AssHandler` + `SubtitleView` sync).
 - `categories/settings.md`: `settings/subtitles/SubtitleSettingsTab.kt`, `ai/AiSubtitleTranslator.kt`, `settings/state/PlayerSettingsModel.kt`.
 - `categories/library-home-and-scan.md`: `library/mkv/MkvEbmlEngine.kt` (embedded font/subtitle extraction).
 
@@ -62,7 +62,7 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 - `GoNotoCurrent-Regular.ttf` fallback font is downloaded by CI into `app/src/main/assets/fonts/` (git-ignored, Rule R5).
 
 ## 6b. Large-file rules
-- Large MKV safety (assrender): `AssHandler` never calls libass from the ExoPlayer loader thread. Fonts are queued (`onFontAttachment`) and added by a background thread with ONE `nativeReloadFonts` per batch; dialogue chunks are queued and fed by the render thread; `AssMatroskaExtractor` asks `wantsFontAttachment` before reading a font. Do not re-add `ass_set_fonts` to `ass_direct_add_font`, and do not take `nativeLock` in `onSubtitleSample`/`onFontAttachment`/`onTrackHeader`.
+- Large MKV safety (Xe): `AssHandler` never calls libass from the ExoPlayer loader thread. Fonts are queued (`onFontAttachment`) and added by a background thread with ONE `nativeReloadFonts` per batch; dialogue chunks are queued and fed by the render thread; `AssMatroskaExtractor` asks `wantsFontAttachment` before reading a font. Do not re-add `ass_set_fonts` to `ass_direct_add_font`, and do not take `nativeLock` in `onSubtitleSample`/`onFontAttachment`/`onTrackHeader`.
 - `GoogleFontsManager.ensureForMkv` samples only the first 256 MB of the file (`extractSubtitleTrackToString(..., maxScanBytes)`); never scan a whole multi-GB video there.
 
 ## 7. Zipped Parts

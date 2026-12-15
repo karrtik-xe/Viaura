@@ -91,4 +91,4 @@ include(":app")
 include(":cloudstream-lib")
 // The CloudStream runtime module lives inside the app folder (app/src/cloudstream-lib) to keep the repo root clean.
 project(":cloudstream-lib").projectDir = file("app/src/cloudstream-lib")
-include(":assrender")
+include(":xe")

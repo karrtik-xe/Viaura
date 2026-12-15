@@ -21,10 +21,10 @@ import kotlin.math.min
 
 private const val SR_TAG = "ViauraSmartRecovery"
 
-/** Local file: buffering this long means the spot is damaged -> auto-jump immediately without waiting to buffer. */
-private const val LOCAL_BUFFER_STALL_MS = 220L
+/** Local file: buffering this long means the chunk is damaged -> auto-jump immediately without showing buffering. */
+private const val LOCAL_BUFFER_STALL_MS = 180L
 /** Local file: position did not move while playing. */
-private const val LOCAL_FREEZE_MS = 550L
+private const val LOCAL_FREEZE_MS = 500L
 /** Online: position did not move while playing. */
 private const val FREEZE_MS = 1_100L
 /** Online: data is buffered ahead but the decoder does not start. */

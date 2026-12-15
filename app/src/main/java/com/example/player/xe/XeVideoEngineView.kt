@@ -27,8 +27,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
-import io.github.assrender.AssHandler
-import io.github.assrender.SubtitleOverlayView
+import io.github.xe.AssHandler
+import io.github.xe.SubtitleOverlayView
 import java.lang.ref.WeakReference
 
 /**

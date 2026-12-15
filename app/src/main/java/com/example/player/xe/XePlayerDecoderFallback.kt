@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 private const val FB_TAG = "ViauraDecoderFallback"
 
 /** Hard cap on automatic recovery attempts for one media item (prevents any retry loop). */
-internal const val MAX_DECODER_RETRIES = 12
+internal const val MAX_DECODER_RETRIES = 24
 
 /**
  * Per-media decoder state shared by the renderers factory and the error handler.
@@ -38,8 +38,8 @@ internal class DecoderPolicy {
     @Volatile var preferSoftware: Boolean = false
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
-    /** Jumps (ms) made past a damaged spot of a local file when the container can't be read there; small steps first. */
-    val skipAheadSteps: LongArray = longArrayOf(250L, 500L, 1_000L, 2_000L, 4_000L, 8_000L)
+    /** Chunk jumps (ms) past a damaged spot of a local file when a chunk/container can't be read there; small steps first. */
+    val skipAheadSteps: LongArray = longArrayOf(350L, 700L, 1_400L, 2_500L, 4_000L, 6_500L, 10_000L, 15_000L)
     /** How many times playback jumped over a damaged part of the file. */
     @Volatile var skipAheadCount: Int = 0
 
@@ -118,6 +118,33 @@ internal fun analyzeDecoderFailure(error: PlaybackException): DecoderFailure {
     val finalMime = rendererMime ?: mime
     val type = if (finalMime != null) MimeTypes.getTrackType(finalMime) else C.TRACK_TYPE_UNKNOWN
     return DecoderFailure(names.toList(), type, finalMime, isDecoder)
+}
+
+/** True for container/parser/chunk errors including IllegalStateException ("No valid ..."), EOF, or out-of-range reads. */
+@OptIn(UnstableApi::class)
+internal fun isChunkOrContainerError(error: PlaybackException): Boolean {
+    when (error.errorCode) {
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_UNSPECIFIED -> return true
+    }
+    var t: Throwable? = error
+    var depth = 0
+    while (t != null && depth < 10) {
+        when (t) {
+            is IllegalStateException,
+            is IllegalArgumentException,
+            is IndexOutOfBoundsException,
+            is java.io.EOFException -> return true
+        }
+        val next = t.cause
+        t = if (next === t) null else next
+        depth++
+    }
+    return false
 }
 
 /** Number of non-blacklisted decoders still available for [mimeType]; null when it can't be determined. */
@@ -199,24 +226,29 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             return false
         }
     } else {
-        if (localFallbackStage >= 2) return false
-        val containerError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
-            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
-        if (containerError && localFallbackStage < 1) {
-            // a container parse error ("Invalid integer size ...") on a big file is often a desynced read after a seek or a
-            // hiccup of the storage: a clean player restarted at the same position fixes it before the extractors are swapped
-            localFallbackStage = 1
-            Log.w(FB_TAG, "Container error ${error.errorCodeName}; restarting the player at $resumeAt ms")
-        } else if (containerError && policy.skipAheadCount < policy.skipAheadSteps.size) {
-            // like other players: a part of the file that can't be read is jumped over instead of stopping there
+        val chunkError = isChunkOrContainerError(error)
+        if (chunkError && policy.skipAheadCount < policy.skipAheadSteps.size) {
+            // Damaged chunk (including "IllegalStateException: No valid ..."): jump directly to the next clean chunk
+            // without showing buffering or restarting at the same broken offset.
             val jump = policy.skipAheadSteps[policy.skipAheadCount++]
-            resumeAt += jump
-            Log.w(FB_TAG, "Damaged part of the file near ${resumeAt - jump} ms; skipping ahead to $resumeAt ms")
-            // silent: no message; remembered so the same spot is skipped again if the user slides back over it
-            recovery.addBadRange((resumeAt - jump - 250L).coerceAtLeast(0L), resumeAt)
-        } else {
+            val startAt = resumeAt
+            val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+            resumeAt = startAt + jump
+            if (dur != null) resumeAt = resumeAt.coerceAtMost((dur - 50L).coerceAtLeast(startAt))
+            if (policy.skipAheadCount == 2 && localFallbackStage < 2) {
+                localFallbackStage = 2
+            } else {
+                localFallbackStage = maxOf(localFallbackStage, 1)
+            }
+            Log.w(FB_TAG, "Chunk/container error (${error.errorCodeName}) at $startAt ms; skipping directly to $resumeAt ms")
+            recovery.addBadRange((startAt - 250L).coerceAtLeast(0L), resumeAt)
+            _isBuffering.value = false
+            _isInitialStreamLoading.value = false
+        } else if (localFallbackStage < 2) {
             localFallbackStage = 2
             Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")
+        } else {
+            return false
         }
     }
 
@@ -226,6 +258,8 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     // the replacement player must be bound to the video surface again, otherwise it renders into nothing
     view.bindVideoSurface(exoPlayer, force = true)
     loadVideoInternal(path, resumeAt, keepFallbackStage = true)
+    _isBuffering.value = false
+    _isInitialStreamLoading.value = false
     try { exoPlayer?.play() } catch (_: Throwable) {}
     return true
 }

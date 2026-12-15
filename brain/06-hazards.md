@@ -16,8 +16,8 @@ Moving or renaming these classes or changing their `package` breaks app launch, 
 - `com.example.system.widgets.SlimMusicWidgetProvider` (`system/widgets/SlimMusicWidgetProvider.kt`)
 - `com.example.system.widgets.ContinueWatchingAppWidgetProvider` (`system/widgets/ContinueWatchingAppWidgetProvider.kt`)
 
-## 2. ProGuard / R8 Keep Rules (`app/proguard-rules.pro`, `app/proguard-cloudstream.pro`, `assrender/consumer-rules.pro`)
-- **`io.github.assrender.**`**: JNI `NativeBridge`, `AssDirectBridge`, and `MatroskaExtractor.extractorOutput` reflection kept by `assrender/consumer-rules.pro`.
+## 2. ProGuard / R8 Keep Rules (`app/proguard-rules.pro`, `app/proguard-cloudstream.pro`, `xe/consumer-rules.pro`)
+- **`io.github.xe.**`**: JNI `NativeBridge`, `AssDirectBridge`, and `MatroskaExtractor.extractorOutput` reflection kept by `xe/consumer-rules.pro`.
 - **`com.example.util.media.PluginJsEngine$Bridge`** (`providers/runtime/ProviderJsRuntimeHost.kt`): `@JavascriptInterface` exposed to WebView as `ViauraHost` and called by `app/src/main/assets/media/provider_js_runtime.js`. Keep exact class name, inner class name `Bridge`, package `com.example.util.media`, and all `@JavascriptInterface` method names/signatures.
 - **`com.example.util.media.PluginWebViewSolver$WafBridge`** (`providers/browser/HiddenWebViewChallengeSolver.kt`): `@JavascriptInterface` exposed as `ViauraWafHost`. Keep method signatures intact.
 - **`com.example.ui.state.**`** (`settings/state/`, `player/layout/PlayerControlLayoutModels.kt`): kept wholesale by ProGuard.
