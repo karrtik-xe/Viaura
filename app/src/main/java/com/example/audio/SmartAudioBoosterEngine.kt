@@ -169,7 +169,6 @@ internal class SmartAudioBoosterProcessor : BaseAudioProcessor() {
             val postPeak = framePeak * drive
             val ceiling = 0.935
             val limGainTarget = if (postPeak > ceiling) (ceiling / postPeak) else 1.0
-            val limCoeff = if (limGainTarget < (if (peakEnvelope > ceiling) ceiling / peakEnvelope else 1.0)) limAttack else limRelease
             if (postPeak > peakEnvelope) {
                 peakEnvelope += limAttack * (postPeak - peakEnvelope)
             } else {
