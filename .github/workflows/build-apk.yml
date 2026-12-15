@@ -36,12 +36,13 @@ env:
   BASE_VERSION: "1.0"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build & Package APKs
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 

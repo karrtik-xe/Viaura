@@ -38,9 +38,13 @@ internal class DecoderPolicy {
     @Volatile var preferSoftware: Boolean = false
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
+    /** Jumps (ms) made past a damaged spot of a local file when the container can't be read there; the 3rd one is the last. */
+    val skipAheadSteps: LongArray = longArrayOf(3_000L, 8_000L, 20_000L)
+    /** How many times playback jumped over a damaged part of the file. */
+    @Volatile var skipAheadCount: Int = 0
 
     fun isDirty(): Boolean =
-        retries > 0 || syncCodecQueueing || blacklist.isNotEmpty() || disabledTrackTypes.isNotEmpty()
+        retries > 0 || skipAheadCount > 0 || syncCodecQueueing || blacklist.isNotEmpty() || disabledTrackTypes.isNotEmpty()
 
     fun reset() {
         blacklist.clear()
@@ -48,6 +52,7 @@ internal class DecoderPolicy {
         disabledTrackTypes.clear()
         syncCodecQueueing = false
         retries = 0
+        skipAheadCount = 0
     }
 }
 
@@ -146,7 +151,8 @@ internal fun ViauraPlayerController.discardPlayerForFallback() {
  *  1. blacklist the decoder that failed and retry with the next one the device offers (hardware, then software)
  *  2. all decoders failed -> retry them once in MediaCodec synchronous mode (+ plain extractors)
  *  3. still failing -> disable only the failing track type (video or audio) so the rest keeps playing
- * Container/parser errors first restart the player at the same position once, then use the plain-extractor stage once;
+ * Container/parser errors first restart the player at the same position once, then jump over the unreadable spot (3 s, 8 s,
+ * 20 s further), then use the plain-extractor stage once;
  * other non-decoder errors go straight to the plain-extractor stage once.
  */
 @OptIn(UnstableApi::class)
@@ -159,7 +165,7 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     val view = engineView ?: return false
     if (policy.retries >= MAX_DECODER_RETRIES || path.isBlank()) return false
     val f = analyzeDecoderFailure(error)
-    val resumeAt = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs.coerceAtLeast(0L)
+    var resumeAt = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs.coerceAtLeast(0L)
 
     if (f.isDecoderError) {
         var progress = false
@@ -202,6 +208,15 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             // hiccup of the storage: a clean player restarted at the same position fixes it before the extractors are swapped
             localFallbackStage = 1
             Log.w(FB_TAG, "Container error ${error.errorCodeName}; restarting the player at $resumeAt ms")
+        } else if (containerError && policy.skipAheadCount < policy.skipAheadSteps.size) {
+            // like other players: a part of the file that can't be read is jumped over instead of stopping there
+            val jump = policy.skipAheadSteps[policy.skipAheadCount++]
+            resumeAt += jump
+            Log.w(FB_TAG, "Damaged part of the file near ${resumeAt - jump} ms; skipping ahead to $resumeAt ms")
+            val ctx = view.context.applicationContext
+            mainHandler.post {
+                try { Toast.makeText(ctx, "Damaged part of the file skipped", Toast.LENGTH_SHORT).show() } catch (_: Throwable) {}
+            }
         } else {
             localFallbackStage = 2
             Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")
