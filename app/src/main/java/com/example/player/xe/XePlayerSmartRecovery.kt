@@ -14,8 +14,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.example.util.media.DeviceQualityCap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
@@ -24,24 +22,35 @@ import kotlin.math.min
 private const val SR_TAG = "ViauraSmartRecovery"
 
 /** Local file: buffering this long means the chunk is damaged -> auto-jump immediately without showing buffering. */
-private const val LOCAL_BUFFER_STALL_MS = 120L
+private const val LOCAL_BUFFER_STALL_MS = 180L
 /** Local file: position did not move while playing. */
-private const val LOCAL_FREEZE_MS = 320L
+private const val LOCAL_FREEZE_MS = 500L
 /** Online: position did not move while playing. */
-private const val FREEZE_MS = 900L
+private const val FREEZE_MS = 1_100L
 /** Online: data is buffered ahead but the decoder does not start. */
-private const val REMOTE_DECODE_STALL_MS = 2_500L
+private const val REMOTE_DECODE_STALL_MS = 4_000L
 /** Online: nothing arrives from the network at all. */
 private const val REMOTE_NET_STALL_MS = 12_000L
 /** Minimum gap between two recovery actions so each one gets time to work. */
-private const val ACTION_GAP_MS = 180L
+private const val ACTION_GAP_MS = 280L
 /** Clock keeps running but no video frame reached the screen. */
-private const val LOCAL_FRAME_FREEZE_MS = 850L
-private const val REMOTE_FRAME_FREEZE_MS = 1_600L
-/** Playback must produce new frames & advance cleanly for this long before resetting escalation. */
-private const val HEALTHY_RECOVERY_MS = 2_000L
-/** Exponential forward steps (ms) to skip brief glitches OR multi-minute corrupted segments cleanly. */
-private val NUDGE_STEPS_MS = longArrayOf(350L, 850L, 2_000L, 4_500L, 10_000L, 20_000L, 40_000L, 60_000L)
+private const val FRAME_FREEZE_MS = 2_000L
+/** Small forward steps (ms) used to get past an unplayable spot. Never big jumps. */
+private val NUDGE_STEPS_MS = longArrayOf(
+    250L, 450L, 800L, 1_500L, 2_500L, 4_000L, 7_000L, 12_000L, 20_000L, 35_000L, 60_000L, 120_000L
+)
+/** The decoder is only switched after the first small nudges failed; a damaged file must never push playback to a weaker decoder first. */
+private const val DECODER_SWITCH_STAGE = 4
+/** Jump sizes (ms) after a player error caused by damaged data; growing so even minutes of damage are crossed quickly. */
+private val DAMAGE_SKIP_STEPS_MS = longArrayOf(
+    800L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 60_000L, 120_000L, 240_000L, 480_000L
+)
+/** Clean playback for this long = the damaged spot is behind us, the jump size starts small again. */
+private const val DAMAGE_SPOT_RESET_MS = 30_000L
+/** A decoder that keeps failing on one spot / on the whole file is the culprit, not the data: use the decoder ladder. */
+private const val DAMAGE_DECODER_SPOT_LIMIT = 6
+private const val DAMAGE_DECODER_TOTAL_LIMIT = 60
+private const val DAMAGE_CONTAINER_TOTAL_LIMIT = 300
 /** Resolution ladder (short side, in lines) used when frames are being dropped. */
 private const val DROP_WINDOW_MS = 5_000L
 private const val DROP_LIMIT = 25
@@ -69,10 +78,6 @@ internal class SmartRecoveryState {
     @Volatile var quietUntil = 0L
     @Volatile var netReloads = 0
     @Volatile var netReloadSpotMs = -1L
-    @Volatile var healthySinceAt = 0L
-    @Volatile var healthyBaseFrames = 0L
-    @Volatile var probeInFlight = false
-    @Volatile var midStreamDecodeSkips = 0
 
     /** Parts of the media that were jumped over; when playback reaches one again it is skipped silently. */
     val badRanges = CopyOnWriteArrayList<LongArray>()
@@ -95,9 +100,13 @@ internal class SmartRecoveryState {
     @Volatile var lastCapStepAt = 0L
     @Volatile var singleFileDecoderSwitched = false
 
-    fun isInUserSeekWindow(): Boolean = SystemClock.elapsedRealtime() < quietUntil
+    // ---- damaged data (in-place skip) ----
+    @Volatile var framesAtLoad = 0L
+    @Volatile var damageSkips = 0
+    @Volatile var damageSkipsTotal = 0
+    @Volatile var lastDamageAt = 0L
 
-    fun hasRenderedHealthyFrames(): Boolean = frameCounter.get() >= 8L
+    fun isInUserSeekWindow(): Boolean = SystemClock.elapsedRealtime() < quietUntil
 
     fun onUserSeek(isLocalMedia: Boolean = true) {
         val now = SystemClock.elapsedRealtime()
@@ -108,8 +117,6 @@ internal class SmartRecoveryState {
         lastProgressAt = now
         frameMarkAt = now
         frameMarkCount = -1L
-        healthySinceAt = 0L
-        healthyBaseFrames = frameCounter.get()
     }
 
     fun addBadRange(startMs: Long, endMs: Long) {
@@ -137,7 +144,11 @@ internal class SmartRecoveryState {
         frameMarkCount = -1L
         frameMarkAt = now
         checkToken++
+        framesAtLoad = frameCounter.get()
+        damageSkips = 0
         if (!keepHistory) {
+            damageSkipsTotal = 0
+            lastDamageAt = 0L
             badRanges.clear()
             stallStage = 0
             stallSpotMs = -1L
@@ -152,13 +163,6 @@ internal class SmartRecoveryState {
             lastCapStepAt = 0L
             singleFileDecoderSwitched = false
             decoderName = null
-            healthySinceAt = 0L
-            healthyBaseFrames = 0L
-            probeInFlight = false
-            midStreamDecodeSkips = 0
-        } else {
-            healthySinceAt = 0L
-            probeInFlight = false
         }
     }
 }
@@ -336,114 +340,67 @@ internal fun ViauraPlayerController.smartRecoveryTick(p: ExoPlayer, pos: Long) {
     }
 
     s.bufferingSince = 0L
-    val currentFrames = s.frameCounter.get()
     if (pos != s.lastPosMs) {
         s.lastPosMs = pos
         s.lastProgressAt = now
-        if (s.stallSpotMs >= 0L) {
-            if (s.healthySinceAt == 0L) {
-                s.healthySinceAt = now
-                s.healthyBaseFrames = currentFrames
-            } else if (currentFrames > s.healthyBaseFrames + 6L &&
-                now - s.healthySinceAt >= HEALTHY_RECOVERY_MS &&
-                pos - s.stallSpotMs > 1_500L
-            ) {
-                s.stallStage = 0
-                s.stallSpotMs = -1L
-                s.healthySinceAt = 0L
-                s.midStreamDecodeSkips = 0
-            }
+        if (s.stallSpotMs >= 0L && pos - s.stallSpotMs > 2_500L) {
+            s.stallStage = 0
+            s.stallSpotMs = -1L
         }
         if (s.netReloadSpotMs >= 0L && abs(pos - s.netReloadSpotMs) > 8_000L) {
             s.netReloads = 0
             s.netReloadSpotMs = -1L
         }
     } else if (state == Player.STATE_READY && p.isPlaying && now - s.lastProgressAt >= (if (network) FREEZE_MS else LOCAL_FREEZE_MS)) {
-        s.healthySinceAt = 0L
         recoverStall(p, pos, now, canSkip = true)
     }
     if (state == Player.STATE_READY) checkVideoFrames(p, pos, now)
 }
 
 /**
- * Silent corruption/stall ladder:
- *  - Remote streams: first re-sync in place (stage 0), then exponential NEXT_SYNC jumps.
- *  - Local/seekable files: skip immediately past damaged frames using NEXT_SYNC (so ExoPlayer lands on
- *    a clean keyframe without decoding corrupted frames) + background MediaExtractor sync probe to jump
- *    over multi-second or multi-minute damaged clips in a single hop, with zero visible buffering.
+ * Silent ladder: 1) re-sync at the same position, 2-4) forward steps (250 ms, 450 ms, 800 ms) to the next clean key
+ * frame, 5) switch to another decoder (only if one exists), then 6+) growing forward steps (1.5 s ... 2 min) so even
+ * minutes of damaged video are crossed. No toast, no message: the viewer only notices a fraction of a second at most.
  */
 @OptIn(UnstableApi::class)
-internal fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Long, canSkip: Boolean) {
+private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Long, canSkip: Boolean) {
     val s = recovery
     val network = isNetworkSource()
     if (now - s.lastActionAt < ACTION_GAP_MS) return
-    if (s.stallSpotMs < 0L || (s.stallStage == 0 && abs(pos - s.stallSpotMs) > 4_000L)) {
+    if (s.stallSpotMs < 0L || abs(pos - s.stallSpotMs) > 4_000L) {
         s.stallSpotMs = pos
         // Local/downloaded files never benefit from re-seeking to the same broken millisecond: jump ahead immediately
         s.stallStage = if (!network) 1 else 0
     }
-    s.healthySinceAt = 0L
     s.lastActionAt = now
     s.lastProgressAt = now
     s.bufferingSince = if (p.playbackState == Player.STATE_BUFFERING) now else 0L
-    val stage = s.stallStage++
+    var stage = s.stallStage++
+    if (stage == DECODER_SWITCH_STAGE && !hasAlternativeDecoder(p.videoFormat?.sampleMimeType, s.decoderName, decoderPolicy)) {
+        // nothing to switch to: keep nudging instead of rebuilding the player for nothing
+        stage = s.stallStage++
+    }
     when {
         stage == 0 -> {
             Log.w(SR_TAG, "Stall at $pos ms; re-syncing in place")
             resyncInPlace(p, pos)
         }
+        stage == DECODER_SWITCH_STAGE -> {
+            Log.w(SR_TAG, "Stall at $pos ms persists; switching decoder")
+            switchDecoderAndReload(p, pos, keepHardwarePreference = false)
+        }
         else -> {
             if (!canSkip) return
-            val stepIdx = (stage - 1).coerceAtMost(NUDGE_STEPS_MS.lastIndex)
-            val step = NUDGE_STEPS_MS[stepIdx]
+            val idx = (if (stage < DECODER_SWITCH_STAGE) stage - 1 else stage - 2).coerceIn(0, NUDGE_STEPS_MS.size - 1)
+            val step = NUDGE_STEPS_MS[idx]
             val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
             var target = pos + step
             if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
+            if (target <= pos) return
             if (!network) _isBuffering.value = false
-            if (target > pos) {
-                Log.w(SR_TAG, "Stall/corruption at $pos ms (stage=$stage); silent keyframe skip to $target ms")
-                s.addBadRange((pos - 200L).coerceAtLeast(0L), target)
-                seekNextSync(p, target)
-                if (!network) launchBackgroundCleanKeyframeProbe(pos, dur ?: 0L)
-            } else if (stage >= NUDGE_STEPS_MS.size && network) {
-                Log.w(SR_TAG, "Remote stall at $pos ms persists; switching decoder")
-                switchDecoderAndReload(p, pos, keepHardwarePreference = false)
-            }
-        }
-    }
-}
-
-@OptIn(UnstableApi::class)
-private fun ViauraPlayerController.launchBackgroundCleanKeyframeProbe(fromMs: Long, durationMs: Long) {
-    val s = recovery
-    if (s.probeInFlight) return
-    val path = currentFilePath ?: return
-    val ctx = engineView?.context?.applicationContext ?: return
-    if (isNetworkSource() || archiveStreamMode) return
-    s.probeInFlight = true
-    playerScope.launch(Dispatchers.IO) {
-        try {
-            val cleanMs = probeNextCleanKeyframeMs(ctx, path, fromMs, durationMs)
-            if (cleanMs != null && !isReleased && currentFilePath == path) {
-                mainHandler.post {
-                    val p = exoPlayer
-                    if (!isReleased && p != null && currentFilePath == path) {
-                        val cur = p.currentPosition.coerceAtLeast(0L)
-                        // If playback is still stuck near the damaged spot or has not moved past cleanMs - 400ms,
-                        // jump straight to the clean keyframe cluster in one hop.
-                        if (cur >= fromMs - 400L && cur < cleanMs - 450L &&
-                            (p.playbackState == Player.STATE_BUFFERING || s.stallStage > 0 || s.frameCounter.get() == s.frameMarkCount)
-                        ) {
-                            s.addBadRange((fromMs - 200L).coerceAtLeast(0L), cleanMs)
-                            _isBuffering.value = false
-                            Log.w(SR_TAG, "Probe jumping straight to clean keyframe $cleanMs ms (from $cur ms)")
-                            seekNextSync(p, cleanMs)
-                        }
-                    }
-                }
-            }
-        } finally {
-            s.probeInFlight = false
+            Log.w(SR_TAG, "Stall at $pos ms; silent auto-skip to next clean frame after $target ms")
+            s.addBadRange((pos - 200L).coerceAtLeast(0L), target)
+            seekNextSync(p, target)
         }
     }
 }
@@ -452,15 +409,29 @@ private fun ViauraPlayerController.launchBackgroundCleanKeyframeProbe(fromMs: Lo
 private fun resyncInPlace(p: ExoPlayer, pos: Long) = seekExact(p, pos)
 
 @OptIn(UnstableApi::class)
-internal fun seekNextSync(p: ExoPlayer, targetMs: Long) {
-    p.setSeekParameters(SeekParameters.NEXT_SYNC)
-    p.seekTo(targetMs.coerceAtLeast(0L))
-}
-
-@OptIn(UnstableApi::class)
 private fun seekExact(p: ExoPlayer, targetMs: Long) {
     p.setSeekParameters(SeekParameters.EXACT)
     p.seekTo(targetMs.coerceAtLeast(0L))
+}
+
+/**
+ * Jump forward to the first KEY frame at or after [targetMs]. After damage the previous key frame is part of the
+ * damaged picture group, so an exact seek would decode the broken frames again; the next key frame is clean.
+ */
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.seekNextSync(p: ExoPlayer, targetMs: Long) {
+    p.setSeekParameters(SeekParameters.NEXT_SYNC)
+    p.seekTo(targetMs.coerceAtLeast(0L))
+    restoreSeekParametersLater(p)
+}
+
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.restoreSeekParametersLater(p: ExoPlayer) {
+    mainHandler.postDelayed({
+        if (!isReleased && exoPlayer === p) {
+            p.setSeekParameters(if (preciseSeekingEnabled) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+        }
+    }, 2_500L)
 }
 
 /** When playback reaches a spot that was already jumped over (e.g. after the user slid back), skip it again silently. */
@@ -468,7 +439,7 @@ private fun seekExact(p: ExoPlayer, targetMs: Long) {
 private fun ViauraPlayerController.skipKnownBadRange(p: ExoPlayer, pos: Long, now: Long): Boolean {
     val s = recovery
     val state = p.playbackState
-    if (s.badRanges.isEmpty() || !p.playWhenReady || state == Player.STATE_IDLE || state == Player.STATE_ENDED || now - s.lastBadSkipAt < 250L) {
+    if (s.badRanges.isEmpty() || !p.playWhenReady || state == Player.STATE_IDLE || state == Player.STATE_ENDED || now - s.lastBadSkipAt < 350L) {
         return false
     }
     for (r in s.badRanges) {
@@ -559,8 +530,87 @@ internal fun ViauraPlayerController.smartRecoverFromPlayerError(
             }, delayMs)
             return true
         }
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> {
+            val resumeAt = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs
+            return trySkipDamagedSpot(error, player, analyzeDecoderFailure(error), resumeAt)
+        }
     }
     return false
+}
+
+/**
+ * Damaged data (corrupted frames / chunks): instead of rebuilding the player or blacklisting a perfectly good
+ * hardware decoder, the same player is re-prepared a little further on, at the first clean key frame. The jump grows
+ * (0.8 s ... 8 min) while the damage continues. No toast, no buffering spinner. Returns false when the error is not
+ * caused by damaged data (incompatible decoder, first frames of a file, a decoder that fails again and again).
+ */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.trySkipDamagedSpot(
+    error: PlaybackException,
+    player: ExoPlayer,
+    failure: DecoderFailure,
+    resumeAt: Long
+): Boolean {
+    if (isReleased) return false
+    val s = recovery
+    val code = error.errorCode
+    val incompatible = code == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+        code == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+        code == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+    val playedBefore = s.frameCounter.get() - s.framesAtLoad >= 12L ||
+        (mediaReady && resumeAt - lastLoadStartMs >= 1_500L)
+    val corruptDecode = failure.isDecoderError && !incompatible && playedBefore
+    val damagedContainer = !failure.isDecoderError && isChunkOrContainerError(error)
+    if (!corruptDecode && !damagedContainer) return false
+
+    val now = SystemClock.elapsedRealtime()
+    if (now - s.lastDamageAt > DAMAGE_SPOT_RESET_MS) s.damageSkips = 0
+    if (corruptDecode && (s.damageSkips >= DAMAGE_DECODER_SPOT_LIMIT || s.damageSkipsTotal >= DAMAGE_DECODER_TOTAL_LIMIT)) {
+        return false
+    }
+    // endless skipping must never hide a genuine bug: after many jumps the normal error handling takes over
+    if (damagedContainer && s.damageSkipsTotal >= DAMAGE_CONTAINER_TOTAL_LIMIT) return false
+    val step = DAMAGE_SKIP_STEPS_MS[s.damageSkips.coerceAtMost(DAMAGE_SKIP_STEPS_MS.size - 1)]
+    s.damageSkips++
+    s.damageSkipsTotal++
+    s.lastDamageAt = now
+
+    val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+    var target = resumeAt + step
+    if (dur != null) {
+        if (resumeAt >= dur - 400L) {
+            // the damage reaches the end of the file: finish like a normal end of playback
+            Log.w(SR_TAG, "Damaged data until the end of the file at $resumeAt ms; finishing playback")
+            _isBuffering.value = false
+            _isInitialStreamLoading.value = false
+            _isPlaying.value = false
+            _eofReached.value = true
+            try { player.pause() } catch (_: Throwable) {}
+            return true
+        }
+        target = target.coerceAtMost(dur - 100L)
+    }
+    Log.w(SR_TAG, "Damaged data at $resumeAt ms (${error.errorCodeName}); silently continuing from the next clean frame after $target ms")
+    s.addBadRange((resumeAt - 200L).coerceAtLeast(0L), target)
+    s.quietUntil = now + 1_000L
+    s.stallStage = 0
+    s.stallSpotMs = -1L
+    s.bufferingSince = 0L
+    s.lastProgressAt = now
+    s.frameMarkCount = -1L
+    s.frameMarkAt = now
+    _isBuffering.value = false
+    _isInitialStreamLoading.value = false
+    return try {
+        player.setSeekParameters(SeekParameters.NEXT_SYNC)
+        player.seekTo(target)
+        player.prepare()
+        if (_playWhenReady.value) player.play()
+        restoreSeekParametersLater(player)
+        true
+    } catch (_: Throwable) {
+        false
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -582,19 +632,10 @@ private fun ViauraPlayerController.checkVideoFrames(p: ExoPlayer, pos: Long, now
         s.frameMarkAt = now
         return
     }
-    val freezeLimit = if (isNetworkSource()) REMOTE_FRAME_FREEZE_MS else LOCAL_FRAME_FREEZE_MS
-    if (pos - s.frameMarkPos >= freezeLimit && now - s.frameMarkAt >= freezeLimit) {
+    if (pos - s.frameMarkPos >= FRAME_FREEZE_MS && now - s.frameMarkAt >= FRAME_FREEZE_MS) {
         s.frameMarkPos = pos
         s.frameMarkAt = now
-        if (s.surfaceLost) {
-            recoverVideoOutput("no frames while the clock runs (surface lost)")
-        } else {
-            // Live surface + clock/audio advancing with zero video frames = corrupted video frames in stream!
-            // Jump directly past the broken frames to the next clean keyframe without reloading audio/player.
-            Log.w(SR_TAG, "Video frames frozen at $pos ms while clock advances; auto-skipping corrupted segment")
-            s.healthySinceAt = 0L
-            recoverStall(p, pos, now, canSkip = true)
-        }
+        recoverVideoOutput("no frames while the clock runs")
     }
 }
 

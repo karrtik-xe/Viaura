@@ -11,6 +11,7 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
  * 1. Sets [AssSubtitleParserFactory] so ExoPlayer doesn't crash on ASS tracks
  * 2. Replaces MatroskaExtractor with [AssMatroskaExtractor] to eavesdrop
  *    on raw ASS data for libass rendering
+ * 3. Wraps it in [ResilientMatroskaExtractor] so corrupted parts of a file are jumped over automatically
  */
 @UnstableApi
 class AssExtractorsFactory(
@@ -25,7 +26,8 @@ class AssExtractorsFactory(
 
         return defaults.map { extractor ->
             if (extractor is MatroskaExtractor && extractor !is AssMatroskaExtractor) {
-                AssMatroskaExtractor(handler)
+                // Damaged clusters / unreadable sectors are skipped inside the extractor (no player error, no restart)
+                ResilientMatroskaExtractor(AssMatroskaExtractor(handler))
             } else {
                 extractor
             }

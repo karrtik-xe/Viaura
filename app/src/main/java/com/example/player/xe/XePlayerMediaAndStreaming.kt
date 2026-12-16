@@ -595,9 +595,8 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 try { smartRecoveryTick(p, pos) } catch (_: Throwable) {}
             }
             val interval = when {
-                externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 50L
-                (recovery.badRanges.isNotEmpty() || recovery.stallStage > 0 || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 45L
-                p?.isPlaying == true -> 90L
+                externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 60L
+                (recovery.badRanges.isNotEmpty() || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 50L
                 else -> 200L
             }
             delay(interval)

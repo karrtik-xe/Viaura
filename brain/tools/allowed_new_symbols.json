@@ -2834,31 +2834,27 @@
     },
     {
       "package": "com.example.player",
-      "name": "HEALTHY_RECOVERY_MS"
+      "name": "DAMAGE_CONTAINER_TOTAL_LIMIT"
     },
     {
       "package": "com.example.player",
-      "name": "LOCAL_FRAME_FREEZE_MS"
+      "name": "DAMAGE_DECODER_SPOT_LIMIT"
     },
     {
       "package": "com.example.player",
-      "name": "MIN_HEALTHY_CONSECUTIVE_FRAMES"
+      "name": "DAMAGE_DECODER_TOTAL_LIMIT"
     },
     {
       "package": "com.example.player",
-      "name": "PROBE_BUDGET_MS"
+      "name": "DAMAGE_SKIP_STEPS_MS"
     },
     {
       "package": "com.example.player",
-      "name": "PROBE_TAG"
+      "name": "DAMAGE_SPOT_RESET_MS"
     },
     {
       "package": "com.example.player",
-      "name": "REMOTE_FRAME_FREEZE_MS"
-    },
-    {
-      "package": "com.example.player",
-      "name": "ViauraPlayerController.launchBackgroundCleanKeyframeProbe"
+      "name": "DECODER_SWITCH_STAGE"
     },
     {
       "package": "com.example.player",
@@ -2870,23 +2866,19 @@
     },
     {
       "package": "com.example.player",
+      "name": "ViauraPlayerController.restoreSeekParametersLater"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.seekNextSync"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.trySkipDamagedSpot"
+    },
+    {
+      "package": "com.example.player",
       "name": "XeAnime4kGlView"
-    },
-    {
-      "package": "com.example.player",
-      "name": "checkConsecutiveSamples"
-    },
-    {
-      "package": "com.example.player",
-      "name": "probeNextCleanKeyframeMs"
-    },
-    {
-      "package": "com.example.player",
-      "name": "seekNextSync"
-    },
-    {
-      "package": "com.example.player",
-      "name": "verifyCleanSyncCluster"
     },
     {
       "package": "com.example.ui.components",

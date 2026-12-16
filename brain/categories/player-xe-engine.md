@@ -8,13 +8,12 @@ Folder: `player/xe/`.
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
 | `player/xe/XeAnime4kGlView.kt` | GPU OpenGL ES 2.0 multi-pass Anime4K shader view & quality modes | `Anime4kMode`, `XeAnime4kGlView` | 435 |
-| `player/xe/XeMediaCorruptionProbe.kt` | MediaExtractor forward sync-cluster probe for corrupted video segments | `probeNextCleanKeyframeMs` | 116 |
 | `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 305 |
-| `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (container error → restart → skip damaged part; next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 234 |
+| `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (damaged data → in-place jump to next clean key frame via `trySkipDamagedSpot`; only then next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 234 |
 | `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 290 |
 | `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 220 |
 | `player/xe/XePlayerMediaAndStreaming.kt` | ExoPlayer creation, OkHttp/fd DataSource, MergingMediaSource, HLS & polling | `ensureExoPlayerCreated`, `loadVideoInternal`, `startPollingLoop` | 740 |
-| `player/xe/XePlayerSmartRecovery.kt` | Smart playback recovery, adaptive frame-drop resolution cap & surface output restore | `SmartRecoveryState`, `installSmartPlaybackHooks`, `smartRecoveryTick`, `smartRecoverFromPlayerError`, `recoverVideoOutput` | 612 |
+| `player/xe/XePlayerSmartRecovery.kt` | Smart playback recovery (stall ladder with NEXT_SYNC jumps, in-place damaged-data skip), adaptive frame-drop resolution cap & surface output restore | `SmartRecoveryState`, `installSmartPlaybackHooks`, `smartRecoveryTick`, `smartRecoverFromPlayerError`, `trySkipDamagedSpot`, `recoverVideoOutput` | 739 |
 | `player/xe/XePlayerSubtitlePipeline.kt` | Xe + SubtitleView coordination, secondary PGS/`.sup` support, dual subs, raw/adv ASS & AI translate | `selectSubtitleTracksAtomicImpl`, `addExternalSubtitleImpl`, `translateSubtitleTrackImpl` | 946 |
 | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | Live libass style override bridge (primary & secondary), PGS `.sup` parser, font resolver & local MKV track preloader | `pushAssStyleOverrideNow`, `pushSecondaryAssStyleOverrideNow`, `resolveSubtitleRenderFontFamily`, `preloadLocalMkvTrackAsync` | 755 |
 | `player/xe/XePlayerTrackDiscovery.kt` | ExoPlayer Tracks mapping, audio switching, chapters & cue seek | `refreshTracksAndChaptersImpl`, `setAudioTrackImpl`, `seekToChapterImpl` | 210 |
@@ -39,6 +38,7 @@ Folder: `player/xe/`.
 - `categories/network-and-media-server.md`: `network/stream/StreamRequestHeaderOptions.kt`.
 
 ## 6. Hazards
+- Corrupted-data skipping: `ResilientMatroskaExtractor` (module `:xe`, package `io.github.xe`, created by `AssExtractorsFactory`) wraps the Matroska extractor: on a parser error it resets the parser, scans to the next valid Cluster (`1F 43 B6 75`) and holds back video until a key frame. Player-side counterpart: `trySkipDamagedSpot` in `XePlayerSmartRecovery.kt` (in-place `NEXT_SYNC` jump, growing steps). Do not blacklist decoders for damaged data.
 - Keep `AssMatroskaExtractor`, `AssDirectBridge`, and `NativeBridge` protected by `xe/consumer-rules.pro` for release R8 builds.
 
 ## 7. Zipped Parts
