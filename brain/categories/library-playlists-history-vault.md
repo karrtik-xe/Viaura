@@ -9,7 +9,7 @@ Folders: `library/playlists/`, `library/history/`, `library/vault/`, `library/ar
 |---|---|---|---:|
 | `library/archive/ArchiveByteSources.kt` | Seekable URI/HTTP archive byte sources without copying | `UriArchiveSource`, `HttpArchiveSource`, `LimitedInputStream` | 177 |
 | `library/archive/ArchiveEntryRandomAccess.kt` | Random-access reader & MediaDataSource for archived videos | `ArchiveEntryDataSource`, `ArchiveSeekableReader` | 189 |
-| `library/archive/ArchiveLoopbackStreamServer.kt` | Local HTTP `127.0.0.1` server streaming entries from archives to mpv | `ArchiveStreamServer` | 381 |
+| `library/archive/ArchiveLoopbackStreamServer.kt` | Local HTTP `127.0.0.1` server streaming entries from archives to xe | `ArchiveStreamServer` | 381 |
 | `library/archive/ArchiveModels.kt` | Archive TOC entry, kind, and exception models | `ArchiveEntry`, `ArchiveKind`, `ArchiveScan`, `ArchiveException` | 62 |
 | `library/archive/ArchiveRecordStore.kt` | Persists archive playlist locations and cached TOCs | `ArchiveRecord`, `ArchiveStore` | 227 |
 | `library/archive/ArchiveTocEngine.kt` | Reads ZIP/TAR/RAR table of contents in-place | `ArchiveEngine` | 334 |
@@ -56,7 +56,7 @@ Folders: `library/playlists/`, `library/history/`, `library/vault/`, `library/ar
 - **Private vault PIN or locked folders**: open `library/vault/PrivateVaultStore.kt`.
 
 ## 4. Data Flow
-`HomeScreen` (`library/home/HomeLibraryScreen.kt`) hosts `CustomPlaylistsTabContent` and `RecentlyPlayedTabContent`. Playlists persist via `PlaylistManager`, `ArchiveStore`, and `PlaylistMarkStore`; playback positions persist via `PlaybackHistoryManager` and `MediaSeenManager`. When an archive entry is played, `ArchiveStreamServer` serves byte ranges over loopback HTTP to `MpvPlayerController`.
+`HomeScreen` (`library/home/HomeLibraryScreen.kt`) hosts `CustomPlaylistsTabContent` and `RecentlyPlayedTabContent`. Playlists persist via `PlaylistManager`, `ArchiveStore`, and `PlaylistMarkStore`; playback positions persist via `PlaybackHistoryManager` and `MediaSeenManager`. When an archive entry is played, `ArchiveStreamServer` serves byte ranges over loopback HTTP to `XePlayerController`.
 
 ## 5. Related Categories & Files
 - `categories/library-home-and-scan.md`: `library/home/HomeLibraryScreen.kt`, `library/home/HomeFolderTreeHelpers.kt`.

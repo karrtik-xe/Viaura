@@ -243,7 +243,7 @@ object CustomSubtitlePersistenceManager {
         val currentList = getAttachedSubtitles(context, path, videoId, uriString, title).toMutableList()
 
         // Selecting the same uploaded subtitle again must be idempotent. Earlier versions
-        // created a new timestamped private copy on every selection, then MPV saw a new path
+        // created a new timestamped private copy on every selection, then XE saw a new path
         // and another external track was added. Match by the ORIGINAL source identity first.
         fun sameSource(record: AttachedSubtitleRecord): Boolean {
             if (sourcePath.isNotBlank() && record.sourcePath.isNotBlank()) {

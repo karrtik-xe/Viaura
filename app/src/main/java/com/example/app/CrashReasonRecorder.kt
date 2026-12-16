@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * Keeps the reason of the last crash so it can be read on the phone itself (no computer / logcat needed).
  *
  * - A Kotlin / Java crash is written to `last_crash.txt` right before the process dies, then the normal crash handling goes on.
- * - A native crash (libmpv, JNI) cannot be caught from Kotlin; on Android 11+ the system's own exit record of the
+ * - A native crash (the xe engine, JNI) cannot be caught from Kotlin; on Android 11+ the system's own exit record of the
  *   previous run (signal / reason) is read instead.
  *   Since Android 12 that record is a binary tombstone; [CrashTombstoneDecoder] turns it into readable text (signal, backtrace, registers ...).
  * - [breadcrumb] notes the last important actions (e.g. "play download X") and they are printed at the end of the next crash report.

@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Metadata-only part of mpvRx's torrent engine (AGPL-3.0). It resolves a magnet / .torrent source into a file list for
+ * Metadata-only part of xe's torrent engine (AGPL-3.0). It resolves a magnet / .torrent source into a file list for
  * the download picker. There is NO playback / streaming here: the chosen file is fetched by [TorrentDownloadEngine].
  */
 

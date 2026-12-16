@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Viaura addition on top of the mpvRx yt-dlp runtime (AGPL-3.0-or-later).
+ * Viaura addition on top of the xe yt-dlp runtime (AGPL-3.0-or-later).
  *
  * Starting `yt-dlp` costs several seconds on a phone (Python start + importing yt-dlp), and that was paid for EVERY quality
  * list. The worker keeps ONE Python process alive with yt-dlp already imported (assets/ytdl/ytdlp_worker_loop.py) and answers

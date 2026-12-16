@@ -153,7 +153,7 @@ internal fun SubtitleFontManager.prepareSystemFallbackFonts(context: Context, fo
         val again = systemFallbacks
         if (systemFallbackKey == key && (again.isEmpty() || again.all { it.link.exists() })) return again
         // Most links live OUTSIDE sub_fonts. libass reads every file of its fonts folder each time a subtitle
-        // track is started (select / switch), on mpv's core thread; ~100 linked system fonts (100+ MB) made
+        // track is started (select / switch), on xe's core thread; ~100 linked system fonts (100+ MB) made
         // every subtitle change stall picture and sound. Only the few fonts that must always be found by libass
         // (the phone's default font + the phone-language fonts) are also linked into sub_fonts. The rest is still
         // found by fontconfig by family name (their folders are in fonts.conf).

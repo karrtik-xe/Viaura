@@ -44,7 +44,7 @@ import kotlin.coroutines.resume
  * ------------------------------------------------------------------------------------------------
  * LIQUID GLASS FOR THE VIDEO PLAYER CONTROLS
  *
- * mpv draws the video on a native SurfaceView, and Compose cannot blur / refract what a SurfaceView shows. So while
+ * xe draws the video on a native SurfaceView, and Compose cannot blur / refract what a SurfaceView shows. So while
  * Liquid Glass is ON and the controls are visible, a small copy of the video (about 1/6 size, PixelCopy, ~15 fps) is
  * kept in [VideoGlassSource]. Every glass control draws that copy behind itself - lined up exactly with the real video -
  * through a RenderEffect chain: saturation boost -> blur -> lens refraction at the edges (Android 13+).

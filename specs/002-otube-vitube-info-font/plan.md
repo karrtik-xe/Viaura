@@ -3,7 +3,7 @@
 **Branch**: `002-otube-vitube-info-font` | **Date**: 2026-12-10 | **Spec**: [spec.md](file:///data/user/0/god.kernex/files/home/projects/Viaura/specs/002-otube-vitube-info-font/spec.md)
 
 ## Technical Context
-- **Language/Framework**: Kotlin, Jetpack Compose Material 3 + Viaura Liquid Glass (`glass/`, `theme/`), NewPipeExtractor, libmpv.
+- **Language/Framework**: Kotlin, Jetpack Compose Material 3 + Viaura Liquid Glass (`glass/`, `theme/`), NewPipeExtractor, the xe engine.
 - **Constraints**: Preserve Liquid Glass visual language; all thresholds/label-lists/keywords/cache-limits centralized in single companion/object constant blocks; non-destructive fallback on NewPipe/network errors; 3-language i18n JSON keys; update `brain.md`.
 
 ## Architecture Decisions

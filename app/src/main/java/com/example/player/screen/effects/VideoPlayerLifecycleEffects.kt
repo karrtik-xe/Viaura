@@ -178,7 +178,7 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         controller.setVideoFilterAndAdjustments(state.videoFilterPreset, state.manualVideoAdjustments)
     }
 
-    // Flip Vertical / Mirror -> actual mpv video frames. Keyed on resolvedPlayablePath so the state
+    // Flip Vertical / Mirror -> actual xe video frames. Keyed on resolvedPlayablePath so the state
     // (which is reset per video via remember(currentVideo)) is pushed again whenever the video changes.
     LaunchedEffect(state.resolvedPlayablePath, state.isVideoFlippedVertically, state.isVideoMirrored) {
         controller.setVideoTransform(

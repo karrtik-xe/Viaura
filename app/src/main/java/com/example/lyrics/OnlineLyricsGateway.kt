@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-/** Application-facing bridge to the full MpvRx provider repository. */
+/** Application-facing bridge to the full Xe provider repository. */
 object OnlineLyricsService {
     @Volatile private var repository: LyricsRepository? = null
     @Volatile private var preferences: AudioPreferences? = null

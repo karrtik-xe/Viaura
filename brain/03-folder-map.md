@@ -102,7 +102,7 @@
 | `providers/ui/` | 3 | `com.example.ui.screens` | Provider home page, hero slider, post cards, plugin repository manager UI |
 | `settings/` | 1 | `com.example.util` | Settings XML export/import backup manager |
 | `settings/about/` | 2 | `com.example.ui.components` | About dashboard panel and device display/audio/hardware probe |
-| `settings/advanced/` | 3 | `com.example.ui.components`, `com.example.ui.state` | Advanced settings tab (`mpv.conf`, `input.conf`, crash/diagnostic settings) |
+| `settings/advanced/` | 3 | `com.example.ui.components`, `com.example.ui.state` | Advanced settings tab (`xe.conf`, `input.conf`, crash/diagnostic settings) |
 | `settings/ai/` | 2 | `com.example.ui.components` | AI Features settings tab and shared AI row widgets |
 | `settings/appearance/` | 3 | `com.example.ui.components` | Interface Appearance tab, theme gradient editor, live preview controls |
 | `settings/dashboard/` | 8 | `com.example.ui.components` | Settings dashboard sheet host, search overlay/focus, chrome widgets, Appearance/Glass/Decoder/Audio tab sections |

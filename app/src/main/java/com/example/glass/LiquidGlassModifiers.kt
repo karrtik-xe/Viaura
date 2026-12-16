@@ -349,7 +349,7 @@ fun Modifier.liquidGlassToolbarOr(
 }
 
 /**
- * Background of a sheet / panel / dialog column: mpvRx-style vertical glass gradient + subtle specular rim.
+ * Background of a sheet / panel / dialog column: xe-style vertical glass gradient + subtle specular rim.
  * Replaces `.clip(shape).background(glassPanelColor(...))`.
  */
 @Composable

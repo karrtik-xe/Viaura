@@ -72,7 +72,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/screen/sections/VideoPlayerOverlayHost.kt` | Mounts `VideoPlayerOverlay` with live playback, EQ, subtitle & gesture bindings | `VideoPlayerOverlayHost` | 472 |
 | `player/screen/sections/VideoPlayerOverlayTrackCallbacks.kt` | EQ, track processing, clipboard subtitle paste, screenshot, PiP & quality helpers | `buildPluginStreamPanelData`, `handleSelectVideoQuality`, `handleTakeScreenshot` | 453 |
 | `player/screen/sections/VideoPlayerStatusOverlays.kt` | Failure explanation card, retry/refresh-links sheets & subtitle/audio tree pickers | `VideoFailureExplanationCard`, `VideoAllServersFailedOverlay`, `VideoResolveErrorOverlay`, `VideoSubtitleAndAudioFileTrees` | 284 |
-| `player/screen/sections/VideoPlayerSurfaceLayer.kt` | Native `VideoPlayerMpvView` zoom/pan/freeze surface and Ambience Mode glow canvas | `VideoScalableSurfaceLayer`, `VideoAmbienceGlowLayer` | 349 |
+| `player/screen/sections/VideoPlayerSurfaceLayer.kt` | Native `VideoPlayerXeView` zoom/pan/freeze surface and Ambience Mode glow canvas | `VideoScalableSurfaceLayer`, `VideoAmbienceGlowLayer` | 349 |
 | `player/screen/state/VideoPlayerScreenState.kt` | State holder class for player playback, tracks, zoom, failover & pinned metrics | `VideoPlayerScreenState` | 395 |
 | `player/screen/state/VideoPlayerStateFactory.kt` | Remembered state factory preserving keys, flow collectors & Document file pickers | `rememberVideoPlayerScreenState` | 795 |
 | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | YouTube, Network-tab, HLS rendition & media-plugin stream resolution/failover | `openPluginStream`, `startOnlinePlayback`, `startNetworkPlayback`, `failoverToWorkingServer` | 597 |

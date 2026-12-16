@@ -16121,7 +16121,7 @@
         }
       ]
     },
-    "network/MpvTlsCaBundleInstaller.kt": {
+    "network/XeTlsCaBundleInstaller.kt": {
       "package": "com.example.util",
       "imports": [
         "android.content.Context",
@@ -19710,7 +19710,7 @@
         }
       ]
     },
-    "player/mpv/MpvEngineController.kt": {
+    "player/xe/XeEngineController.kt": {
       "package": "com.example.player",
       "imports": [
         "com.example.ui.components.StyledIcon",
@@ -19796,7 +19796,7 @@
       "declarations": [
         {
           "kind": "class",
-          "name": "MpvPlayerController",
+          "name": "XePlayerController",
           "visibility": "public",
           "line": 83,
           "receiver": ""
@@ -19845,7 +19845,7 @@
         }
       ]
     },
-    "player/mpv/MpvSurfaceHostView.kt": {
+    "player/xe/XeSurfaceHostView.kt": {
       "package": "com.example.player",
       "imports": [
         "android.content.Context",
@@ -19856,14 +19856,14 @@
         "android.util.AttributeSet",
         "android.view.PixelCopy",
         "android.view.SurfaceHolder",
-        "`is`.xyz.mpv.BaseMPVView",
+        "`is`.xyz.xe.BaseXEView",
         "java.io.File"
       ],
       "line_count": 418,
       "declarations": [
         {
           "kind": "class",
-          "name": "VideoPlayerMpvView",
+          "name": "VideoPlayerXeView",
           "visibility": "public",
           "line": 14,
           "receiver": ""
@@ -19877,7 +19877,7 @@
         }
       ]
     },
-    "player/mpv/MpvTrackAndChapterModels.kt": {
+    "player/xe/XeTrackAndChapterModels.kt": {
       "package": "com.example.player",
       "imports": [
         "com.example.ui.components.StyledIcon",
@@ -19991,7 +19991,7 @@
         }
       ]
     },
-    "player/mpv/PersistentVideoOutput.kt": {
+    "player/xe/PersistentVideoOutput.kt": {
       "package": "com.example.player",
       "imports": [
         "android.annotation.SuppressLint",
@@ -23749,9 +23749,9 @@
         "com.example.player.AudioChannelMode",
         "com.example.player.VideoFilterPreset",
         "com.example.player.ManualVideoAdjustments",
-        "com.example.player.MpvPlayerController",
+        "com.example.player.XePlayerController",
         "com.example.player.SubtitleFontManager",
-        "com.example.player.VideoPlayerMpvView",
+        "com.example.player.VideoPlayerXeView",
         "com.example.player.ChapterSkipDetector",
         "com.example.player.ChapterSkipMarker",
         "com.example.ui.components.ThumbnailCache",
@@ -24057,9 +24057,9 @@
         "com.example.player.AudioChannelMode",
         "com.example.player.VideoFilterPreset",
         "com.example.player.ManualVideoAdjustments",
-        "com.example.player.MpvPlayerController",
+        "com.example.player.XePlayerController",
         "com.example.player.SubtitleFontManager",
-        "com.example.player.VideoPlayerMpvView",
+        "com.example.player.VideoPlayerXeView",
         "com.example.player.ChapterSkipDetector",
         "com.example.player.ChapterSkipMarker",
         "com.example.player.SkipMarkerType",

@@ -26,7 +26,7 @@ object SubtitleSessionMemory {
         private set
 
     /**
-     * The MPV track ID chosen by the user (if known).
+     * The XE track ID chosen by the user (if known).
      */
     @Volatile
     var preferredTrackId: Int? = null
@@ -42,7 +42,7 @@ object SubtitleSessionMemory {
     /**
      * Update the user's preferred subtitle track number.
      * @param trackNumber 1-based track number (e.g. 1, 2, 3...). 0 or negative indicates Subtitles Off.
-     * @param trackId The underlying MPV track ID.
+     * @param trackId The underlying XE track ID.
      */
     fun setPreferredTrack(trackNumber: Int, trackId: Int = trackNumber) {
         if (trackNumber <= 0) {

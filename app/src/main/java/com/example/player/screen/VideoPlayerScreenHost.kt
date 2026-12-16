@@ -67,7 +67,7 @@ fun VideoPlayerScreen(
 }
 
 /**
- * Ultra-Fast, Zero-Lag Video Player Screen with Native MPV & ASS Subtitle Engine
+ * Ultra-Fast, Zero-Lag Video Player Screen with Native XE & ASS Subtitle Engine
  */
 @Composable
 private fun VideoPlayerScreenImpl(

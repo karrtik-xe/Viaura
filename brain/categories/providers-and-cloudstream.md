@@ -28,7 +28,7 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/playback/ParallelServerRaceProbe.kt` | Races candidate servers in parallel to pick fastest playable stream | `StreamProbe` | 378 |
 | `providers/playback/PluginEpisodeQueue.kt` | Preloads next episode links and `VideoItem` for 15 minutes | `PluginQueuedEpisode`, `PluginQueuedEpisodes` | 166 |
 | `providers/playback/PluginPlaybackSessions.kt` | Tracks chosen audio/quality session state for provider playback | `PluginQualityChoice`, `PluginPlaybackSession` | 58 |
-| `providers/playback/PluginStreamResolver.kt` | Resolves Vega/CloudStream/torrent streams into playable mpv inputs | `MediaPlayback` | 330 |
+| `providers/playback/PluginStreamResolver.kt` | Resolves Vega/CloudStream/torrent streams into playable xe inputs | `MediaPlayback` | 330 |
 | `providers/playback/ProviderSubtitleFetcher.kt` | Downloads external subtitles returned by providers | `SubtitleDownloader` | 83 |
 | `providers/playback/ServerReliabilityStore.kt` | Tracks per-provider server latency, success rate, and failures | `ServerReputationStore` | 212 |
 | `providers/runtime/ProviderCookieJar.kt` | Domain-matched cookie jar shared by provider HTTP & WebView | `PluginCookieJar` | 173 |

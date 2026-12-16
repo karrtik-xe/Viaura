@@ -64,7 +64,7 @@ internal fun VideoPlayerScreenState.attachPluginSubtitles(
     if (subtitles.isEmpty()) return
     coroutineScope.launch {
         // the subtitle files are fetched while the video is still opening (in parallel), and added as local files:
-        // mpv then never waits on a subtitle website while the video plays, so choosing a subtitle does not buffer
+        // xe then never waits on a subtitle website while the video plays, so choosing a subtitle does not buffer
         val headers = LinkedHashMap<String, String>()
         com.example.util.StreamEntryStore.get(pluginSession?.let { it.servers.getOrNull(it.selectedServer)?.link } ?: currentVideo?.path.orEmpty())?.let { meta ->
             meta.userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
@@ -89,7 +89,7 @@ internal fun VideoPlayerScreenState.attachPluginSubtitles(
                 try {
                     // the stream's own subtitles are listed under Built-in (not as removable uploads)
                     controller.markBuiltInSubtitle(name)
-                    // a file that could not be fetched here is still given to mpv as the link
+                    // a file that could not be fetched here is still given to xe as the link
                     controller.addExternalSubtitle(local?.absolutePath ?: sub.uri, context, originalName = name, select = false)
                 } catch (_: Throwable) {}
             }
@@ -146,7 +146,7 @@ internal suspend fun VideoPlayerScreenState.measureHlsSpeed(
             }
     }
 
-/** Loads [link] with the HLS rendition [v] (null = mpv's own choice) at [posMs]. */
+/** Loads [link] with the HLS rendition [v] (null = xe's own choice) at [posMs]. */
 internal fun VideoPlayerScreenState.applyHlsVariant(v: com.example.util.media.HlsVariant?, posMs: Long) {
     hlsCurrentBandwidth = v?.bandwidth
     controller.setHlsBitrate(v?.bandwidth)
@@ -177,7 +177,7 @@ internal fun VideoPlayerScreenState.addMissingHlsRenditions(stream: com.example.
         if (audioR.isEmpty() && subR.isEmpty()) return@launch
         val opened = withContext(Dispatchers.IO) { controller.awaitFileLoaded(30000L) }
         if (!opened || lastLoadedVideoKey != loadKey) return@launch
-        // mpv needs a few seconds to list every track of the stream: wait until its track list stops growing (2 - 8 s),
+        // xe needs a few seconds to list every track of the stream: wait until its track list stops growing (2 - 8 s),
         // only what is still missing after that is added
         var waited = 0L
         var stableFor = 0L
@@ -221,7 +221,7 @@ internal fun VideoPlayerScreenState.addMissingHlsRenditions(stream: com.example.
 
 /**
  * Opens a provider stream. An HLS stream first has its quality list read, so Auto (or the quality chosen earlier)
- * starts at a rate the connection can hold instead of mpv's default of the highest one.
+ * starts at a rate the connection can hold instead of xe's default of the highest one.
  */
 internal suspend fun VideoPlayerScreenState.openPluginStream(
     stream: com.example.util.media.MediaStream,
@@ -293,7 +293,7 @@ internal suspend fun VideoPlayerScreenState.openPluginStream(
     // CloudStream providers get ExoPlayer's 2.5 s / 5 s, Vega providers react-native-video's 1.5 s / 3 s
     val vegaStream = (com.example.util.media.PluginPlaybackSessions.get(stream.link) ?: pluginSession)?.plugin?.isCloudStream == false
     if (vegaStream) controller.setProviderVod(true, 1.5, 3.0) else controller.setProviderVod(true)
-    // quality list not readable (request failed / not a master playlist): mpv would pick the HIGHEST rendition, which a
+    // quality list not readable (request failed / not a master playlist): xe would pick the HIGHEST rendition, which a
     // server that only just connects cannot deliver fast enough -> start at a rate the connection can hold
     val blindCap: Long? = if (variants.isEmpty() && com.example.util.media.HlsVariants.looksLikeHls(stream.link, stream.type)) {
         val kbps = try {
@@ -376,7 +376,7 @@ internal suspend fun VideoPlayerScreenState.startOnlinePlayback(watchUrl: String
 
 /**
  * A link pasted in the Network tab: resolved (the Network tab already resolved it, so this is normally an
- * instant cache hit) and then played by the SAME mpv player and controls as every other video.
+ * instant cache hit) and then played by the SAME xe player and controls as every other video.
  */
 internal suspend fun VideoPlayerScreenState.startNetworkPlayback(pageUrl: String, startMs: Long, key: String) {
     controller.setOnlineStream(true)

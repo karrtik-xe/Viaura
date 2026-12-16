@@ -390,7 +390,7 @@ private fun rememberSmoothedPositionMs(positionMs: Long, isPlaying: Boolean, pla
     return state
 }
 
-/** Smooth per-word karaoke fill, following MpvRx's active/inactive two-layer word rendering. */
+/** Smooth per-word karaoke fill, following Xe's active/inactive two-layer word rendering. */
 @Composable
 private fun AnimatedLyricWord(
     word: SyncedWord,

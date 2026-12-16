@@ -440,7 +440,7 @@ internal fun VideoPlayerPlaybackEffects(state: VideoPlayerScreenState) {
         onDispose { try { am?.unregisterAudioDeviceCallback(cb) } catch (_: Throwable) {} }
     }
     LaunchedEffect(outPs.audioPassthrough, state.passthroughCaps) {
-        controller.setAudioPassthrough(outPs.audioPassthrough && state.passthroughCaps.supported, state.passthroughCaps.mpvValue)
+        controller.setAudioPassthrough(outPs.audioPassthrough && state.passthroughCaps.supported, state.passthroughCaps.xeValue)
     }
     LaunchedEffect(state.passthroughFailures) {
         if (state.passthroughFailures > 0 && uiState.playerSettings.audioPassthrough) {

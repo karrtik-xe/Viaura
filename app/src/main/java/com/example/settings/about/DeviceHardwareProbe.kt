@@ -603,10 +603,10 @@ internal fun detectVideoOutputCapabilities(context: Context): VideoOutputCapabil
     )
 }
 
-/** What the current audio output can take as raw (undecoded) audio. [formats] uses mpv's audio-spdif names. */
+/** What the current audio output can take as raw (undecoded) audio. [formats] uses xe's audio-spdif names. */
 internal data class PassthroughCapabilities(val supported: Boolean, val formats: List<String>) {
-    /** Value for mpv's audio-spdif option, e.g. "ac3,eac3,dts,truehd". */
-    val mpvValue: String get() = formats.joinToString(",")
+    /** Value for xe's audio-spdif option, e.g. "ac3,eac3,dts,truehd". */
+    val xeValue: String get() = formats.joinToString(",")
 }
 
 /**

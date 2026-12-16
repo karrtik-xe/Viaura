@@ -46,7 +46,7 @@ private val TelegramStyleSnowflake: Path by lazy {
 }
 
 /**
- * Telegram-style snowfall, adapted to mpvRx's analytic Compose renderer.
+ * Telegram-style snowfall, adapted to xe's analytic Compose renderer.
  *
  * Individual particles appear throughout the visible area, descend gently at slightly different
  * angles, and fade in and out over a short lifetime. Seeded time cycles mean there are no

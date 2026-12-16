@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Torrent source parsing / metadata models (download only, no playback). Based on mpvRx (AGPL-3.0).
+ * Torrent source parsing / metadata models (download only, no playback). Based on xe (AGPL-3.0).
  */
 
 package com.example.torrent

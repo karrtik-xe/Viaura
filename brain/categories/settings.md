@@ -16,8 +16,8 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/SettingsXmlBackupManager.kt` | Full XML settings export and import serializer | `ViauraSettingsXmlManager` | 952 |
 | `settings/about/AboutDashboardPanel.kt` | About tab UI, device info card, Telegram/GitHub/UPI QR | `AboutSettingsPanel` | 872 |
 | `settings/about/DeviceHardwareProbe.kt` | Probes display HDR/refresh, audio codecs/passthrough, SoC/RAM | `DetectedDisplayInfo`, `DetectedHardwareInfo`, `detectDisplayInfo` | 688 |
-| `settings/advanced/AdvancedEngineSections.kt` | `mpv.conf` / `input.conf` editors and diagnostic toggles | `AdvancedEngineSections` | 763 |
-| `settings/advanced/AdvancedEngineSettings.kt` | Persists advanced mpv/engine overrides and custom conf files | `AdvancedEngineSettings` | 264 |
+| `settings/advanced/AdvancedEngineSections.kt` | `xe.conf` / `input.conf` editors and diagnostic toggles | `AdvancedEngineSections` | 763 |
+| `settings/advanced/AdvancedEngineSettings.kt` | Persists advanced xe/engine overrides and custom conf files | `AdvancedEngineSettings` | 264 |
 | `settings/advanced/AdvancedSettingsTabPanel.kt` | Advanced settings tab host | `AdvancedSettingsPanel` | 531 |
 | `settings/ai/AiFeaturesSettingsTab.kt` | AI provider, model, API key, and prompt settings tab | `AiFeaturesSettingsPanel` | 987 |
 | `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 365 |
@@ -60,7 +60,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 - **Settings categories, Appearance, Audio, Liquid Glass, Decoder, or Settings search**: open `settings/dashboard/SettingsDashboardSheet.kt`, `SettingsSheetHostState.kt`, `SettingsAppearanceThemeTab.kt`, `SettingsAppearanceEffectsTab.kt`, `SettingsLiquidGlassAndDecoderTabs.kt`, `SettingsAudioTabContent.kt`, `SettingsSearchOverlay.kt`, and `SettingsSearchFocus.kt`.
 - **Settings > Subtitles, Player, Gesture, or Network panels**: open `settings/subtitles/SubtitleSettingsTab.kt`, `SubtitlePreferredLanguageSection.kt`, `SubtitleLoadedFontsSection.kt`, `PlayerGeneralSettingsPanel.kt`, `PlayerGestureSettingsPanel.kt`, `NetworkSettingsPanel.kt`, and `PlayerSettingsRowComponents.kt`.
 - **Settings > Folders or Private Vault sheets**: open `settings/folders/FoldersSettingsTab.kt`, `FoldersSettingsState.kt`, `FoldersSettingsVideoAndAudioSections.kt`, and `FoldersSettingsBlockAndVaultSections.kt`.
-- **Settings > Advanced (`mpv.conf` / `input.conf`)**: open `settings/advanced/AdvancedSettingsTabPanel.kt` and `AdvancedEngineSections.kt`.
+- **Settings > Advanced (`xe.conf` / `input.conf`)**: open `settings/advanced/AdvancedSettingsTabPanel.kt` and `AdvancedEngineSections.kt`.
 - **Settings > Advanced > AI Features or subtitle translation**: open `settings/ai/AiFeaturesSettingsTab.kt` and `ai/*`.
 - **Settings > About or hardware probe**: open `settings/about/AboutDashboardPanel.kt` and `DeviceHardwareProbe.kt`.
 - **XML settings backup/restore format**: open `settings/SettingsXmlBackupManager.kt`.

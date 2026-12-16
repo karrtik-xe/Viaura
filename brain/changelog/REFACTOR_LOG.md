@@ -57,23 +57,23 @@ Tracks every file move, split, zip reorganization, and doc migration in `Viaura`
   - `player/screen/sections/`: `VideoPlayerSurfaceLayer.kt`, `VideoPlayerStatusOverlays.kt`, `VideoPlayerOverlayHost.kt`, `VideoPlayerOverlayTrackCallbacks.kt`.
 - **Code behaviour changes**: Zero (`remember` keys, defaults, and public API preserved).
 
-## Step 2d — Split `player/mpv/MpvEngineController.kt` (`2026-12-13`)
-- **Reason**: Decompose 6,903-line `MpvPlayerController` into cohesive responsibility files (`internal` extension functions on `MpvPlayerController`) while keeping `class MpvPlayerController`, `package com.example.player`, all locks (`releaseGuard`, `this@MpvPlayerController`, `smartLock`, `advancedAssNativeLock`, `advancedAssMutex`), `@Volatile` flags, `StateFlow`s, and every public/protected method signature identical.
+## Step 2d — Split `player/xe/XeEngineController.kt` (`2026-12-13`)
+- **Reason**: Decompose 6,903-line `XePlayerController` into cohesive responsibility files (`internal` extension functions on `XePlayerController`) while keeping `class XePlayerController`, `package com.example.player`, all locks (`releaseGuard`, `this@XePlayerController`, `smartLock`, `advancedAssNativeLock`, `advancedAssMutex`), `@Volatile` flags, `StateFlow`s, and every public/protected method signature identical.
 - **Files**:
-  - Slimmed `player/mpv/MpvEngineController.kt` (6,903 → 881 lines; facade fields, flows, locks, `init`, `withMpvLock`, `SubtitlePropGuard`, thin delegators).
-  - `player/mpv/audio/MpvAudioFiltersAndEqualizer.kt`
-  - `player/mpv/lifecycle/MpvLifecycleAndHandOver.kt`
-  - `player/mpv/output/MpvVideoOutputAndFrameRate.kt`
-  - `player/mpv/playback/MpvPlaybackAndPolling.kt`
-  - `player/mpv/smart/MpvSmartAutoPlayback.kt`
-  - `player/mpv/streaming/MpvStreamOptionsAndProfiles.kt`
-  - `player/mpv/subtitles/MpvAdvancedAssSync.kt`
-  - `player/mpv/subtitles/MpvExternalTrackAndTranslation.kt`
-  - `player/mpv/subtitles/MpvRawSubtitleSync.kt`
-  - `player/mpv/subtitles/MpvSubtitleAppearanceControl.kt`
-  - `player/mpv/tracks/MpvTrackDiscoveryAndSwitching.kt`
-  - `player/mpv/video/MpvVideoFiltersAndShaders.kt`
-- **Code behaviour changes**: Zero (`private` controller members accessed across extensions promoted to `internal`; `withMpvLock` changed from `private inline fun` to `internal fun` with identical monitor semantics; `this@MpvPlayerController` becomes `this` in extensions).
+  - Slimmed `player/xe/XeEngineController.kt` (6,903 → 881 lines; facade fields, flows, locks, `init`, `withXeLock`, `SubtitlePropGuard`, thin delegators).
+  - `player/xe/audio/XeAudioFiltersAndEqualizer.kt`
+  - `player/xe/lifecycle/XeLifecycleAndHandOver.kt`
+  - `player/xe/output/XeVideoOutputAndFrameRate.kt`
+  - `player/xe/playback/XePlaybackAndPolling.kt`
+  - `player/xe/smart/XeSmartAutoPlayback.kt`
+  - `player/xe/streaming/XeStreamOptionsAndProfiles.kt`
+  - `player/xe/subtitles/XeAdvancedAssSync.kt`
+  - `player/xe/subtitles/XeExternalTrackAndTranslation.kt`
+  - `player/xe/subtitles/XeRawSubtitleSync.kt`
+  - `player/xe/subtitles/XeSubtitleAppearanceControl.kt`
+  - `player/xe/tracks/XeTrackDiscoveryAndSwitching.kt`
+  - `player/xe/video/XeVideoFiltersAndShaders.kt`
+- **Code behaviour changes**: Zero (`private` controller members accessed across extensions promoted to `internal`; `withXeLock` changed from `private inline fun` to `internal fun` with identical monitor semantics; `this@XePlayerController` becomes `this` in extensions).
 
 ## Step 2e Batch A — `VideoPlayerControlsOverlay.kt`, `SubtitleSettingsTab.kt`, `SettingsDashboardSheet.kt`, `FoldersSettingsTab.kt` (Remaining >1000L UI Overlays & Settings)
 - **Date**: 2026-12-13
@@ -145,6 +145,6 @@ Tracks every file move, split, zip reorganization, and doc migration in `Viaura`
 - **Staging build fixes (preserving zero behaviour change)**:
   - Fixed missing Compose runtime `getValue`/`setValue`, `@Composable`/`@OptIn`, `CoroutineScope`, `Context`, `Locale`, `File`, `OkRequest`, `MaterialText`, and `MkvManagerEngine` nested-class imports across split files.
   - Closed unclosed KDoc blocks in `MkvEbmlReaderBlockAndTrackParser.kt` and `SubtitleEmbeddedAndTtfFontExtractor.kt`; removed dangling annotations/braces at split boundaries (`DownloadsTab.kt`, `OnlineMusicHomeStateAndBuilder.kt`, `PlayerGeneralSettingsPanel.kt`, `PlayerGestureSettingsPanel.kt`, `SettingsSearchOverlay.kt`, `SubtitleSettingsTab.kt`, `SubtitleLoadedFontsSection.kt`, `SubtitleFontResolver.kt`, `ChannelDetailPage.kt`, `PlayerSettingsRowComponents.kt`, `PlayerScrubberMarkersAndChapterPill.kt`).
-  - Promoted split-accessed internals (`MpvPlayerController.onlineStreamMode` / `isResumeSeekVerified` `internal set`, `GroupTitleAcronyms`, `omThumbCache`) and restored exact `MkvManagerEngine` / `OnlineMusicService` / `AudioPlaybackManager` delegator signatures.
+  - Promoted split-accessed internals (`XePlayerController.onlineStreamMode` / `isResumeSeekVerified` `internal set`, `GroupTitleAcronyms`, `omThumbCache`) and restored exact `MkvManagerEngine` / `OnlineMusicService` / `AudioPlaybackManager` delegator signatures.
   - Resolved Kotlin delegated-property smart casts and state-holder field references in `VideoPlayerOverlay*`, `FoldersSettings*`, `CustomPlaylist*`, `AudioPlayerScreenState`, and `SettingsPlayerAndSubtitleCallerTabs`.
 - **GitHub Actions Build APK**: Run `49177480759` on `durrgesh-xe/Viaura` (`main`, commit `8a63b13`) succeeded in `10m50s`, producing all 5 release APKs (`arm64-v8a`, `Universal`, `armeabi-v7a`, `x86`, `x86_64`).

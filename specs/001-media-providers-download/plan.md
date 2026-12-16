@@ -6,7 +6,7 @@
 Upgrade Viaura's `Network > Media` provider stack (`providers/`, `cloudstream-lib.zip`, `network/`) and online download pipeline (`download/`, `settings/`) to achieve under-the-hood parity with `cloudstream-master` and `vega-app-main` while preserving Viaura's exact Jetpack Compose Liquid Glass UI:
 1. **Multi-Repo, Shortcuts, Author & Repo Info**: Extend `MediaPluginStore`, `MediaPluginInfo`, and `PluginRepositoryManager` to support multiple saved repos, Vega short names (`author`, `author@cb`, `author@gl`, `author@bb`), Codeberg/GitLab/Bitbucket/GitHub/custom URLs, Vega custom `"path"`, `.cs3` SHA-256 verification, and author/repo metadata display.
 2. **Networking & Engine Parity**: Bridge `ViauraDns` (DoH) and `NetworkBypass` (AntiDPI proxy) into `cloudstream-lib`'s `RequestsHelper` + `CloudStreamEngine`; tune `CloudStreamEngine.streamsJson` timeout/afterFirst handling; upgrade `PluginJsEngine` (32 MB cap, `isDownload` flag, challenge detection) and `StreamProbe` (preserve per-server failure reasons + resilient HLS/range checks).
-3. **Full Metadata, Creator, Cinemeta, Chapters & Failure Diagnostics**: Extend `MediaInfo`/`MediaDirectLink`/`MediaStream` and `CloudStreamEngine`/`MediaProviderRepository` with `year`, `creator`, `imdbId`, `tmdbId`, `malId`, `anilistId`, `trailerUrl`, `skipIntervals`, and Cinemeta enrichment; pass IDs and skip intervals into `PluginPlaybackSession` & `VideoPlayerScreenHost` (`OnlineSkipMarkerService` + chapters); add diagnosed `PlaybackFailureInfo` to `RenderAllServersFailed`, `RenderResolveError`, `MediaDetailScreen`, and `MpvEngineController`.
+3. **Full Metadata, Creator, Cinemeta, Chapters & Failure Diagnostics**: Extend `MediaInfo`/`MediaDirectLink`/`MediaStream` and `CloudStreamEngine`/`MediaProviderRepository` with `year`, `creator`, `imdbId`, `tmdbId`, `malId`, `anilistId`, `trailerUrl`, `skipIntervals`, and Cinemeta enrichment; pass IDs and skip intervals into `PluginPlaybackSession` & `VideoPlayerScreenHost` (`OnlineSkipMarkerService` + chapters); add diagnosed `PlaybackFailureInfo` to `RenderAllServersFailed`, `RenderResolveError`, `MediaDetailScreen`, and `XeEngineController`.
 4. **Stable Download Size & Fast Finishing**: Fix `HlsDashSegmentFetcher` & `DownloadQueueManager` `totalBytes` oscillation; optimize `MkvStreamMuxer` (pre-sized buffers, direct EBML write without per-sample `ByteArrayOutputStream`/array concatenations); make Opus->AAC `AudioTranscoder` opt-in (`NetworkSettings.tvCompatibleAudio`, default `false`); bound subtitle/cover network fetches during `PROCESSING`.
 
 ## Technical Context
@@ -43,7 +43,7 @@ app/src/main/java/com/example/
 │   └── download/ProviderDownloadSheet.kt           # Pass isDownload=true, show server failure reasons clearly
 ├── player/
 │   ├── chapters/IntroSkipMarkerClients.kt          # Accept explicit imdbId/malId/season/episode alongside title
-│   ├── mpv/MpvEngineController.kt                  # Human-readable network/codec/SSL playback failure reason
+│   ├── xe/XeEngineController.kt                  # Human-readable network/codec/SSL playback failure reason
 │   └── screen/VideoPlayerScreenHost.kt             # Apply provider skipIntervals as chapters/markers, pass IDs to OnlineSkipMarkerService, detailed error card + bottom notification
 ├── download/
 │   ├── http/HlsDashSegmentFetcher.kt               # Monotonic/smoothed size estimation (no up/down jumps) + parallel audio rendition support

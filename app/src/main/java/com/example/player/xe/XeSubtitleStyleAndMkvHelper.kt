@@ -588,9 +588,11 @@ internal fun ViauraPlayerController.preloadLocalMkvTrackAsync(
                                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                                 .build()
+                            // The primary no longer needs ExoPlayer's text slot: hand it to a secondary PGS / image track now.
+                            applySecondaryEmbeddedPgsIfPossible(p)
                         }
                         latestEmbeddedCues = emptyList()
-                        view.subtitleView.setCues(emptyList())
+                        if (!isSecondaryImageSubtitle()) view.subtitleView.setCues(emptyList())
                         pushAssStyleOverrideNow()
                         syncSubtitleRenderersVisibility()
                     }
@@ -711,22 +713,33 @@ internal fun ViauraPlayerController.isSecondaryImageSubtitle(): Boolean {
     return isImageSubtitleCodec(trackObj.codec)
 }
 
+/**
+ * True when the secondary subtitle is an EMBEDDED image track (PGS / VobSub / DVB) that is allowed to use ExoPlayer's single
+ * text-track slot: nothing is selected as primary, the primary is an external file, or the primary embedded text/ASS track
+ * has already been preloaded into libass (so it no longer needs the slot). A primary that still needs the slot (not preloaded
+ * yet) or is itself an image track keeps the slot, so the primary subtitle is never taken away by the secondary one.
+ */
+internal fun ViauraPlayerController.secondaryEmbeddedImageOwnsTextSlot(): Boolean {
+    val secId = selectedSecondarySubId
+    if (!subtitlesVisibleFlag || secId <= 0) return false
+    if (externalSubtitles.any { it.id == secId }) return false
+    val secTrack = _subtitleTracks.value.firstOrNull { it.id == secId } ?: return false
+    if (!isImageSubtitleCodec(secTrack.codec)) return false
+    val primId = selectedPrimarySubId
+    if (primId <= 0) return true
+    if (externalSubtitles.any { it.id == primId }) return true
+    return preloadedAssTrackIds.contains(primId)
+}
+
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.applySecondaryEmbeddedPgsIfPossible(p: ExoPlayer) {
-    val secId = selectedSecondarySubId
-    if (!subtitlesVisibleFlag || secId <= 0) return
-    val extSec = externalSubtitles.firstOrNull { it.id == secId }
-    if (extSec != null) return
-    val secTrack = _subtitleTracks.value.firstOrNull { it.id == secId } ?: return
-    if (!isImageSubtitleCodec(secTrack.codec)) return
-    val secOverride = subOverrideMap[secId] ?: return
-    if (selectedPrimarySubId <= 0 || isPrimaryUsingAssHandler() || (externalSubtitles.firstOrNull { it.id == selectedPrimarySubId }?.isPgs == true)) {
-        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-            .addOverride(secOverride)
-            .build()
-    }
+    if (!secondaryEmbeddedImageOwnsTextSlot()) return
+    val secOverride = subOverrideMap[selectedSecondarySubId] ?: return
+    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        .addOverride(secOverride)
+        .build()
 }
 
 @OptIn(UnstableApi::class)

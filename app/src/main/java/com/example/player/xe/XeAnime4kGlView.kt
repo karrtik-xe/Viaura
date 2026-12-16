@@ -19,7 +19,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
- * Supported GPU Anime4K quality modes for Viaura's Xe video engine (no mpv required).
+ * Supported GPU Anime4K quality modes for Viaura's Xe video engine (no xe required).
  */
 enum class Anime4kMode(val id: String, val label: String, val description: String) {
     OFF("off", "Off", "Original video without GPU shader upscaling"),

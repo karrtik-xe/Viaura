@@ -76,7 +76,7 @@ object UniversalSubtitleEngine {
                 // scripts) are drawn from the bundled Go Noto font instead of "tofu" boxes.
                 sanitized = SubtitleFontManager.applyGlyphFallback(context, sanitized)
                 // Always go through the same deterministic cache path so a later font change can
-                // rewrite the file in place and just ask mpv to reload it.
+                // rewrite the file in place and just ask xe to reload it.
                 val fallbackDir = File(context.cacheDir, "sub_fallback").apply { mkdirs() }
                 val safeName = "${file.nameWithoutExtension}_${file.length()}_${file.lastModified()}.ass"
                 val fallbackFile = File(fallbackDir, safeName)

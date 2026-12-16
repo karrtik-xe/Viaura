@@ -361,6 +361,117 @@ internal fun ColumnScope.SettingsDecoderTabSection(host: SettingsSheetHostState)
 
                         Spacer(modifier = Modifier.height(20.dp))
 
+                        // Video enhancement: only options the xe engine really applies (GPU shader path of the player).
+                        val decoderPlayerSettings = host.uiState.playerSettings
+                        val activeAnime4kMode = com.example.player.Anime4kMode.fromId(decoderPlayerSettings.videoAnime4k)
+                        GroupedGlassColumn(title = "VIDEO ENHANCEMENT", isDark = host.isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Anime4K upscaling",
+                                        description = "GPU shader that restores sharp lines and upscales anime / cartoons. Uses more battery.",
+                                        checked = activeAnime4kMode != com.example.player.Anime4kMode.OFF,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        onChange = { on ->
+                                            val target = if (on) com.example.player.Anime4kMode.FAST else com.example.player.Anime4kMode.OFF
+                                            host.onPlayerSettingsChange(decoderPlayerSettings.copy(videoAnime4k = target.id))
+                                        }
+                                    )
+                                }
+                            }
+                            if (activeAnime4kMode != com.example.player.Anime4kMode.OFF) {
+                                com.example.player.Anime4kMode.entries.filter { it != com.example.player.Anime4kMode.OFF }.forEach { animeMode ->
+                                    val modeSelected = animeMode == activeAnime4kMode
+                                    segment { pos ->
+                                        GlassSegment(
+                                            position = pos,
+                                            isDark = host.isDark,
+                                            isSelected = modeSelected,
+                                            selectedFill = if (host.isDark) AccentContainerDark.copy(alpha = 0.50f) else AccentContainerLight,
+                                            selectedBorderColor = if (host.isDark) AccentSkyBlueStrong else AccentSkyBlue,
+                                            offFill = host.cardBg,
+                                            offBorderColor = host.borderColor,
+                                            onClick = {
+                                                host.onPlayerSettingsChange(decoderPlayerSettings.copy(videoAnime4k = animeMode.id))
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = animeMode.label,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = host.primaryText
+                                                    )
+                                                    Spacer(modifier = Modifier.height(3.dp))
+                                                    Text(
+                                                        text = animeMode.description,
+                                                        fontSize = 12.sp,
+                                                        lineHeight = 16.sp,
+                                                        color = host.secondaryText
+                                                    )
+                                                }
+                                                if (modeSelected) {
+                                                    Spacer(modifier = Modifier.width(12.dp))
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(expressiveIconShape(CircleShape))
+                                                            .background(AccentGradient),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        StyledIcon(
+                                                            imageVector = Icons.Outlined.Check,
+                                                            contentDescription = "Selected",
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Deband",
+                                        description = "Smooths colour banding in skies, gradients and dark scenes. Works on its own or together with Anime4K.",
+                                        checked = decoderPlayerSettings.videoDeband,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        onChange = { host.onPlayerSettingsChange(decoderPlayerSettings.copy(videoDeband = it)) }
+                                    )
+                                }
+                            }
+                        }
+
+                        val decoderOutputCaps = remember { detectVideoOutputCapabilities(host.context) }
+                        if (decoderOutputCaps.multipleRefreshRates) {
+                            Spacer(modifier = Modifier.height(20.dp))
+                            GroupedGlassColumn(title = "DISPLAY OUTPUT", isDark = host.isDark) {
+                                segment { pos ->
+                                    GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                        PlayerSwitchRow(
+                                            title = "Auto frame rate",
+                                            description = "Matches the screen refresh rate to the video (24 / 25 / 30 / 60 fps) to reduce judder",
+                                            checked = decoderPlayerSettings.autoFrameRate,
+                                            primaryText = host.primaryText,
+                                            secondaryText = host.secondaryText,
+                                            onChange = { host.onPlayerSettingsChange(decoderPlayerSettings.copy(autoFrameRate = it)) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
                         GroupedGlassColumn(title = AppStrings.getSectionRenderEngine(host.lang), isDark = host.isDark) {
                             segment { pos ->
                                 GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {

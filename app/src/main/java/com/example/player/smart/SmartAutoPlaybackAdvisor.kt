@@ -106,7 +106,7 @@ object SmartPlaybackAdvisor {
         )
     }
 
-    /** mpv `video-format` -> Android MIME type, or null when unknown. */
+    /** xe `video-format` -> Android MIME type, or null when unknown. */
     fun mimeFor(codec: String): String? = when (codec.lowercase(java.util.Locale.US)) {
         "h264", "avc", "avc1" -> "video/avc"
         "hevc", "h265" -> "video/hevc"

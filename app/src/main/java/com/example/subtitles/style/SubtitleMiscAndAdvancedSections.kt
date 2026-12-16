@@ -399,13 +399,13 @@ private fun DetailedSwitchRow(
     }
 }
 
-/** Lowest allowed subtitle position (mpv sub-pos, 100 = very bottom edge). Slightly above 100 so the subtitle never vanishes. */
+/** Lowest allowed subtitle position (xe sub-pos, 100 = very bottom edge). Slightly above 100 so the subtitle never vanishes. */
 const val SUBTITLE_BOTTOM_POSITION = 94f
 
-/** mpv sub-pos -> slider percent (0% = bottom limit, 100% = top). */
+/** xe sub-pos -> slider percent (0% = bottom limit, 100% = top). */
 fun subtitlePositionToSlider(position: Float): Float =
     ((SUBTITLE_BOTTOM_POSITION - position) / SUBTITLE_BOTTOM_POSITION * 100f).coerceIn(0f, 100f)
 
-/** Slider percent -> mpv sub-pos. */
+/** Slider percent -> xe sub-pos. */
 fun sliderToSubtitlePosition(percent: Float): Float =
     (SUBTITLE_BOTTOM_POSITION * (1f - percent.coerceIn(0f, 100f) / 100f)).coerceIn(0f, SUBTITLE_BOTTOM_POSITION)

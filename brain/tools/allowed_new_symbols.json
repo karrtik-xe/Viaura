@@ -246,735 +246,735 @@
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.addExternalAudioImpl"
+      "name": "XePlayerController.addExternalAudioImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.addExternalSubtitleImpl"
+      "name": "XePlayerController.addExternalSubtitleImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyAnime4kShaders"
+      "name": "XePlayerController.applyAnime4kShaders"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyAudioPassthroughNow"
+      "name": "XePlayerController.applyAudioPassthroughNow"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyFrameRateHint"
+      "name": "XePlayerController.applyFrameRateHint"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyPassthroughBeforeLoad"
+      "name": "XePlayerController.applyPassthroughBeforeLoad"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applySafeNetworkFallback"
+      "name": "XePlayerController.applySafeNetworkFallback"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyStreamRequestOptions"
+      "name": "XePlayerController.applyStreamRequestOptions"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyStreamingProfile"
+      "name": "XePlayerController.applyStreamingProfile"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applySubtitleAppearanceImpl"
+      "name": "XePlayerController.applySubtitleAppearanceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applySubtitleSelectionToMpv"
+      "name": "XePlayerController.applySubtitleSelectionToXe"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applySubtitleSettingsImpl"
+      "name": "XePlayerController.applySubtitleSettingsImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyVideoAdjustments"
+      "name": "XePlayerController.applyVideoAdjustments"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.applyVideoOutputNow"
+      "name": "XePlayerController.applyVideoOutputNow"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.attachImpl"
+      "name": "XePlayerController.attachImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.attachOnlineAudios"
+      "name": "XePlayerController.attachOnlineAudios"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.awaitAddedExternalTrack"
+      "name": "XePlayerController.awaitAddedExternalTrack"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.awaitFileLoadedImpl"
+      "name": "XePlayerController.awaitFileLoadedImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.beginHandOverPause"
+      "name": "XePlayerController.beginHandOverPause"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.captureCurrentFrameImpl"
+      "name": "XePlayerController.captureCurrentFrameImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.captureGlassSampleImpl"
+      "name": "XePlayerController.captureGlassSampleImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.captureVideoRegionImpl"
+      "name": "XePlayerController.captureVideoRegionImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.clearErrorImpl"
+      "name": "XePlayerController.clearErrorImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.clearRebufferHistoryImpl"
+      "name": "XePlayerController.clearRebufferHistoryImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.clearStartOption"
+      "name": "XePlayerController.clearStartOption"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.currentOnlineAudioIndexImpl"
+      "name": "XePlayerController.currentOnlineAudioIndexImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.currentSubtitleTrackIds"
+      "name": "XePlayerController.currentSubtitleTrackIds"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.currentSubtitleTrackIdsUnlocked"
+      "name": "XePlayerController.currentSubtitleTrackIdsUnlocked"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.discoverTracksPromptly"
+      "name": "XePlayerController.discoverTracksPromptly"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.duckAudio"
+      "name": "XePlayerController.duckAudio"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.effectiveOverrideForTrack"
+      "name": "XePlayerController.effectiveOverrideForTrack"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.enforceUserDelays"
+      "name": "XePlayerController.enforceUserDelays"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.ensureAdvancedAssSourceText"
+      "name": "XePlayerController.ensureAdvancedAssSourceText"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.externalSubtitleKey"
+      "name": "XePlayerController.externalSubtitleKey"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.extractEmbeddedSubtitleToTemp"
+      "name": "XePlayerController.extractEmbeddedSubtitleToTemp"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.extractRealTracksFromFileImpl"
+      "name": "XePlayerController.extractRealTracksFromFileImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.findAdvancedAssTrackIdByPath"
+      "name": "XePlayerController.findAdvancedAssTrackIdByPath"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.findExternalTrackIdByPath"
+      "name": "XePlayerController.findExternalTrackIdByPath"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.findExternalTrackIdByPathUnlocked"
+      "name": "XePlayerController.findExternalTrackIdByPathUnlocked"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.findNewSubtitleTrackId"
+      "name": "XePlayerController.findNewSubtitleTrackId"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.findUserSelectedSubtitle"
+      "name": "XePlayerController.findUserSelectedSubtitle"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.finishHandOver"
+      "name": "XePlayerController.finishHandOver"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.formatSrtTime"
+      "name": "XePlayerController.formatSrtTime"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.fxShaderPath"
+      "name": "XePlayerController.fxShaderPath"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.holdPreciseSeekForTrackSwitch"
+      "name": "XePlayerController.holdPreciseSeekForTrackSwitch"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.isAdvancedAssCodec"
+      "name": "XePlayerController.isAdvancedAssCodec"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.isAdvancedAssEligible"
+      "name": "XePlayerController.isAdvancedAssEligible"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.isBuiltInSubtitleName"
+      "name": "XePlayerController.isBuiltInSubtitleName"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.isCurrentSubtitleNativeAssSsa"
+      "name": "XePlayerController.isCurrentSubtitleNativeAssSsa"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.isTrackNativeAssSsa"
+      "name": "XePlayerController.isTrackNativeAssSsa"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.liveAdjustedSeek"
+      "name": "XePlayerController.liveAdjustedSeek"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.loadVideoImpl"
+      "name": "XePlayerController.loadVideoImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.loadVideoInternal"
+      "name": "XePlayerController.loadVideoInternal"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.markBuiltInSubtitleImpl"
+      "name": "XePlayerController.markBuiltInSubtitleImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.markSeamlessHandOverImpl"
+      "name": "XePlayerController.markSeamlessHandOverImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.markSubtitleOp"
+      "name": "XePlayerController.markSubtitleOp"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.markSubtitleReload"
+      "name": "XePlayerController.markSubtitleReload"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.mpvColorFromArgb"
+      "name": "XePlayerController.xeColorFromArgb"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.mpvSetVerified"
+      "name": "XePlayerController.xeSetVerified"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.muteForScrub"
+      "name": "XePlayerController.muteForScrub"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.nudgeRedrawIfPaused"
+      "name": "XePlayerController.nudgeRedrawIfPaused"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onGoogleFontsInstalled"
+      "name": "XePlayerController.onGoogleFontsInstalled"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onPauseImpl"
+      "name": "XePlayerController.onPauseImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onPersistentOutputBound"
+      "name": "XePlayerController.onPersistentOutputBound"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onResumeImpl"
+      "name": "XePlayerController.onResumeImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onSelectedSubtitleFontChanged"
+      "name": "XePlayerController.onSelectedSubtitleFontChanged"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onStartImpl"
+      "name": "XePlayerController.onStartImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onStopImpl"
+      "name": "XePlayerController.onStopImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onSurfaceCreated"
+      "name": "XePlayerController.onSurfaceCreated"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.onVideoReadyForOutputOptions"
+      "name": "XePlayerController.onVideoReadyForOutputOptions"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.parseSeekableRange"
+      "name": "XePlayerController.parseSeekableRange"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.pauseImpl"
+      "name": "XePlayerController.pauseImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.pickLegacyDisplayModeId"
+      "name": "XePlayerController.pickLegacyDisplayModeId"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.playImpl"
+      "name": "XePlayerController.playImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.proxied"
+      "name": "XePlayerController.proxied"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.publishPolledPosition"
+      "name": "XePlayerController.publishPolledPosition"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.readAdvancedAssSourceImpl"
+      "name": "XePlayerController.readAdvancedAssSourceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.readAdvancedAssTrackInfo"
+      "name": "XePlayerController.readAdvancedAssTrackInfo"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.readRawSubtitleSourceImpl"
+      "name": "XePlayerController.readRawSubtitleSourceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.reapplyAppearanceForTrack"
+      "name": "XePlayerController.reapplyAppearanceForTrack"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.rebuffersWithinImpl"
+      "name": "XePlayerController.rebuffersWithinImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.refreshSurfaceByReload"
+      "name": "XePlayerController.refreshSurfaceByReload"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.refreshSurfaceImpl"
+      "name": "XePlayerController.refreshSurfaceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.refreshTracksAndChaptersImpl"
+      "name": "XePlayerController.refreshTracksAndChaptersImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.refreshTracksAndChaptersLocked"
+      "name": "XePlayerController.refreshTracksAndChaptersLocked"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.releaseHeldSecondary"
+      "name": "XePlayerController.releaseHeldSecondary"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.releaseImpl"
+      "name": "XePlayerController.releaseImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.releaseSubtitleAutoSelectHoldImpl"
+      "name": "XePlayerController.releaseSubtitleAutoSelectHoldImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.reloadCurrentStreamImpl"
+      "name": "XePlayerController.reloadCurrentStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.reloadExternalSubtitleSourceImpl"
+      "name": "XePlayerController.reloadExternalSubtitleSourceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.removeAdvancedAssDerived"
+      "name": "XePlayerController.removeAdvancedAssDerived"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.removeAudioTrackImpl"
+      "name": "XePlayerController.removeAudioTrackImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.removeOrphanedAdvancedAssTracks"
+      "name": "XePlayerController.removeOrphanedAdvancedAssTracks"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.removeRawDerived"
+      "name": "XePlayerController.removeRawDerived"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.removeSubtitleTrackImpl"
+      "name": "XePlayerController.removeSubtitleTrackImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resetAdvancedAssBindings"
+      "name": "XePlayerController.resetAdvancedAssBindings"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resetFrameRateHintImpl"
+      "name": "XePlayerController.resetFrameRateHintImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resetStreamRouteImpl"
+      "name": "XePlayerController.resetStreamRouteImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resolveAdvancedAssBinding"
+      "name": "XePlayerController.resolveAdvancedAssBinding"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resolveAdvancedAssOriginalId"
+      "name": "XePlayerController.resolveAdvancedAssOriginalId"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resolveAdvancedAssPlaybackId"
+      "name": "XePlayerController.resolveAdvancedAssPlaybackId"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resolveHwdecValue"
+      "name": "XePlayerController.resolveHwdecValue"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resolveRawBinding"
+      "name": "XePlayerController.resolveRawBinding"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resumeAfterHandOver"
+      "name": "XePlayerController.resumeAfterHandOver"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.resumePollingImpl"
+      "name": "XePlayerController.resumePollingImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.runSeamlessChange"
+      "name": "XePlayerController.runSeamlessChange"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.scheduleAdvancedAssSync"
+      "name": "XePlayerController.scheduleAdvancedAssSync"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.scheduleFrameRateMatch"
+      "name": "XePlayerController.scheduleFrameRateMatch"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.scheduleNativeAssSelectionRecovery"
+      "name": "XePlayerController.scheduleNativeAssSelectionRecovery"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.schedulePassthroughWatchdog"
+      "name": "XePlayerController.schedulePassthroughWatchdog"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.scheduleVideoOutputApply"
+      "name": "XePlayerController.scheduleVideoOutputApply"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.seekToAdjacentSubtitleImpl"
+      "name": "XePlayerController.seekToAdjacentSubtitleImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.seekToChapterImpl"
+      "name": "XePlayerController.seekToChapterImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.seekToImpl"
+      "name": "XePlayerController.seekToImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.seekToInternal"
+      "name": "XePlayerController.seekToInternal"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.selectSubtitleTracksAtomicImpl"
+      "name": "XePlayerController.selectSubtitleTracksAtomicImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAdvancedAssActive"
+      "name": "XePlayerController.setAdvancedAssActive"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAdvancedAssStateImpl"
+      "name": "XePlayerController.setAdvancedAssStateImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setArchiveStreamImpl"
+      "name": "XePlayerController.setArchiveStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioChannelModeImpl"
+      "name": "XePlayerController.setAudioChannelModeImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioDelayImpl"
+      "name": "XePlayerController.setAudioDelayImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioPassthroughImpl"
+      "name": "XePlayerController.setAudioPassthroughImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioPitchCorrectionImpl"
+      "name": "XePlayerController.setAudioPitchCorrectionImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioProcessingImpl"
+      "name": "XePlayerController.setAudioProcessingImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAudioTrackImpl"
+      "name": "XePlayerController.setAudioTrackImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setAutoFrameRateImpl"
+      "name": "XePlayerController.setAutoFrameRateImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setCastMirrorMutedImpl"
+      "name": "XePlayerController.setCastMirrorMutedImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setDecoderChoiceImpl"
+      "name": "XePlayerController.setDecoderChoiceImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setDirectStreamImpl"
+      "name": "XePlayerController.setDirectStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setDynamicRangeCompressionImpl"
+      "name": "XePlayerController.setDynamicRangeCompressionImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setEqualizerImpl"
+      "name": "XePlayerController.setEqualizerImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setHlsBitrateImpl"
+      "name": "XePlayerController.setHlsBitrateImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setHwAccelModeImpl"
+      "name": "XePlayerController.setHwAccelModeImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setMpvStringIfChanged"
+      "name": "XePlayerController.setXeStringIfChanged"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setNetworkRequestHeadersImpl"
+      "name": "XePlayerController.setNetworkRequestHeadersImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setNightModeImpl"
+      "name": "XePlayerController.setNightModeImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setOnlineStreamImpl"
+      "name": "XePlayerController.setOnlineStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setPlaybackSpeedImpl"
+      "name": "XePlayerController.setPlaybackSpeedImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setProviderVodImpl"
+      "name": "XePlayerController.setProviderVodImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setRawSubtitleEditorEnabledImpl"
+      "name": "XePlayerController.setRawSubtitleEditorEnabledImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setRawSubtitlePreviewImpl"
+      "name": "XePlayerController.setRawSubtitlePreviewImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setSubtitleDelayImpl"
+      "name": "XePlayerController.setSubtitleDelayImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setSubtitlePositionImpl"
+      "name": "XePlayerController.setSubtitlePositionImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setSubtitleScaleImpl"
+      "name": "XePlayerController.setSubtitleScaleImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setSubtitleTrackImpl"
+      "name": "XePlayerController.setSubtitleTrackImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setSubtitleVisibilityImpl"
+      "name": "XePlayerController.setSubtitleVisibilityImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setVideoFilterAndAdjustmentsImpl"
+      "name": "XePlayerController.setVideoFilterAndAdjustmentsImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setVideoOutputOptionsImpl"
+      "name": "XePlayerController.setVideoOutputOptionsImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setVideoTransformImpl"
+      "name": "XePlayerController.setVideoTransformImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setVolumeImpl"
+      "name": "XePlayerController.setVolumeImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setVolumeNormalizationImpl"
+      "name": "XePlayerController.setVolumeNormalizationImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setWebLinkStreamImpl"
+      "name": "XePlayerController.setWebLinkStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.setYtdlpStreamImpl"
+      "name": "XePlayerController.setYtdlpStreamImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartApplyPlan"
+      "name": "XePlayerController.smartApplyPlan"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartApplySoftwareTuning"
+      "name": "XePlayerController.smartApplySoftwareTuning"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartDecoderName"
+      "name": "XePlayerController.smartDecoderName"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartEmitAdvice"
+      "name": "XePlayerController.smartEmitAdvice"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartMonitor"
+      "name": "XePlayerController.smartMonitor"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartOnNewFile"
+      "name": "XePlayerController.smartOnNewFile"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartPlaybackTick"
+      "name": "XePlayerController.smartPlaybackTick"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartPublishReport"
+      "name": "XePlayerController.smartPublishReport"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartReadStream"
+      "name": "XePlayerController.smartReadStream"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartRestoreTuning"
+      "name": "XePlayerController.smartRestoreTuning"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.smartSet"
+      "name": "XePlayerController.smartSet"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.startPolling"
+      "name": "XePlayerController.startPolling"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.startSmoothMotionMonitor"
+      "name": "XePlayerController.startSmoothMotionMonitor"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.startStallWatchdog"
+      "name": "XePlayerController.startStallWatchdog"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.stopSmoothMotion"
+      "name": "XePlayerController.stopSmoothMotion"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.subtitleIdentity"
+      "name": "XePlayerController.subtitleIdentity"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.switchAudioTrackSmoothly"
+      "name": "XePlayerController.switchAudioTrackSmoothly"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.syncAdvancedAssNow"
+      "name": "XePlayerController.syncAdvancedAssNow"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.syncHwdecWithVideoFilters"
+      "name": "XePlayerController.syncHwdecWithVideoFilters"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.syncRawSubtitleNow"
+      "name": "XePlayerController.syncRawSubtitleNow"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.syncSecondaryAdvancedAssCore"
+      "name": "XePlayerController.syncSecondaryAdvancedAssCore"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.syncSecondaryAdvancedAssNow"
+      "name": "XePlayerController.syncSecondaryAdvancedAssNow"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.togglePlayPauseImpl"
+      "name": "XePlayerController.togglePlayPauseImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.translateSubtitleTrackImpl"
+      "name": "XePlayerController.translateSubtitleTrackImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.unmuteAfterScrub"
+      "name": "XePlayerController.unmuteAfterScrub"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.updateAudioFilters"
+      "name": "XePlayerController.updateAudioFilters"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.updateDirectStreamState"
+      "name": "XePlayerController.updateDirectStreamState"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.updateExternalChaptersImpl"
+      "name": "XePlayerController.updateExternalChaptersImpl"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.updateOpenWatchdog"
+      "name": "XePlayerController.updateOpenWatchdog"
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController.waitForMediaLoaded"
+      "name": "XePlayerController.waitForMediaLoaded"
     },
     {
       "package": "com.example.player",
@@ -2895,6 +2895,14 @@
     {
       "package": "com.example.ui.screens",
       "name": "subtitlePersistScope"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.secondaryEmbeddedImageOwnsTextSlot"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.moveCuesToTop"
     }
   ],
   "allowed_removed_symbols": [
@@ -2908,7 +2916,7 @@
     },
     {
       "package": "com.example.player",
-      "name": "MpvPlayerController"
+      "name": "XePlayerController"
     },
     {
       "package": "com.example.player",
@@ -2920,7 +2928,7 @@
     },
     {
       "package": "com.example.player",
-      "name": "VideoPlayerMpvView"
+      "name": "VideoPlayerXeView"
     },
     {
       "package": "com.example.player",

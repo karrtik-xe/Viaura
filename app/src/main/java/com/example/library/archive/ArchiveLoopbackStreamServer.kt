@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Plays a video that sits INSIDE an archive without extracting or copying it: mpv opens http://127.0.0.1:<port>/arc/<id>/<index>/<name>
+ * Plays a video that sits INSIDE an archive without extracting or copying it: xe opens http://127.0.0.1:<port>/arc/<id>/<index>/<name>
  * and this server reads exactly the requested bytes out of the archive (a file on the phone, or a link on a website). Byte ranges are
  * supported, so seeking works. 127.0.0.1 only.
  */
@@ -28,7 +28,7 @@ object ArchiveStreamServer {
     /** ZIP entries: where the data starts, read once from the local header. Key = "<archiveId>/<index>". */
     private val dataOffsets = ConcurrentHashMap<String, Long>()
 
-    /** The address mpv should open for an "archive://" playlist path, or null when it cannot be started. */
+    /** The address xe should open for an "archive://" playlist path, or null when it cannot be started. */
     fun urlFor(context: Context, archivePath: String): String? {
         val (id, index) = ArchiveStore.parsePath(archivePath) ?: return null
         return try {

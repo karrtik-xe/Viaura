@@ -15,9 +15,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Plays a website's stream THROUGH THE APP: mpv opens http://127.0.0.1:<port>/s/<token> and this server fetches the real stream
+ * Plays a website's stream THROUGH THE APP: xe opens http://127.0.0.1:<port>/s/<token> and this server fetches the real stream
  * with the same OkHttp engine that already downloads these links successfully (the app's DNS-over-HTTPS fallback, bypass route,
- * browser User-Agent and the exact headers yt-dlp gave). mpv / ffmpeg therefore never needs its own DNS, TLS, header handling or
+ * browser User-Agent and the exact headers yt-dlp gave). xe / ffmpeg therefore never needs its own DNS, TLS, header handling or
  * cookies for the website. Byte ranges are passed on (seeking works) and HLS playlists are rewritten so every segment and key
  * goes through the app as well. 127.0.0.1 only.
  */
@@ -35,7 +35,7 @@ object WebStreamProxy {
     private var server: ServerSocket? = null
     @Volatile private var appContext: Context? = null
 
-    /** The address mpv should open for [url]; [url] itself when the proxy can't run (the player then connects directly as before). */
+    /** The address xe should open for [url]; [url] itself when the proxy can't run (the player then connects directly as before). */
     fun wrap(context: Context, url: String, headers: Map<String, String>): String {
         val lower = url.lowercase()
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) return url

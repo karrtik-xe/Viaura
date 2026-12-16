@@ -21,7 +21,7 @@ import java.io.InterruptedIOException
  *
  * When the container parser fails in the middle of a file (corrupted cluster, broken block, truncated tail, unreadable
  * disk sectors of a local file) the wrapper resets the parser, scans forward for the next valid Cluster header and
- * continues from there - the same way mpv / ffmpeg resynchronise. The player never sees an error, so there is no
+ * continues from there - the same way xe / ffmpeg resynchronise. The player never sees an error, so there is no
  * buffering spinner, no player restart and no visible hitch beyond the skipped data. Video samples are held back after
  * such a jump until the next key frame so that no half-decoded (green / smeared) picture reaches the screen.
  * Feature: Media3 Xe Engine. Created by: [AssExtractorsFactory]. Documented in: brain/categories/player-xe-engine.md.

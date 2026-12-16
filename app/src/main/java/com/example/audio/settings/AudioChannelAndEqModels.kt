@@ -6,53 +6,53 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Audio channel configuration modes for MPV player and audio output.
+ * Audio channel configuration modes for XE player and audio output.
  */
 enum class AudioChannelMode(
     val id: String,
-    val mpvValue: String,
+    val xeValue: String,
     val defaultTitle: String,
     val defaultDescription: String
 ) {
     AUTO(
         id = "auto",
-        mpvValue = "auto",
+        xeValue = "auto",
         defaultTitle = "Auto",
         defaultDescription = "Automatic audio channels configuration"
     ),
     AUTO_SAFE(
         id = "auto-safe",
-        mpvValue = "auto-safe",
+        xeValue = "auto-safe",
         defaultTitle = "Auto Safe",
         defaultDescription = "Default multi-channel passthrough with safe downmix fallback"
     ),
     MONO(
         id = "mono",
-        mpvValue = "mono",
+        xeValue = "mono",
         defaultTitle = "Mono",
         defaultDescription = "Combines left and right channels centered across all speakers"
     ),
     STEREO(
         id = "stereo",
-        mpvValue = "stereo",
+        xeValue = "stereo",
         defaultTitle = "Stereo",
         defaultDescription = "Standard Left and Right 2-channel stereo soundstage"
     ),
     REVERSED_STEREO(
         id = "reversed-stereo",
-        mpvValue = "reversed-stereo",
+        xeValue = "reversed-stereo",
         defaultTitle = "Reversed Stereo",
         defaultDescription = "Swaps Left and Right audio channels"
     ),
     LEFT(
         id = "left",
-        mpvValue = "left",
+        xeValue = "left",
         defaultTitle = "Left Channel Only",
         defaultDescription = "Plays only the left channel sound through both speakers"
     ),
     RIGHT(
         id = "right",
-        mpvValue = "right",
+        xeValue = "right",
         defaultTitle = "Right Channel Only",
         defaultDescription = "Plays only the right channel sound through both speakers"
     );

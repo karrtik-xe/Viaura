@@ -1324,5 +1324,11 @@
   "Mode C (HQ)": "Mode C (HQ)",
   "High-clarity CNN-style line art & fine texture restore": "High-clarity line art aur fine texture restore",
   "Ultra + Denoise": "Ultra + Denoise",
-  "Anime4K upscale + bilateral denoise & deband": "Anime4K upscale + bilateral denoise aur deband"
+  "Anime4K upscale + bilateral denoise & deband": "Anime4K upscale + bilateral denoise aur deband",
+  "VIDEO ENHANCEMENT": "VIDEO ENHANCEMENT",
+  "Anime4K upscaling": "Anime4K upscaling",
+  "GPU shader that restores sharp lines and upscales anime / cartoons. Uses more battery.": "GPU shader jo anime / cartoon ki lines sharp karta hai aur upscale karta hai. Battery zyada use hoti hai.",
+  "Deband": "Deband",
+  "Smooths colour banding in skies, gradients and dark scenes. Works on its own or together with Anime4K.": "Aasman, gradient aur dark scenes ki colour banding ko smooth karta hai. Akele ya Anime4K ke saath kaam karta hai.",
+  "DISPLAY OUTPUT": "DISPLAY OUTPUT"
 }

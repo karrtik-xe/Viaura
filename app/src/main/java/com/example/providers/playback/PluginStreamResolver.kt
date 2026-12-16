@@ -235,7 +235,7 @@ object MediaPlayback {
     }
 
     /**
-     * Converts a resolved stream to a VideoItem and configures mpv stream headers.
+     * Converts a resolved stream to a VideoItem and configures xe stream headers.
      */
     fun toVideoItem(
         context: Context,

@@ -50,7 +50,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Native MPV SurfaceView rendering container (with zoom/pan/poster/exit freeze-frame)
+ * Native XE SurfaceView rendering container (with zoom/pan/poster/exit freeze-frame)
  * and real-time Ambience Mode letterbox edge glow layer.
  * Feature: Video Surface & Ambience Glow. Entry point: VideoPlayerScreen (player/screen/VideoPlayerScreenHost.kt).
  * Documented in: brain/categories/player-video.md.
@@ -80,9 +80,9 @@ internal fun VideoScalableSurfaceLayer(
                 .graphicsLayer(
                     scaleX = effectiveDisplayScale,
                     scaleY = effectiveDisplayScale,
-                    // NOTE: Flip / Mirror are intentionally NOT applied here. The mpv video is a native
+                    // NOTE: Flip / Mirror are intentionally NOT applied here. The xe video is a native
                     // SurfaceView that ignores Compose rotationX/rotationY; the transform is applied
-                    // inside mpv's filter chain via controller.setVideoTransform(...) instead.
+                    // inside xe's filter chain via controller.setVideoTransform(...) instead.
                     translationX = state.videoPanOffset.x,
                     translationY = state.videoPanOffset.y
                 )

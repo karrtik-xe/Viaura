@@ -164,7 +164,7 @@ fun AdvancedSettingsPanel(
             }
         }
 
-        // mpvRx-style advanced options: auto backup, mpv.conf / input.conf, scripts, data & cache, logging
+        // xe-style advanced options: auto backup, xe.conf / input.conf, scripts, data & cache, logging
         AdvancedEngineSections(
             uiState = uiState,
             isDark = isDark,

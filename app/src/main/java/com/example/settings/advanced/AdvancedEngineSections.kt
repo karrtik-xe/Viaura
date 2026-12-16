@@ -49,7 +49,7 @@ private fun tr(lang: AppLanguage, en: String, hinglish: String, hindi: String): 
 private fun megabytes(bytes: Long): String = if (bytes < 1024 * 1024) "${bytes / 1024} KB" else "%.1f MB".format(bytes / 1048576.0)
 
 /**
- * Settings Dashboard > Advanced: auto backup, mpv configuration (mpv.conf, input.conf), scripts, data & cache, logging.
+ * Settings Dashboard > Advanced: auto backup, xe configuration (xe.conf, input.conf), scripts, data & cache, logging.
  * Every option here is wired to the real engine: see [AdvancedEngineSettings].
  */
 @Composable

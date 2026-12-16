@@ -21,7 +21,7 @@ import java.io.File
 
 /**
  * One video that keeps playing after the user leaves the full-screen video player (Settings > Player >
- * General > "Video mini player"). The player's mpv controller AND its native video view are parked here, so
+ * General > "Video mini player"). The player's xe controller AND its native video view are parked here, so
  * the picture/audio never restart; the mini player (MinimizedVideoPlayer) shows the same view in a small
  * area and the full-screen player takes both back when the mini player is tapped.
  */

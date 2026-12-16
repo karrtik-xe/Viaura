@@ -28,7 +28,7 @@ All rules below are mandatory for every human or AI tool editing Viaura.
 1. **Choose the right feature folder** using [`03-folder-map.md`](03-folder-map.md) (e.g., a new player panel goes under `player/panels/...`, a new subtitle helper under `subtitles/...`).
 2. **Choose the `package` declaration**: Match the Kotlin package expected by callers (usually the package of the feature it extends, e.g. `com.example.ui.components`, `com.example.player`, `com.example.util`). Check Rule R1.
 3. **Follow the naming pattern**:
-   - Start with the feature prefix (e.g., `Player...`, `Home...`, `Mpv...`, `Subtitle...`).
+   - Start with the feature prefix (e.g., `Player...`, `Home...`, `Xe...`, `Subtitle...`).
    - Describe exact responsibility (what + which feature). Never use `Utils.kt`, `Helpers.kt`, `Misc.kt`, or `Part2.kt`.
    - Verify global case-insensitive uniqueness across all `.kt` files (Rule R2).
 4. **Add a 3–6 line header KDoc**: Document (a) what the file does, (b) its feature, (c) the entry-point file that owns it, and (d) which `brain/categories/*.md` file documents it.

@@ -24,13 +24,13 @@ Folders: `ytdlp/`, `background/`. *(For background foreground services, see `aud
 | `background/SkyBackdrops.kt` | Space, particles, and constellation backdrops | `drawSpace`, `drawParticles`, `drawConstellation` | 160 |
 | `ytdlp/YtdlpHttpsFetcher.kt` | HTTPS helper for checking and downloading yt-dlp releases | `YtdlpFetch` | 151 |
 | `ytdlp/YtdlpInstallInfoModels.kt` | Release channel and installation status models | `YtdlpReleaseChannel`, `YtdlpInstallationInfo` | 56 |
-| `ytdlp/YtdlpLinkRouting.kt` | Decides which website URLs route through yt-dlp vs direct mpv | `YtdlpUrlRules` | 53 |
+| `ytdlp/YtdlpLinkRouting.kt` | Decides which website URLs route through yt-dlp vs direct xe | `YtdlpUrlRules` | 53 |
 | `ytdlp/YtdlpPersistentWorker.kt` | Long-lived Python worker process avoiding cold-start per URL probe | `YtdlpWorkerUnavailable`, `YtdlpWorker` | 230 |
 | `ytdlp/YtdlpPrefsStore.kt` | SharedPreferences store for yt-dlp channel & update state | `YtdlPref`, `YtdlPreferences` | 70 |
-| `ytdlp/YtdlpRuntimeInstaller.kt` | Unpacks bundled `yt-dlp`/`python313.zip`/`cacert.pem`, runs `libytdl.so` & mpv hook | `YtdlpManager` | 859 |
+| `ytdlp/YtdlpRuntimeInstaller.kt` | Unpacks bundled `yt-dlp`/`python313.zip`/`cacert.pem`, runs `libytdl.so` & xe hook | `YtdlpManager` | 859 |
 
 ## 3. Quick Answers ("If you want to change…")
-- **yt-dlp installation, Python unpacking, or mpv `ytdl_hook` setup**: open `ytdlp/YtdlpRuntimeInstaller.kt`.
+- **yt-dlp installation, Python unpacking, or xe `ytdl_hook` setup**: open `ytdlp/YtdlpRuntimeInstaller.kt`.
 - **Persistent Python worker timeouts or JSON commands**: open `ytdlp/YtdlpPersistentWorker.kt` and `app/src/ytdlp/assets/ytdl/ytdlp_worker_loop.py`.
 - **Which URLs get sent to yt-dlp vs played directly**: open `ytdlp/YtdlpLinkRouting.kt`.
 - **Native `libytdl.so` / `libqjs.so` launcher**: open `app/src/main/cpp/ytdl_exec_bridge.c` and `app/src/main/cpp/CMakeLists.txt`.
@@ -40,7 +40,7 @@ Folders: `ytdlp/`, `background/`. *(For background foreground services, see `aud
 - **yt-dlp release channel updates**: open `ytdlp/YtdlpHttpsFetcher.kt` and `YtdlpPrefsStore.kt`.
 
 ## 4. Data Flow
-- **yt-dlp**: At startup/playback, `YtdlpManager` extracts `app/src/ytdlp/assets/ytdl/{yt-dlp,python313.zip,ytdl_env_setup.py,ytdlp_worker_loop.py}` and `cacert.pem`, sets mpv's `ytdl` hook path before `MPVLib.init()`, and answers probes from `NetworkStreamResolver` / `MediaProbe` via `YtdlpWorker` (running `libytdl.so` + `libpython.so` + `libqjs.so`).
+- **yt-dlp**: At startup/playback, `YtdlpManager` extracts `app/src/ytdlp/assets/ytdl/{yt-dlp,python313.zip,ytdl_env_setup.py,ytdlp_worker_loop.py}` and `cacert.pem`, sets xe's `ytdl` hook path before `XELib.init()`, and answers probes from `NetworkStreamResolver` / `MediaProbe` via `YtdlpWorker` (running `libytdl.so` + `libpython.so` + `libqjs.so`).
 - **Backdrops**: `HomeScreen` / `SettingsSheet` render `AnimatedBackground` (`BackgroundAnimationSettings.kt`), which reads `rememberBackdropClock`, `rememberBackdropPalette`, and `rememberTilt` (`BackgroundEngine.kt`) to draw the active `BackgroundType`.
 
 ## 5. Related Categories & Files
@@ -52,7 +52,7 @@ Folders: `ytdlp/`, `background/`. *(For background foreground services, see `aud
 ## 6. Hazards
 - **ProGuard**: `com.example.ytdlp.**` is kept wholesale in `app/proguard-rules.pro`.
 - **CI-Fetched Binaries (Rule R5)**: `python313.zip`, `yt-dlp`, `cacert.pem`, `libpython.so`, and `third_party/quickjs/` are fetched by `.github/workflows/build-apk.yml` and git-ignored — never commit them.
-- `YtdlpManager` configures the mpv hook BEFORE `MPVLib.init()` (otherwise mpv caches an empty path).
+- `YtdlpManager` configures the xe hook BEFORE `XELib.init()` (otherwise xe caches an empty path).
 - `enableYtdlp` switch (`app/build.gradle.kts`) disables `ytdlp` native targets and assets when `false`.
 
 ## 7. Zipped Parts

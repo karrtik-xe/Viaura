@@ -394,7 +394,7 @@ object AudioPlaybackManager {
         loadLyricsFor(context, cur, forceOnline = true, provider = preferredLyricsProvider)
     }
 
-    /** Provider selection is session-scoped, matching MpvRx; null restores automatic best-match mode. */
+    /** Provider selection is session-scoped, matching Xe; null restores automatic best-match mode. */
     fun searchLyricsWithProvider(context: Context, provider: LyricsProvider?) {
         preferredLyricsProvider = provider
         val cur = _currentTrack.value ?: return

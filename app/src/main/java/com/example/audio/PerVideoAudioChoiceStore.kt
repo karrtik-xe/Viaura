@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Remembers, PER VIDEO, which audio track (language) the user picked, so that leaving the
  * video and opening it again brings back the same audio track instead of the default one.
  *
- * Tracks are identified by title / language / index (never by mpv's numeric id, which can change
+ * Tracks are identified by title / language / index (never by xe's numeric id, which can change
  * between loads). Keys are path / uri / id based; file-name-only keys are excluded so two
  * different videos that share a file name never share a selection.
  */

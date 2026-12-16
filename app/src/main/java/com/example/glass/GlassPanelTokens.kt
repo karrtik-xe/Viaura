@@ -23,7 +23,7 @@ val LocalPanelTransparency = compositionLocalOf { 85f }
 val LocalLiquidGlass = compositionLocalOf { false }
 
 /**
- * Settings > Interface Appearance > Liquid Glass options (same option set as mpvRx, shown only while Liquid Glass is ON).
+ * Settings > Interface Appearance > Liquid Glass options (same option set as xe, shown only while Liquid Glass is ON).
  * Percent values: 100 = default. [highlightStyle]: 0 Component, 1 Default, 2 Ambient, 3 Plain.
  */
 @androidx.compose.runtime.Immutable

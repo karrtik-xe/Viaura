@@ -177,7 +177,7 @@ val ExpressiveSectionHeaderShape: Shape = RoundedCornerShape(
 )
 
 internal val GroupTitleAcronyms = setOf(
-    "AI", "API", "ASS", "DNS", "EQ", "HDR", "HLS", "HTTP", "IPTV", "M3U", "MKV", "MPV", "PIP", "SDR", "SSA", "UI", "UPI", "URL", "XML"
+    "AI", "API", "ASS", "DNS", "EQ", "HDR", "HLS", "HTTP", "IPTV", "M3U", "MKV", "XE", "PIP", "SDR", "SSA", "UI", "UPI", "URL", "XML"
 )
 
 /** Computes [SegmentPosition] from a visible item's index and total visible count. */

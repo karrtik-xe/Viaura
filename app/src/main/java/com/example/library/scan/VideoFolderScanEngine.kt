@@ -148,7 +148,7 @@ object VideoFolderScanner {
                         dateRaw > 0 -> if (dateRaw < 100_000_000_000L) dateRaw * 1000L else dateRaw
                         else -> System.currentTimeMillis()
                     }
-                    // Never send a stale DATA path to mpv when only the content URI is still valid.
+                    // Never send a stale DATA path to xe when only the content URI is still valid.
                     val playbackPath = if (diskFile != null) path else contentUri.toString()
                     val width = if (widthCol != -1) cursor.getInt(widthCol) else 0
                     val height = if (heightCol != -1) cursor.getInt(heightCol) else 0

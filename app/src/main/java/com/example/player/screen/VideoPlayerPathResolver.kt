@@ -28,7 +28,7 @@ internal fun AmbienceGlassSync(source: com.example.ui.components.VideoGlassSourc
 
 fun getPlayableFilePath(context: Context, uri: Uri?, fallbackPath: String? = null): String {
     try {
-        // A video inside a ZIP / TAR archive: mpv reads it through the app's own loopback server (no extraction, no copy).
+        // A video inside a ZIP / TAR archive: xe reads it through the app's own loopback server (no extraction, no copy).
         if (!fallbackPath.isNullOrBlank() && com.example.util.archive.ArchiveStore.isArchivePath(fallbackPath)) {
             return com.example.util.archive.ArchiveStreamServer.urlFor(context, fallbackPath) ?: fallbackPath
         }

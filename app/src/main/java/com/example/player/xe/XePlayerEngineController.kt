@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Main Media3 ExoPlayer + Xe (:xe libass) controller facade for Viaura video playback.
- * Replaces the legacy mpv controller while keeping the same clean StateFlow and method contract.
+ * Replaces the legacy xe controller while keeping the same clean StateFlow and method contract.
  * Feature: Media3 ExoPlayer Engine. Entry point: VideoPlayerScreen (player/screen/VideoPlayerScreenHost.kt).
  * Documented in: brain/categories/player-xe-engine.md.
  */
@@ -277,6 +277,8 @@ class ViauraPlayerController {
     internal val preloadedAssTrackIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     internal val preloadingTrackIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
     @Volatile internal var latestEmbeddedCues: List<Cue> = emptyList()
+    /** Newest cue frame of the external .sup / .pgs track (kept apart from [latestEmbeddedCues] so both can be drawn together). */
+    @Volatile internal var latestExtSupCues: List<Cue> = emptyList()
     @Volatile internal var externalSupCues: List<XeSupCueWindow> = emptyList()
     @Volatile internal var externalSupTrackId: Int = 0
     @Volatile internal var lastSupWindowIdx: Int = -1

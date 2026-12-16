@@ -10,7 +10,7 @@ import java.util.Locale
 /**
  * Advanced ASS/SSA per-style editing support.
  *
- * This file is deliberately free of Android/mpv dependencies (only org.json is used) so the
+ * This file is deliberately free of Android/xe dependencies (only org.json is used) so the
  * parsing/writing rules can be unit-tested on the JVM. It NEVER re-generates a script from
  * scratch: [AdvancedAssStyleEngine.apply] takes the ORIGINAL script text and only rewrites the
  * individual `Style:` columns the user changed (plus, when a style is renamed, the style column

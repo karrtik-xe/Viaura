@@ -146,7 +146,7 @@ internal fun VideoPlayerScreenState.exitPlayerNow(skipPersist: Boolean = false, 
 /**
  * Unified playlist navigation & episode playback function.
  * Systematically saves current state, resets video-specific parameters,
- * updates index & UI state, loads the target media source into MPV engine,
+ * updates index & UI state, loads the target media source into XE engine,
  * and manages subtitle fonts & chapters consistently.
  */
 internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
@@ -271,7 +271,7 @@ internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
         controller.setOnlineStream(true)
     }
 
-    // 7. Load into MPV engine & initiate playback
+    // 7. Load into XE engine & initiate playback
     if (path.isNotBlank() && (File(path).exists() || path.startsWith("fd://") || path.startsWith("content://") || path.startsWith("http://") || path.startsWith("https://"))) {
         val key = "${targetVideo.id}_${path}_$validIndex"
         lastLoadedVideoKey = key
@@ -302,7 +302,7 @@ internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
             val isArchive = com.example.util.archive.ArchiveStore.isArchivePath(targetVideo.path) ||
                 com.example.util.archive.ArchiveStreamServer.isLoopbackUrl(path)
             if (targetVideo.isDirectStream) {
-                // Imported M3U / IPTV stream: the real stream URL goes straight into the existing mpv player
+                // Imported M3U / IPTV stream: the real stream URL goes straight into the existing xe player
                 // (with the stream's own User-Agent / headers); no YouTube resolving.
                 onlinePlayback = null
                 openDirectStream(path, initialPos, key)

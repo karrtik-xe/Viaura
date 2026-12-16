@@ -169,7 +169,7 @@ internal fun BoxScope.PlayerOverlayTouchGestureSurface(
                         }
 
                         val isStartInsideVideo = startPos.x in videoRect.left..videoRect.right && startPos.y in videoRect.top..videoRect.bottom
-                        // Approximate on-screen band of the subtitle text (mpv sub-pos: 0 = top, 100 = bottom of the video).
+                        // Approximate on-screen band of the subtitle text (xe sub-pos: 0 = top, 100 = bottom of the video).
                         // Touches that start inside it belong to the subtitle gestures; everything else keeps the video gestures.
                         val subBottomY = videoRect.top + videoRect.height * (state.updatedSubtitlePosition.coerceIn(0f, 150f) / 100f) - videoRect.height * 0.02f
                         val subBandTop = subBottomY - videoRect.height * 0.20f * state.updatedSubtitleScale.coerceIn(0.5f, 1.6f)

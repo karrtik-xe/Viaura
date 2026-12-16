@@ -72,7 +72,7 @@ internal fun NetworkSettingsPanel(
             .map { it.first.toString() to it.second }
     }
 
-    // yt-dlp (ported from mpvRx YtdlpManagerSections): installation status, release channel, update + live log
+    // yt-dlp (ported from xe YtdlpManagerSections): installation status, release channel, update + live log
     val ytdlPrefs = remember { com.example.ytdlp.YtdlPreferences.get(context) }
     val ytdlInfo by com.example.ytdlp.YtdlpManager.installationInfo.collectAsState()
     var ytdlChannel by remember { mutableStateOf(ytdlPrefs.updateChannel.get()) }

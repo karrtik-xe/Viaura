@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Local 127.0.0.1 HTTP/1.1 range server that streams SMB, WebDAV, FTP, and SFTP files to libmpv
+ * Local 127.0.0.1 HTTP/1.1 range server that streams SMB, WebDAV, FTP, and SFTP files to the xe engine
  * and Android MediaPlayer with full byte-range (206 Partial Content) seeking support.
  */
 object RemoteShareLoopbackServer {

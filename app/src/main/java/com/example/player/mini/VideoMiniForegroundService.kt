@@ -19,7 +19,7 @@ import com.example.R
 
 /**
  * Foreground service that keeps the video mini player alive (and its sound playing) when the screen is turned off
- * or the app is in the background. mpv plays the audio; this service only holds the process at foreground priority
+ * or the app is in the background. xe plays the audio; this service only holds the process at foreground priority
  * and shows a small notification with Play/Pause and Close.
  */
 class VideoMiniPlaybackService : Service() {

@@ -8,7 +8,7 @@
 3. **Open ONE category brain**: Read the single relevant file in `categories/` (it lists every file, main symbols, data flow, hazards, and zipped parts).
 4. **Open only the listed files**: Avoid scanning the whole repo; read only the files identified by the category doc.
 5. **Check symbols & zips**: Use [`04-symbol-index.md`](04-symbol-index.md) for any symbol lookup and [`07-zip-contents.md`](07-zip-contents.md) to browse inside zipped modules without unzipping.
-6. **Check hazards**: Before editing manifest/proguard/mpv/plugins/reflection code, check [`06-hazards.md`](06-hazards.md).
+6. **Check hazards**: Before editing manifest/proguard/xe/plugins/reflection code, check [`06-hazards.md`](06-hazards.md).
 7. **After moving/adding files**: Update `brain/` docs + `.github/legacy-paths.txt`, run `python3 brain/tools/gen_symbol_index.py`, and run `python3 brain/tools/check_structure.py`.
 
 ## Index of `brain/`

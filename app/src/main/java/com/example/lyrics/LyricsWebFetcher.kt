@@ -29,11 +29,11 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 
 /**
- * Online lyrics lookup for ANY track (local files and online music) - a port of the way MpvRx finds
+ * Online lyrics lookup for ANY track (local files and online music) - a port of the way Xe finds
  * lyrics, kept in Viaura's own "lyrics = one LRC/plain string" model so the existing player UI and
  * AudioTrackItem.lyricsText keep working unchanged.
  *
- * How a lookup works (same idea as MpvRx's LyricsRepository):
+ * How a lookup works (same idea as Xe's LyricsRepository):
  *  1. [buildRefs] cleans the raw title/artist (file extension, "[youtubeId]", track numbers,
  *     "(Official Video)", "| T-Series", channel/label names, "Artist - Title" read both ways round)
  *     and produces an ordered list of title/artist guesses.
@@ -187,7 +187,7 @@ object LyricsFetcher {
         }
     }
 
-    /** Last resort, same as MpvRx: LRCLIB with the title alone, only if the length fits. */
+    /** Last resort, same as Xe: LRCLIB with the title alone, only if the length fits. */
     private suspend fun looseLrcLib(query: Query): String? {
         val loose = query.copy(
             refs = query.candidates().map { TrackRef(it.title, "") }.distinctBy { it.key() }
@@ -206,7 +206,7 @@ object LyricsFetcher {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Title / artist cleaning (MpvRx LyricsRepository.buildRefs)
+    // Title / artist cleaning (Xe LyricsRepository.buildRefs)
     // ---------------------------------------------------------------------------------------
 
     private val BRACKETED = Regex(
@@ -392,7 +392,7 @@ object LyricsFetcher {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Verification: reject another song / edit / artist (MpvRx LyricsTrackMatcher)
+    // Verification: reject another song / edit / artist (Xe LyricsTrackMatcher)
     // ---------------------------------------------------------------------------------------
 
     private object TrackMatcher {

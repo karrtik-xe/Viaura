@@ -81,7 +81,7 @@ object AdvancedEngineSettings {
     }
 
     // ---------------- logs ----------------
-    /** Saves the last [logSizeMb] MB of this app's own log (app + mpv) to Downloads and returns the file name, or null. */
+    /** Saves the last [logSizeMb] MB of this app's own log (app + xe) to Downloads and returns the file name, or null. */
     fun dumpLogs(c: Context): String? {
         return try {
             val limit = logSizeMb(c) * 1024L * 1024L

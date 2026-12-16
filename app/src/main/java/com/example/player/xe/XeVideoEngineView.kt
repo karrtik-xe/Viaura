@@ -265,8 +265,11 @@ class VideoPlayerEngineView @JvmOverloads constructor(
         if (Looper.myLooper() == Looper.getMainLooper()) runnable() else mainHandler.post(runnable)
     }
 
+    /** The GPU shader surface is needed for Anime4K and also for the stand-alone Deband option. */
+    private fun glShaderWanted(): Boolean = anime4kMode != Anime4kMode.OFF || currentDeband
+
     private fun refreshSurfaceModeLocked() {
-        val needGl = anime4kMode != Anime4kMode.OFF
+        val needGl = glShaderWanted()
         val needTexture = !needGl && (flipV || mirrorH || hasColorFilter)
         if (needGl != usingGlView || needTexture != usingTextureView) {
             usingGlView = needGl
@@ -340,7 +343,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             mirrorH = mirrorHorizontal
             textureView.scaleX = if (mirrorHorizontal) -1f else 1f
             textureView.scaleY = if (flipVertical) -1f else 1f
-            if (anime4kMode != Anime4kMode.OFF) {
+            if (glShaderWanted()) {
                 ensureGlView().setRenderConfig(
                     mode = anime4kMode,
                     flipVertical = flipV,
@@ -369,7 +372,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                 }
                 textureView.setLayerPaint(paint)
             }
-            if (anime4kMode != Anime4kMode.OFF) {
+            if (glShaderWanted()) {
                 ensureGlView().setRenderConfig(
                     mode = anime4kMode,
                     flipVertical = flipV,
@@ -395,7 +398,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             currentSharpness = sharpness
             currentDenoise = denoise
             currentDeband = deband
-            if (anime4k != Anime4kMode.OFF) {
+            if (glShaderWanted()) {
                 ensureGlView().setRenderConfig(
                     mode = anime4k,
                     flipVertical = flipV,

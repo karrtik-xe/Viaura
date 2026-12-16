@@ -85,7 +85,7 @@ internal fun AudioPlaybackManager.applyEditedLyricsImpl(track: AudioTrackItem, l
 /**
  * Lyrics pipeline for local and online tracks:
  *  1. companion .lrc, embedded tags, companion .txt via the existing Viaura extractor
- *  2. when needed (or explicitly requested), MpvRx's full provider race and matcher
+ *  2. when needed (or explicitly requested), Xe's full provider race and matcher
  *
  * Results are applied by track id via applyTrackUpdate so a late result cannot replace a newer
  * queue/current-track copy. Embedded/imported text remains in lyricsText when online lyrics

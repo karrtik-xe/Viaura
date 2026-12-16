@@ -13,7 +13,7 @@ import java.net.Proxy
  *  - AntiDPI Mode: a tiny local HTTP/CONNECT proxy (127.0.0.1:<port>) that splits the TLS "ClientHello" (and the first
  *    HTTP request) into pieces, so an ISP's DPI box cannot read the site name and cut the connection.
  *  - DNS over HTTPS: host names are resolved through Cloudflare / Google / AdGuard instead of the ISP resolver.
- * Both the plugin engine (OkHttp) and the player (mpv / ffmpeg `http_proxy`) go through that proxy.
+ * Both the plugin engine (OkHttp) and the player (xe / ffmpeg `http_proxy`) go through that proxy.
  */
 object NetworkBypass {
     private const val PREFS = "viaura_network_bypass"
@@ -104,7 +104,7 @@ object NetworkBypass {
         return if (port > 0) Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port)) else null
     }
 
-    /** "http_proxy=http://127.0.0.1:<port>" for mpv's stream-lavf-o / demuxer-lavf-o, or null when off. */
+    /** "http_proxy=http://127.0.0.1:<port>" for xe's stream-lavf-o / demuxer-lavf-o, or null when off. */
     fun ffmpegProxyOption(context: Context): String? {
         val port = ensureStarted(context)
         return if (port > 0) "http_proxy=http://127.0.0.1:$port" else null

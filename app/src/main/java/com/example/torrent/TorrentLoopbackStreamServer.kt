@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Progressive, piece-prioritised torrent streaming. The approach follows mpvRx's TorrentStreamingEngine / TorrentProxyServer
+ * Progressive, piece-prioritised torrent streaming. The approach follows xe's TorrentStreamingEngine / TorrentProxyServer
  * (AGPL-3.0): one libtorrent session per stream, only the chosen file is selected, the head and tail pieces are requested
  * first, a loopback HTTP server with Range support hands the file to the player and every read moves a window of
  * time-critical pieces (deadlines) to the position the player is reading. On top of that:
@@ -428,7 +428,7 @@ object TorrentStreamer {
             handle.prioritizeFiles(priorities)
             if (fullMode) {
                 handle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
-                // the range keeps playback-ordered download inside the chosen file (same as mpvRx)
+                // the range keeps playback-ordered download inside the chosen file (same as xe)
                 runCatching { handle.setSequentialRange(firstPiece, lastPiece) }
             }
             // head: the container headers (tracks: every audio / subtitle stream is listed here)

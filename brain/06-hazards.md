@@ -23,7 +23,7 @@ Moving or renaming these classes or changing their `package` breaks app launch, 
 - **`com.example.ui.state.**`** (`settings/state/`, `player/layout/PlayerControlLayoutModels.kt`): kept wholesale by ProGuard.
 - **`com.example.player.AudioSettings**`** & **`com.example.player.Track**`** (`audio/settings/`): kept wholesale by ProGuard.
 - **`com.example.torrent.**`** (`torrent/`): libtorrent4j native/SWIG callbacks; kept wholesale by ProGuard.
-- **`com.example.ytdlp.**`** (`ytdlp/`): driven by name from mpv options and child processes; kept wholesale by ProGuard.
+- **`com.example.ytdlp.**`** (`ytdlp/`): driven by name from xe options and child processes; kept wholesale by ProGuard.
 - **`com.lagradost.**`** (`app/src/packed/cloudstream-lib.zip`): `.cs3` extensions load `MainAPI`, `MainAPIKt`, `UtilsKt`, extractors, and models by exact class & `*Kt` facade name at runtime (**Rule R4**).
 
 ## 3. Native C/C++ Code (`app/src/main/cpp/`)

@@ -206,7 +206,7 @@ fun formatLanguageName(langCode: String): String {
  * 2. Falls back to the file extension of the original filename for external/uploaded tracks.
  */
 fun resolveTrackFormatBadge(track: PlayerMediaTrack): String? {
-    // External files can be transcoded for MPV playback (e.g. SRT -> temporary ASS). The
+    // External files can be transcoded for XE playback (e.g. SRT -> temporary ASS). The
     // decoder codec then describes the playback representation, not the user's original file.
     // Prefer the original filename extension for uploaded/external subtitles.
     val originalName = track.originalFilename.trim()

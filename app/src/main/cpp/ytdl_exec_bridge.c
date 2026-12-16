@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
- * Ported from mpvRx (https://github.com/gyrolet/mpvRx), adapted for Viaura. */
+ * Ported from xe, adapted for Viaura. */
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdio.h>

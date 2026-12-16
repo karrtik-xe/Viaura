@@ -18,18 +18,18 @@ Folders: `network/`, `network/bypass/`, `network/settings/`, `network/shares/`, 
 | `network/SharedOkHttpClient.kt` | App-wide OkHttpClient wired with `ViauraDns` and bypass hooks | `ViauraHttpClient` | 102 |
 | `network/bypass/LoopbackBypassProxyServer.kt` | Local `127.0.0.1` HTTP CONNECT/tunnel proxy splitting TLS ClientHello | `LocalBypassProxy` | 379 |
 | `network/bypass/ProviderNetworkBypassSettings.kt` | Persists DoH, bypass proxy, and User-Agent network settings | `NetworkBypass` | 112 |
-| `network/bypass/WebStreamLoopbackProxy.kt` | Loopback `/s/<token>` proxy streaming web URLs with cookies/headers to mpv | `WebStreamProxy` | 183 |
+| `network/bypass/WebStreamLoopbackProxy.kt` | Loopback `/s/<token>` proxy streaming web URLs with cookies/headers to xe | `WebStreamProxy` | 183 |
 | `network/settings/NetworkStreamPrefs.kt` | Network tab prefs (HLS handling, subtitle load, AAC download transcode) | `NetworkSettings` | 71 |
 | `network/shares/LanSharesSection.kt` | LAN & Remote Shares UI section inside Network tab | `LanSharesSection` | 755 |
 | `network/shares/RemoteShareClients.kt` | SMB2/3 (`smbj`), SFTP (`jsch`), and FTP/FTPS (`commons-net`) clients | `RemoteShareEngine` | 461 |
-| `network/shares/RemoteShareLoopbackServer.kt` | Local HTTP loopback range server for SMB/SFTP/FTP playback in mpv | `RemoteShareLoopbackServer` | 179 |
+| `network/shares/RemoteShareLoopbackServer.kt` | Local HTTP loopback range server for SMB/SFTP/FTP playback in xe | `RemoteShareLoopbackServer` | 179 |
 | `network/shares/RemoteShareModels.kt` | Share protocol, config, directory entry, and LAN host models | `ShareProtocol`, `RemoteShareConfig`, `RemoteFileEntry` | 160 |
 | `network/stream/DirectStreamModels.kt` | Direct network stream and web playback metadata models | `NetworkStream`, `WebPlayback` | 27 |
 | `network/stream/DirectStreamUrlResolver.kt` | Resolves pasted URLs (direct media vs yt-dlp website extraction) | `NetworkStreamResolver` | 157 |
 | `network/stream/RecentStreamHistory.kt` | Persists Network tab Recent Streams list | `RecentStreamEntry`, `RecentStreamStore` | 112 |
 | `network/stream/RecentStreamThumbnailFrames.kt` | Extracts preview thumbnails for Recent Streams rows | `RecentThumbnails` | 55 |
 | `network/stream/StreamEntryRecordStore.kt` | Stores metadata for imported IPTV/M3U stream entries | `StreamEntryMeta`, `StreamEntryStore` | 131 |
-| `network/stream/StreamRequestHeaderOptions.kt` | Per-stream HTTP headers/User-Agent/Referer passed to mpv | `StreamRequestOptions` | 35 |
+| `network/stream/StreamRequestHeaderOptions.kt` | Per-stream HTTP headers/User-Agent/Referer passed to xe | `StreamRequestOptions` | 35 |
 | `network/ui/NetworkBypassSettingsCard.kt` | Settings UI card for DoH & AntiDPI bypass inside Network > Media | `NetworkBypassCard` | 274 |
 | `network/ui/NetworkTab.kt` | Network bottom tab (paste link, Recent Streams, LAN Shares, Media plugins) | `NetworkTabContent` | 546 |
 | `network/ui/RecentStreamRows.kt` | Composable rows and action buttons for Recent Streams | `RecentStreamRow` | 191 |

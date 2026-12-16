@@ -8,7 +8,7 @@ import java.io.RandomAccessFile
  * not supported) followed by a large block of extra data that no standard player can read.
  *
  * Some downloader/player apps package videos like this so that the file only plays inside their own
- * app. Every ordinary player (mpv included) can only see the placeholder, which looks like a broken
+ * app. Every ordinary player (xe included) can only see the placeholder, which looks like a broken
  * or "unsupported" video. Detecting the layout lets Viaura tell the user what is going on instead of
  * silently showing the placeholder.
  *

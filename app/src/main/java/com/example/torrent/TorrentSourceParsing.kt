@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Torrent source parsing / metadata models (download only, no playback). Based on mpvRx (AGPL-3.0).
+ * Torrent source parsing / metadata models (download only, no playback). Based on xe (AGPL-3.0).
  */
 
 package com.example.torrent
@@ -309,7 +309,7 @@ private val seasonEpisodeRegexes =
   )
 private val episodeOnlyRegex = Regex("""(?:^|[ ._\[(-])(?:[Ee]|[Ee]p|[Ee]pisode)[ ._-]?(\d{1,4})(?!\d)""")
 
-/** Season/episode aware ordering for torrent file lists (replaces mpvRx MediaInfoParser.compareMediaFiles). */
+/** Season/episode aware ordering for torrent file lists (replaces xe MediaInfoParser.compareMediaFiles). */
 internal fun compareTorrentMediaFiles(
   name1: String,
   index1: Int?,

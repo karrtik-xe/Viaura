@@ -26,7 +26,7 @@ data class AttachedSubtitleRecord(
 /**
  * A remembered subtitle choice for ONE video. [kind] is [CustomSubtitlePersistenceManager.KIND_EMBEDDED]
  * (built into the video file) or [CustomSubtitlePersistenceManager.KIND_UPLOADED] (external file).
- * The track is identified by name/language/index, never by mpv's numeric id (ids change per load).
+ * The track is identified by name/language/index, never by xe's numeric id (ids change per load).
  */
 data class SavedSubtitleRef(
     val kind: String,

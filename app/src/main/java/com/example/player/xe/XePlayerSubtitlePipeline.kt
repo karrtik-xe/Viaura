@@ -108,6 +108,7 @@ internal fun ViauraPlayerController.syncActivePrimarySubtitle() {
         latestEmbeddedCues = emptyList()
         if (ext.isPgs) {
             view.primaryAssHandler.clearOverlay()
+            applySecondaryEmbeddedPgsIfPossible(p)
             loadExternalSupTrack(ext)
         } else {
             if (externalSupTrackId > 0 && externalSupTrackId != selectedSecondarySubId) {
@@ -392,6 +393,8 @@ internal fun ViauraPlayerController.syncSubtitleRenderersVisibility() {
         view.subtitleView.setBottomPaddingFraction(0.04f)
     }
     animateSubtitleViewVisibility(view.subtitleView, showSubtitleView)
+    // Roles (primary bottom / secondary top) may have changed: redraw the image cues from the stored frames.
+    pushSubtitleViewCues(latestEmbeddedCues)
 }
 
 internal fun ViauraPlayerController.setSubtitleVisibilityImpl(visible: Boolean) {
@@ -578,16 +581,55 @@ internal fun ViauraPlayerController.applySubtitleViewStyle() {
 }
 
 @OptIn(UnstableApi::class)
-internal fun ViauraPlayerController.pushSubtitleViewCues(rawCues: List<Cue>) {
+internal fun ViauraPlayerController.pushSubtitleViewCues(rawCues: List<Cue>, fromExternalSup: Boolean = false) {
     val sv = engineView?.subtitleView ?: return
-    val primaryIsAss = selectedPrimarySubId > 0 && isPrimaryUsingAssHandler()
-    val secondaryIsImage = isSecondaryImageSubtitle()
-    if (!subtitlesVisibleFlag || (selectedPrimarySubId <= 0 && !secondaryIsImage) || (primaryIsAss && !secondaryIsImage)) {
+    if (fromExternalSup) latestExtSupCues = rawCues
+    if (!subtitlesVisibleFlag) {
         sv.setCues(emptyList())
         return
     }
-    // Secondary PGS / .sup renders directly at its natural position without shifting to primary's position
-    sv.setCues(if (primaryIsAss && secondaryIsImage) rawCues else transformBitmapCuesForSettings(rawCues))
+    val primaryId = selectedPrimarySubId
+    val primaryIsAss = primaryId > 0 && isPrimaryUsingAssHandler()
+    val supId = externalSupTrackId
+    val out = ArrayList<Cue>()
+    // External .sup / .pgs file: primary stays at the bottom, secondary goes to the top (image subtitles can be moved).
+    if (supId > 0 && supId == selectedSecondarySubId) {
+        out += moveCuesToTop(latestExtSupCues)
+    } else if (supId > 0 && supId == primaryId) {
+        out += transformBitmapCuesForSettings(latestExtSupCues)
+    }
+    // Embedded track coming through ExoPlayer's single text slot.
+    if (secondaryEmbeddedImageOwnsTextSlot()) {
+        out += moveCuesToTop(latestEmbeddedCues)
+    } else if (primaryId > 0 && !primaryIsAss && supId != primaryId) {
+        out += transformBitmapCuesForSettings(latestEmbeddedCues)
+    }
+    sv.setCues(out)
+}
+
+/** Places secondary image (PGS / VobSub / DVB) cues at the top of the video, keeping their size (scaled like the primary). */
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.moveCuesToTop(cues: List<Cue>): List<Cue> {
+    if (cues.isEmpty()) return cues
+    val scale = subtitleScale.toFloat().coerceIn(0.25f, 4.0f)
+    val topLine = 0.04f
+    return cues.map { cue ->
+        val builder = cue.buildUpon()
+            .setLine(topLine, Cue.LINE_TYPE_FRACTION)
+            .setLineAnchor(Cue.ANCHOR_TYPE_START)
+        if (cue.bitmap != null && cue.size != Cue.DIMEN_UNSET && cue.bitmapHeight != Cue.DIMEN_UNSET) {
+            val newW = (cue.size * scale).coerceIn(0.02f, 1.0f)
+            val newH = (cue.bitmapHeight * scale).coerceIn(0.02f, 0.9f)
+            val baseX = if (cue.position != Cue.DIMEN_UNSET) cue.position else (1f - cue.size) * 0.5f
+            val centerX = baseX + cue.size * 0.5f
+            val newX = (centerX - newW * 0.5f).coerceIn(0f, (1f - newW).coerceAtLeast(0f))
+            builder.setPosition(newX)
+                .setPositionAnchor(Cue.ANCHOR_TYPE_START)
+                .setSize(newW)
+                .setBitmapHeight(newH)
+        }
+        builder.build()
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -636,6 +678,7 @@ private fun ViauraPlayerController.loadExternalSupTrack(ext: ExternalSubtitleEnt
     }
     externalSupTrackId = ext.id
     externalSupCues = emptyList()
+    latestExtSupCues = emptyList()
     lastSupWindowIdx = -1
     playerScope.launch(Dispatchers.IO) {
         val localFile = ensureLocalSubtitleFile(ctx, ext) ?: return@launch
@@ -678,7 +721,7 @@ internal fun ViauraPlayerController.tickExternalSupOverlay(positionMs: Long) {
     if (foundIdx == lastSupWindowIdx) return
     lastSupWindowIdx = foundIdx
     val rawCues = if (foundIdx >= 0) list[foundIdx].cues else emptyList()
-    pushSubtitleViewCues(rawCues)
+    pushSubtitleViewCues(rawCues, fromExternalSup = true)
 }
 
 internal fun ViauraPlayerController.addExternalSubtitleImpl(

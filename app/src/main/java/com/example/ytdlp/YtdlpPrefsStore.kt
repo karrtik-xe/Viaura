@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Ported from mpvRx (https://github.com/gyrolet/mpvRx), AGPL-3.0-or-later.
- * Adapted for Viaura: plain SharedPreferences instead of mpvRx's preference store.
+ * Ported from xe, AGPL-3.0-or-later.
+ * Adapted for Viaura: plain SharedPreferences instead of xe's preference store.
  */
 
 package com.example.ytdlp
@@ -10,7 +10,7 @@ package com.example.ytdlp
 import android.content.Context
 import android.content.SharedPreferences
 
-/** One stored value; `get()`/`set()` keep the ported yt-dlp code identical to mpvRx. */
+/** One stored value; `get()`/`set()` keep the ported yt-dlp code identical to xe. */
 class YtdlPref<T>(
   private val prefs: SharedPreferences,
   private val key: String,
@@ -25,7 +25,7 @@ class YtdlPref<T>(
   }
 }
 
-/** yt-dlp settings (format/quality/network). Same keys and defaults as mpvRx's YtdlPreferences. */
+/** yt-dlp settings (format/quality/network). Same keys and defaults as xe's YtdlPreferences. */
 class YtdlPreferences(
   context: Context,
 ) {

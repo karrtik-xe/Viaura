@@ -282,7 +282,7 @@ internal fun VideoPlayerScreenState.applySavedSubtitleSelection(
 }
 
 /**
- * Restores the subtitles of a freshly loaded video. Runs as soon as mpv has really opened the
+ * Restores the subtitles of a freshly loaded video. Runs as soon as xe has really opened the
  * file (not after guessed delays): every subtitle the user uploaded for this video is added
  * back to the upload section (never dropped), then the remembered selection of THIS video is
  * re-applied. [saved] == null means the user never chose anything for this video, so the

@@ -240,7 +240,7 @@ object SubtitleFontManager {
     }
 
     /**
-     * Synchronizes and populates the MPV/libass fonts directory from:
+     * Synchronizes and populates the XE/libass fonts directory from:
      * 1. System fonts (/system/fonts, etc.) & creates fallback aliases (default.ttf, Arial.ttf, sans-serif.ttf)
      * 2. App Assets (assets/fonts and assets/)
      * 3. Video file folder & subfolders (fonts/, Fonts/)

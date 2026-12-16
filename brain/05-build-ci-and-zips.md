@@ -13,7 +13,7 @@ All APKs are built by `.github/workflows/build-apk.yml` (job `Build & Package AP
    - `app/src/ytdlp/assets/ytdl/python313.zip` & `yt-dlp`
    - `app/src/main/assets/anime4k/Anime4K_*.glsl` (non-fatal)
    - `app/src/main/cpp/third_party/quickjs/` (QuickJS-NG `v0.16.2` C sources for `libqjs.so`)
-   - `app/src/ytdlp/assets/cacert.pem` & `app/src/ytdlp/jniLibs/<abi>/libpython.so` (from `mpvRx` APK)
+   - `app/src/ytdlp/assets/cacert.pem` & `app/src/ytdlp/jniLibs/<abi>/libpython.so` (from `xe` APK)
 7. **Prepare `:cloudstream-lib`**: Unzips `app/src/packed/cloudstream-lib.zip` into `app/src/cloudstream-lib/` if `build.gradle.kts` is missing.
 8. **Toolchain & checks**: JDK 17, Android SDK (API 36, NDK `27.3.13750724`, CMake `3.22.1`), duplicate resource checks.
 9. **Gradle build**: Prepares keystore (`KEYSTORE_PATH` secret or `.github/signing/debug.keystore.b64`), runs `./gradlew :app:assembleRelease` (produces `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, and universal APKs).

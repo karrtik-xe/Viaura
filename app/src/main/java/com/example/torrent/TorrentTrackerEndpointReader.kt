@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Ported from mpvRx (app.gyrolet.mpvrx.domain.torrent), AGPL-3.0. Viaura package: com.example.torrent.
+ * Ported from xe (app.gyrolet.xe.domain.torrent), AGPL-3.0. Viaura package: com.example.torrent.
  */
 
 package com.example.torrent

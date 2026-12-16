@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Fetches the subtitle files a provider lists (links) into the app cache, so the player opens them as local files:
- * mpv then never waits on a subtitle website while the video plays, and choosing a subtitle does not make the video buffer.
+ * xe then never waits on a subtitle website while the video plays, and choosing a subtitle does not make the video buffer.
  */
 object SubtitleDownloader {
     private const val UA =

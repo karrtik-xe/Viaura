@@ -119,7 +119,7 @@ enum class AppLanguage {
     ENGLISH, HINGLISH, HINDI
 }
 
-enum class HwAccelMode(val displayName: String, val mpvValue: String, val description: String) {
+enum class HwAccelMode(val displayName: String, val xeValue: String, val description: String) {
     FORCE("Force MediaCodec", "mediacodec", "Direct MediaCodec HW acceleration for max frame sync & smoothness"),
     PREFER("Prefer (Auto Copy)", "mediacodec-copy", "Hardware decoding with auto copyback buffer fallback"),
     DISABLE("Disable (Software CPU)", "no", "Software CPU decoding to troubleshoot persistent GPU/rendering glitches");

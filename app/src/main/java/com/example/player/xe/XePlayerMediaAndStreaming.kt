@@ -284,10 +284,12 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
         override fun onCues(cueGroup: CueGroup) {
             if (isReleased) return
-            val supActive = externalSupTrackId > 0 &&
-                (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)
-            val secondaryOwnsSubtitleView = isSecondaryImageSubtitle() && externalSupTrackId <= 0
-            if (supActive || (preloadedAssTrackIds.contains(selectedPrimarySubId) && !secondaryOwnsSubtitleView)) return
+            // Cues of ExoPlayer's text slot are ignored only when nothing real is playing through it: the primary is an
+            // external .sup file or already runs in libass, and no secondary image track holds the slot.
+            val primaryIsExternalSup = externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId
+            if (!secondaryEmbeddedImageOwnsTextSlot() &&
+                (primaryIsExternalSup || preloadedAssTrackIds.contains(selectedPrimarySubId))
+            ) return
             latestEmbeddedCues = cueGroup.cues
             pushSubtitleViewCues(cueGroup.cues)
         }

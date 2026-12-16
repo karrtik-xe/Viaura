@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Built on the libtorrent4j session / metadata handling of mpvRx's torrent engine (AGPL-3.0), reused here for
- * a plain "download the chosen file" flow. mpvRx itself has no separate torrent download engine.
+ * Built on the libtorrent4j session / metadata handling of xe's torrent engine (AGPL-3.0), reused here for
+ * a plain "download the chosen file" flow. xe itself has no separate torrent download engine.
  */
 
 package com.example.torrent

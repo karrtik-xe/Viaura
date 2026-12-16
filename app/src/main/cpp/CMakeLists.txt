@@ -1,11 +1,11 @@
-# Ported from mpvRx (AGPL-3.0-or-later), adapted for Viaura.
+# Ported from xe (AGPL-3.0-or-later), adapted for Viaura.
 cmake_minimum_required(VERSION 3.22.1)
 
 project("viaura_native" C CXX)
 
 # Release-only native optimization shared by Viaura-owned JNI/helper targets.
-# Keep this scoped to our small native targets; the prebuilt mpvlib AARs are
-# optimized separately when their mpv/FFmpeg toolchain is built.
+# Keep this scoped to our small native targets; the prebuilt xe libs AARs are
+# optimized separately when their xe/FFmpeg toolchain is built.
 set(VIAURA_NATIVE_RELEASE_COMPILE_OPTIONS
     "$<$<CONFIG:Release>:-ffunction-sections>"
     "$<$<CONFIG:Release>:-fdata-sections>"

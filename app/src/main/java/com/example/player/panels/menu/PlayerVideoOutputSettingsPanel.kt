@@ -315,7 +315,7 @@ private fun Anime4kQualitySection(
 
 /**
  * Player > Video setting: HDR tone-mapping, auto frame rate, deinterlace and smooth motion. Each option is shown only when the
- * phone supports it (HDR info + mpv control, several refresh rates); everything defaults to Auto / Off.
+ * phone supports it (HDR info + xe control, several refresh rates); everything defaults to Auto / Off.
  */
 @Composable
 private fun VideoOutputOptionsSection(
