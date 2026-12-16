@@ -2842,6 +2842,10 @@
     },
     {
       "package": "com.example.player",
+      "name": "DAMAGE_DECODER_SWITCH_AFTER"
+    },
+    {
+      "package": "com.example.player",
       "name": "DAMAGE_DECODER_TOTAL_LIMIT"
     },
     {
@@ -2879,6 +2883,10 @@
     {
       "package": "com.example.player",
       "name": "XeAnime4kGlView"
+    },
+    {
+      "package": "com.example.player",
+      "name": "nextKeyFrameMs"
     },
     {
       "package": "com.example.ui.components",

@@ -1,6 +1,9 @@
 package com.example.player
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
@@ -14,6 +17,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.example.util.media.DeviceQualityCap
+import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
@@ -41,15 +45,16 @@ private val NUDGE_STEPS_MS = longArrayOf(
 )
 /** The decoder is only switched after the first small nudges failed; a damaged file must never push playback to a weaker decoder first. */
 private const val DECODER_SWITCH_STAGE = 4
-/** Jump sizes (ms) after a player error caused by damaged data; growing so even minutes of damage are crossed quickly. */
-private val DAMAGE_SKIP_STEPS_MS = longArrayOf(
-    800L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 60_000L, 120_000L, 240_000L, 480_000L
-)
+/**
+ * Extra distance (ms) added after a player error caused by damaged data. The first jump goes DIRECTLY to the next
+ * key frame (0 extra); only when that spot is damaged too does the distance grow (up to 8 min).
+ */
+private val DAMAGE_SKIP_STEPS_MS = longArrayOf(0L, 1_500L, 5_000L, 15_000L, 40_000L, 100_000L, 240_000L, 480_000L)
 /** Clean playback for this long = the damaged spot is behind us, the jump size starts small again. */
 private const val DAMAGE_SPOT_RESET_MS = 30_000L
-/** A decoder that keeps failing on one spot / on the whole file is the culprit, not the data: use the decoder ladder. */
-private const val DAMAGE_DECODER_SPOT_LIMIT = 6
-private const val DAMAGE_DECODER_TOTAL_LIMIT = 60
+/** After this many jumps on one spot the decoder is tried once more with the next decoder before jumping on. */
+private const val DAMAGE_DECODER_SWITCH_AFTER = 3
+private const val DAMAGE_DECODER_TOTAL_LIMIT = 400
 private const val DAMAGE_CONTAINER_TOTAL_LIMIT = 300
 /** Resolution ladder (short side, in lines) used when frames are being dropped. */
 private const val DROP_WINDOW_MS = 5_000L
@@ -102,6 +107,8 @@ internal class SmartRecoveryState {
 
     // ---- damaged data (in-place skip) ----
     @Volatile var framesAtLoad = 0L
+    @Volatile var framesAtMedia = 0L
+    @Volatile var jumpToken = 0
     @Volatile var damageSkips = 0
     @Volatile var damageSkipsTotal = 0
     @Volatile var lastDamageAt = 0L
@@ -110,6 +117,7 @@ internal class SmartRecoveryState {
 
     fun onUserSeek(isLocalMedia: Boolean = true) {
         val now = SystemClock.elapsedRealtime()
+        jumpToken++
         quietUntil = now + if (isLocalMedia) 700L else 2_200L
         stallStage = 0
         stallSpotMs = -1L
@@ -146,7 +154,9 @@ internal class SmartRecoveryState {
         checkToken++
         framesAtLoad = frameCounter.get()
         damageSkips = 0
+        jumpToken++
         if (!keepHistory) {
+            framesAtMedia = frameCounter.get()
             damageSkipsTotal = 0
             lastDamageAt = 0L
             badRanges.clear()
@@ -540,16 +550,19 @@ internal fun ViauraPlayerController.smartRecoverFromPlayerError(
 
 /**
  * Damaged data (corrupted frames / chunks): instead of rebuilding the player or blacklisting a perfectly good
- * hardware decoder, the same player is re-prepared a little further on, at the first clean key frame. The jump grows
- * (0.8 s ... 8 min) while the damage continues. No toast, no buffering spinner. Returns false when the error is not
- * caused by damaged data (incompatible decoder, first frames of a file, a decoder that fails again and again).
+ * decoder, the same player is re-prepared at the NEXT CLEAN KEY FRAME, found directly with a MediaExtractor look-up
+ * (local files), so playback continues exactly where the picture is playable again. If that spot is damaged as well
+ * the distance grows (up to 8 min). No toast, no buffering spinner, the video track is never switched off for it.
+ * Works the same in Smart, HW+, HW and SW decoder modes. Returns false when the error is not caused by damaged data
+ * (incompatible decoder, a decoder failing on every frame of a file).
  */
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.trySkipDamagedSpot(
     error: PlaybackException,
     player: ExoPlayer,
     failure: DecoderFailure,
-    resumeAt: Long
+    resumeAt: Long,
+    force: Boolean = false
 ): Boolean {
     if (isReleased) return false
     val s = recovery
@@ -559,40 +572,42 @@ internal fun ViauraPlayerController.trySkipDamagedSpot(
         code == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
     val playedBefore = s.frameCounter.get() - s.framesAtLoad >= 12L ||
         (mediaReady && resumeAt - lastLoadStartMs >= 1_500L)
-    val corruptDecode = failure.isDecoderError && !incompatible && playedBefore
+    val corruptDecode = failure.isDecoderError && !incompatible && (playedBefore || s.damageSkipsTotal < 12 || force)
     val damagedContainer = !failure.isDecoderError && isChunkOrContainerError(error)
-    if (!corruptDecode && !damagedContainer) return false
+    if (!force && !corruptDecode && !damagedContainer) return false
 
     val now = SystemClock.elapsedRealtime()
     if (now - s.lastDamageAt > DAMAGE_SPOT_RESET_MS) s.damageSkips = 0
-    if (corruptDecode && (s.damageSkips >= DAMAGE_DECODER_SPOT_LIMIT || s.damageSkipsTotal >= DAMAGE_DECODER_TOTAL_LIMIT)) {
-        return false
-    }
-    // endless skipping must never hide a genuine bug: after many jumps the normal error handling takes over
-    if (damagedContainer && s.damageSkipsTotal >= DAMAGE_CONTAINER_TOTAL_LIMIT) return false
-    val step = DAMAGE_SKIP_STEPS_MS[s.damageSkips.coerceAtMost(DAMAGE_SKIP_STEPS_MS.size - 1)]
+    if (!force && corruptDecode && s.damageSkipsTotal >= DAMAGE_DECODER_TOTAL_LIMIT) return false
+    if (!force && damagedContainer && s.damageSkipsTotal >= DAMAGE_CONTAINER_TOTAL_LIMIT) return false
+    val extra = DAMAGE_SKIP_STEPS_MS[s.damageSkips.coerceAtMost(DAMAGE_SKIP_STEPS_MS.size - 1)]
     s.damageSkips++
     s.damageSkipsTotal++
     s.lastDamageAt = now
 
-    val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
-    var target = resumeAt + step
-    if (dur != null) {
-        if (resumeAt >= dur - 400L) {
-            // the damage reaches the end of the file: finish like a normal end of playback
-            Log.w(SR_TAG, "Damaged data until the end of the file at $resumeAt ms; finishing playback")
-            _isBuffering.value = false
-            _isInitialStreamLoading.value = false
-            _isPlaying.value = false
-            _eofReached.value = true
-            try { player.pause() } catch (_: Throwable) {}
-            return true
-        }
-        target = target.coerceAtMost(dur - 100L)
+    // Several jumps on one spot: maybe the decoder (not the data) is the problem. Try the next decoder once, then go on.
+    if (corruptDecode && s.damageSkips == DAMAGE_DECODER_SWITCH_AFTER + 1 &&
+        hasAlternativeDecoder(player.videoFormat?.sampleMimeType, s.decoderName, decoderPolicy)
+    ) {
+        Log.w(SR_TAG, "Repeated decode errors near $resumeAt ms; trying the next decoder")
+        switchDecoderAndReload(player, resumeAt + 1_500L, keepHardwarePreference = false)
+        return true
     }
-    Log.w(SR_TAG, "Damaged data at $resumeAt ms (${error.errorCodeName}); silently continuing from the next clean frame after $target ms")
-    s.addBadRange((resumeAt - 200L).coerceAtLeast(0L), target)
-    s.quietUntil = now + 1_000L
+
+    val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+    if (dur != null && resumeAt >= dur - 400L) {
+        Log.w(SR_TAG, "Damaged data until the end of the file at $resumeAt ms; finishing playback")
+        _isBuffering.value = false
+        _isInitialStreamLoading.value = false
+        _isPlaying.value = false
+        _eofReached.value = true
+        try { player.pause() } catch (_: Throwable) {}
+        return true
+    }
+
+    val base = resumeAt + extra + 150L
+    s.addBadRange((resumeAt - 200L).coerceAtLeast(0L), base)
+    s.quietUntil = now + 4_000L
     s.stallStage = 0
     s.stallSpotMs = -1L
     s.bufferingSince = 0L
@@ -601,15 +616,65 @@ internal fun ViauraPlayerController.trySkipDamagedSpot(
     s.frameMarkAt = now
     _isBuffering.value = false
     _isInitialStreamLoading.value = false
-    return try {
-        player.setSeekParameters(SeekParameters.NEXT_SYNC)
-        player.seekTo(target)
-        player.prepare()
-        if (_playWhenReady.value) player.play()
+
+    val token = ++s.jumpToken
+    val localPath = currentFilePath?.let {
+        when {
+            it.startsWith("/") -> it
+            it.startsWith("file://", true) -> Uri.parse(it).path
+            else -> null
+        }
+    }
+    fun jump(found: Long?) {
+        if (isReleased || exoPlayer !== player || token != s.jumpToken) return
+        var target = found ?: base
+        if (dur != null) target = target.coerceAtMost(dur - 100L)
+        val after = SystemClock.elapsedRealtime()
+        s.quietUntil = after + 1_000L
+        s.lastProgressAt = after
+        Log.w(SR_TAG, "Damaged data at $resumeAt ms (${error.errorCodeName}); continuing at the next clean frame, $target ms")
+        s.addBadRange((resumeAt - 200L).coerceAtLeast(0L), target)
+        try {
+            player.seekTo(target)
+            player.prepare()
+            if (_playWhenReady.value) player.play()
+        } catch (_: Throwable) {}
+    }
+    if (localPath == null) {
+        try { player.setSeekParameters(SeekParameters.NEXT_SYNC) } catch (_: Throwable) {}
+        jump(null)
         restoreSeekParametersLater(player)
-        true
+    } else {
+        playerScope.launch {
+            val found = nextKeyFrameMs(localPath, base)
+            mainHandler.post { jump(found) }
+        }
+    }
+    return true
+}
+
+/** Time (ms) of the first video key frame at or after [fromMs], or null when it cannot be determined. */
+private fun nextKeyFrameMs(path: String, fromMs: Long): Long? {
+    val ex = MediaExtractor()
+    return try {
+        ex.setDataSource(path)
+        var video = -1
+        for (i in 0 until ex.trackCount) {
+            val mime = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty()
+            if (mime.startsWith("video/")) { video = i; break }
+        }
+        if (video < 0) {
+            null
+        } else {
+            ex.selectTrack(video)
+            ex.seekTo(fromMs * 1_000L, MediaExtractor.SEEK_TO_NEXT_SYNC)
+            val t = ex.sampleTime
+            if (t < 0L) null else (t / 1_000L).takeIf { it >= fromMs }
+        }
     } catch (_: Throwable) {
-        false
+        null
+    } finally {
+        try { ex.release() } catch (_: Throwable) {}
     }
 }
 

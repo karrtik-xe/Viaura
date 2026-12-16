@@ -38,7 +38,7 @@ Folder: `player/xe/`.
 - `categories/network-and-media-server.md`: `network/stream/StreamRequestHeaderOptions.kt`.
 
 ## 6. Hazards
-- Corrupted-data skipping: `ResilientMatroskaExtractor` (module `:xe`, package `io.github.xe`, created by `AssExtractorsFactory`) wraps the Matroska extractor: on a parser error it resets the parser, scans to the next valid Cluster (`1F 43 B6 75`) and holds back video until a key frame. Player-side counterpart: `trySkipDamagedSpot` in `XePlayerSmartRecovery.kt` (in-place `NEXT_SYNC` jump, growing steps). Do not blacklist decoders for damaged data.
+- Corrupted-data skipping: `ResilientMatroskaExtractor` (module `:xe`, package `io.github.xe`, created by `AssExtractorsFactory`) wraps the Matroska extractor: on a parser error it resets the parser, scans to the next valid Cluster (`1F 43 B6 75`) and holds back video until a key frame. Player-side counterpart: `trySkipDamagedSpot` in `XePlayerSmartRecovery.kt` (in-place jump straight to the next key frame found with `MediaExtractor` (`nextKeyFrameMs`), growing steps only if that spot is damaged too; the video track is never switched off for damaged data). Do not blacklist decoders for damaged data.
 - Keep `AssMatroskaExtractor`, `AssDirectBridge`, and `NativeBridge` protected by `xe/consumer-rules.pro` for release R8 builds.
 
 ## 7. Zipped Parts

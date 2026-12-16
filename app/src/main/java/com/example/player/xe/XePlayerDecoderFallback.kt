@@ -213,6 +213,12 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             policy.blacklist.clear()
             localFallbackStage = 2
             Log.w(FB_TAG, "All decoders failed for ${f.mimeType}; retrying in MediaCodec synchronous mode")
+        } else if (recovery.frameCounter.get() > recovery.framesAtMedia &&
+            trySkipDamagedSpot(error, player, f, resumeAt, force = true)
+        ) {
+            // frames of this file were already shown: it is damaged data, never switch the track off for it
+            policy.blacklist.clear()
+            return true
         } else if ((f.trackType == C.TRACK_TYPE_VIDEO || f.trackType == C.TRACK_TYPE_AUDIO) &&
             policy.disabledTrackTypes.add(f.trackType)
         ) {
