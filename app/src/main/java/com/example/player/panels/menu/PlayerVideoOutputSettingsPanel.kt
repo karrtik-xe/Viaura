@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
+import com.example.player.Anime4kMode
 import com.example.player.VideoFilterPreset
 import com.example.player.ManualVideoAdjustments
 import androidx.compose.material.icons.outlined.Palette
@@ -178,6 +179,12 @@ fun VideoSettingSelectionPanel(
                     }
                 }
             }
+            Anime4kQualitySection(
+                selectedModeId = manualAdjustments.anime4k,
+                onSelectMode = { mode ->
+                    onManualAdjustmentsChange(manualAdjustments.copy(anime4k = mode.id))
+                }
+            )
             VideoOutputOptionsSection(
                 settings = playerSettings,
                 onChange = onPlayerSettingsChange,
@@ -256,6 +263,52 @@ private fun OutputSwitchRow(title: String, note: String, checked: Boolean, enabl
             checked = checked && enabled,
             onCheckedChange = { if (enabled) onChange(it) },
             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ActiveHighlightColor)
+        )
+    }
+}
+
+@Composable
+private fun Anime4kQualitySection(
+    selectedModeId: String,
+    onSelectMode: (Anime4kMode) -> Unit
+) {
+    val activeMode = remember(selectedModeId) { Anime4kMode.fromId(selectedModeId) }
+    val options = remember {
+        Anime4kMode.entries.map { it.id to it.label }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Anime4K Quality",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = NormalItemColor
+            )
+            Text(
+                text = activeMode.label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (activeMode != Anime4kMode.OFF) ActiveHighlightColor else Neutral.S475569
+            )
+        }
+        Text(
+            text = activeMode.description,
+            fontSize = 12.sp,
+            color = Neutral.S475569
+        )
+        OutputOptionChips(
+            options = options,
+            selected = activeMode.id,
+            onSelect = { id -> onSelectMode(Anime4kMode.fromId(id)) }
         )
     }
 }

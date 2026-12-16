@@ -2,6 +2,7 @@ package com.example.util
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -336,6 +337,31 @@ object CustomSubtitlePersistenceManager {
     }
 
     /**
+     * Atomically updates selection flags for all attached external subtitles of this video without
+     * overwriting VideoSubtitleSelection (so Primary + Secondary external tracks stay intact).
+     */
+    fun updateAttachedSelectionFlags(
+        context: Context,
+        path: String?,
+        videoId: Long = 0L,
+        uriString: String? = null,
+        title: String? = null,
+        selectedNames: Set<String>
+    ) {
+        val candidateKeys = generateCandidateKeys(path, videoId, uriString, title)
+        val currentList = getAttachedSubtitles(context, path, videoId, uriString, title)
+        if (currentList.isEmpty()) return
+
+        val updatedList = currentList.map { record ->
+            val name = record.originalName
+            val fileName = File(record.filePath).name
+            val selected = selectedNames.any { it.equals(name, ignoreCase = true) || it.equals(fileName, ignoreCase = true) }
+            record.copy(isSelected = selected)
+        }
+        saveRecords(context, candidateKeys, updatedList)
+    }
+
+    /**
      * Updates selection state for an attached subtitle in the specified video.
      */
     fun setSubtitleSelected(
@@ -363,16 +389,19 @@ object CustomSubtitlePersistenceManager {
 
         saveRecords(context, candidateKeys, updatedList)
 
-        // Also synchronize VideoSubtitleSelection so selection memory is permanently cohesive
+        // Also synchronize VideoSubtitleSelection while preserving any existing secondary selection
         if (isSelected) {
+            val prev = getSubtitleSelection(context, path, videoId, uriString, title)
+            val newPrimary = SavedSubtitleRef(
+                kind = KIND_UPLOADED,
+                name = originalName,
+                language = "",
+                index = -1
+            )
+            val keptSecondary = prev?.secondary?.takeUnless { it.kind == KIND_UPLOADED && it.name.equals(originalName, ignoreCase = true) }
             val sel = VideoSubtitleSelection(
-                primary = SavedSubtitleRef(
-                    kind = KIND_UPLOADED,
-                    name = originalName,
-                    language = "",
-                    index = -1
-                ),
-                secondary = null
+                primary = newPrimary,
+                secondary = keptSecondary
             )
             saveSubtitleSelection(context, path, videoId, uriString, title, sel)
         }
@@ -430,7 +459,7 @@ object CustomSubtitlePersistenceManager {
 
         val jsonString = serializeRecords(records)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().apply {
+        val editor = prefs.edit().apply {
             for (k in candidateKeys) {
                 if (records.isEmpty()) {
                     remove(KEY_PREFIX + k)
@@ -438,8 +467,8 @@ object CustomSubtitlePersistenceManager {
                     putString(KEY_PREFIX + k, jsonString)
                 }
             }
-            apply()
         }
+        if (Looper.myLooper() == Looper.getMainLooper()) editor.apply() else editor.commit()
     }
 
     // ---------------------------------------------------------------------------------------
@@ -512,10 +541,10 @@ object CustomSubtitlePersistenceManager {
         if (keys.isEmpty()) return
         for (k in keys) selectionCache[k] = selection
         val json = serializeSelection(selection)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
             for (k in keys) putString(SELECTION_KEY_PREFIX + k, json)
-            apply()
         }
+        if (Looper.myLooper() == Looper.getMainLooper()) editor.apply() else editor.commit()
     }
 
     private fun refToJson(ref: SavedSubtitleRef?): Any {

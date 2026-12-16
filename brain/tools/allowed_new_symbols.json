@@ -2823,6 +2823,78 @@
     {
       "package": "com.example.player",
       "name": "mergeNormalSubtitleStyleFields"
+    },
+    {
+      "package": "com.example.player",
+      "name": "Anime4kMode"
+    },
+    {
+      "package": "com.example.player",
+      "name": "Anime4kRenderer"
+    },
+    {
+      "package": "com.example.player",
+      "name": "HEALTHY_RECOVERY_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "LOCAL_FRAME_FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "MIN_HEALTHY_CONSECUTIVE_FRAMES"
+    },
+    {
+      "package": "com.example.player",
+      "name": "PROBE_BUDGET_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "PROBE_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "REMOTE_FRAME_FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.launchBackgroundCleanKeyframeProbe"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.refreshTracksAndChaptersAndAwaitImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.refreshTracksAndChaptersNow"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeAnime4kGlView"
+    },
+    {
+      "package": "com.example.player",
+      "name": "checkConsecutiveSamples"
+    },
+    {
+      "package": "com.example.player",
+      "name": "probeNextCleanKeyframeMs"
+    },
+    {
+      "package": "com.example.player",
+      "name": "seekNextSync"
+    },
+    {
+      "package": "com.example.player",
+      "name": "verifyCleanSyncCluster"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Anime4kQualitySection"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "subtitlePersistScope"
     }
   ],
   "allowed_removed_symbols": [

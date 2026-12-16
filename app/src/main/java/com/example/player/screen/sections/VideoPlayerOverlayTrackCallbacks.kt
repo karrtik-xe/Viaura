@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.util.Rational
 import com.example.MainActivity
+import com.example.player.Anime4kMode
 import com.example.player.EqualizerPreset
 import com.example.player.ManualVideoAdjustments
 import com.example.player.TrackAudioConfig
@@ -36,33 +37,39 @@ internal fun VideoPlayerScreenState.handleSelectVideoFilterPreset(preset: VideoF
     videoFilterPreset = preset
     coroutineScope.launch {
         val current = PlayerSettings.load(context)
-        PlayerSettings.save(context, current.copy(videoFilterPreset = preset.id))
+        val updated = current.copy(videoFilterPreset = preset.id)
+        PlayerSettings.save(context, updated)
+        onPlayerSettingsChange(updated)
     }
     showNotification("Filter: ${preset.displayName}")
 }
 
 internal fun VideoPlayerScreenState.handleManualVideoAdjustmentsChange(manual: ManualVideoAdjustments) {
+    val prevAnime4k = manualVideoAdjustments.anime4k
     manualVideoAdjustments = manual
+    if (manual.anime4k != prevAnime4k) {
+        val mode = Anime4kMode.fromId(manual.anime4k)
+        showNotification("Anime4K: ${mode.label}")
+    }
     coroutineScope.launch {
         val current = PlayerSettings.load(context)
-        PlayerSettings.save(
-            context,
-            current.copy(
-                videoBrightness = manual.brightness,
-                videoContrast = manual.contrast,
-                videoSaturation = manual.saturation,
-                videoVibrance = manual.vibrance,
-                videoGamma = manual.gamma,
-                videoShadows = manual.shadows,
-                videoSharpness = manual.sharpness,
-                videoDenoise = manual.denoise,
-                videoHue = manual.hue,
-                videoTemperature = manual.temperature,
-                videoTint = manual.tint,
-                videoDeband = manual.deband,
-                videoAnime4k = manual.anime4k
-            )
+        val updated = current.copy(
+            videoBrightness = manual.brightness,
+            videoContrast = manual.contrast,
+            videoSaturation = manual.saturation,
+            videoVibrance = manual.vibrance,
+            videoGamma = manual.gamma,
+            videoShadows = manual.shadows,
+            videoSharpness = manual.sharpness,
+            videoDenoise = manual.denoise,
+            videoHue = manual.hue,
+            videoTemperature = manual.temperature,
+            videoTint = manual.tint,
+            videoDeband = manual.deband,
+            videoAnime4k = manual.anime4k
         )
+        PlayerSettings.save(context, updated)
+        onPlayerSettingsChange(updated)
     }
 }
 

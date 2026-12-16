@@ -1314,5 +1314,15 @@
   "Unsupported script": "Script match nahi",
   "Vertical Margin (MarginV)": "Vertical Margin (MarginV)",
   "Edit Styles": "Styles Edit Karein",
-  "Advanced ASS/SSA active — edit individual styles below without breaking Signs & Songs.": "Advanced ASS/SSA active hai — neeche har style ko alag se edit karein bina Signs & Songs bigaade."
+  "Advanced ASS/SSA active — edit individual styles below without breaking Signs & Songs.": "Advanced ASS/SSA active hai — neeche har style ko alag se edit karein bina Signs & Songs bigaade.",
+  "Anime4K Quality": "Anime4K Quality",
+  "Original video without GPU shader upscaling": "Bina GPU shader upscaling ke original video",
+  "Mode A (Fast)": "Mode A (Fast)",
+  "Crisp line thinning & edge restore at locked 60 fps": "Locked 60 fps par crisp lines aur edge restore",
+  "Mode B (Balanced)": "Mode B (Balanced)",
+  "Soft de-ring + Anime4K line restore & highlight clamp": "Soft de-ring + Anime4K line restore aur highlight clamp",
+  "Mode C (HQ)": "Mode C (HQ)",
+  "High-clarity CNN-style line art & fine texture restore": "High-clarity line art aur fine texture restore",
+  "Ultra + Denoise": "Ultra + Denoise",
+  "Anime4K upscale + bilateral denoise & deband": "Anime4K upscale + bilateral denoise aur deband"
 }

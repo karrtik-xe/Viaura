@@ -387,6 +387,7 @@ class ViauraPlayerController {
     fun selectSubtitleTracksAtomic(primaryTrackId: Int, secondaryTrackId: Int) =
         selectSubtitleTracksAtomicImpl(primaryTrackId, secondaryTrackId)
     fun refreshTracksAndChapters() = refreshTracksAndChaptersImpl()
+    suspend fun refreshTracksAndChaptersAndAwait() = refreshTracksAndChaptersAndAwaitImpl()
     fun setSubtitleVisibility(visible: Boolean) = setSubtitleVisibilityImpl(visible)
 
     fun applySubtitleSettings(

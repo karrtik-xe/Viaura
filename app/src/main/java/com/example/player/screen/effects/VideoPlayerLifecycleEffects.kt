@@ -278,13 +278,17 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
     LaunchedEffect(state.realSubtitleTracks, state.realSecondarySubtitleTrackId) {
         val tracks = state.realSubtitleTracks
         if (tracks.isEmpty()) return@LaunchedEffect
+        val pendingRestore = state.pendingSavedSubtitleRestore
+        if (pendingRestore != null && state.pendingSavedSubtitleRestoreKey == state.lastLoadedVideoKey) {
+            state.applySavedSubtitleSelection(pendingRestore, state.lastLoadedVideoKey)
+        }
         val baseDefaults = PlayerSettings.load(context)
         val active = tracks.firstOrNull { it.isSelected }
         if (active != null && active.id > 0) {
             val changed = state.selectedSubtitleTrackId != active.id
             state.selectedSubtitleTrackId = active.id
             state.lastTouchedSubtitleTrackId = active.id
-            state.isSubtitleVisible = SubtitleSessionMemory.isSubtitlesEnabled
+            state.isSubtitleVisible = true
             if (changed) {
                 val loaded = if (com.example.player.isNormalSubtitleTrack(active, controller)) {
                     baseDefaults
@@ -306,7 +310,10 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
                 state.subtitleScale = loaded.subtitleScale
                 state.subtitlePosition = loaded.subtitlePosition
             }
-        } else if (state.selectedSubtitleTrackId > 0 && tracks.none { it.id == state.selectedSubtitleTrackId }) {
+        } else if (state.selectedSubtitleTrackId > 0 &&
+            state.pendingSavedSubtitleRestore == null &&
+            tracks.none { it.id == state.selectedSubtitleTrackId }
+        ) {
             state.selectedSubtitleTrackId = 0
         }
         val secId = state.realSecondarySubtitleTrackId
@@ -333,6 +340,7 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         uiState.playerSettings.subtitleSignsAndSongs,
         state.currentVideo
     ) {
+        if (state.pendingSavedSubtitleRestore != null || controller.holdSubtitleAutoSelect) return@LaunchedEffect
         if (SubtitleSessionMemory.preferredTrackNumber != null) return@LaunchedEffect
         val videoForSelection = state.currentVideo
         if (videoForSelection != null && CustomSubtitlePersistenceManager.getSubtitleSelection(

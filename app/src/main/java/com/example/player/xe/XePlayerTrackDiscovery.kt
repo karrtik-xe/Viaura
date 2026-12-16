@@ -7,6 +7,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -17,11 +19,26 @@ import java.io.File
  */
 
 @OptIn(UnstableApi::class)
+internal suspend fun ViauraPlayerController.refreshTracksAndChaptersAndAwaitImpl() {
+    withContext(Dispatchers.Main.immediate) {
+        if (isReleased) return@withContext
+        refreshTracksAndChaptersNow()
+    }
+}
+
+@OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.refreshTracksAndChaptersImpl() {
-    val p = exoPlayer ?: return
+    if (exoPlayer == null) return
     mainHandler.post {
-        if (isReleased) return@post
-        val tracks = p.currentTracks
+        refreshTracksAndChaptersNow()
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
+    val p = exoPlayer ?: return
+    if (isReleased) return
+    val tracks = p.currentTracks
         val audioList = mutableListOf<PlayerMediaTrack>()
         val subList = mutableListOf<PlayerMediaTrack>()
         exoTrackMapping.clear()
@@ -150,7 +167,6 @@ internal fun ViauraPlayerController.refreshTracksAndChaptersImpl() {
                 syncActivePrimarySubtitle()
             }
         }
-    }
 }
 
 internal fun ViauraPlayerController.setAudioTrackImpl(trackId: Int) {

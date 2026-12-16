@@ -457,22 +457,24 @@ internal fun ViauraPlayerController.loadVideoInternal(
         _chapters.value = externalChapters.orEmpty()
     }
 
-    selectedPrimarySubId = 0
-    selectedSecondarySubId = 0
-    _secondarySubtitleTrackId.value = 0
-    externalSubtitles.clear()
-    externalAudios.clear()
+    if (!keepFallbackStage) {
+        selectedPrimarySubId = 0
+        selectedSecondarySubId = 0
+        _secondarySubtitleTrackId.value = 0
+        externalSubtitles.clear()
+        externalAudios.clear()
+        rawOverrides.clear()
+        extractedEmbeddedSubCache.clear()
+        externalSupCues = emptyList()
+        externalSupTrackId = 0
+        lastSupWindowIdx = -1
+    }
     exoTrackMapping.clear()
     audioOverrideMap.clear()
     subOverrideMap.clear()
-    rawOverrides.clear()
-    extractedEmbeddedSubCache.clear()
     preloadedAssTrackIds.clear()
     preloadingTrackIds.clear()
     latestEmbeddedCues = emptyList()
-    externalSupCues = emptyList()
-    externalSupTrackId = 0
-    lastSupWindowIdx = -1
     lastSyncedPrimarySubKey = ""
     view.subtitleView.setCues(emptyList())
     view.primaryAssHandler.resetForNewMedia()
@@ -593,8 +595,9 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 try { smartRecoveryTick(p, pos) } catch (_: Throwable) {}
             }
             val interval = when {
-                externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 60L
-                (recovery.badRanges.isNotEmpty() || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 50L
+                externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 50L
+                (recovery.badRanges.isNotEmpty() || recovery.stallStage > 0 || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 45L
+                p?.isPlaying == true -> 90L
                 else -> 200L
             }
             delay(interval)

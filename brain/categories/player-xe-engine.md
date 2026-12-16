@@ -7,7 +7,9 @@ Folder: `player/xe/`.
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
-| `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 240 |
+| `player/xe/XeAnime4kGlView.kt` | GPU OpenGL ES 2.0 multi-pass Anime4K shader view & quality modes | `Anime4kMode`, `XeAnime4kGlView` | 435 |
+| `player/xe/XeMediaCorruptionProbe.kt` | MediaExtractor forward sync-cluster probe for corrupted video segments | `probeNextCleanKeyframeMs` | 116 |
+| `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 305 |
 | `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (container error → restart → skip damaged part; next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 234 |
 | `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 290 |
 | `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 220 |

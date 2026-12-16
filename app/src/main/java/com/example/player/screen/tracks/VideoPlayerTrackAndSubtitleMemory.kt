@@ -63,13 +63,14 @@ internal fun VideoPlayerScreenState.saveAudioSelection(trackId: Int) {
 /** Remembers the main + 2nd subtitle of the CURRENT video only (0 = nothing selected). */
 internal fun VideoPlayerScreenState.saveSubtitleSelection(
     primaryId: Int,
-    secondaryId: Int = controller.secondarySubtitleTrackId.value
+    secondaryId: Int = controller.secondarySubtitleTrackId.value,
+    targetVideo: VideoItem? = currentVideo,
+    tracksSnapshot: List<PlayerMediaTrack> = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
 ) {
-    val vid = currentVideo ?: return
-    val tracks = controller.subtitleTracks.value
+    val vid = targetVideo ?: return
     val selection = VideoSubtitleSelection(
-        primary = toSavedSubtitleRef(tracks.firstOrNull { primaryId > 0 && it.id == primaryId }, tracks),
-        secondary = toSavedSubtitleRef(tracks.firstOrNull { secondaryId > 0 && it.id == secondaryId }, tracks)
+        primary = toSavedSubtitleRef(tracksSnapshot.firstOrNull { primaryId > 0 && it.id == primaryId }, tracksSnapshot),
+        secondary = toSavedSubtitleRef(tracksSnapshot.firstOrNull { secondaryId > 0 && it.id == secondaryId }, tracksSnapshot)
     )
     CustomSubtitlePersistenceManager.saveSubtitleSelection(
         context = context,
@@ -81,19 +82,24 @@ internal fun VideoPlayerScreenState.saveSubtitleSelection(
     )
 }
 
-internal fun resolveSavedSubtitle(ref: SavedSubtitleRef?, tracks: List<PlayerMediaTrack>): PlayerMediaTrack? {
+internal fun resolveSavedSubtitle(
+    ref: SavedSubtitleRef?,
+    tracks: List<PlayerMediaTrack>,
+    excludedTrackId: Int = 0
+): PlayerMediaTrack? {
     if (ref == null) return null
+    val candidates = if (excludedTrackId > 0) tracks.filter { it.id != excludedTrackId } else tracks
     return if (ref.kind == CustomSubtitlePersistenceManager.KIND_UPLOADED) {
         val wanted = ref.name.trim()
         val wantedBase = wanted.substringBeforeLast('.', wanted).trim()
-        tracks.firstOrNull { t ->
+        candidates.firstOrNull { t ->
             t.isExternal && (
                 t.originalFilename.equals(wanted, ignoreCase = true) ||
                 t.title.equals(wanted, ignoreCase = true) ||
                 File(t.originalFilename).name.equals(wanted, ignoreCase = true) ||
                 File(t.title).name.equals(wanted, ignoreCase = true)
             )
-        } ?: tracks.firstOrNull { t ->
+        } ?: candidates.firstOrNull { t ->
             val n = t.originalFilename.ifBlank { t.title }.trim()
             val nBase = n.substringBeforeLast('.', n).trim()
             t.isExternal && (
@@ -102,15 +108,18 @@ internal fun resolveSavedSubtitle(ref: SavedSubtitleRef?, tracks: List<PlayerMed
                 n.contains(wantedBase, ignoreCase = true) ||
                 wanted.contains(nBase, ignoreCase = true)
             )
-        } ?: tracks.firstOrNull { t ->
-            // If only one external subtitle track is present and this ref is for an uploaded subtitle, resolve it!
-            t.isExternal
+        } ?: candidates.firstOrNull { t ->
+            // Fallback only when a single uploaded subtitle remains
+            t.isExternal && candidates.count { it.isExternal } == 1
         }
     } else {
-        val embedded = tracks.filter { !it.isExternal }
+        val embedded = candidates.filter { !it.isExternal }
         embedded.firstOrNull { it.title == ref.name && it.language.equals(ref.language, ignoreCase = true) }
             ?: embedded.firstOrNull { it.title == ref.name }
             ?: embedded.getOrNull(ref.index)
+            ?: ref.language.takeIf { it.isNotBlank() }?.let { lang ->
+                embedded.firstOrNull { it.language.equals(lang, ignoreCase = true) }
+            }
     }
 }
 
@@ -154,7 +163,9 @@ internal fun VideoPlayerScreenState.selectSubtitleTracks(
 
     val hasAny = finalPrimaryId > 0 || finalSecondaryId > 0
     isSubtitleVisible = hasAny
-    if (rememberTrackChoice) SubtitleSessionMemory.setSubtitlesEnabled(hasAny)
+    if (rememberTrackChoice || hasAny) {
+        SubtitleSessionMemory.setSubtitlesEnabled(hasAny)
+    }
 
     controller.selectSubtitleTracksAtomic(finalPrimaryId, finalSecondaryId)
 
@@ -226,24 +237,48 @@ internal fun VideoPlayerScreenState.selectSubtitleTracks(
     // Restoring a remembered choice must never rewrite that memory (persist = false).
     if (!persist) return
 
-    // Stored in the background (never on the UI thread), one choice after the other.
-    persistSubtitleChoiceInBackground(coroutineScope, context, currentVideo, controller.subtitleTracks.value, finalPrimaryId, finalSecondaryId) {
-        saveSubtitleSelection(primaryId = finalPrimaryId, secondaryId = finalSecondaryId)
+    // User made an explicit choice: clear any stale pending restore so it never overrides this pick.
+    pendingSavedSubtitleRestore = null
+    pendingSavedSubtitleRestoreKey = null
+
+    // Capture snapshots synchronously so rapid Next/Prev/Back cannot save to the wrong video.
+    val targetVideoSnapshot = currentVideo
+    val tracksSnapshot = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
+    persistSubtitleChoiceInBackground(coroutineScope, context, targetVideoSnapshot, tracksSnapshot, finalPrimaryId, finalSecondaryId) {
+        saveSubtitleSelection(
+            primaryId = finalPrimaryId,
+            secondaryId = finalSecondaryId,
+            targetVideo = targetVideoSnapshot,
+            tracksSnapshot = tracksSnapshot
+        )
     }
 }
 
 /** Re-applies the saved main / 2nd subtitle of this video (each one independently). */
-internal fun VideoPlayerScreenState.applySavedSubtitleSelection(saved: VideoSubtitleSelection) {
-    val tracks = controller.subtitleTracks.value
+internal fun VideoPlayerScreenState.applySavedSubtitleSelection(
+    saved: VideoSubtitleSelection,
+    loadKey: String? = lastLoadedVideoKey
+) {
+    val tracks = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
     val primary = resolveSavedSubtitle(saved.primary, tracks)
-    val secondary = resolveSavedSubtitle(saved.secondary, tracks)?.takeIf { it.id != primary?.id }
+    val secondary = resolveSavedSubtitle(saved.secondary, tracks, excludedTrackId = primary?.id ?: 0)
+        ?.takeIf { it.id != primary?.id }
     val primId = primary?.id ?: 0
     val secId = secondary?.id ?: 0
-    // A remembered track that can't be found right now (not loaded yet) must NOT be turned
-    // into "Subtitles Off" and saved over the user's real choice: keep the memory intact.
-    val unresolved = (saved.primary != null && primary == null) || (saved.secondary != null && secondary == null)
+    val unresolvedPrimary = saved.primary != null && primary == null
+    val unresolvedSecondary = saved.secondary != null && secondary == null
+    val unresolved = unresolvedPrimary || unresolvedSecondary
+    if (unresolved) {
+        pendingSavedSubtitleRestore = saved
+        pendingSavedSubtitleRestoreKey = loadKey
+    } else if (pendingSavedSubtitleRestoreKey == loadKey) {
+        pendingSavedSubtitleRestore = null
+    }
     if (unresolved && primId <= 0 && secId <= 0) return
-    selectSubtitleTracks(primId, secId, notify = false, persist = !unresolved)
+    if (primId > 0 || secId > 0) {
+        SubtitleSessionMemory.setSubtitlesEnabled(true)
+    }
+    selectSubtitleTracks(primId, secId, notify = false, persist = false)
 }
 
 /**
@@ -312,11 +347,11 @@ internal fun VideoPlayerScreenState.restoreSubtitlesForVideo(
                     }
                 }
             }
-            // Make sure the track list is up to date before resolving the saved choice.
-            withContext(Dispatchers.IO) { controller.refreshTracksAndChapters() }
+            // Wait until track discovery actually completes on Main so both embedded & external tracks exist.
+            controller.refreshTracksAndChaptersAndAwait()
             if (lastLoadedVideoKey != loadKey) return@launch
             if (saved != null) {
-                applySavedSubtitleSelection(saved)
+                applySavedSubtitleSelection(saved, loadKey)
             } else {
                 // A manual track-number choice carries over before any container default/forced flag.
                 val sessionTrack = SubtitleSessionMemory.findMatchingTrackForNextEpisode(controller.subtitleTracks.value)

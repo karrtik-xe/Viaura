@@ -210,6 +210,8 @@ internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
     selectedSubtitleTrackId = 0
     lastTouchedSubtitleTrackId = 0
     isSubtitleVisible = false
+    pendingSavedSubtitleRestore = null
+    pendingSavedSubtitleRestoreKey = null
 
     // 3. Update active episode index
     currentVideoIndex = validIndex
@@ -282,6 +284,8 @@ internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
             uriString = targetVideo.uri.toString(),
             title = targetVideo.displayName
         )
+        pendingSavedSubtitleRestore = savedSubtitleSelection
+        pendingSavedSubtitleRestoreKey = if (savedSubtitleSelection != null) key else null
         controller.holdSubtitleAutoSelect = savedSubtitleSelection != null
         // Opening a local file (demuxer probe, hwdec init, GL surface) is heavy. Doing it while the
         // slide-in animation is still running is what made the entry stutter, so on the very

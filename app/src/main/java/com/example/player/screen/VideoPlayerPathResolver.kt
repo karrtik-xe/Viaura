@@ -121,10 +121,13 @@ internal fun Modifier.trackVideoGlassBounds(source: com.example.ui.components.Vi
     }
 
 internal val subtitlePersistMutex = kotlinx.coroutines.sync.Mutex()
+private val subtitlePersistScope = kotlinx.coroutines.CoroutineScope(
+    kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob()
+)
 
 /**
  * Marks the chosen uploaded subtitle(s) as selected (and the rest as not selected) for [video], then runs [saveSelection].
- * Kept out of the big player composable (its compiled method size is at the JVM limit) and run off the UI thread.
+ * Runs on an application-level IO scope so exiting the player or switching tracks never cancels the disk commit.
  */
 internal fun persistSubtitleChoiceInBackground(
     scope: kotlinx.coroutines.CoroutineScope,
@@ -135,20 +138,22 @@ internal fun persistSubtitleChoiceInBackground(
     secondaryId: Int,
     saveSelection: () -> Unit
 ) {
-    scope.launch(Dispatchers.IO) {
+    val appCtx = context.applicationContext
+    subtitlePersistScope.launch {
         subtitlePersistMutex.lock()
         try {
-            tracks.filter { it.isExternal }.forEach { extTrack ->
-                CustomSubtitlePersistenceManager.setSubtitleSelected(
-                    context = context,
-                    path = video?.path,
-                    videoId = video?.id ?: 0L,
-                    uriString = video?.uri?.toString(),
-                    title = video?.displayName,
-                    originalName = extTrack.originalFilename.ifBlank { extTrack.title },
-                    isSelected = (extTrack.id == primaryId) || (extTrack.id == secondaryId)
-                )
-            }
+            val selectedNames = tracks.filter { it.isExternal && (it.id == primaryId || it.id == secondaryId) }
+                .map { it.originalFilename.ifBlank { it.title } }
+                .filter { it.isNotBlank() }
+                .toSet()
+            CustomSubtitlePersistenceManager.updateAttachedSelectionFlags(
+                context = appCtx,
+                path = video?.path,
+                videoId = video?.id ?: 0L,
+                uriString = video?.uri?.toString(),
+                title = video?.displayName,
+                selectedNames = selectedNames
+            )
             saveSelection()
         } catch (_: Throwable) {
         } finally {

@@ -370,6 +370,8 @@ internal class VideoPlayerScreenState(
     var chCardH: Dp = 0.dp
     var animatedDisplayScale: Float = 1f
     var targetDisplayScale: Float = 1f
+    var pendingSavedSubtitleRestore: com.example.util.VideoSubtitleSelection? = null
+    var pendingSavedSubtitleRestoreKey: String? = null
 
     val channelEligible: Boolean
         get() = uiState.playerSettings.portraitChannelPlayer && currentVideo != null

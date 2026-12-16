@@ -38,8 +38,8 @@ internal class DecoderPolicy {
     @Volatile var preferSoftware: Boolean = false
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
-    /** Chunk jumps (ms) past a damaged spot of a local file when a chunk/container can't be read there; small steps first. */
-    val skipAheadSteps: LongArray = longArrayOf(350L, 700L, 1_400L, 2_500L, 4_000L, 6_500L, 10_000L, 15_000L)
+    /** Chunk jumps (ms) past a damaged spot of a local file when a chunk/container can't be read there; exponential steps so even multi-minute holes jump quickly. */
+    val skipAheadSteps: LongArray = longArrayOf(450L, 1_000L, 2_200L, 5_000L, 11_000L, 22_000L, 45_000L, 60_000L)
     /** How many times playback jumped over a damaged part of the file. */
     @Volatile var skipAheadCount: Int = 0
 
@@ -194,6 +194,40 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     var resumeAt = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs.coerceAtLeast(0L)
 
     if (f.isDecoderError) {
+        // Mid-playback decoding failure after healthy frames already rendered = corrupted frames in the video,
+        // NOT an unsupported codec. Skip past the damaged segment immediately instead of blacklisting the working decoder!
+        val midStreamCorruption = recovery.hasRenderedHealthyFrames() && recovery.midStreamDecodeSkips < 8
+        if (midStreamCorruption) {
+            val skipIdx = recovery.midStreamDecodeSkips++
+            val jump = policy.skipAheadSteps[skipIdx.coerceAtMost(policy.skipAheadSteps.lastIndex)]
+            val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
+            val startAt = resumeAt
+            var target = startAt + jump
+            if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(startAt))
+            if (target > startAt) {
+                Log.w(FB_TAG, "Mid-stream codec error (${f.codecNames}) at $startAt ms; skipping corrupted segment to $target ms")
+                recovery.addBadRange((startAt - 200L).coerceAtLeast(0L), target)
+                recovery.stallSpotMs = startAt
+                recovery.stallStage = (skipIdx + 2).coerceAtLeast(1)
+                _isBuffering.value = false
+                _isInitialStreamLoading.value = false
+                policy.retries++
+                // Try fast in-place NEXT_SYNC recovery on the existing player first (keeps audio & surface smooth)
+                return try {
+                    seekNextSync(player, target)
+                    player.prepare()
+                    if (_playWhenReady.value) player.play()
+                    true
+                } catch (_: Throwable) {
+                    discardPlayerForFallback()
+                    ensureExoPlayerCreated(view)
+                    view.bindVideoSurface(exoPlayer, force = true)
+                    loadVideoInternal(path, target, keepFallbackStage = true)
+                    try { exoPlayer?.play() } catch (_: Throwable) {}
+                    true
+                }
+            }
+        }
         var progress = false
         for (n in f.codecNames) {
             policy.triedNames.add(n)
@@ -228,7 +262,7 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     } else {
         val chunkError = isChunkOrContainerError(error)
         if (chunkError && policy.skipAheadCount < policy.skipAheadSteps.size) {
-            // Damaged chunk (including "IllegalStateException: No valid ..."): jump directly to the next clean chunk
+            // Damaged chunk (including "IllegalStateException: No valid ..."): jump directly to the next clean keyframe
             // without showing buffering or restarting at the same broken offset.
             val jump = policy.skipAheadSteps[policy.skipAheadCount++]
             val startAt = resumeAt
@@ -244,6 +278,16 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             recovery.addBadRange((startAt - 250L).coerceAtLeast(0L), resumeAt)
             _isBuffering.value = false
             _isInitialStreamLoading.value = false
+            // Fast in-place NEXT_SYNC recovery first when no player rebuild is needed
+            if (policy.skipAheadCount != 2) {
+                try {
+                    policy.retries++
+                    seekNextSync(player, resumeAt)
+                    player.prepare()
+                    if (_playWhenReady.value) player.play()
+                    return true
+                } catch (_: Throwable) {}
+            }
         } else if (localFallbackStage < 2) {
             localFallbackStage = 2
             Log.w(FB_TAG, "Non-decoder error ${error.errorCodeName}; retrying with plain extractors")

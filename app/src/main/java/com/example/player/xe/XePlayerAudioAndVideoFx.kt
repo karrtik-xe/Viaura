@@ -195,8 +195,7 @@ internal fun ViauraPlayerController.applyColorMatrixToView() {
         hue == 0 && temp == 0 && tint == 0 && vibrance == 0 && shadows == 0
     ) {
         v.setVideoColorMatrix(null)
-        return
-    }
+    } else {
 
     val cm = ColorMatrix()
 
@@ -257,7 +256,19 @@ internal fun ViauraPlayerController.applyColorMatrixToView() {
         cm.postConcat(hueM)
     }
 
-    v.setVideoColorMatrix(cm)
+        v.setVideoColorMatrix(cm)
+    }
+
+    val anime4kMode = Anime4kMode.fromId(currentManualVideoAdjustments.anime4k)
+    val totalSharpness = (currentVideoFilterPreset.sharpness + currentManualVideoAdjustments.sharpness).coerceIn(0, 100)
+    val totalDenoise = currentManualVideoAdjustments.denoise.coerceIn(0, 100)
+    val anyDeband = currentVideoFilterPreset.deband || currentManualVideoAdjustments.deband
+    v.setVideoShaderEnhancements(
+        anime4k = anime4kMode,
+        sharpness = totalSharpness,
+        denoise = totalDenoise,
+        deband = anyDeband
+    )
 }
 
 internal fun ViauraPlayerController.setDecoderChoiceImpl(auto: Boolean, manualMode: HwAccelMode) {
