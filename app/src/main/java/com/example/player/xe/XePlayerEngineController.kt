@@ -279,6 +279,10 @@ class ViauraPlayerController {
     @Volatile internal var latestEmbeddedCues: List<Cue> = emptyList()
     /** Newest cue frame of the external .sup / .pgs track (kept apart from [latestEmbeddedCues] so both can be drawn together). */
     @Volatile internal var latestExtSupCues: List<Cue> = emptyList()
+    /** Cues of the secondary image track (PGS / VobSub) decoded by the image-subtitle store; drawn at the top. */
+    @Volatile internal var hubSecondaryCues: List<Cue> = emptyList()
+    /** Cues of a primary VobSub track (ExoPlayer cannot decode VobSub); drawn at the bottom like every primary subtitle. */
+    @Volatile internal var hubPrimaryCues: List<Cue> = emptyList()
     @Volatile internal var externalSupCues: List<XeSupCueWindow> = emptyList()
     @Volatile internal var externalSupTrackId: Int = 0
     @Volatile internal var lastSupWindowIdx: Int = -1

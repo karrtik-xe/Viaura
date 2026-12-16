@@ -167,6 +167,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     }
     val loadControl = loadControlBuilder.build()
 
+    installDamagedRangeListener(view.primaryAssHandler)
     val extractorsFactory = if (localFallbackStage >= 2) {
         DefaultExtractorsFactory().setSubtitleParserFactory(AssSubtitleParserFactory())
     } else {
@@ -307,6 +308,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
                 lastSupWindowIdx = -2
                 tickExternalSupOverlay(posMs)
             }
+            tickImageHub(posMs)
         }
 
         override fun onTracksChanged(tracks: Tracks) {
@@ -477,6 +479,8 @@ internal fun ViauraPlayerController.loadVideoInternal(
     preloadedAssTrackIds.clear()
     preloadingTrackIds.clear()
     latestEmbeddedCues = emptyList()
+    hubSecondaryCues = emptyList()
+    hubPrimaryCues = emptyList()
     lastSyncedPrimarySubKey = ""
     view.subtitleView.setCues(emptyList())
     view.primaryAssHandler.resetForNewMedia()
@@ -494,6 +498,7 @@ internal fun ViauraPlayerController.loadVideoInternal(
         } catch (_: Throwable) {}
     }
     val dsFactory = buildDataSourceFactory(appCtx)
+    installDamagedRangeListener(view.primaryAssHandler)
     val msFactory = DefaultMediaSourceFactory(
         dsFactory,
         if (localFallbackStage >= 2) {
@@ -577,7 +582,10 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 _currentPositionMs.value = pos
                 if (dur > 0L) _durationMs.value = dur
                 _bufferedPositionMs.value = p.bufferedPosition.coerceAtLeast(0L)
-                _isPlaying.value = p.isPlaying
+                // While a damaged part is being skipped (local file) the player re-buffers for a moment: keep showing
+                // "playing" so the play / pause button does not flip on and off.
+                _isPlaying.value = p.isPlaying ||
+                    (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING && isSilentRecoveryActive())
                 _playWhenReady.value = p.playWhenReady
                 if (p.playbackState == Player.STATE_READY &&
                     (_hasRenderedFirstFrame.value || p.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO })
@@ -594,10 +602,12 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
                     tickExternalSupOverlay(pos)
                 }
+                if (subtitlesVisibleFlag && (selectedSecondarySubId > 0 || selectedPrimarySubId > 0)) tickImageHub(pos)
                 try { smartRecoveryTick(p, pos) } catch (_: Throwable) {}
             }
             val interval = when {
                 externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId) && p?.isPlaying == true -> 60L
+                p?.isPlaying == true && imageHubWanted() -> 60L
                 (recovery.badRanges.isNotEmpty() || p?.playbackState == Player.STATE_BUFFERING) && p?.playWhenReady == true -> 50L
                 else -> 200L
             }
@@ -673,6 +683,7 @@ internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
             lastSupWindowIdx = -2
             tickExternalSupOverlay(target)
         }
+        tickImageHub(target)
     }
 }
 

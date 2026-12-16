@@ -6,6 +6,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.extractor.text.SubtitleParser
@@ -725,10 +726,122 @@ internal fun ViauraPlayerController.secondaryEmbeddedImageOwnsTextSlot(): Boolea
     if (externalSubtitles.any { it.id == secId }) return false
     val secTrack = _subtitleTracks.value.firstOrNull { it.id == secId } ?: return false
     if (!isImageSubtitleCodec(secTrack.codec)) return false
+    // Matroska image tracks are drawn by the image-subtitle store, so the secondary never needs (or takes) the text slot.
+    if (imageHubNumberFor(secId) != null) return false
     val primId = selectedPrimarySubId
     if (primId <= 0) return true
     if (externalSubtitles.any { it.id == primId }) return true
     return preloadedAssTrackIds.contains(primId)
+}
+
+/**
+ * Matroska track number of an embedded PGS / VobSub track whose packets the image-subtitle store has captured, or null
+ * (external file, non-Matroska container, text track, or no packets captured for it).
+ */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.imageHubNumberFor(trackId: Int): Int? {
+    if (trackId <= 0) return null
+    if (externalSubtitles.any { it.id == trackId }) return null
+    val track = _subtitleTracks.value.firstOrNull { it.id == trackId } ?: return null
+    if (!isImageSubtitleCodec(track.codec)) return null
+    val binding = exoTrackMapping[trackId] ?: return null
+    val fmt = exoPlayer?.currentTracks?.groups?.getOrNull(binding.groupIndex)?.getTrackFormat(binding.trackIndex) ?: return null
+    val number = fmt.id?.substringAfterLast(':')?.trim()?.toIntOrNull() ?: return null
+    val store = engineView?.primaryAssHandler?.imageSubs ?: return null
+    return if (store.hasTrack(number)) number else null
+}
+
+/** True while an image track (secondary PGS / VobSub, or a primary VobSub) has to be redrawn from the store as time moves. */
+internal fun ViauraPlayerController.imageHubWanted(): Boolean {
+    if (!subtitlesVisibleFlag) return false
+    if (selectedSecondarySubId > 0 && isSecondaryImageSubtitle()) return true
+    val pid = selectedPrimarySubId
+    if (pid <= 0 || externalSubtitles.any { it.id == pid }) return false
+    val track = _subtitleTracks.value.firstOrNull { it.id == pid } ?: return false
+    return track.codec.equals("vobsub", ignoreCase = true)
+}
+
+/** Recomputes [hubSecondaryCues] / [hubPrimaryCues] for [positionMs]; returns true when either changed. */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.refreshImageHubCues(positionMs: Long): Boolean {
+    var sec: List<Cue> = emptyList()
+    var pri: List<Cue> = emptyList()
+    val store = engineView?.primaryAssHandler?.imageSubs
+    if (store != null && subtitlesVisibleFlag) {
+        val target = (positionMs - currentSubtitleDelayMs).coerceAtLeast(0L)
+        imageHubNumberFor(selectedSecondarySubId)?.let { sec = store.cuesAt(it, target) }
+        // A primary PGS track keeps ExoPlayer's text slot; VobSub has no ExoPlayer decoder, so the store draws it.
+        val pn = imageHubNumberFor(selectedPrimarySubId)
+        if (pn != null && store.isVobSub(pn)) pri = store.cuesAt(pn, target)
+    }
+    if (sec === hubSecondaryCues && pri === hubPrimaryCues) return false
+    hubSecondaryCues = sec
+    hubPrimaryCues = pri
+    return true
+}
+
+internal fun ViauraPlayerController.tickImageHub(positionMs: Long) {
+    if (refreshImageHubCues(positionMs)) pushSubtitleViewCues(latestEmbeddedCues)
+}
+
+/** Places secondary image (PGS / VobSub / DVB) cues at the top of the video, keeping their size (scaled like the primary). */
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.moveCuesToTop(cues: List<Cue>): List<Cue> {
+    if (cues.isEmpty()) return cues
+    val scale = subtitleScale.toFloat().coerceIn(0.25f, 4.0f)
+    val topLine = 0.04f
+    return cues.map { cue ->
+        val builder = cue.buildUpon()
+            .setLine(topLine, Cue.LINE_TYPE_FRACTION)
+            .setLineAnchor(Cue.ANCHOR_TYPE_START)
+        if (cue.bitmap != null && cue.size != Cue.DIMEN_UNSET && cue.bitmapHeight != Cue.DIMEN_UNSET) {
+            val newW = (cue.size * scale).coerceIn(0.02f, 1.0f)
+            val newH = (cue.bitmapHeight * scale).coerceIn(0.02f, 0.9f)
+            val baseX = if (cue.position != Cue.DIMEN_UNSET) cue.position else (1f - cue.size) * 0.5f
+            val centerX = baseX + cue.size * 0.5f
+            val newX = (centerX - newW * 0.5f).coerceIn(0f, (1f - newW).coerceAtLeast(0f))
+            builder.setPosition(newX)
+                .setPositionAnchor(Cue.ANCHOR_TYPE_START)
+                .setSize(newW)
+                .setBitmapHeight(newH)
+        }
+        builder.build()
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.transformBitmapCuesForSettings(cues: List<Cue>): List<Cue> {
+    if (cues.isEmpty()) return cues
+    val scale = subtitleScale.toFloat().coerceIn(0.25f, 4.0f)
+    val extraBottomShift = ((100.0 - subtitlePosition) / 100.0).toFloat().coerceIn(0f, 0.80f)
+    if (kotlin.math.abs(scale - 1f) < 0.01f && extraBottomShift < 0.005f) return cues
+
+    return cues.map { cue ->
+        if (cue.bitmap == null || cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET) {
+            cue
+        } else {
+            val newW = (cue.size * scale).coerceIn(0.02f, 1.0f)
+            val newH = (cue.bitmapHeight * scale).coerceIn(0.02f, 1.0f)
+            val baseX = if (cue.position != Cue.DIMEN_UNSET) cue.position else (1f - cue.size) * 0.5f
+            val centerX = baseX + cue.size * 0.5f
+            val newX = (centerX - newW * 0.5f).coerceIn(0f, (1f - newW).coerceAtLeast(0f))
+            val baseY = if (cue.line != Cue.DIMEN_UNSET) cue.line else (1f - cue.bitmapHeight - 0.04f)
+            val newY = if (baseY < 0.35f) {
+                (baseY + extraBottomShift * 0.15f).coerceIn(0.02f, (0.98f - newH).coerceAtLeast(0.02f))
+            } else {
+                val origBottom = (baseY + cue.bitmapHeight).coerceIn(0f, 1f)
+                (origBottom - newH - extraBottomShift).coerceIn(0.02f, (0.98f - newH).coerceAtLeast(0.02f))
+            }
+            cue.buildUpon()
+                .setPosition(newX)
+                .setPositionAnchor(Cue.ANCHOR_TYPE_START)
+                .setSize(newW)
+                .setLine(newY, Cue.LINE_TYPE_FRACTION)
+                .setLineAnchor(Cue.ANCHOR_TYPE_START)
+                .setBitmapHeight(newH)
+                .build()
+        }
+    }
 }
 
 @OptIn(UnstableApi::class)

@@ -31,6 +31,15 @@ class AssHandler(
     /** Called when the first ASS track is detected — use to hide ExoPlayer subtitles */
     var onAssTrackDetected: (() -> Unit)? = null
 
+    /** Raw packets of embedded image subtitles (PGS / VobSub), independent of ExoPlayer's single text-track slot. */
+    val imageSubs = ImageSubtitleStore()
+
+    /**
+     * Called (on the loader thread) when the Matroska reader jumped over damaged data: [startMs]..[endMs] is the part of
+     * the timeline that has no playable video. The player skips it in one jump before playback reaches it.
+     */
+    @Volatile var damagedRangeListener: ((startMs: Long, endMs: Long) -> Unit)? = null
+
     private val nativeLock = Any()
     private val extraFontDirs = CopyOnWriteArrayList<String>()
 
@@ -825,6 +834,7 @@ class AssHandler(
         trackHeaders.clear()
         trackEvents.clear()
         trackEventKeys.clear()
+        imageSubs.clear()
         // fonts of the previous video that were never handed to libass are dropped; fonts already added are kept (and not re-added)
         fontQueue.clear()
         flushNativeEventsAsync()

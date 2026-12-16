@@ -2903,6 +2903,38 @@
     {
       "package": "com.example.player",
       "name": "ViauraPlayerController.moveCuesToTop"
+    },
+    {
+      "package": "com.example.player",
+      "name": "LOCAL_FRAME_FREEZE_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "LOCAL_NUDGE_STEPS_MS"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.imageHubNumberFor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.imageHubWanted"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.installDamagedRangeListener"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.isSilentRecoveryActive"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.refreshImageHubCues"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.tickImageHub"
     }
   ],
   "allowed_removed_symbols": [

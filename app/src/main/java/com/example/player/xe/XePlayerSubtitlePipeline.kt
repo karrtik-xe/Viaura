@@ -208,6 +208,12 @@ private fun ViauraPlayerController.syncActiveSecondarySubtitle() {
     if (trackObj != null && isImageSubtitleCodec(trackObj.codec)) {
         // Keep image-based (PGS/.sup/VobSub/DVB) secondary subtitle running in its native SubtitleView position
         view.secondaryAssHandler.clearOverlay()
+        if (imageHubNumberFor(id) != null) {
+            // PGS / VobSub inside a Matroska file are drawn from the image-subtitle store: no text slot is needed, so the
+            // primary subtitle keeps running untouched and the secondary can no longer vanish.
+            syncSubtitleRenderersVisibility()
+            return
+        }
         val primId = selectedPrimarySubId
         val primBinding = exoTrackMapping[primId]
         val primTrack = _subtitleTracks.value.firstOrNull { it.id == primId }
@@ -394,6 +400,7 @@ internal fun ViauraPlayerController.syncSubtitleRenderersVisibility() {
     }
     animateSubtitleViewVisibility(view.subtitleView, showSubtitleView)
     // Roles (primary bottom / secondary top) may have changed: redraw the image cues from the stored frames.
+    refreshImageHubCues(_currentPositionMs.value)
     pushSubtitleViewCues(latestEmbeddedCues)
 }
 
@@ -425,6 +432,9 @@ internal fun ViauraPlayerController.setSubtitleDelayImpl(delayMs: Long) {
         mainHandler.post {
             if (!isReleased) tickExternalSupOverlay(_currentPositionMs.value)
         }
+    }
+    mainHandler.post {
+        if (!isReleased) tickImageHub(_currentPositionMs.value)
     }
 }
 
@@ -575,7 +585,7 @@ internal fun ViauraPlayerController.applySubtitleViewStyle() {
     if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
         lastSupWindowIdx = -2
         tickExternalSupOverlay(_currentPositionMs.value)
-    } else if (latestEmbeddedCues.isNotEmpty()) {
+    } else if (latestEmbeddedCues.isNotEmpty() || hubSecondaryCues.isNotEmpty() || hubPrimaryCues.isNotEmpty()) {
         pushSubtitleViewCues(latestEmbeddedCues)
     }
 }
@@ -604,67 +614,10 @@ internal fun ViauraPlayerController.pushSubtitleViewCues(rawCues: List<Cue>, fro
     } else if (primaryId > 0 && !primaryIsAss && supId != primaryId) {
         out += transformBitmapCuesForSettings(latestEmbeddedCues)
     }
+    // Image tracks drawn from the image-subtitle store: secondary at the top, a primary VobSub at the bottom.
+    if (hubSecondaryCues.isNotEmpty()) out += moveCuesToTop(hubSecondaryCues)
+    if (hubPrimaryCues.isNotEmpty()) out += transformBitmapCuesForSettings(hubPrimaryCues)
     sv.setCues(out)
-}
-
-/** Places secondary image (PGS / VobSub / DVB) cues at the top of the video, keeping their size (scaled like the primary). */
-@OptIn(UnstableApi::class)
-private fun ViauraPlayerController.moveCuesToTop(cues: List<Cue>): List<Cue> {
-    if (cues.isEmpty()) return cues
-    val scale = subtitleScale.toFloat().coerceIn(0.25f, 4.0f)
-    val topLine = 0.04f
-    return cues.map { cue ->
-        val builder = cue.buildUpon()
-            .setLine(topLine, Cue.LINE_TYPE_FRACTION)
-            .setLineAnchor(Cue.ANCHOR_TYPE_START)
-        if (cue.bitmap != null && cue.size != Cue.DIMEN_UNSET && cue.bitmapHeight != Cue.DIMEN_UNSET) {
-            val newW = (cue.size * scale).coerceIn(0.02f, 1.0f)
-            val newH = (cue.bitmapHeight * scale).coerceIn(0.02f, 0.9f)
-            val baseX = if (cue.position != Cue.DIMEN_UNSET) cue.position else (1f - cue.size) * 0.5f
-            val centerX = baseX + cue.size * 0.5f
-            val newX = (centerX - newW * 0.5f).coerceIn(0f, (1f - newW).coerceAtLeast(0f))
-            builder.setPosition(newX)
-                .setPositionAnchor(Cue.ANCHOR_TYPE_START)
-                .setSize(newW)
-                .setBitmapHeight(newH)
-        }
-        builder.build()
-    }
-}
-
-@OptIn(UnstableApi::class)
-private fun ViauraPlayerController.transformBitmapCuesForSettings(cues: List<Cue>): List<Cue> {
-    if (cues.isEmpty()) return cues
-    val scale = subtitleScale.toFloat().coerceIn(0.25f, 4.0f)
-    val extraBottomShift = ((100.0 - subtitlePosition) / 100.0).toFloat().coerceIn(0f, 0.80f)
-    if (kotlin.math.abs(scale - 1f) < 0.01f && extraBottomShift < 0.005f) return cues
-
-    return cues.map { cue ->
-        if (cue.bitmap == null || cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET) {
-            cue
-        } else {
-            val newW = (cue.size * scale).coerceIn(0.02f, 1.0f)
-            val newH = (cue.bitmapHeight * scale).coerceIn(0.02f, 1.0f)
-            val baseX = if (cue.position != Cue.DIMEN_UNSET) cue.position else (1f - cue.size) * 0.5f
-            val centerX = baseX + cue.size * 0.5f
-            val newX = (centerX - newW * 0.5f).coerceIn(0f, (1f - newW).coerceAtLeast(0f))
-            val baseY = if (cue.line != Cue.DIMEN_UNSET) cue.line else (1f - cue.bitmapHeight - 0.04f)
-            val newY = if (baseY < 0.35f) {
-                (baseY + extraBottomShift * 0.15f).coerceIn(0.02f, (0.98f - newH).coerceAtLeast(0.02f))
-            } else {
-                val origBottom = (baseY + cue.bitmapHeight).coerceIn(0f, 1f)
-                (origBottom - newH - extraBottomShift).coerceIn(0.02f, (0.98f - newH).coerceAtLeast(0.02f))
-            }
-            cue.buildUpon()
-                .setPosition(newX)
-                .setPositionAnchor(Cue.ANCHOR_TYPE_START)
-                .setSize(newW)
-                .setLine(newY, Cue.LINE_TYPE_FRACTION)
-                .setLineAnchor(Cue.ANCHOR_TYPE_START)
-                .setBitmapHeight(newH)
-                .build()
-        }
-    }
 }
 
 @OptIn(UnstableApi::class)

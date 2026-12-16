@@ -28,12 +28,18 @@ import java.io.InterruptedIOException
  */
 @UnstableApi
 internal class ResilientMatroskaExtractor(
-    private val delegate: Extractor
+    private val delegate: Extractor,
+    /** Receives the damaged part of the timeline (start ms, end ms) once the next clean key frame has been found. */
+    private val onDamagedRange: ((Long, Long) -> Unit)? = null
 ) : Extractor {
 
     private class Gate {
         @Volatile var active = false
         @Volatile var dropped = 0
+        /** Time (us) of the last video sample delivered before the damage, or C.TIME_UNSET. */
+        @Volatile var lastVideoUs = C.TIME_UNSET
+        /** Start (us) of the current damaged part: set when a resync begins, consumed by the next key frame. */
+        @Volatile var gapFromUs = C.TIME_UNSET
     }
 
     private val gate = Gate()
@@ -52,6 +58,8 @@ internal class ResilientMatroskaExtractor(
         // A normal (player) seek always lands on a cluster boundary taken from the cues.
         needScan = false
         gate.active = false
+        gate.gapFromUs = C.TIME_UNSET
+        gate.lastVideoUs = timeUs
         delegate.seek(position, timeUs)
     }
 
@@ -69,6 +77,7 @@ internal class ResilientMatroskaExtractor(
             needScan = false
             if (!found) return Extractor.RESULT_END_OF_INPUT
             gate.dropped = 0
+            gate.gapFromUs = gate.lastVideoUs
             gate.active = true
         }
         try {
@@ -178,7 +187,7 @@ internal class ResilientMatroskaExtractor(
     private inner class GuardedOutput(private val out: ExtractorOutput) : ExtractorOutput by out {
         override fun track(id: Int, type: Int): TrackOutput {
             val t = out.track(id, type)
-            return if (type == C.TRACK_TYPE_VIDEO) KeyframeGateTrackOutput(t, gate) else t
+            return if (type == C.TRACK_TYPE_VIDEO) KeyframeGateTrackOutput(t, gate, onDamagedRange) else t
         }
 
         override fun endTracks() {
@@ -190,7 +199,8 @@ internal class ResilientMatroskaExtractor(
     /** After a resync, video samples are dropped until a key frame arrives (bounded, so a bad flag can never mute video). */
     private class KeyframeGateTrackOutput(
         private val d: TrackOutput,
-        private val gate: Gate
+        private val gate: Gate,
+        private val onDamagedRange: ((Long, Long) -> Unit)?
     ) : TrackOutput {
         private var buf = ByteArray(64 * 1024)
         private var len = 0
@@ -203,6 +213,16 @@ internal class ResilientMatroskaExtractor(
             gate.active = false
             if (len > 0) d.sampleData(ParsableByteArray(buf, len), len, TrackOutput.SAMPLE_DATA_PART_MAIN)
             len = 0
+        }
+
+        /** The picture between [fromUs] and [toUs] is lost: tell the player so it can jump over it in one step. */
+        private fun reportGap(fromUs: Long, toUs: Long) {
+            val listener = onDamagedRange ?: return
+            if (fromUs == C.TIME_UNSET || toUs == C.TIME_UNSET || toUs - fromUs < MIN_GAP_US) return
+            try {
+                listener(fromUs / 1000L, toUs / 1000L)
+            } catch (_: Throwable) {
+            }
         }
 
         override fun format(format: Format) = d.format(format)
@@ -246,14 +266,19 @@ internal class ResilientMatroskaExtractor(
             cryptoData: TrackOutput.CryptoData?
         ) {
             if (!gate.active) {
+                gate.lastVideoUs = timeUs
                 d.sampleMetadata(timeUs, flags, size, offset, cryptoData)
                 return
             }
             val key = (flags and C.BUFFER_FLAG_KEY_FRAME) != 0
             gate.dropped++
             if (key || gate.dropped > MAX_GATED_SAMPLES) {
+                val from = gate.gapFromUs
+                gate.gapFromUs = C.TIME_UNSET
                 flushAndOpen()
                 d.sampleMetadata(timeUs, flags, size, offset, cryptoData)
+                gate.lastVideoUs = timeUs
+                reportGap(from, timeUs)
             } else {
                 len = 0
             }
@@ -266,6 +291,8 @@ internal class ResilientMatroskaExtractor(
         private const val IO_SKIP_BYTES = 256L * 1024L
         private const val MAX_CLUSTER_BYTES = 512L * 1024L * 1024L
         private const val MAX_GATED_SAMPLES = 400
+        /** Shorter holes are normal frame spacing / a single dropped frame and are left to the player. */
+        private const val MIN_GAP_US = 700_000L
         private const val B0: Byte = 0x1F
         private const val B1: Byte = 0x43
         private const val B2: Byte = 0xB6.toByte()

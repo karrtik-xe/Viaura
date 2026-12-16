@@ -27,7 +27,9 @@ class AssExtractorsFactory(
         return defaults.map { extractor ->
             if (extractor is MatroskaExtractor && extractor !is AssMatroskaExtractor) {
                 // Damaged clusters / unreadable sectors are skipped inside the extractor (no player error, no restart)
-                ResilientMatroskaExtractor(AssMatroskaExtractor(handler))
+                ResilientMatroskaExtractor(AssMatroskaExtractor(handler)) { startMs, endMs ->
+                    handler.damagedRangeListener?.invoke(startMs, endMs)
+                }
             } else {
                 extractor
             }

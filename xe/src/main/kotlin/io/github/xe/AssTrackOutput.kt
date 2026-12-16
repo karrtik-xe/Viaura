@@ -25,6 +25,8 @@ internal class AssTrackOutput(
     }
 
     private var isAssTrack = false
+    /** Matroska track number of an image subtitle track (PGS / VobSub) whose packets go to [AssHandler.imageSubs], or -1. */
+    private var imageTrackNumber = -1
     private val pendingData = ByteArrayOutputStream()
 
     override fun format(format: Format) {
@@ -42,7 +44,16 @@ internal class AssTrackOutput(
             handler.onTrackHeader(trackId, header, format)
         }
 
-        Log.d(TAG, "Track[$trackId] format: mime=$mimeType, isAss=$isAssTrack")
+        imageTrackNumber = -1
+        if (handler.imageSubs.isImageMime(mimeType)) {
+            val number = format.id?.substringAfterLast(':')?.trim()?.toIntOrNull()
+            if (number != null) {
+                imageTrackNumber = number
+                handler.imageSubs.registerTrack(number, format)
+            }
+        }
+
+        Log.d(TAG, "Track[$trackId] format: mime=$mimeType, isAss=$isAssTrack, imageTrack=$imageTrackNumber")
         delegate.format(format)
     }
 
@@ -60,7 +71,7 @@ internal class AssTrackOutput(
         length: Int,
         sampleDataPart: Int
     ) {
-        if (isAssTrack) {
+        if (isAssTrack || imageTrackNumber >= 0) {
             val pos = data.position
             val bytes = ByteArray(length)
             data.readBytes(bytes, 0, length)
@@ -76,7 +87,7 @@ internal class AssTrackOutput(
         allowEndOfInput: Boolean,
         sampleDataPart: Int
     ): Int {
-        if (isAssTrack) {
+        if (isAssTrack || imageTrackNumber >= 0) {
             val bytes = ByteArray(length)
             val bytesRead = input.read(bytes, 0, length)
             if (bytesRead > 0) {
@@ -97,7 +108,10 @@ internal class AssTrackOutput(
         offset: Int,
         cryptoData: TrackOutput.CryptoData?
     ) {
-        if (isAssTrack && pendingData.size() > 0) {
+        if (imageTrackNumber >= 0) {
+            if (pendingData.size() > 0) handler.imageSubs.onSample(imageTrackNumber, timeUs, pendingData.toByteArray())
+            pendingData.reset()
+        } else if (isAssTrack && pendingData.size() > 0) {
             handler.onSubtitleSample(trackId, timeUs, pendingData.toByteArray())
             pendingData.reset()
         }

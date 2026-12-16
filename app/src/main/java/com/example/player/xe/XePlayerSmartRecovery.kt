@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.example.util.media.DeviceQualityCap
+import io.github.xe.AssHandler
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -39,17 +40,25 @@ private const val REMOTE_NET_STALL_MS = 12_000L
 private const val ACTION_GAP_MS = 280L
 /** Clock keeps running but no video frame reached the screen. */
 private const val FRAME_FREEZE_MS = 2_000L
+/** Local file: audio keeps playing on a frozen picture (damaged video data) -> skip ahead sooner. */
+private const val LOCAL_FRAME_FREEZE_MS = 1_200L
 /** Small forward steps (ms) used to get past an unplayable spot. Never big jumps. */
 private val NUDGE_STEPS_MS = longArrayOf(
     250L, 450L, 800L, 1_500L, 2_500L, 4_000L, 7_000L, 12_000L, 20_000L, 35_000L, 60_000L, 120_000L
 )
+/**
+ * Local file: damaged data is usually a whole chunk (seconds up to minutes). Small hops (250 ms, 450 ms ...) each needed
+ * their own stall detection, which showed as slow creeping with a frozen picture and a flickering play button, so the
+ * hops are big and grow fast; the player still lands on the next clean key frame (NEXT_SYNC).
+ */
+private val LOCAL_NUDGE_STEPS_MS = longArrayOf(1_500L, 5_000L, 15_000L, 40_000L, 100_000L, 240_000L)
 /** The decoder is only switched after the first small nudges failed; a damaged file must never push playback to a weaker decoder first. */
 private const val DECODER_SWITCH_STAGE = 4
 /**
  * Extra distance (ms) added after a player error caused by damaged data. The first jump goes DIRECTLY to the next
  * key frame (0 extra); only when that spot is damaged too does the distance grow (up to 8 min).
  */
-private val DAMAGE_SKIP_STEPS_MS = longArrayOf(0L, 1_500L, 5_000L, 15_000L, 40_000L, 100_000L, 240_000L, 480_000L)
+private val DAMAGE_SKIP_STEPS_MS = longArrayOf(0L, 3_000L, 10_000L, 30_000L, 90_000L, 240_000L, 480_000L, 900_000L)
 /** Clean playback for this long = the damaged spot is behind us, the jump size starts small again. */
 private const val DAMAGE_SPOT_RESET_MS = 30_000L
 /** After this many jumps on one spot the decoder is tried once more with the next decoder before jumping on. */
@@ -401,8 +410,9 @@ private fun ViauraPlayerController.recoverStall(p: ExoPlayer, pos: Long, now: Lo
         }
         else -> {
             if (!canSkip) return
-            val idx = (if (stage < DECODER_SWITCH_STAGE) stage - 1 else stage - 2).coerceIn(0, NUDGE_STEPS_MS.size - 1)
-            val step = NUDGE_STEPS_MS[idx]
+            val steps = if (network) NUDGE_STEPS_MS else LOCAL_NUDGE_STEPS_MS
+            val idx = (if (stage < DECODER_SWITCH_STAGE) stage - 1 else stage - 2).coerceIn(0, steps.size - 1)
+            val step = steps[idx]
             val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
             var target = pos + step
             if (dur != null) target = target.coerceAtMost((dur - 50L).coerceAtLeast(pos))
@@ -457,7 +467,10 @@ private fun ViauraPlayerController.skipKnownBadRange(p: ExoPlayer, pos: Long, no
             s.lastBadSkipAt = now
             s.lastProgressAt = now
             s.bufferingSince = 0L
+            // The jump is deliberate: do not let the stall detector treat the short re-buffer after it as a new problem.
+            s.quietUntil = now + 1_200L
             if (!isNetworkSource()) _isBuffering.value = false
+            Log.w(SR_TAG, "Reached a damaged part at $pos ms; skipping it in one jump to ${r[1]} ms")
             seekNextSync(p, r[1])
             return true
         }
@@ -697,9 +710,17 @@ private fun ViauraPlayerController.checkVideoFrames(p: ExoPlayer, pos: Long, now
         s.frameMarkAt = now
         return
     }
-    if (pos - s.frameMarkPos >= FRAME_FREEZE_MS && now - s.frameMarkAt >= FRAME_FREEZE_MS) {
+    val freezeMs = if (isNetworkSource()) FRAME_FREEZE_MS else LOCAL_FRAME_FREEZE_MS
+    if (pos - s.frameMarkPos >= freezeMs && now - s.frameMarkAt >= freezeMs) {
         s.frameMarkPos = pos
         s.frameMarkAt = now
+        if (!isNetworkSource() && !s.surfaceLost && now - s.lastVideoRecoveryAt > 20_000L) {
+            // Audio runs on a frozen picture inside a local file: the video data is damaged. Re-binding the surface or
+            // re-seeking to the same place would decode the same damaged frames again, so jump past it instead.
+            Log.w(SR_TAG, "Picture frozen while audio plays at $pos ms; skipping the damaged part")
+            recoverStall(p, pos, now, canSkip = true)
+            return
+        }
         recoverVideoOutput("no frames while the clock runs")
     }
 }
@@ -801,4 +822,27 @@ private fun ViauraPlayerController.runVideoOutputCheck(token: Int, startedAt: Lo
             }
         }
     }, 280L)
+}
+
+/**
+ * The Matroska reader found damaged data it had to jump over: the lost part of the timeline is registered at once, so
+ * playback leaves it in a single jump right before it is reached (no creeping, no frozen picture, no pause) and a later
+ * seek into it is pushed forward as well.
+ */
+internal fun ViauraPlayerController.installDamagedRangeListener(handler: AssHandler) {
+    handler.damagedRangeListener = { startMs, endMs ->
+        mainHandler.post {
+            if (!isReleased && endMs > startMs) {
+                Log.w(SR_TAG, "Damaged part of the file found: $startMs..$endMs ms")
+                recovery.addBadRange((startMs - 150L).coerceAtLeast(0L), endMs)
+            }
+        }
+    }
+}
+
+/** True for a few seconds after a silent skip / recovery step, so the play button does not flicker while the player re-buffers. */
+internal fun ViauraPlayerController.isSilentRecoveryActive(): Boolean {
+    val s = recovery
+    val last = maxOf(s.lastActionAt, s.lastBadSkipAt, s.lastDamageAt)
+    return last > 0L && SystemClock.elapsedRealtime() - last < 4_000L
 }
