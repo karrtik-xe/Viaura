@@ -62,7 +62,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/screen/ContainerTrackFallbacks.kt` | MediaExtractor fallback for container audio/subtitle metadata | `resolveContainerAudioFallback`, `resolveContainerSubtitleFallback` | 252 |
 | `player/screen/PinnedHeaderPanels.kt` | Portrait pinned-player header and search layer | `PinnedHeaderUi`, `PinnedSearchLayer` | 376 |
 | `player/screen/VideoPlayerPathResolver.kt` | Content URI/archive/online path resolver, glass bounds, subtitle persistence lock | `getPlayableFilePath`, `AmbienceGlassSync`, `formatPlaybackTime`, `persistSubtitleChoiceInBackground` | 164 |
-| `player/screen/VideoPlayerScreenHost.kt` | Thin player screen entry point & Box/BoxWithConstraints layout container | `VideoPlayerScreen`, `VideoPlayerScreenImpl` | 230 |
+| `player/screen/VideoPlayerScreenHost.kt` | Thin player screen entry point & Box/BoxWithConstraints layout container | `VideoPlayerScreen`, `VideoPlayerScreenImpl` | 234 |
 | `player/screen/effects/VideoPlayerLifecycleEffects.kt` | Orientation, haptics, window bars/cutout, PiP, Cast, preferred track & Back effects | `VideoPlayerLifecycleEffects` | 694 |
 | `player/screen/effects/VideoPlayerPlaybackEffects.kt` | Media load, EOF repeat, A-B loop, skip markers, error failover & output effects | `VideoPlayerPlaybackEffects` | 493 |
 | `player/screen/pinned/ChannelModeLayer.kt` | Portrait pinned-player header, draggable handle, search & channel sheet host | `ChannelModeLayer` | 209 |
@@ -72,7 +72,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/screen/sections/VideoPlayerOverlayHost.kt` | Mounts `VideoPlayerOverlay` with live playback, EQ, subtitle & gesture bindings | `VideoPlayerOverlayHost` | 472 |
 | `player/screen/sections/VideoPlayerOverlayTrackCallbacks.kt` | EQ, track processing, clipboard subtitle paste, screenshot, PiP & quality helpers | `buildPluginStreamPanelData`, `handleSelectVideoQuality`, `handleTakeScreenshot` | 453 |
 | `player/screen/sections/VideoPlayerStatusOverlays.kt` | Failure explanation card, retry/refresh-links sheets & subtitle/audio tree pickers | `VideoFailureExplanationCard`, `VideoAllServersFailedOverlay`, `VideoResolveErrorOverlay`, `VideoSubtitleAndAudioFileTrees` | 284 |
-| `player/screen/sections/VideoPlayerSurfaceLayer.kt` | Native `VideoPlayerXeView` zoom/pan/freeze surface and Ambience Mode glow canvas | `VideoScalableSurfaceLayer`, `VideoAmbienceGlowLayer` | 349 |
+| `player/screen/sections/VideoPlayerSurfaceLayer.kt` | Native `VideoPlayerXeView` zoom/pan/freeze surface and 4-edge Ambience Mode glow canvas | `VideoScalableSurfaceLayer`, `VideoAmbienceGlowLayer` | 367 |
 | `player/screen/state/VideoPlayerScreenState.kt` | State holder class for player playback, tracks, zoom, failover & pinned metrics | `VideoPlayerScreenState` | 395 |
 | `player/screen/state/VideoPlayerStateFactory.kt` | Remembered state factory preserving keys, flow collectors & Document file pickers | `rememberVideoPlayerScreenState` | 795 |
 | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | YouTube, Network-tab, HLS rendition & media-plugin stream resolution/failover | `openPluginStream`, `startOnlinePlayback`, `startNetworkPlayback`, `failoverToWorkingServer` | 597 |

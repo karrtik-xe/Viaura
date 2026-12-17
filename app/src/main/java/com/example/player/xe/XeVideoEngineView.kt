@@ -100,6 +100,8 @@ class VideoPlayerEngineView @JvmOverloads constructor(
     @Volatile private var usingGlView: Boolean = false
     @Volatile private var surfaceViewAvailable: Boolean = false
     @Volatile private var glSurfaceAvailable: Boolean = false
+    @Volatile private var pendingSurfaceViewBind: Boolean = false
+    private var pendingPrevModeCode: Int = -1
     private var anime4kGlView: XeAnime4kGlView? = null
     private var anime4kMode: Anime4kMode = Anime4kMode.OFF
     private var currentColorMatrix: ColorMatrix? = null
@@ -157,10 +159,24 @@ class VideoPlayerEngineView @JvmOverloads constructor(
         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 surfaceViewAvailable = true
-                if (!usingTextureView) onSurfaceAvailableCallback?.invoke()
+                try { holder.setSizeFromLayout() } catch (_: Throwable) {}
+                if (!usingTextureView && !usingGlView) {
+                    if (pendingSurfaceViewBind && surfaceView.width > 0 && surfaceView.height > 0) {
+                        pendingSurfaceViewBind = false
+                        bindVideoSurface(boundController?.exoPlayer, force = true)
+                    }
+                    onSurfaceAvailableCallback?.invoke()
+                }
             }
 
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                if (width > 0 && height > 0 && !usingTextureView && !usingGlView) {
+                    if (pendingSurfaceViewBind || boundModeCode != 0) {
+                        pendingSurfaceViewBind = false
+                        bindVideoSurface(boundController?.exoPlayer, force = true)
+                    }
+                }
+            }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 surfaceViewAvailable = false
@@ -246,7 +262,37 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             }
             val sameBinding = !force && boundPlayerRef?.get() === player && boundModeCode == targetMode
             if (!sameBinding) {
-                val modeSwitched = boundModeCode != -1 && boundModeCode != targetMode
+                if (targetMode == 0) {
+                    val surfaceReady = surfaceViewAvailable &&
+                        surfaceView.holder.surface?.isValid == true &&
+                        surfaceView.width > 0 &&
+                        surfaceView.height > 0
+                    if (!surfaceReady) {
+                        if (pendingPrevModeCode == -1 && boundModeCode != -1 && boundModeCode != 0) {
+                            pendingPrevModeCode = boundModeCode
+                        }
+                        pendingSurfaceViewBind = true
+                        try { player.clearVideoSurface() } catch (_: Throwable) {}
+                        try { surfaceView.holder.setSizeFromLayout() } catch (_: Throwable) {}
+                        aspectLayout.requestLayout()
+                        surfaceView.requestLayout()
+                        // Also post a fallback re-check in case surfaceChanged already fired at the same layout size
+                        surfaceView.post {
+                            if (pendingSurfaceViewBind && !usingGlView && !usingTextureView &&
+                                surfaceViewAvailable && surfaceView.holder.surface?.isValid == true &&
+                                surfaceView.width > 0 && surfaceView.height > 0
+                            ) {
+                                pendingSurfaceViewBind = false
+                                bindVideoSurface(boundController?.exoPlayer, force = true)
+                            }
+                        }
+                        return@runnable
+                    }
+                }
+                val effectivePrev = if (pendingPrevModeCode != -1) pendingPrevModeCode else boundModeCode
+                val modeSwitched = effectivePrev != -1 && effectivePrev != targetMode
+                pendingPrevModeCode = -1
+                pendingSurfaceViewBind = false
                 boundPlayerRef = WeakReference(player)
                 boundModeCode = targetMode
                 when (targetMode) {
@@ -269,10 +315,22 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                         }
                     }
                     else -> {
+                        if (modeSwitched) {
+                            try { player.clearVideoSurface() } catch (_: Throwable) {}
+                        }
+                        try { surfaceView.holder.setSizeFromLayout() } catch (_: Throwable) {}
+                        aspectLayout.requestLayout()
+                        surfaceView.requestLayout()
                         player.setVideoSurfaceView(surfaceView)
-                        if (modeSwitched && !player.isPlaying && player.playbackState == androidx.media3.common.Player.STATE_READY) {
-                            player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
-                            player.seekTo(player.currentPosition.coerceAtLeast(0L))
+                        if (modeSwitched) {
+                            try {
+                                player.videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                                player.videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+                            } catch (_: Throwable) {}
+                            if (player.playbackState == androidx.media3.common.Player.STATE_READY) {
+                                player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+                                player.seekTo(player.currentPosition.coerceAtLeast(0L))
+                            }
                         }
                     }
                 }
@@ -357,6 +415,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
         val needGl = glShaderWanted()
         val needTexture = !needGl && (flipV || mirrorH || hasColorFilter)
         if (needGl != usingGlView || needTexture != usingTextureView) {
+            if (boundModeCode != -1) pendingPrevModeCode = boundModeCode
             usingGlView = needGl
             usingTextureView = needTexture
             if (needGl) {
@@ -366,12 +425,18 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                 surfaceView.visibility = View.GONE
                 gl.onResume()
             } else {
+                try { boundController?.exoPlayer?.clearVideoSurface() } catch (_: Throwable) {}
                 anime4kGlView?.let {
                     it.visibility = View.GONE
                     it.onPause()
                 }
                 textureView.visibility = if (needTexture) View.VISIBLE else View.GONE
                 surfaceView.visibility = if (needTexture) View.GONE else View.VISIBLE
+                if (!needTexture) {
+                    try { surfaceView.holder.setSizeFromLayout() } catch (_: Throwable) {}
+                    aspectLayout.requestLayout()
+                    surfaceView.requestLayout()
+                }
             }
             bindVideoSurface(boundController?.exoPlayer, force = true)
         }

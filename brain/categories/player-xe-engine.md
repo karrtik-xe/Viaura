@@ -20,7 +20,7 @@ Folder: `player/xe/`.
 | `player/xe/XePlayerTrackDiscovery.kt` | ExoPlayer Tracks mapping, audio switching, chapters & cue seek | `refreshTracksAndChaptersImpl`, `setAudioTrackImpl`, `seekToChapterImpl` | 210 |
 | `xe/.../ImageSubtitleStore.kt`, `xe/.../VobSubDecoder.kt` | Module `:xe`: raw PGS / VobSub packets of Matroska tracks (fed by `AssTrackOutput`, owned by `AssHandler.imageSubs`) decoded on demand into bitmap cues; independent of ExoPlayer's single text slot | `ImageSubtitleStore.cuesAt`, `VobSubDecoder.decode`, `tickImageHub` (in `XeSubtitleStyleAndMkvHelper.kt`) | 393 |
 | `player/xe/XeTrackAndChapterModels.kt` | Track, online audio source, live seek range & chapter data models | `PlayerMediaTrack`, `OnlineAudioSource`, `LiveSeekRange`, `PlayerVideoChapter` | 40 |
-| `player/xe/XeVideoEngineView.kt` | Hosts `AspectRatioFrameLayout`, `SurfaceView`, `TextureView`, `XeAnime4kGlView`, `AssHandler` overlays & `SubtitleView` | `VideoPlayerEngineView` | 614 |
+| `player/xe/XeVideoEngineView.kt` | Hosts `AspectRatioFrameLayout`, `SurfaceView`, `TextureView`, `XeAnime4kGlView`, `AssHandler` overlays & `SubtitleView` | `VideoPlayerEngineView` | 679 |
 
 ## 3. Quick Answers ("If you want to change…")
 - **Public API or `StateFlow` fields**: open `player/xe/XePlayerEngineController.kt`.

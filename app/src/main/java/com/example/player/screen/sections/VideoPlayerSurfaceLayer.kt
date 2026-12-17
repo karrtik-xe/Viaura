@@ -178,15 +178,13 @@ internal fun VideoScalableSurfaceLayer(
 @Composable
 internal fun VideoAmbienceGlowLayer(
     state: VideoPlayerScreenState,
-    animatedDisplayScale: Float
+    effectiveDisplayScale: Float
 ) {
     val realVideoWidth = state.realVideoWidth
     val realVideoHeight = state.realVideoHeight
     val isPlaying = state.isPlaying
 
     val showGlow = state.isAmbienceEnabled &&
-        state.aspectRatioMode == AspectRatioMode.FIT &&
-        animatedDisplayScale in 0.99f..1.01f &&
         !state.isExitingPlayer &&
         realVideoWidth > 0 && realVideoHeight > 0
     val glowAlpha by animateFloatAsState(
@@ -194,41 +192,47 @@ internal fun VideoAmbienceGlowLayer(
         animationSpec = tween(250),
         label = "AmbienceGlowAlpha"
     )
-    AmbienceGlassSync(state.videoGlassSource, if (showGlow) realVideoWidth.toFloat() / realVideoHeight.toFloat() else 0f)
+    val dar = if (realVideoHeight > 0) realVideoWidth.toFloat() / realVideoHeight.toFloat() else 1f
+    AmbienceGlassSync(state.videoGlassSource, if (showGlow) dar else 0f)
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     var glowSize by remember { mutableStateOf(IntSize.Zero) }
 
     val cw = glowSize.width.toFloat()
     val ch = glowSize.height.toFloat()
-    val dar = if (realVideoHeight > 0) realVideoWidth.toFloat() / realVideoHeight.toFloat() else 1f
-    val fitW: Float
-    val fitH: Float
+    val baseFitW: Float
+    val baseFitH: Float
     if (cw <= 0f || ch <= 0f) {
-        fitW = 0f; fitH = 0f
+        baseFitW = 0f; baseFitH = 0f
     } else if (cw / ch > dar) {
-        fitH = ch; fitW = ch * dar
+        baseFitH = ch; baseFitW = ch * dar
     } else {
-        fitW = cw; fitH = cw / dar
+        baseFitW = cw; baseFitH = cw / dar
     }
-    val picLeft = (cw - fitW) / 2f
-    val picTop = (ch - fitH) / 2f
+    val dispW = baseFitW * effectiveDisplayScale
+    val dispH = baseFitH * effectiveDisplayScale
+    val picLeft = (cw - dispW) / 2f + state.videoPanOffset.x
+    val picTop = (ch - dispH) / 2f + state.videoPanOffset.y
+    val picRight = picLeft + dispW
+    val picBottom = picTop + dispH
+
+    val visLeft = picLeft.coerceIn(0f, cw)
+    val visTop = picTop.coerceIn(0f, ch)
+    val visRight = picRight.coerceIn(visLeft, cw)
+    val visBottom = picBottom.coerceIn(visTop, ch)
+    val anyMarginVisible = cw > 4f && ch > 4f && (
+        visLeft > 1.5f || (cw - visRight) > 1.5f || visTop > 1.5f || (ch - visBottom) > 1.5f
+        )
 
     val glowPausedKey = if (!isPlaying) state.currentPositionMs / 250L else 0L
-    LaunchedEffect(showGlow, glowSize, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey) {
-        if (!showGlow || fitW < 4f || fitH < 4f) return@LaunchedEffect
-        val src = android.graphics.Rect(
-            picLeft.roundToInt() + 1,
-            picTop.roundToInt() + 1,
-            (picLeft + fitW).roundToInt() - 1,
-            (picTop + fitH).roundToInt() - 1
-        )
+    LaunchedEffect(showGlow, anyMarginVisible, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey) {
+        if (!showGlow || !anyMarginVisible || baseFitW < 4f || baseFitH < 4f) return@LaunchedEffect
         val longSide = 160
         val bw: Int
         val bh: Int
-        if (fitW >= fitH) {
-            bw = longSide; bh = (longSide * fitH / fitW).roundToInt().coerceAtLeast(8)
+        if (baseFitW >= baseFitH) {
+            bw = longSide; bh = (longSide * baseFitH / baseFitW).roundToInt().coerceAtLeast(8)
         } else {
-            bh = longSide; bw = (longSide * fitW / fitH).roundToInt().coerceAtLeast(8)
+            bh = longSide; bw = (longSide * baseFitW / baseFitH).roundToInt().coerceAtLeast(8)
         }
         val bitmaps = arrayOfNulls<android.graphics.Bitmap>(2)
         var index = 0
@@ -241,7 +245,7 @@ internal fun VideoAmbienceGlowLayer(
             }
             val target = bmp!!
             val ok = suspendCancellableCoroutine<Boolean> { cont ->
-                state.controller.captureVideoRegion(target, src) { r ->
+                state.controller.captureGlassSample(target) { r ->
                     if (cont.isActive) cont.resumeWith(Result.success(r))
                 }
             }
@@ -269,22 +273,39 @@ internal fun VideoAmbienceGlowLayer(
             .onSizeChanged { glowSize = it }
             .graphicsLayer(alpha = glowAlpha)
     ) {
-        if (img != null && fitW >= 4f && fitH >= 4f) {
-            val sideBars = fitW < cw - 1.5f
-            val barA = if (sideBars) picLeft else picTop
-            val barB = if (sideBars) (cw - picLeft - fitW) else (ch - picTop - fitH)
-            for (bar in 0..1) {
-                val thick = if (bar == 0) barA else barB
-                if (thick < 1.5f) continue
+        if (img != null && dispW >= 4f && dispH >= 4f && img.width >= 4 && img.height >= 4) {
+            val bw = img.width
+            val bh = img.height
+            val uTop = ((visTop - picTop) / dispH).coerceIn(0f, 0.98f)
+            val uBottom = ((visBottom - picTop) / dispH).coerceIn(uTop + 0.02f, 1f)
+            val syVis = (uTop * bh).roundToInt().coerceIn(0, bh - 2)
+            val shVis = ((uBottom - uTop) * bh).roundToInt().coerceIn(2, bh - syVis)
+
+            val uLeft = ((visLeft - picLeft) / dispW).coerceIn(0f, 0.98f)
+            val uRight = ((visRight - picLeft) / dispW).coerceIn(uLeft + 0.02f, 1f)
+            val sxVis = (uLeft * bw).roundToInt().coerceIn(0, bw - 2)
+            val swVis = ((uRight - uLeft) * bw).roundToInt().coerceIn(2, bw - sxVis)
+
+            val leftW = visLeft
+            val rightW = cw - visRight
+            val midW = visRight - visLeft
+            val topH = visTop
+            val bottomH = ch - visBottom
+
+            for (bar in 0..3) {
+                val isSide = bar < 2
+                val first = (bar == 0 || bar == 2)
                 val x: Float
                 val y: Float
                 val w: Float
                 val h: Float
-                if (sideBars) {
-                    x = if (bar == 0) 0f else picLeft + fitW; y = 0f; w = thick; h = ch
-                } else {
-                    x = 0f; y = if (bar == 0) 0f else picTop + fitH; w = cw; h = thick
+                when (bar) {
+                    0 -> { x = 0f; y = 0f; w = leftW; h = ch }
+                    1 -> { x = visRight; y = 0f; w = rightW; h = ch }
+                    2 -> { x = visLeft; y = 0f; w = midW; h = topH }
+                    else -> { x = visLeft; y = visBottom; w = midW; h = bottomH }
                 }
+                if (w < 1.5f || h < 1.5f) continue
                 Canvas(
                     modifier = Modifier
                         .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
@@ -298,17 +319,14 @@ internal fun VideoAmbienceGlowLayer(
                             }
                         }
                 ) {
-                    val bw = img.width
-                    val bh = img.height
-                    val first = bar == 0
-                    if (sideBars) {
-                        val sw = (thick / fitW * bw).roundToInt().coerceIn(2, bw / 2)
+                    if (isSide) {
+                        val sw = (w / dispW * bw).roundToInt().coerceIn(2, bw / 2)
                         val sx = if (first) 0 else bw - sw
                         withTransform({ scale(-1f, 1f, pivot = Offset(size.width / 2f, size.height / 2f)) }) {
                             drawImage(
                                 image = img,
-                                srcOffset = IntOffset(sx, 0),
-                                srcSize = IntSize(sw, bh),
+                                srcOffset = IntOffset(sx, syVis),
+                                srcSize = IntSize(sw, shVis),
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                                 filterQuality = FilterQuality.High
@@ -322,13 +340,13 @@ internal fun VideoAmbienceGlowLayer(
                             )
                         )
                     } else {
-                        val sh = (thick / fitH * bh).roundToInt().coerceIn(2, bh / 2)
+                        val sh = (h / dispH * bh).roundToInt().coerceIn(2, bh / 2)
                         val sy = if (first) 0 else bh - sh
                         withTransform({ scale(1f, -1f, pivot = Offset(size.width / 2f, size.height / 2f)) }) {
                             drawImage(
                                 image = img,
-                                srcOffset = IntOffset(0, sy),
-                                srcSize = IntSize(bw, sh),
+                                srcOffset = IntOffset(sxVis, sy),
+                                srcSize = IntSize(swVis, sh),
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                                 filterQuality = FilterQuality.High

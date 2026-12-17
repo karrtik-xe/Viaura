@@ -184,8 +184,9 @@ private fun VideoPlayerScreenImpl(
                 label = "VideoDisplayScale"
             )
 
+            val effectiveDisplayScale = if (state.isPinchZooming) targetDisplayScale else animatedDisplayScale
             VideoScalableSurfaceLayer(state, targetDisplayScale, animatedDisplayScale)
-            VideoAmbienceGlowLayer(state, animatedDisplayScale)
+            VideoAmbienceGlowLayer(state, effectiveDisplayScale)
 
             val showBufferingSpinner = state.queuedResolving || (
                 state.isBuffering &&

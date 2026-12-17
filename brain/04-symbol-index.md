@@ -2263,7 +2263,7 @@ Total top-level declarations indexed: **2403**
 | `ViauraSwitch` | fun | public | `com.example.ui.components` | `glass/controls/ViauraSlidersAndSwitches.kt` | 502 |
 | `VIDEO_TARGETS` | val | private | `com.example.ui.components` | `download/ui/OnlineBatchDownloadSheet.kt` | 404 |
 | `VideoAllServersFailedOverlay` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 284 |
-| `VideoAmbienceGlowLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 349 |
+| `VideoAmbienceGlowLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 367 |
 | `VideoAudioSelectionMemory` | object | public | `com.example.util` | `audio/PerVideoAudioChoiceStore.kt` | 195 |
 | `videoChips` | fun | private | `com.example.ui.components` | `download/ui/OnlineDownloadOptionsSheet.kt` | 550 |
 | `VideoChoice` | class | public | `com.example.download` | `download/probe/ProbeResultModels.kt` | 93 |
@@ -2291,15 +2291,15 @@ Total top-level declarations indexed: **2403**
 | `VideoOutputCapabilities` | class | internal | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `VideoOutputOptionsSection` | fun | private | `com.example.ui.components` | `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | 502 |
 | `VideoPlaybackRecord` | class | public | `com.example.util` | `library/history/VideoPlaybackRecordModel.kt` | 45 |
-| `VideoPlayerEngineView` | class | public | `com.example.player` | `player/xe/XeVideoEngineView.kt` | 614 |
+| `VideoPlayerEngineView` | class | public | `com.example.player` | `player/xe/XeVideoEngineView.kt` | 679 |
 | `VideoPlayerLifecycleEffects` | fun | internal | `com.example.ui.screens` | `player/screen/effects/VideoPlayerLifecycleEffects.kt` | 736 |
 | `VideoPlayerOverlay` | fun | public | `com.example.ui.screens` | `player/overlay/VideoPlayerControlsOverlay.kt` | 511 |
 | `VideoPlayerOverlayHost` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerOverlayHost.kt` | 491 |
 | `VideoPlayerOverlayProps` | class | internal | `com.example.ui.screens` | `player/overlay/VideoPlayerOverlayModels.kt` | 447 |
 | `VideoPlayerOverlayState` | class | internal | `com.example.ui.screens` | `player/overlay/VideoPlayerOverlayModels.kt` | 447 |
 | `VideoPlayerPlaybackEffects` | fun | internal | `com.example.ui.screens` | `player/screen/effects/VideoPlayerPlaybackEffects.kt` | 499 |
-| `VideoPlayerScreen` | fun | public | `com.example.ui.screens` | `player/screen/VideoPlayerScreenHost.kt` | 233 |
-| `VideoPlayerScreenImpl` | fun | private | `com.example.ui.screens` | `player/screen/VideoPlayerScreenHost.kt` | 233 |
+| `VideoPlayerScreen` | fun | public | `com.example.ui.screens` | `player/screen/VideoPlayerScreenHost.kt` | 234 |
+| `VideoPlayerScreenImpl` | fun | private | `com.example.ui.screens` | `player/screen/VideoPlayerScreenHost.kt` | 234 |
 | `VideoPlayerScreenState` | class | internal | `com.example.ui.screens` | `player/screen/state/VideoPlayerScreenState.kt` | 408 |
 | `VideoPlayerScreenState.addMissingHlsRenditions` | fun | internal | `com.example.ui.screens` | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | 604 |
 | `VideoPlayerScreenState.addOnlineExtras` | fun | internal | `com.example.ui.screens` | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | 604 |
@@ -2355,7 +2355,7 @@ Total top-level declarations indexed: **2403**
 | `VideoQualitySelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerStreamAndQualityPanels.kt` | 362 |
 | `VideoRecoEngine` | object | internal | `com.example.util` | `online/recommend/VideoFeedRecommender.kt` | 903 |
 | `VideoResolveErrorOverlay` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 284 |
-| `VideoScalableSurfaceLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 349 |
+| `VideoScalableSurfaceLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 367 |
 | `VideoScreenshotSaver` | object | public | `com.example.util` | `player/PlayerScreenshotSaver.kt` | 180 |
 | `VideoSettingSelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | 502 |
 | `VideoSubtitleAndAudioFileTrees` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 284 |
