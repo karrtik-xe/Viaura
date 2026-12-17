@@ -254,7 +254,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
 
     fun bindVideoSurface(player: ExoPlayer?, force: Boolean = false) {
         if (player == null) return
-        val runnable = {
+        val runnable = Runnable {
             val targetMode = when {
                 usingGlView -> 2
                 usingTextureView -> 1
@@ -286,7 +286,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                                 bindVideoSurface(boundController?.exoPlayer, force = true)
                             }
                         }
-                        return@runnable
+                        return@Runnable
                     }
                 }
                 val effectivePrev = if (pendingPrevModeCode != -1) pendingPrevModeCode else boundModeCode
@@ -336,7 +336,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                 }
             }
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) runnable() else mainHandler.post(runnable)
+        if (Looper.myLooper() == Looper.getMainLooper()) runnable.run() else mainHandler.post(runnable)
     }
 
     private fun glShaderWantedWithoutToneMap(): Boolean =
