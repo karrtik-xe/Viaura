@@ -1,9 +1,16 @@
 package com.example.player
 
 import android.graphics.ColorMatrix
+import android.media.MediaFormat
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import com.example.ui.state.HwAccelMode
+import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -286,12 +293,120 @@ internal fun ViauraPlayerController.setHwAccelModeImpl(mode: HwAccelMode) {
     setDecoderChoiceImpl(auto = false, manualMode = mode)
 }
 
+internal fun ViauraPlayerController.setVideoOutputOptionsImpl(
+    toneMapping: String,
+    smoothMotion: Boolean,
+    deinterlace: String,
+    displayHdr: Boolean,
+    weakDevice: Boolean
+) {
+    val curve = HdrToneMapCurve.fromId(toneMapping)
+    val deint = DeinterlaceModeOpt.fromId(deinterlace)
+    optHdrToneMapping = curve
+    optSmoothMotion = smoothMotion
+    optDeinterlaceMode = deint
+    optDisplayHdr = displayHdr
+    optWeakDevice = weakDevice
+    engineView?.setVideoOutputOptions(curve, smoothMotion, deint, displayHdr, weakDevice)
+}
+
+@OptIn(UnstableApi::class)
+internal fun ViauraPlayerController.updateVideoStreamSignalImpl(format: Format?, mediaFormat: MediaFormat?) {
+    val colorInfo = format?.colorInfo
+    val transfer = colorInfo?.colorTransfer?.takeIf { it != Format.NO_VALUE }
+        ?: if (mediaFormat != null && mediaFormat.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
+            mediaFormat.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
+        } else 0
+    val hdrKind = when (transfer) {
+        C.COLOR_TRANSFER_ST2084, MediaFormat.COLOR_TRANSFER_ST2084 -> HdrTransferKind.PQ
+        C.COLOR_TRANSFER_HLG, MediaFormat.COLOR_TRANSFER_HLG -> HdrTransferKind.HLG
+        else -> HdrTransferKind.SDR
+    }
+    val space = colorInfo?.colorSpace?.takeIf { it != Format.NO_VALUE }
+        ?: if (mediaFormat != null && mediaFormat.containsKey(MediaFormat.KEY_COLOR_STANDARD)) {
+            mediaFormat.getInteger(MediaFormat.KEY_COLOR_STANDARD)
+        } else 0
+    val isBt2020 = space == C.COLOR_SPACE_BT2020 || space == MediaFormat.COLOR_STANDARD_BT2020
+
+    val staticBytes = colorInfo?.hdrStaticInfo ?: run {
+        if (mediaFormat != null && mediaFormat.containsKey(MediaFormat.KEY_HDR_STATIC_INFO)) {
+            mediaFormat.getByteBuffer(MediaFormat.KEY_HDR_STATIC_INFO)?.let { bb: ByteBuffer ->
+                val dup = bb.duplicate()
+                ByteArray(dup.remaining()).also { dup.get(it) }
+            }
+        } else null
+    }
+    val peakNits = extractHdrPeakNits(staticBytes)
+    val fps = format?.frameRate?.takeIf { it > 1f && it.isFinite() }
+        ?: if (mediaFormat != null && mediaFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+            runCatching { mediaFormat.getFloat(MediaFormat.KEY_FRAME_RATE) }.getOrNull()?.takeIf { it > 1f } ?: 0f
+        } else 0f
+
+    val mime = format?.sampleMimeType.orEmpty().lowercase()
+    val interlacedHint = mime == MimeTypes.VIDEO_MPEG2.lowercase() ||
+        (mediaFormat != null && runCatching {
+            mediaFormat.containsKey("interlaced") && mediaFormat.getInteger("interlaced") != 0
+        }.getOrDefault(false))
+
+    val changed = hdrKind != streamHdrKind ||
+        isBt2020 != streamIsBt2020 ||
+        kotlin.math.abs(peakNits - streamHdrPeakNits) > 25f ||
+        interlacedHint != streamInterlacedHint ||
+        kotlin.math.abs(fps - streamVideoFps) > 0.2f
+
+    if (!changed) return
+    streamHdrKind = hdrKind
+    streamIsBt2020 = isBt2020
+    streamHdrPeakNits = peakNits
+    streamInterlacedHint = interlacedHint
+    streamVideoFps = fps
+    _toneMappingControl.value = (hdrKind != HdrTransferKind.SDR)
+    engineView?.setVideoStreamSignal(hdrKind, isBt2020, peakNits, interlacedHint, fps)
+}
+
+private fun extractHdrPeakNits(hdrStaticInfo: ByteArray?): Float {
+    if (hdrStaticInfo != null && hdrStaticInfo.size >= 25 && (hdrStaticInfo[0].toInt() and 0xFF) == 0) {
+        val maxCll = (hdrStaticInfo[21].toInt() and 0xFF) or ((hdrStaticInfo[22].toInt() and 0xFF) shl 8)
+        if (maxCll in 250..10000) return maxCll.toFloat()
+        val maxMaster = (hdrStaticInfo[17].toInt() and 0xFF) or ((hdrStaticInfo[18].toInt() and 0xFF) shl 8)
+        if (maxMaster in 250..10000) return maxMaster.toFloat()
+    }
+    return 1000f
+}
+
+internal fun ViauraPlayerController.setAudioPassthroughImpl(enabled: Boolean, formats: String) {
+    val cleanFormats = formats.trim().lowercase()
+    val effective = enabled && cleanFormats.isNotBlank() && !audioPassthroughFailedForMedia
+    val changed = (effective != audioPassthroughEnabled) || (effective && cleanFormats != audioPassthroughFormats)
+    audioPassthroughEnabled = effective
+    audioPassthroughFormats = cleanFormats
+    if (changed && exoPlayer != null) {
+        recreatePlayerPreservingPosition()
+    }
+}
+
+internal fun ViauraPlayerController.handleAudioPassthroughFailureImpl() {
+    if (!audioPassthroughEnabled || audioPassthroughFailedForMedia) return
+    audioPassthroughFailedForMedia = true
+    audioPassthroughEnabled = false
+    _passthroughFailedEvents.value = _passthroughFailedEvents.value + 1
+    recreatePlayerPreservingPosition()
+}
+
 private fun ViauraPlayerController.recreatePlayerPreservingPosition() {
     val view = engineView ?: return
-    val path = currentFilePath ?: return
+    val path = currentFilePath
     mainHandler.post {
         if (isReleased) return@post
         val p = exoPlayer ?: return@post
+        if (path.isNullOrBlank()) {
+            releaseAudioFx()
+            try { p.release() } catch (_: Throwable) {}
+            exoPlayer = null
+            ensureExoPlayerCreated(view)
+            view.bindVideoSurface(exoPlayer, force = true)
+            return@post
+        }
         val pos = p.currentPosition.coerceAtLeast(0L)
         val wasPlaying = p.isPlaying
         releaseAudioFx()

@@ -106,6 +106,17 @@ class VideoPlayerEngineView @JvmOverloads constructor(
     private var currentSharpness: Int = 0
     private var currentDenoise: Int = 0
     private var currentDeband: Boolean = false
+    private var optToneMapCurve: HdrToneMapCurve = HdrToneMapCurve.AUTO
+    private var optDeinterlaceMode: DeinterlaceModeOpt = DeinterlaceModeOpt.AUTO
+    private var optSmoothMotion: Boolean = false
+    private var optDisplayHdr: Boolean = false
+    private var optWeakDevice: Boolean = false
+    private var streamHdrKind: HdrTransferKind = HdrTransferKind.SDR
+    private var streamIsBt2020: Boolean = false
+    private var streamHdrPeakNits: Float = 1000f
+    private var streamInterlacedHint: Boolean = false
+    private var streamVideoFps: Float = 0f
+    private var glPlaybackActive: Boolean = false
     private var lastVideoWidth: Int = 0
     private var lastVideoHeight: Int = 0
     private var flipV: Boolean = false
@@ -113,6 +124,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
     private var hasColorFilter: Boolean = false
     private var boundPlayerRef: WeakReference<ExoPlayer>? = null
     private var boundModeCode: Int = -1
+    var onSmoothMotionActiveChanged: ((Boolean) -> Unit)? = null
 
     val primaryAssOverlay: SubtitleOverlayView = SubtitleOverlayView(context).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -195,6 +207,10 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                 invalidateSurfaceBinding()
                 if (usingGlView) onSurfaceDestroyedCallback?.invoke()
             }
+            onSmoothMotionActiveChanged = { active ->
+                this@VideoPlayerEngineView.onSmoothMotionActiveChanged?.invoke(active)
+            }
+            setPlaybackActive(glPlaybackActive)
         }
         aspectLayout.addView(gl, 0)
         anime4kGlView = gl
@@ -265,8 +281,77 @@ class VideoPlayerEngineView @JvmOverloads constructor(
         if (Looper.myLooper() == Looper.getMainLooper()) runnable() else mainHandler.post(runnable)
     }
 
-    /** The GPU shader surface is needed for Anime4K and also for the stand-alone Deband option. */
-    private fun glShaderWanted(): Boolean = anime4kMode != Anime4kMode.OFF || currentDeband
+    private fun glShaderWantedWithoutToneMap(): Boolean =
+        anime4kMode != Anime4kMode.OFF ||
+            currentDeband ||
+            currentDenoise > 0 ||
+            currentSharpness > 0 ||
+            effectiveDeinterlace() ||
+            effectiveSmoothMotion()
+
+    private fun effectiveToneMapCurve(): HdrToneMapCurve {
+        if (streamHdrKind == HdrTransferKind.SDR) return HdrToneMapCurve.OFF
+        if (optToneMapCurve == HdrToneMapCurve.OFF) return HdrToneMapCurve.OFF
+        if (optToneMapCurve == HdrToneMapCurve.AUTO) {
+            return if (!optDisplayHdr || glShaderWantedWithoutToneMap()) HdrToneMapCurve.BT2390 else HdrToneMapCurve.OFF
+        }
+        return optToneMapCurve
+    }
+
+    private fun effectiveDeinterlace(): Boolean = when (optDeinterlaceMode) {
+        DeinterlaceModeOpt.ON -> true
+        DeinterlaceModeOpt.OFF -> false
+        DeinterlaceModeOpt.AUTO -> streamInterlacedHint
+    }
+
+    private fun effectiveSmoothMotion(): Boolean {
+        if (!optSmoothMotion || optWeakDevice) return false
+        val hz = currentDisplayRefreshHz()
+        return streamVideoFps <= 0f || streamVideoFps < hz - 2f
+    }
+
+    private fun currentDisplayRefreshHz(): Float = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.refreshRate ?: 60f
+        } else {
+            @Suppress("DEPRECATION")
+            (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)?.defaultDisplay?.refreshRate ?: 60f
+        }
+    } catch (_: Throwable) {
+        60f
+    }
+
+    /** The GPU shader surface is needed whenever Anime4K, Deband, Sharpen, Denoise, Deinterlace, Smooth Motion, or HDR Tone Mapping runs. */
+    private fun glShaderWanted(): Boolean = glShaderWantedWithoutToneMap() || effectiveToneMapCurve() != HdrToneMapCurve.OFF
+
+    private fun buildGlOutputConfig(): XeGlOutputConfig = XeGlOutputConfig(
+        mode = anime4kMode,
+        flipVertical = flipV,
+        mirrorHorizontal = mirrorH,
+        colorMatrix = currentColorMatrix,
+        sharpness = currentSharpness,
+        denoise = currentDenoise,
+        deband = currentDeband,
+        hdrKind = streamHdrKind,
+        toneMapCurve = effectiveToneMapCurve(),
+        isBt2020 = streamIsBt2020,
+        hdrPeakNits = streamHdrPeakNits,
+        deinterlace = effectiveDeinterlace(),
+        smoothMotion = effectiveSmoothMotion(),
+        weakDevice = optWeakDevice
+    )
+
+    private fun pushGlConfigAndRefresh() {
+        val wantGl = glShaderWanted()
+        if (wantGl) {
+            val gl = ensureGlView()
+            gl.setPlaybackActive(glPlaybackActive)
+            gl.setRenderConfig(buildGlOutputConfig())
+        } else {
+            onSmoothMotionActiveChanged?.invoke(false)
+        }
+        refreshSurfaceModeLocked()
+    }
 
     private fun refreshSurfaceModeLocked() {
         val needGl = glShaderWanted()
@@ -343,18 +428,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             mirrorH = mirrorHorizontal
             textureView.scaleX = if (mirrorHorizontal) -1f else 1f
             textureView.scaleY = if (flipVertical) -1f else 1f
-            if (glShaderWanted()) {
-                ensureGlView().setRenderConfig(
-                    mode = anime4kMode,
-                    flipVertical = flipV,
-                    mirrorHorizontal = mirrorH,
-                    colorMatrix = currentColorMatrix,
-                    sharpness = currentSharpness,
-                    denoise = currentDenoise,
-                    deband = currentDeband
-                )
-            }
-            refreshSurfaceModeLocked()
+            pushGlConfigAndRefresh()
         }
     }
 
@@ -372,18 +446,7 @@ class VideoPlayerEngineView @JvmOverloads constructor(
                 }
                 textureView.setLayerPaint(paint)
             }
-            if (glShaderWanted()) {
-                ensureGlView().setRenderConfig(
-                    mode = anime4kMode,
-                    flipVertical = flipV,
-                    mirrorHorizontal = mirrorH,
-                    colorMatrix = currentColorMatrix,
-                    sharpness = currentSharpness,
-                    denoise = currentDenoise,
-                    deband = currentDeband
-                )
-            }
-            refreshSurfaceModeLocked()
+            pushGlConfigAndRefresh()
         }
     }
 
@@ -398,18 +461,54 @@ class VideoPlayerEngineView @JvmOverloads constructor(
             currentSharpness = sharpness
             currentDenoise = denoise
             currentDeband = deband
-            if (glShaderWanted()) {
-                ensureGlView().setRenderConfig(
-                    mode = anime4k,
-                    flipVertical = flipV,
-                    mirrorHorizontal = mirrorH,
-                    colorMatrix = currentColorMatrix,
-                    sharpness = sharpness,
-                    denoise = denoise,
-                    deband = deband
-                )
-            }
-            refreshSurfaceModeLocked()
+            pushGlConfigAndRefresh()
+        }
+    }
+
+    internal fun setVideoOutputOptions(
+        toneMapCurve: HdrToneMapCurve,
+        smoothMotion: Boolean,
+        deinterlaceMode: DeinterlaceModeOpt,
+        displayHdr: Boolean,
+        weakDevice: Boolean
+    ) {
+        post {
+            optToneMapCurve = toneMapCurve
+            optSmoothMotion = smoothMotion
+            optDeinterlaceMode = deinterlaceMode
+            optDisplayHdr = displayHdr
+            optWeakDevice = weakDevice
+            pushGlConfigAndRefresh()
+        }
+    }
+
+    internal fun setVideoStreamSignal(
+        hdrKind: HdrTransferKind,
+        isBt2020: Boolean,
+        hdrPeakNits: Float,
+        interlacedHint: Boolean,
+        videoFps: Float
+    ) {
+        post {
+            streamHdrKind = hdrKind
+            streamIsBt2020 = isBt2020
+            streamHdrPeakNits = hdrPeakNits
+            streamInterlacedHint = interlacedHint
+            streamVideoFps = videoFps
+            pushGlConfigAndRefresh()
+        }
+    }
+
+    fun setGlPlaybackActive(playing: Boolean) {
+        post {
+            glPlaybackActive = playing
+            anime4kGlView?.setPlaybackActive(playing)
+        }
+    }
+
+    fun resetGlTemporalHistory() {
+        post {
+            anime4kGlView?.resetTemporalHistory()
         }
     }
 

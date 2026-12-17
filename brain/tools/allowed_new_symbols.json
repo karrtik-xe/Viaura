@@ -2935,6 +2935,58 @@
     {
       "package": "com.example.player",
       "name": "ViauraPlayerController.tickImageHub"
+    },
+    {
+      "package": "com.example.player",
+      "name": "DeinterlaceModeOpt"
+    },
+    {
+      "package": "com.example.player",
+      "name": "HdrToneMapCurve"
+    },
+    {
+      "package": "com.example.player",
+      "name": "HdrTransferKind"
+    },
+    {
+      "package": "com.example.player",
+      "name": "PassthroughGuardedAudioSink"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.handleAudioPassthroughFailureImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setAudioPassthroughImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.setVideoOutputOptionsImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.updateVideoStreamSignalImpl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeGlOutputConfig"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeGlShaderPrograms"
+    },
+    {
+      "package": "com.example.player",
+      "name": "XeQualityProfile"
+    },
+    {
+      "package": "com.example.player",
+      "name": "extractHdrPeakNits"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "XeQualityProfilesSection"
     }
   ],
   "allowed_removed_symbols": [

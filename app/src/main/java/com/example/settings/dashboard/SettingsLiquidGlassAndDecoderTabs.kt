@@ -364,7 +364,46 @@ internal fun ColumnScope.SettingsDecoderTabSection(host: SettingsSheetHostState)
                         // Video enhancement: only options the xe engine really applies (GPU shader path of the player).
                         val decoderPlayerSettings = host.uiState.playerSettings
                         val activeAnime4kMode = com.example.player.Anime4kMode.fromId(decoderPlayerSettings.videoAnime4k)
+                        val activeQualityProfile = com.example.player.XeQualityProfile.detectActive(
+                            anime4k = decoderPlayerSettings.videoAnime4k,
+                            deband = decoderPlayerSettings.videoDeband,
+                            sharpness = decoderPlayerSettings.videoSharpness,
+                            denoise = decoderPlayerSettings.videoDenoise,
+                            hdrToneMapping = decoderPlayerSettings.hdrToneMapping,
+                            smoothMotion = decoderPlayerSettings.smoothMotion
+                        )
                         GroupedGlassColumn(title = "VIDEO ENHANCEMENT", isDark = host.isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Xe Quality Profile",
+                                        description = activeQualityProfile?.description ?: "Custom GPU shader and output tuning",
+                                        value = activeQualityProfile?.id ?: "custom",
+                                        options = com.example.player.XeQualityProfile.entries.map { it.id to it.label } +
+                                            if (activeQualityProfile == null) listOf("custom" to "Custom") else emptyList(),
+                                        isDark = host.isDark,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        borderColor = host.borderColor,
+                                        alphaFactor = host.alphaFactor,
+                                        onChange = { chosenId ->
+                                            val p = com.example.player.XeQualityProfile.entries.firstOrNull { it.id == chosenId }
+                                            if (p != null) {
+                                                host.onPlayerSettingsChange(
+                                                    decoderPlayerSettings.copy(
+                                                        videoAnime4k = p.anime4k,
+                                                        videoDeband = p.deband,
+                                                        videoSharpness = p.sharpness,
+                                                        videoDenoise = p.denoise,
+                                                        hdrToneMapping = p.hdrToneMapping,
+                                                        smoothMotion = p.smoothMotion
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                             segment { pos ->
                                 GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
                                     PlayerSwitchRow(
@@ -452,9 +491,73 @@ internal fun ColumnScope.SettingsDecoderTabSection(host: SettingsSheetHostState)
                         }
 
                         val decoderOutputCaps = remember { detectVideoOutputCapabilities(host.context) }
-                        if (decoderOutputCaps.multipleRefreshRates) {
-                            Spacer(modifier = Modifier.height(20.dp))
-                            GroupedGlassColumn(title = "DISPLAY OUTPUT", isDark = host.isDark) {
+                        val weakSmoothPhone = remember { isWeakDeviceForSmoothMotion(host.context) }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        GroupedGlassColumn(title = "DISPLAY OUTPUT", isDark = host.isDark) {
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "HDR / Dolby Vision tone-mapping",
+                                        description = if (decoderOutputCaps.displayHdr) {
+                                            "Auto plays HDR as it is on this HDR screen."
+                                        } else {
+                                            "Auto tone-maps HDR so it is not dull or dark on this screen."
+                                        },
+                                        value = decoderPlayerSettings.hdrToneMapping.uppercase(),
+                                        options = listOf(
+                                            "AUTO" to "Auto",
+                                            "BT2390" to "BT.2390",
+                                            "MOBIUS" to "Mobius",
+                                            "HABLE" to "Hable",
+                                            "OFF" to "Off"
+                                        ),
+                                        isDark = host.isDark,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        borderColor = host.borderColor,
+                                        alphaFactor = host.alphaFactor,
+                                        onChange = { host.onPlayerSettingsChange(decoderPlayerSettings.copy(hdrToneMapping = it)) }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerChoiceRow(
+                                        title = "Deinterlace",
+                                        description = "GPU edge-adaptive de-combing for interlaced MPEG-2 / TS / DVD video",
+                                        value = decoderPlayerSettings.deinterlaceMode.uppercase(),
+                                        options = listOf(
+                                            "AUTO" to "Auto",
+                                            "ON" to "On",
+                                            "OFF" to "Off"
+                                        ),
+                                        isDark = host.isDark,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        borderColor = host.borderColor,
+                                        alphaFactor = host.alphaFactor,
+                                        onChange = { host.onPlayerSettingsChange(decoderPlayerSettings.copy(deinterlaceMode = it)) }
+                                    )
+                                }
+                            }
+                            segment { pos ->
+                                GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
+                                    PlayerSwitchRow(
+                                        title = "Smooth motion",
+                                        description = if (weakSmoothPhone) {
+                                            "Not available on this phone"
+                                        } else {
+                                            "Uses more battery and GPU. Turns itself off for 4K and heavy videos"
+                                        },
+                                        checked = decoderPlayerSettings.smoothMotion && !weakSmoothPhone,
+                                        enabled = !weakSmoothPhone,
+                                        primaryText = host.primaryText,
+                                        secondaryText = host.secondaryText,
+                                        onChange = { host.onPlayerSettingsChange(decoderPlayerSettings.copy(smoothMotion = it)) }
+                                    )
+                                }
+                            }
+                            if (decoderOutputCaps.multipleRefreshRates) {
                                 segment { pos ->
                                     GlassSegment(position = pos, isDark = host.isDark, offFill = host.cardBg, offBorderColor = host.borderColor) {
                                         PlayerSwitchRow(

@@ -10,6 +10,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -26,6 +27,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -57,12 +59,48 @@ private const val XE_TAG = "ViauraXeEngine"
  */
 
 @OptIn(UnstableApi::class)
+private class PassthroughGuardedAudioSink(
+    private val delegate: AudioSink,
+    private val passthroughEnabled: Boolean,
+    private val allowedFormats: Set<String>
+) : ForwardingAudioSink(delegate) {
+    private fun isFormatAllowed(format: Format): Boolean {
+        val mime = format.sampleMimeType.orEmpty().lowercase()
+        if (mime.isBlank() || mime == MimeTypes.AUDIO_RAW.lowercase()) return true
+        if (!passthroughEnabled) return false
+        val key = when (mime) {
+            MimeTypes.AUDIO_AC3.lowercase() -> "ac3"
+            MimeTypes.AUDIO_E_AC3.lowercase(), MimeTypes.AUDIO_E_AC3_JOC.lowercase() -> "eac3"
+            MimeTypes.AUDIO_DTS.lowercase() -> "dts"
+            MimeTypes.AUDIO_DTS_HD.lowercase(), MimeTypes.AUDIO_DTS_X.lowercase() -> "dts-hd"
+            MimeTypes.AUDIO_TRUEHD.lowercase() -> "truehd"
+            else -> return false
+        }
+        return allowedFormats.contains(key) || (key == "dts-hd" && allowedFormats.contains("dts"))
+    }
+
+    override fun supportsFormat(format: Format): Boolean =
+        isFormatAllowed(format) && delegate.supportsFormat(format)
+
+    override fun getFormatSupport(format: Format): Int =
+        if (!isFormatAllowed(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else delegate.getFormatSupport(format)
+}
+
+@OptIn(UnstableApi::class)
 private class ViauraRenderersFactory(
     context: Context,
     handler: AssHandler,
     policy: DecoderPolicy,
-    private val audioProcessor: SmartAudioBoosterProcessor
+    private val audioProcessor: SmartAudioBoosterProcessor,
+    private val passthroughEnabled: Boolean,
+    passthroughFormats: String
 ) : AssRenderersFactory(context, handler) {
+    private val allowedFormats: Set<String> = passthroughFormats
+        .split(',')
+        .map { it.trim().lowercase() }
+        .filter { it.isNotBlank() }
+        .toSet()
+
     init {
         setEnableDecoderFallback(true)
         // all device decoders (HW first, SW first if the user chose so); decoders that already failed are skipped
@@ -74,11 +112,15 @@ private class ViauraRenderersFactory(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean
-    ): AudioSink = DefaultAudioSink.Builder(context)
-        .setEnableFloatOutput(enableFloatOutput)
-        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-        .setAudioProcessors(arrayOf(audioProcessor))
-        .build()
+    ): AudioSink {
+        val builder = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        if (!passthroughEnabled) {
+            builder.setAudioProcessors(arrayOf(audioProcessor))
+        }
+        return PassthroughGuardedAudioSink(builder.build(), passthroughEnabled, allowedFormats)
+    }
 }
 
 @OptIn(UnstableApi::class)
@@ -153,7 +195,14 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     val appCtx = view.context.applicationContext
     val policy = decoderPolicy
     policy.preferSoftware = !smartAutoDecoder && currentHwMode == HwAccelMode.DISABLE
-    val renderersFactory = ViauraRenderersFactory(appCtx, view.primaryAssHandler, policy, smartAudioProcessor)
+    val renderersFactory = ViauraRenderersFactory(
+        appCtx,
+        view.primaryAssHandler,
+        policy,
+        smartAudioProcessor,
+        audioPassthroughEnabled && !audioPassthroughFailedForMedia,
+        audioPassthroughFormats
+    )
 
     val loadControlBuilder = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -260,6 +309,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isReleased) return
             _isPlaying.value = isPlaying
+            view.setGlPlaybackActive(isPlaying)
             if (isPlaying) {
                 directStreamStarted = true
                 _eofReached.value = false
@@ -302,6 +352,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
         ) {
             if (isReleased) return
             val posMs = newPosition.positionMs.coerceAtLeast(0L)
+            view.resetGlTemporalHistory()
             view.primaryAssHandler.onSeekDiscontinuity(posMs)
             view.secondaryAssHandler.onSeekDiscontinuity(posMs)
             if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
@@ -314,6 +365,13 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
         override fun onTracksChanged(tracks: Tracks) {
             if (isReleased) return
             refreshTracksAndChaptersImpl()
+            val selectedVideoFmt = tracks.groups
+                .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+                ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+                ?: player.videoFormat
+            if (selectedVideoFmt != null) {
+                updateVideoStreamSignalImpl(selectedVideoFmt, null)
+            }
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -324,6 +382,14 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
         override fun onPlayerError(error: PlaybackException) {
             if (isReleased) return
             Log.e(XE_TAG, "Playback error (stage=$localFallbackStage): ${error.errorCodeName}", error)
+            if (audioPassthroughEnabled &&
+                (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
+            ) {
+                Log.w(XE_TAG, "Audio passthrough failed (${error.errorCodeName}); falling back to normal PCM")
+                handleAudioPassthroughFailureImpl()
+                return
+            }
             val path = currentFilePath.orEmpty()
             val isRemote = path.startsWith("http://", true) || path.startsWith("https://", true)
             if (isRemote && !forceProxyForCurrentStream && streamRetryCount < directStreamMaxRetries) {
@@ -462,6 +528,14 @@ internal fun ViauraPlayerController.loadVideoInternal(
     }
 
     if (!keepFallbackStage) {
+        audioPassthroughFailedForMedia = false
+        streamHdrKind = HdrTransferKind.SDR
+        streamIsBt2020 = false
+        streamHdrPeakNits = 1000f
+        streamInterlacedHint = false
+        streamVideoFps = 0f
+        _toneMappingControl.value = false
+        view.setVideoStreamSignal(HdrTransferKind.SDR, false, 1000f, false, 0f)
         selectedPrimarySubId = 0
         selectedSecondarySubId = 0
         _secondarySubtitleTrackId.value = 0
@@ -676,6 +750,7 @@ internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
         )
         p.seekTo(target)
         engineView?.let { v ->
+            v.resetGlTemporalHistory()
             v.primaryAssHandler.onSeekDiscontinuity(target)
             v.secondaryAssHandler.onSeekDiscontinuity(target)
         }

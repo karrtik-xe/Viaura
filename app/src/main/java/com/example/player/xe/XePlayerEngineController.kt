@@ -221,11 +221,24 @@ class ViauraPlayerController {
     internal var attachedAudioSessionId: Int = 0
     internal var secondarySubStyleSnapshot: SecondaryAssStyleArgs? = null
 
-    // ---- Video FX state ----
+    // ---- Video FX & Output state ----
     internal var currentVideoFilterPreset: VideoFilterPreset = VideoFilterPreset.NONE
     internal var currentManualVideoAdjustments: ManualVideoAdjustments = ManualVideoAdjustments()
     internal var videoFlipVertical: Boolean = false
     internal var videoMirrorHorizontal: Boolean = false
+    @Volatile internal var optHdrToneMapping: HdrToneMapCurve = HdrToneMapCurve.AUTO
+    @Volatile internal var optSmoothMotion: Boolean = false
+    @Volatile internal var optDeinterlaceMode: DeinterlaceModeOpt = DeinterlaceModeOpt.AUTO
+    @Volatile internal var optDisplayHdr: Boolean = false
+    @Volatile internal var optWeakDevice: Boolean = false
+    @Volatile internal var streamHdrKind: HdrTransferKind = HdrTransferKind.SDR
+    @Volatile internal var streamIsBt2020: Boolean = false
+    @Volatile internal var streamHdrPeakNits: Float = 1000f
+    @Volatile internal var streamInterlacedHint: Boolean = false
+    @Volatile internal var streamVideoFps: Float = 0f
+    @Volatile internal var audioPassthroughEnabled: Boolean = false
+    @Volatile internal var audioPassthroughFormats: String = ""
+    @Volatile internal var audioPassthroughFailedForMedia: Boolean = false
 
     // ---- Subtitle pipeline state ----
     @Volatile internal var selectedPrimarySubId: Int = 0
@@ -353,10 +366,11 @@ class ViauraPlayerController {
 
     fun setDecoderChoice(auto: Boolean, manualMode: HwAccelMode) = setDecoderChoiceImpl(auto, manualMode)
     fun setHwAccelMode(mode: HwAccelMode) = setHwAccelModeImpl(mode)
-    fun setVideoOutputOptions(toneMapping: String, smoothMotion: Boolean, deinterlace: String, displayHdr: Boolean, weakDevice: Boolean) = Unit
+    fun setVideoOutputOptions(toneMapping: String, smoothMotion: Boolean, deinterlace: String, displayHdr: Boolean, weakDevice: Boolean) =
+        setVideoOutputOptionsImpl(toneMapping, smoothMotion, deinterlace, displayHdr, weakDevice)
     fun setAutoFrameRate(enabled: Boolean, suspended: Boolean, activity: Activity?) = setAutoFrameRateImpl(enabled, suspended, activity)
     fun resetFrameRateHint() = resetFrameRateHintImpl()
-    fun setAudioPassthrough(enabled: Boolean, formats: String) = Unit
+    fun setAudioPassthrough(enabled: Boolean, formats: String) = setAudioPassthroughImpl(enabled, formats)
     fun setCastMirrorMuted(muted: Boolean) = setCastMirrorMutedImpl(muted)
 
     fun captureCurrentFrame(onComplete: ((Bitmap?) -> Unit)? = null) = captureCurrentFrameImpl(onComplete)

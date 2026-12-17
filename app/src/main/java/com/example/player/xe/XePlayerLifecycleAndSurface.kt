@@ -45,6 +45,9 @@ internal fun ViauraPlayerController.attachImpl(view: VideoPlayerEngineView, scop
         // Keep audio/player alive; detach the dying surface cleanly before Android abandons its BufferQueue
         onVideoSurfaceLostImpl()
     }
+    view.onSmoothMotionActiveChanged = { active ->
+        if (_smoothMotionActive.value != active) _smoothMotionActive.value = active
+    }
 
     mainHandler.post {
         if (isReleased) return@post
@@ -52,6 +55,20 @@ internal fun ViauraPlayerController.attachImpl(view: VideoPlayerEngineView, scop
         view.bindVideoSurface(exoPlayer, force = true)
         view.setVideoTransform(videoFlipVertical, videoMirrorHorizontal)
         applyColorMatrixToView()
+        view.setVideoOutputOptions(
+            toneMapCurve = optHdrToneMapping,
+            smoothMotion = optSmoothMotion,
+            deinterlaceMode = optDeinterlaceMode,
+            displayHdr = optDisplayHdr,
+            weakDevice = optWeakDevice
+        )
+        view.setVideoStreamSignal(
+            hdrKind = streamHdrKind,
+            isBt2020 = streamIsBt2020,
+            hdrPeakNits = streamHdrPeakNits,
+            interlacedHint = streamInterlacedHint,
+            videoFps = streamVideoFps
+        )
         applySubtitleViewStyle()
         val pending = pendingFilePath
         if (!pending.isNullOrBlank()) {

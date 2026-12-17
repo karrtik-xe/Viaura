@@ -19,7 +19,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
- * Supported GPU Anime4K quality modes for Viaura's Xe video engine (no xe required).
+ * Supported GPU Anime4K quality modes for Viaura's Xe video engine.
  */
 enum class Anime4kMode(val id: String, val label: String, val description: String) {
     OFF("off", "Off", "Original video without GPU shader upscaling"),
@@ -39,21 +39,42 @@ enum class Anime4kMode(val id: String, val label: String, val description: Strin
     }
 }
 
+internal data class XeGlOutputConfig(
+    val mode: Anime4kMode = Anime4kMode.OFF,
+    val flipVertical: Boolean = false,
+    val mirrorHorizontal: Boolean = false,
+    val colorMatrix: ColorMatrix? = null,
+    val sharpness: Int = 0,
+    val denoise: Int = 0,
+    val deband: Boolean = false,
+    val hdrKind: HdrTransferKind = HdrTransferKind.SDR,
+    val toneMapCurve: HdrToneMapCurve = HdrToneMapCurve.OFF,
+    val isBt2020: Boolean = false,
+    val hdrPeakNits: Float = 1000f,
+    val deinterlace: Boolean = false,
+    val smoothMotion: Boolean = false,
+    val weakDevice: Boolean = false
+)
+
 /**
- * OpenGL ES 2.0 multi-pass FBO GLSurfaceView rendering ExoPlayer video frames through an
- * authentic Anime4K shader pipeline (OES->RGBA, Sobel gradient line thinning & restoration,
- * bilateral denoise, highlight clamping, CAS edge-directed upscale, deband, and ColorMatrix).
- * Swaps only ExoPlayer's output Surface so audio never stutters or restarts.
- * Feature: Media3 Xe Engine Anime4K Shaders. Entry point: VideoPlayerEngineView (player/xe/XeVideoEngineView.kt).
+ * OpenGL ES 2.0 multi-pass FBO GLSurfaceView rendering ExoPlayer video frames through Viaura's
+ * Xe GPU pipeline: OES->RGBA, edge-adaptive deinterlacing, Anime4K restoration, HDR->SDR
+ * tone mapping (BT.2390 / Mobius / Hable), CAS sharpen, multi-tap deband, ColorMatrix,
+ * and VSync Smooth Motion frame blending.
+ * Feature: Media3 Xe Engine Anime4K & Output Shaders. Entry point: VideoPlayerEngineView (player/xe/XeVideoEngineView.kt).
  * Documented in: brain/categories/player-xe-engine.md.
  */
 internal class XeAnime4kGlView(context: Context) : GLSurfaceView(context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val renderer: Anime4kRenderer
+    @Volatile private var continuousMode: Boolean = false
+    @Volatile private var playbackActive: Boolean = false
+    @Volatile private var smoothMotionConfig: Boolean = false
 
     var onDecoderSurfaceReady: ((Surface) -> Unit)? = null
     var onDecoderSurfaceDestroyed: (() -> Unit)? = null
+    var onSmoothMotionActiveChanged: ((Boolean) -> Unit)? = null
 
     init {
         setEGLContextClientVersion(2)
@@ -65,7 +86,13 @@ internal class XeAnime4kGlView(context: Context) : GLSurfaceView(context) {
             onSurfaceGone = {
                 mainHandler.post { onDecoderSurfaceDestroyed?.invoke() }
             },
-            requestRenderCb = { requestRender() }
+            requestRenderCb = { requestRender() },
+            onSmoothMotionThermalDrop = {
+                mainHandler.post {
+                    onSmoothMotionActiveChanged?.invoke(false)
+                    updateRenderPacingMode()
+                }
+            }
         )
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -79,17 +106,37 @@ internal class XeAnime4kGlView(context: Context) : GLSurfaceView(context) {
         renderer.setVideoDimensions(width, height)
     }
 
-    fun setRenderConfig(
-        mode: Anime4kMode,
-        flipVertical: Boolean,
-        mirrorHorizontal: Boolean,
-        colorMatrix: ColorMatrix?,
-        sharpness: Int,
-        denoise: Int,
-        deband: Boolean
-    ) {
-        renderer.updateConfig(mode, flipVertical, mirrorHorizontal, colorMatrix, sharpness, denoise, deband)
+    fun setPlaybackActive(playing: Boolean) {
+        playbackActive = playing
+        renderer.setPlaybackActive(playing)
+        updateRenderPacingMode()
+    }
+
+    fun resetTemporalHistory() {
+        renderer.resetTemporalHistory()
+    }
+
+    fun setRenderConfig(config: XeGlOutputConfig) {
+        smoothMotionConfig = config.smoothMotion && !config.weakDevice
+        renderer.updateConfig(config)
+        updateRenderPacingMode()
         requestRender()
+    }
+
+    private fun updateRenderPacingMode() {
+        val wantContinuous = smoothMotionConfig && playbackActive && !renderer.smoothMotionThrottled
+        if (wantContinuous != continuousMode) {
+            continuousMode = wantContinuous
+            mainHandler.post {
+                renderMode = if (wantContinuous) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY
+                onSmoothMotionActiveChanged?.invoke(wantContinuous)
+                if (!wantContinuous) requestRender()
+            }
+        } else {
+            mainHandler.post {
+                onSmoothMotionActiveChanged?.invoke(wantContinuous)
+            }
+        }
     }
 
     fun releaseGlResources() {
@@ -105,19 +152,16 @@ internal class XeAnime4kGlView(context: Context) : GLSurfaceView(context) {
 private class Anime4kRenderer(
     private val onSurfaceReady: (Surface) -> Unit,
     private val onSurfaceGone: () -> Unit,
-    private val requestRenderCb: () -> Unit
+    private val requestRenderCb: () -> Unit,
+    private val onSmoothMotionThermalDrop: () -> Unit
 ) : GLSurfaceView.Renderer {
 
     private val framePending = AtomicBoolean(false)
     private val texMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private val oesUvMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private val finalTexMat = FloatArray(16)
 
-    @Volatile private var mode: Anime4kMode = Anime4kMode.OFF
-    @Volatile private var flipV: Boolean = false
-    @Volatile private var mirrorH: Boolean = false
-    @Volatile private var manualSharpness: Int = 0
-    @Volatile private var manualDenoise: Int = 0
-    @Volatile private var manualDeband: Boolean = false
+    @Volatile private var cfg: XeGlOutputConfig = XeGlOutputConfig()
     @Volatile private var hasColorMatrix: Boolean = false
     private val colorMat4 = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private val colorOffset4 = FloatArray(4)
@@ -127,7 +171,11 @@ private class Anime4kRenderer(
     @Volatile private var viewW: Int = 1280
     @Volatile private var viewH: Int = 720
     @Volatile private var maxWorkDim: Int = 1920
+    @Volatile private var playbackActive: Boolean = false
+    @Volatile var smoothMotionThrottled: Boolean = false
+        private set
     private var slowFrameStreak = 0
+    private var smoothSlowStreak = 0
 
     private var oesTexId = 0
     private var surfaceTexture: SurfaceTexture? = null
@@ -136,6 +184,7 @@ private class Anime4kRenderer(
     private var oesProgram = 0
     private var restoreProgram = 0
     private var compositeProgram = 0
+    private var smoothProgram = 0
 
     private var fboIdA = 0
     private var fboTexA = 0
@@ -144,12 +193,23 @@ private class Anime4kRenderer(
     private var fboW = 0
     private var fboH = 0
 
+    // Temporal FBOs allocated only when Smooth Motion is active
+    private var fboIdPrev = 0
+    private var fboTexPrev = 0
+    private var fboIdCurr = 0
+    private var fboTexCurr = 0
+    private var smFboW = 0
+    private var smFboH = 0
+    @Volatile private var hasPrevFrame = false
+    @Volatile private var hasCurrFrame = false
+    private var currArrivalNs = 0L
+    private var avgFrameIntervalNs = 41_666_667L // ~24fps default
+
     private val quadBuf: FloatBuffer = ByteBuffer
         .allocateDirect(16 * 4)
         .order(ByteOrder.nativeOrder())
         .asFloatBuffer()
         .apply {
-            // x, y, u, v
             put(floatArrayOf(
                 -1f, -1f, 0f, 0f,
                  1f, -1f, 1f, 0f,
@@ -163,30 +223,47 @@ private class Anime4kRenderer(
 
     fun setVideoDimensions(w: Int, h: Int) {
         if (w > 0 && h > 0) {
+            if (w != videoW || h != videoH) {
+                resetTemporalHistory()
+                smoothMotionThrottled = false
+                smoothSlowStreak = 0
+            }
             videoW = w
             videoH = h
             try { surfaceTexture?.setDefaultBufferSize(w, h) } catch (_: Throwable) {}
         }
     }
 
-    fun updateConfig(
-        mode: Anime4kMode,
-        flipVertical: Boolean,
-        mirrorHorizontal: Boolean,
-        colorMatrix: ColorMatrix?,
-        sharpness: Int,
-        denoise: Int,
-        deband: Boolean
-    ) {
-        this.mode = mode
-        this.flipV = flipVertical
-        this.mirrorH = mirrorHorizontal
-        this.manualSharpness = sharpness.coerceIn(0, 100)
-        this.manualDenoise = denoise.coerceIn(0, 100)
-        this.manualDeband = deband
-        if (colorMatrix != null) {
-            val a = colorMatrix.array
-            // Android 5x4 row-major matrix -> column-major 4x4 + normalized offset
+    fun setPlaybackActive(playing: Boolean) {
+        playbackActive = playing
+        if (!playing) {
+            hasPrevFrame = false
+        } else {
+            currArrivalNs = SystemClock.elapsedRealtimeNanos()
+        }
+    }
+
+    fun resetTemporalHistory() {
+        hasPrevFrame = false
+        hasCurrFrame = false
+        currArrivalNs = 0L
+    }
+
+    fun updateConfig(newCfg: XeGlOutputConfig) {
+        val clamped = newCfg.copy(
+            sharpness = newCfg.sharpness.coerceIn(0, 100),
+            denoise = newCfg.denoise.coerceIn(0, 100),
+            hdrPeakNits = newCfg.hdrPeakNits.coerceIn(200f, 10000f)
+        )
+        if (!clamped.smoothMotion || clamped.weakDevice) {
+            smoothMotionThrottled = false
+            smoothSlowStreak = 0
+            hasPrevFrame = false
+        }
+        this.cfg = clamped
+        val cm = clamped.colorMatrix
+        if (cm != null) {
+            val a = cm.array
             colorMat4[0] = a[0]; colorMat4[4] = a[1]; colorMat4[8] = a[2]; colorMat4[12] = a[3]
             colorMat4[1] = a[5]; colorMat4[5] = a[6]; colorMat4[9] = a[7]; colorMat4[13] = a[8]
             colorMat4[2] = a[10]; colorMat4[6] = a[11]; colorMat4[10] = a[12]; colorMat4[14] = a[13]
@@ -214,9 +291,10 @@ private class Anime4kRenderer(
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
 
-        oesProgram = buildProgram(VS_OES, FS_OES)
-        restoreProgram = buildProgram(VS_QUAD, FS_ANIME4K_RESTORE)
-        compositeProgram = buildProgram(VS_QUAD, FS_ANIME4K_COMPOSITE)
+        oesProgram = buildProgram(XeGlShaderPrograms.VS_OES, XeGlShaderPrograms.FS_OES)
+        restoreProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_ANIME4K_RESTORE)
+        compositeProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_ANIME4K_COMPOSITE)
+        smoothProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_SMOOTH_MOTION)
 
         val oldSurf = decoderSurface
         val oldSt = surfaceTexture
@@ -231,6 +309,7 @@ private class Anime4kRenderer(
         val surf = Surface(st)
         surfaceTexture = st
         decoderSurface = surf
+        resetTemporalHistory()
         oldSurf?.release()
         oldSt?.release()
         onSurfaceReady(surf)
@@ -245,7 +324,8 @@ private class Anime4kRenderer(
     override fun onDrawFrame(gl: GL10?) {
         val st = surfaceTexture ?: return
         val startNs = SystemClock.elapsedRealtimeNanos()
-        if (framePending.compareAndSet(true, false)) {
+        val newFrameArrived = framePending.compareAndSet(true, false)
+        if (newFrameArrived) {
             try {
                 st.updateTexImage()
                 st.getTransformMatrix(texMatrix)
@@ -254,89 +334,58 @@ private class Anime4kRenderer(
 
         if (oesProgram == 0 || restoreProgram == 0 || compositeProgram == 0) return
 
-        // Compute working FBO size: upscale low-res video toward display size, capped by maxWorkDim for 60fps safety
-        val targetW = maxOf(videoW, viewW).coerceIn(320, maxWorkDim)
-        val targetH = maxOf(videoH, viewH).coerceIn(180, maxWorkDim)
-        val aspect = if (viewH > 0) viewW.toFloat() / viewH.toFloat() else 16f / 9f
-        val workW: Int
-        val workH: Int
-        if (targetW / aspect <= targetH) {
-            workW = targetW
-            workH = (targetW / aspect).toInt().coerceAtLeast(180)
-        } else {
-            workH = targetH
-            workW = (targetH * aspect).toInt().coerceAtLeast(320)
-        }
+        val c = cfg
+        val useSmoothMotion = c.smoothMotion && !c.weakDevice && !smoothMotionThrottled && smoothProgram != 0 && playbackActive
+        val (workW, workH) = computeWorkingSize()
         ensureFbos(workW, workH)
-
-        // Compute OES UV matrix with optional flip/mirror
-        Matrix.setIdentityM(oesUvMatrix, 0)
-        if (mirrorH || flipV) {
-            Matrix.translateM(oesUvMatrix, 0, 0.5f, 0.5f, 0f)
-            Matrix.scaleM(oesUvMatrix, 0, if (mirrorH) -1f else 1f, if (flipV) -1f else 1f, 1f)
-            Matrix.translateM(oesUvMatrix, 0, -0.5f, -0.5f, 0f)
-        }
-        val finalTexMat = FloatArray(16)
-        Matrix.multiplyMM(finalTexMat, 0, texMatrix, 0, oesUvMatrix, 0)
-
-        // Pass 1: OES -> FBO A
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdA)
-        GLES20.glViewport(0, 0, fboW, fboH)
-        GLES20.glUseProgram(oesProgram)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(oesProgram, "uTexMatrix"), 1, false, finalTexMat, 0)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(oesProgram, "uOesTex"), 0)
-        drawQuad(oesProgram)
-
-        val curMode = mode
-        val (lineStrength, baseDenoise, upscaleSharp, baseDeband) = when (curMode) {
-            Anime4kMode.OFF -> QuadParams(0f, 0f, 0f, false)
-            Anime4kMode.FAST -> QuadParams(0.45f, 0.0f, 0.48f, false)
-            Anime4kMode.BALANCED -> QuadParams(0.65f, 0.12f, 0.62f, false)
-            Anime4kMode.HQ -> QuadParams(0.88f, 0.18f, 0.80f, true)
-            Anime4kMode.DENOISE -> QuadParams(0.76f, 0.58f, 0.72f, true)
-        }
-        val effectiveDenoise = (baseDenoise + (manualDenoise / 100f) * 0.65f).coerceIn(0f, 1f)
-        val effectiveSharp = (upscaleSharp + (manualSharpness / 100f) * 0.45f).coerceIn(0f, 1.15f)
-        val effectiveDeband = if (baseDeband || manualDeband) 1f else 0f
-
-        val compositeSourceTex: Int
-        if (curMode != Anime4kMode.OFF || effectiveDenoise > 0.02f) {
-            // Pass 2: FBO A -> FBO B (Anime4K Sobel gradient line thinning + bilateral denoise + highlight clamp)
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdB)
-            GLES20.glViewport(0, 0, fboW, fboH)
-            GLES20.glUseProgram(restoreProgram)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexA)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(restoreProgram, "uTex"), 0)
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(restoreProgram, "uTexel"), 1f / fboW, 1f / fboH)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uLineStrength"), lineStrength)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uDenoise"), effectiveDenoise)
-            drawQuad(restoreProgram)
-            compositeSourceTex = fboTexB
+        if (useSmoothMotion) {
+            ensureSmoothFbos(viewW, viewH)
         } else {
-            compositeSourceTex = fboTexA
+            deleteSmoothFbos()
         }
 
-        // Pass 3: FBO -> Screen (Edge-directed CAS sharpen + deband + ColorMatrix)
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-        GLES20.glViewport(0, 0, viewW, viewH)
-        GLES20.glUseProgram(compositeProgram)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, compositeSourceTex)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(compositeProgram, "uTex"), 0)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(compositeProgram, "uTexel"), 1f / fboW, 1f / fboH)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uSharp"), effectiveSharp)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uDeband"), effectiveDeband)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uHasColorMat"), if (hasColorMatrix) 1f else 0f)
-        if (hasColorMatrix) {
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorMat"), 1, false, colorMat4, 0)
-            GLES20.glUniform4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorOffset"), 1, colorOffset4, 0)
-        }
-        drawQuad(compositeProgram)
+        if (!useSmoothMotion || newFrameArrived || !hasCurrFrame) {
+            if (useSmoothMotion && hasCurrFrame && newFrameArrived) {
+                val tmpId = fboIdPrev; val tmpTex = fboTexPrev
+                fboIdPrev = fboIdCurr; fboTexPrev = fboTexCurr
+                fboIdCurr = tmpId; fboTexCurr = tmpTex
+                hasPrevFrame = true
+                if (currArrivalNs > 0L) {
+                    val delta = (startNs - currArrivalNs).coerceIn(14_000_000L, 90_000_000L)
+                    avgFrameIntervalNs = ((avgFrameIntervalNs * 3L) + delta) / 4L
+                }
+            }
+            if (newFrameArrived || currArrivalNs == 0L) {
+                currArrivalNs = startNs
+            }
 
-        // Adaptive GPU frame-time safety guard: keep playback & audio silky smooth on lower-end GPUs
+            renderBasePasses(c)
+
+            val targetFbo = if (useSmoothMotion) fboIdCurr else 0
+            val targetW = viewW
+            val targetH = viewH
+            val compSourceTex = if (needsRestorePass(c)) fboTexB else fboTexA
+            renderCompositePass(c, compSourceTex, targetFbo, targetW, targetH)
+            if (useSmoothMotion) hasCurrFrame = true
+        }
+
+        if (useSmoothMotion && hasCurrFrame) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glViewport(0, 0, viewW, viewH)
+            GLES20.glUseProgram(smoothProgram)
+            val prevTex = if (hasPrevFrame) fboTexPrev else fboTexCurr
+            val denom = avgFrameIntervalNs.coerceAtLeast(16_000_000L).toFloat()
+            val blend = if (hasPrevFrame) ((startNs - currArrivalNs).toFloat() / denom).coerceIn(0f, 1f) else 1f
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, prevTex)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(smoothProgram, "uPrevTex"), 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexCurr)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(smoothProgram, "uCurrTex"), 1)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(smoothProgram, "uBlend"), blend)
+            drawQuad(smoothProgram)
+        }
+
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startNs) / 1_000_000L
         if (elapsedMs > 26L && maxWorkDim > 1080) {
             if (++slowFrameStreak >= 4) {
@@ -346,6 +395,103 @@ private class Anime4kRenderer(
         } else if (elapsedMs < 14L) {
             slowFrameStreak = 0
         }
+
+        if (useSmoothMotion && elapsedMs > 24L) {
+            if (++smoothSlowStreak >= 10) {
+                smoothMotionThrottled = true
+                smoothSlowStreak = 0
+                onSmoothMotionThermalDrop()
+            }
+        } else if (elapsedMs < 14L) {
+            smoothSlowStreak = 0
+        }
+    }
+
+    private fun computeWorkingSize(): Pair<Int, Int> {
+        val targetW = maxOf(videoW, viewW).coerceIn(320, maxWorkDim)
+        val targetH = maxOf(videoH, viewH).coerceIn(180, maxWorkDim)
+        val aspect = if (viewH > 0) viewW.toFloat() / viewH.toFloat() else 16f / 9f
+        return if (targetW / aspect <= targetH) {
+            targetW to (targetW / aspect).toInt().coerceAtLeast(180)
+        } else {
+            (targetH * aspect).toInt().coerceAtLeast(320) to targetH
+        }
+    }
+
+    private fun needsRestorePass(c: XeGlOutputConfig): Boolean {
+        val (_, baseDenoise, _) = anime4kParams(c.mode)
+        val effDenoise = (baseDenoise + (c.denoise / 100f) * 0.65f).coerceIn(0f, 1f)
+        val toneActive = c.hdrKind != HdrTransferKind.SDR && c.toneMapCurve != HdrToneMapCurve.OFF
+        return c.mode != Anime4kMode.OFF || effDenoise > 0.02f || c.deinterlace || toneActive
+    }
+
+    private fun renderBasePasses(c: XeGlOutputConfig) {
+        Matrix.setIdentityM(oesUvMatrix, 0)
+        if (c.mirrorHorizontal || c.flipVertical) {
+            Matrix.translateM(oesUvMatrix, 0, 0.5f, 0.5f, 0f)
+            Matrix.scaleM(oesUvMatrix, 0, if (c.mirrorHorizontal) -1f else 1f, if (c.flipVertical) -1f else 1f, 1f)
+            Matrix.translateM(oesUvMatrix, 0, -0.5f, -0.5f, 0f)
+        }
+        Matrix.multiplyMM(finalTexMat, 0, texMatrix, 0, oesUvMatrix, 0)
+
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdA)
+        GLES20.glViewport(0, 0, fboW, fboH)
+        GLES20.glUseProgram(oesProgram)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(oesProgram, "uTexMatrix"), 1, false, finalTexMat, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(oesProgram, "uOesTex"), 0)
+        drawQuad(oesProgram)
+
+        if (needsRestorePass(c)) {
+            val (lineStrength, baseDenoise, _) = anime4kParams(c.mode)
+            val effDenoise = (baseDenoise + (c.denoise / 100f) * 0.65f).coerceIn(0f, 1f)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdB)
+            GLES20.glViewport(0, 0, fboW, fboH)
+            GLES20.glUseProgram(restoreProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexA)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(restoreProgram, "uTex"), 0)
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(restoreProgram, "uTexel"), 1f / fboW, 1f / fboH)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uLineStrength"), lineStrength)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uDenoise"), effDenoise)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uDeinterlace"), if (c.deinterlace) 1f else 0f)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uHdrKind"), c.hdrKind.code.toFloat())
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uToneMapMode"), c.toneMapCurve.shaderCode.toFloat())
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uIsBt2020"), if (c.isBt2020) 1f else 0f)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uHdrPeakNits"), c.hdrPeakNits)
+            drawQuad(restoreProgram)
+        }
+    }
+
+    private fun renderCompositePass(c: XeGlOutputConfig, sourceTex: Int, targetFbo: Int, outW: Int, outH: Int) {
+        val (_, _, baseSharp, baseDeband) = anime4kParams(c.mode)
+        val effSharp = (baseSharp + (c.sharpness / 100f) * 0.45f).coerceIn(0f, 1.15f)
+        val effDeband = if (baseDeband || c.deband) 1f else 0f
+
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, targetFbo)
+        GLES20.glViewport(0, 0, outW, outH)
+        GLES20.glUseProgram(compositeProgram)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sourceTex)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(compositeProgram, "uTex"), 0)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(compositeProgram, "uTexel"), 1f / fboW, 1f / fboH)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uSharp"), effSharp)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uDeband"), effDeband)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uHasColorMat"), if (hasColorMatrix) 1f else 0f)
+        if (hasColorMatrix) {
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorMat"), 1, false, colorMat4, 0)
+            GLES20.glUniform4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorOffset"), 1, colorOffset4, 0)
+        }
+        drawQuad(compositeProgram)
+    }
+
+    private fun anime4kParams(mode: Anime4kMode): QuadParams = when (mode) {
+        Anime4kMode.OFF -> QuadParams(0f, 0f, 0f, false)
+        Anime4kMode.FAST -> QuadParams(0.45f, 0.0f, 0.48f, false)
+        Anime4kMode.BALANCED -> QuadParams(0.65f, 0.12f, 0.62f, false)
+        Anime4kMode.HQ -> QuadParams(0.88f, 0.18f, 0.80f, true)
+        Anime4kMode.DENOISE -> QuadParams(0.76f, 0.58f, 0.72f, true)
     }
 
     private data class QuadParams(val line: Float, val denoise: Float, val sharp: Float, val deband: Boolean)
@@ -367,12 +513,19 @@ private class Anime4kRenderer(
     private fun ensureFbos(w: Int, h: Int) {
         if (fboW == w && fboH == h && fboIdA != 0 && fboIdB != 0) return
         deleteFbos()
-        fboW = w
-        fboH = h
-        val a = createFbo(w, h)
-        fboIdA = a.first; fboTexA = a.second
-        val b = createFbo(w, h)
-        fboIdB = b.first; fboTexB = b.second
+        fboW = w; fboH = h
+        val a = createFbo(w, h); fboIdA = a.first; fboTexA = a.second
+        val b = createFbo(w, h); fboIdB = b.first; fboTexB = b.second
+    }
+
+    private fun ensureSmoothFbos(w: Int, h: Int) {
+        if (smFboW == w && smFboH == h && fboIdPrev != 0 && fboIdCurr != 0) return
+        deleteSmoothFbos()
+        smFboW = w; smFboH = h
+        val p = createFbo(w, h); fboIdPrev = p.first; fboTexPrev = p.second
+        val c = createFbo(w, h); fboIdCurr = c.first; fboTexCurr = c.second
+        hasPrevFrame = false
+        hasCurrFrame = false
     }
 
     private fun createFbo(w: Int, h: Int): Pair<Int, Int> {
@@ -398,6 +551,19 @@ private class Anime4kRenderer(
             GLES20.glDeleteTextures(2, intArrayOf(fboTexA, fboTexB), 0)
             fboIdA = 0; fboTexA = 0
             fboIdB = 0; fboTexB = 0
+            fboW = 0; fboH = 0
+        }
+    }
+
+    private fun deleteSmoothFbos() {
+        if (fboIdPrev != 0 || fboIdCurr != 0) {
+            GLES20.glDeleteFramebuffers(2, intArrayOf(fboIdPrev, fboIdCurr), 0)
+            GLES20.glDeleteTextures(2, intArrayOf(fboTexPrev, fboTexCurr), 0)
+            fboIdPrev = 0; fboTexPrev = 0
+            fboIdCurr = 0; fboTexCurr = 0
+            smFboW = 0; smFboH = 0
+            hasPrevFrame = false
+            hasCurrFrame = false
         }
     }
 
@@ -408,6 +574,7 @@ private class Anime4kRenderer(
         surfaceTexture?.release()
         surfaceTexture = null
         deleteFbos()
+        deleteSmoothFbos()
         if (oesTexId != 0) {
             GLES20.glDeleteTextures(1, intArrayOf(oesTexId), 0)
             oesTexId = 0
@@ -415,6 +582,7 @@ private class Anime4kRenderer(
         if (oesProgram != 0) { GLES20.glDeleteProgram(oesProgram); oesProgram = 0 }
         if (restoreProgram != 0) { GLES20.glDeleteProgram(restoreProgram); restoreProgram = 0 }
         if (compositeProgram != 0) { GLES20.glDeleteProgram(compositeProgram); compositeProgram = 0 }
+        if (smoothProgram != 0) { GLES20.glDeleteProgram(smoothProgram); smoothProgram = 0 }
         if (hadSurface) onSurfaceGone()
     }
 
@@ -448,160 +616,5 @@ private class Anime4kRenderer(
             return 0
         }
         return shader
-    }
-
-    companion object {
-        private const val VS_OES = """
-            attribute vec2 aPos;
-            attribute vec2 aTexCoord;
-            uniform mat4 uTexMatrix;
-            varying vec2 vTexCoord;
-            void main() {
-                gl_Position = vec4(aPos, 0.0, 1.0);
-                vTexCoord = (uTexMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
-            }
-        """
-
-        private const val FS_OES = """
-            #extension GL_OES_EGL_image_external : require
-            precision mediump float;
-            uniform samplerExternalOES uOesTex;
-            varying vec2 vTexCoord;
-            void main() {
-                gl_FragColor = texture2D(uOesTex, vTexCoord);
-            }
-        """
-
-        private const val VS_QUAD = """
-            attribute vec2 aPos;
-            attribute vec2 aTexCoord;
-            varying vec2 vTexCoord;
-            void main() {
-                gl_Position = vec4(aPos, 0.0, 1.0);
-                vTexCoord = aTexCoord;
-            }
-        """
-
-        // Anime4K Pass: Edge-preserving bilateral denoise + Sobel gradient line thinning/restoration + highlight clamp
-        private const val FS_ANIME4K_RESTORE = """
-            precision highp float;
-            uniform sampler2D uTex;
-            uniform vec2 uTexel;
-            uniform float uLineStrength;
-            uniform float uDenoise;
-            varying vec2 vTexCoord;
-
-            float getLuma(vec3 c) {
-                return dot(c, vec3(0.299, 0.587, 0.114));
-            }
-
-            void main() {
-                vec3 tl = texture2D(uTex, vTexCoord + vec2(-uTexel.x, -uTexel.y)).rgb;
-                vec3 tc = texture2D(uTex, vTexCoord + vec2(0.0, -uTexel.y)).rgb;
-                vec3 tr = texture2D(uTex, vTexCoord + vec2(uTexel.x, -uTexel.y)).rgb;
-                vec3 ml = texture2D(uTex, vTexCoord + vec2(-uTexel.x, 0.0)).rgb;
-                vec4 center = texture2D(uTex, vTexCoord);
-                vec3 mc = center.rgb;
-                vec3 mr = texture2D(uTex, vTexCoord + vec2(uTexel.x, 0.0)).rgb;
-                vec3 bl = texture2D(uTex, vTexCoord + vec2(-uTexel.x, uTexel.y)).rgb;
-                vec3 bc = texture2D(uTex, vTexCoord + vec2(0.0, uTexel.y)).rgb;
-                vec3 br = texture2D(uTex, vTexCoord + vec2(uTexel.x, uTexel.y)).rgb;
-
-                vec3 base = mc;
-                if (uDenoise > 0.01) {
-                    float invSigma = mix(180.0, 28.0, uDenoise);
-                    vec3 sum = mc;
-                    float wSum = 1.0;
-                    vec3 d; float w;
-                    d = tc - mc; w = exp(-dot(d, d) * invSigma); sum += tc * w; wSum += w;
-                    d = bc - mc; w = exp(-dot(d, d) * invSigma); sum += bc * w; wSum += w;
-                    d = ml - mc; w = exp(-dot(d, d) * invSigma); sum += ml * w; wSum += w;
-                    d = mr - mc; w = exp(-dot(d, d) * invSigma); sum += mr * w; wSum += w;
-                    d = tl - mc; w = 0.7 * exp(-dot(d, d) * invSigma); sum += tl * w; wSum += w;
-                    d = tr - mc; w = 0.7 * exp(-dot(d, d) * invSigma); sum += tr * w; wSum += w;
-                    d = bl - mc; w = 0.7 * exp(-dot(d, d) * invSigma); sum += bl * w; wSum += w;
-                    d = br - mc; w = 0.7 * exp(-dot(d, d) * invSigma); sum += br * w; wSum += w;
-                    base = mix(mc, sum / wSum, clamp(uDenoise * 1.15, 0.0, 1.0));
-                }
-
-                float ltl = getLuma(tl); float ltc = getLuma(tc); float ltr = getLuma(tr);
-                float lml = getLuma(ml); float lmc = getLuma(mc); float lmr = getLuma(mr);
-                float lbl = getLuma(bl); float lbc = getLuma(bc); float lbr = getLuma(br);
-
-                // Sobel luminance gradient for Anime4K directional line refinement
-                float gx = (ltr + 2.0 * lmr + lbr) - (ltl + 2.0 * lml + lbl);
-                float gy = (lbl + 2.0 * lbc + lbr) - (ltl + 2.0 * ltc + ltr);
-                float gMag = sqrt(gx * gx + gy * gy);
-
-                vec3 restored = base;
-                if (uLineStrength > 0.01 && gMag > 0.03) {
-                    vec2 dir = vec2(gx, gy) / gMag;
-                    vec3 cPlus = texture2D(uTex, vTexCoord + dir * uTexel * 0.9).rgb;
-                    vec3 cMinus = texture2D(uTex, vTexCoord - dir * uTexel * 0.9).rgb;
-                    float lPlus = getLuma(cPlus);
-                    float lMinus = getLuma(cMinus);
-                    // Push toward the stronger edge side (Anime4K thinning & deblurring)
-                    vec3 target = (lMinus < lPlus) ? cMinus : cPlus;
-                    float edgeWeight = clamp(gMag * 2.4, 0.0, 1.0) * uLineStrength * 0.52;
-                    restored = mix(base, target, edgeWeight);
-                }
-
-                // Clamp Highlights & Shadows to neighborhood bounds to eliminate white halos/ringing
-                vec3 minN = min(min(min(tl, tc), min(tr, ml)), min(min(mc, mr), min(bl, min(bc, br))));
-                vec3 maxN = max(max(max(tl, tc), max(tr, ml)), max(max(mc, mr), max(bl, max(bc, br))));
-                restored = clamp(restored, minN - 0.015, maxN + 0.015);
-                gl_FragColor = vec4(restored, center.a);
-            }
-        """
-
-        // Contrast-Adaptive Sharpened Upscale + Deband Dither + ColorMatrix
-        private const val FS_ANIME4K_COMPOSITE = """
-            precision highp float;
-            uniform sampler2D uTex;
-            uniform vec2 uTexel;
-            uniform float uSharp;
-            uniform float uDeband;
-            uniform float uHasColorMat;
-            uniform mat4 uColorMat;
-            uniform vec4 uColorOffset;
-            varying vec2 vTexCoord;
-
-            float getLuma(vec3 c) {
-                return dot(c, vec3(0.299, 0.587, 0.114));
-            }
-
-            void main() {
-                vec4 center = texture2D(uTex, vTexCoord);
-                vec3 c = center.rgb;
-
-                if (uSharp > 0.01) {
-                    vec3 n = texture2D(uTex, vTexCoord + vec2(0.0, -uTexel.y)).rgb;
-                    vec3 s = texture2D(uTex, vTexCoord + vec2(0.0, uTexel.y)).rgb;
-                    vec3 w = texture2D(uTex, vTexCoord + vec2(-uTexel.x, 0.0)).rgb;
-                    vec3 e = texture2D(uTex, vTexCoord + vec2(uTexel.x, 0.0)).rgb;
-
-                    vec3 minRGB = min(c, min(min(n, s), min(w, e)));
-                    vec3 maxRGB = max(c, max(max(n, s), max(w, e)));
-                    // AMD FidelityFX CAS-inspired adaptive local contrast sharpening
-                    vec3 amp = clamp(min(minRGB, 1.0 - maxRGB) / max(maxRGB, vec3(0.001)), 0.0, 1.0);
-                    amp = sqrt(amp);
-                    vec3 weight = amp * (-0.16 * uSharp);
-                    c = clamp((c + (n + s + w + e) * weight) / (1.0 + 4.0 * weight), minRGB, maxRGB);
-                }
-
-                if (uDeband > 0.5) {
-                    // Subtle 4x4 ordered dither to smooth 8-bit gradient banding
-                    vec2 p = mod(gl_FragCoord.xy, 4.0);
-                    float dither = (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-                    c = clamp(c + dither, 0.0, 1.0);
-                }
-
-                vec4 outColor = vec4(c, center.a);
-                if (uHasColorMat > 0.5) {
-                    outColor = clamp(uColorMat * outColor + uColorOffset, 0.0, 1.0);
-                }
-                gl_FragColor = outColor;
-            }
-        """
     }
 }

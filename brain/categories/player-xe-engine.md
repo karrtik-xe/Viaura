@@ -7,19 +7,20 @@ Folder: `player/xe/`.
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
-| `player/xe/XeAnime4kGlView.kt` | GPU OpenGL ES 2.0 multi-pass Anime4K shader view & quality modes | `Anime4kMode`, `XeAnime4kGlView` | 435 |
-| `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix presets, flip/mirror, decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setDecoderChoiceImpl` | 305 |
+| `player/xe/XeAnime4kGlView.kt` | GPU OpenGL ES 2.0 multi-pass Anime4K, HDR tone-mapping, deinterlace, deband & VSync Smooth Motion FBO renderer | `Anime4kMode`, `XeGlOutputConfig`, `XeAnime4kGlView` | 620 |
+| `player/xe/XeGlShaderPrograms.kt` | GLSL ES 2.0 shaders (BT.2390/Mobius/Hable HDR->SDR, ELA deinterlace, multi-tap deband, CAS, Smooth Motion) & output option enums | `XeGlShaderPrograms`, `HdrToneMapCurve`, `HdrTransferKind`, `DeinterlaceModeOpt` | 350 |
+| `player/xe/XePlayerAudioAndVideoFx.kt` | Equalizer, LoudnessEnhancer, ColorMatrix, video output options, HDR/FPS signal detection, passthrough control & decoder selection | `attachAudioEffectsSession`, `applyColorMatrixToView`, `setVideoOutputOptionsImpl`, `setAudioPassthroughImpl`, `setDecoderChoiceImpl` | 420 |
 | `player/xe/XePlayerDecoderFallback.kt` | Decoder blacklist/selector, local playback recovery ladder (damaged data → in-place jump to next clean key frame via `trySkipDamagedSpot`; only then next decoder → sync MediaCodec → drop failing track) | `DecoderPolicy`, `buildViauraCodecSelector`, `tryLocalPlaybackFallback` | 234 |
-| `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 513 |
-| `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 220 |
-| `player/xe/XePlayerMediaAndStreaming.kt` | ExoPlayer creation, OkHttp/fd DataSource, MergingMediaSource, HLS & polling | `ensureExoPlayerCreated`, `loadVideoInternal`, `startPollingLoop` | 794 |
-| `player/xe/XePlayerSmartRecovery.kt` | Smart playback recovery (stall ladder with NEXT_SYNC jumps, in-place damaged-data skip), adaptive frame-drop resolution cap & surface output restore | `SmartRecoveryState`, `installSmartPlaybackHooks`, `smartRecoveryTick`, `smartRecoverFromPlayerError`, `trySkipDamagedSpot`, `recoverVideoOutput` | 848 |
+| `player/xe/XePlayerEngineController.kt` | Facade class, StateFlows, locks & public API delegators | `ViauraPlayerController`, `ExternalSubtitleEntry`, `ExternalAudioEntry` | 527 |
+| `player/xe/XePlayerLifecycleAndSurface.kt` | View attach, mini/PiP handover, lifecycle pause/resume, frame capture & AFR | `attachImpl`, `releaseImpl`, `captureCurrentFrameImpl`, `setAutoFrameRateImpl` | 245 |
+| `player/xe/XePlayerMediaAndStreaming.kt` | ExoPlayer creation, OkHttp/fd DataSource, PassthroughGuardedAudioSink, MergingMediaSource, HLS & polling | `ensureExoPlayerCreated`, `loadVideoInternal`, `startPollingLoop` | 869 |
+| `player/xe/XePlayerSmartRecovery.kt` | Smart playback recovery (stall ladder with NEXT_SYNC jumps, in-place damaged-data skip), adaptive frame-drop resolution cap & surface output restore | `SmartRecoveryState`, `installSmartPlaybackHooks`, `smartRecoveryTick`, `smartRecoverFromPlayerError`, `trySkipDamagedSpot`, `recoverVideoOutput` | 862 |
 | `player/xe/XePlayerSubtitlePipeline.kt` | Xe + SubtitleView coordination, secondary PGS/`.sup` support, dual subs, raw/adv ASS & AI translate | `selectSubtitleTracksAtomicImpl`, `addExternalSubtitleImpl`, `translateSubtitleTrackImpl` | 942 |
 | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | Live libass style override bridge (primary & secondary), PGS `.sup` parser, image-subtitle hub, font resolver & local MKV track preloader | `pushAssStyleOverrideNow`, `pushSecondaryAssStyleOverrideNow`, `resolveSubtitleRenderFontFamily`, `preloadLocalMkvTrackAsync`, `tickImageHub` | 917 |
 | `player/xe/XePlayerTrackDiscovery.kt` | ExoPlayer Tracks mapping, audio switching, chapters & cue seek | `refreshTracksAndChaptersImpl`, `setAudioTrackImpl`, `seekToChapterImpl` | 210 |
 | `xe/.../ImageSubtitleStore.kt`, `xe/.../VobSubDecoder.kt` | Module `:xe`: raw PGS / VobSub packets of Matroska tracks (fed by `AssTrackOutput`, owned by `AssHandler.imageSubs`) decoded on demand into bitmap cues; independent of ExoPlayer's single text slot | `ImageSubtitleStore.cuesAt`, `VobSubDecoder.decode`, `tickImageHub` (in `XeSubtitleStyleAndMkvHelper.kt`) | 393 |
 | `player/xe/XeTrackAndChapterModels.kt` | Track, online audio source, live seek range & chapter data models | `PlayerMediaTrack`, `OnlineAudioSource`, `LiveSeekRange`, `PlayerVideoChapter` | 40 |
-| `player/xe/XeVideoEngineView.kt` | Hosts `AspectRatioFrameLayout`, `TextureView`, `AssHandler` overlays & `SubtitleView` | `VideoPlayerEngineView` | 341 |
+| `player/xe/XeVideoEngineView.kt` | Hosts `AspectRatioFrameLayout`, `SurfaceView`, `TextureView`, `XeAnime4kGlView`, `AssHandler` overlays & `SubtitleView` | `VideoPlayerEngineView` | 614 |
 
 ## 3. Quick Answers ("If you want to change…")
 - **Public API or `StateFlow` fields**: open `player/xe/XePlayerEngineController.kt`.

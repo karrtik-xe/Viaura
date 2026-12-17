@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import com.example.player.Anime4kMode
 import com.example.player.VideoFilterPreset
 import com.example.player.ManualVideoAdjustments
+import com.example.player.XeQualityProfile
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -185,6 +186,26 @@ fun VideoSettingSelectionPanel(
                     onManualAdjustmentsChange(manualAdjustments.copy(anime4k = mode.id))
                 }
             )
+            XeQualityProfilesSection(
+                manualAdjustments = manualAdjustments,
+                playerSettings = playerSettings,
+                onApplyProfile = { profile ->
+                    onPlayerSettingsChange(
+                        playerSettings.copy(
+                            hdrToneMapping = profile.hdrToneMapping,
+                            smoothMotion = profile.smoothMotion
+                        )
+                    )
+                    onManualAdjustmentsChange(
+                        manualAdjustments.copy(
+                            anime4k = profile.anime4k,
+                            deband = profile.deband,
+                            sharpness = profile.sharpness,
+                            denoise = profile.denoise
+                        )
+                    )
+                }
+            )
             VideoOutputOptionsSection(
                 settings = playerSettings,
                 onChange = onPlayerSettingsChange,
@@ -314,8 +335,73 @@ private fun Anime4kQualitySection(
 }
 
 /**
- * Player > Video setting: HDR tone-mapping, auto frame rate, deinterlace and smooth motion. Each option is shown only when the
- * phone supports it (HDR info + xe control, several refresh rates); everything defaults to Auto / Off.
+ * One-tap Quality Profiles combining Anime4K, Deband, Sharpen, Denoise, HDR tone-mapping, and Smooth Motion.
+ */
+@Composable
+private fun XeQualityProfilesSection(
+    manualAdjustments: ManualVideoAdjustments,
+    playerSettings: com.example.ui.state.PlayerSettings,
+    onApplyProfile: (XeQualityProfile) -> Unit
+) {
+    val activeProfile = remember(
+        manualAdjustments.anime4k,
+        manualAdjustments.deband,
+        manualAdjustments.sharpness,
+        manualAdjustments.denoise,
+        playerSettings.hdrToneMapping,
+        playerSettings.smoothMotion
+    ) {
+        XeQualityProfile.detectActive(
+            anime4k = manualAdjustments.anime4k,
+            deband = manualAdjustments.deband,
+            sharpness = manualAdjustments.sharpness,
+            denoise = manualAdjustments.denoise,
+            hdrToneMapping = playerSettings.hdrToneMapping,
+            smoothMotion = playerSettings.smoothMotion
+        )
+    }
+    val options = remember { XeQualityProfile.entries.map { it.id to it.label } }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Xe Quality Profile",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = NormalItemColor
+            )
+            Text(
+                text = activeProfile?.label ?: "Custom",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (activeProfile != null) ActiveHighlightColor else Neutral.S475569
+            )
+        }
+        Text(
+            text = activeProfile?.description ?: "Custom GPU shader and output tuning",
+            fontSize = 12.sp,
+            color = Neutral.S475569
+        )
+        OutputOptionChips(
+            options = options,
+            selected = activeProfile?.id ?: "",
+            onSelect = { id ->
+                XeQualityProfile.entries.firstOrNull { it.id == id }?.let(onApplyProfile)
+            }
+        )
+    }
+}
+
+/**
+ * Player > Video setting: HDR tone-mapping, deinterlace, smooth motion, and auto frame rate.
  */
 @Composable
 private fun VideoOutputOptionsSection(
@@ -326,9 +412,84 @@ private fun VideoOutputOptionsSection(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val caps = remember { detectVideoOutputCapabilities(context) }
+    val weakPhone = remember { isWeakDeviceForSmoothMotion(context) }
+    val toneOptions = remember {
+        listOf(
+            "AUTO" to "Auto",
+            "BT2390" to "BT.2390",
+            "MOBIUS" to "Mobius",
+            "HABLE" to "Hable",
+            "OFF" to "Off"
+        )
+    }
+    val deinterlaceOptions = remember {
+        listOf(
+            "AUTO" to "Auto",
+            "ON" to "On",
+            "OFF" to "Off"
+        )
+    }
 
-    if (caps.multipleRefreshRates) {
-        Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (toneMappingControlAvailable) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "HDR / Dolby Vision tone-mapping",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NormalItemColor
+                )
+                Text(
+                    text = if (caps.displayHdr) {
+                        "Auto plays HDR as it is on this HDR screen."
+                    } else {
+                        "Auto tone-maps HDR so it is not dull or dark on this screen."
+                    },
+                    fontSize = 12.sp,
+                    color = Neutral.S475569
+                )
+                OutputOptionChips(
+                    options = toneOptions,
+                    selected = settings.hdrToneMapping.uppercase(),
+                    onSelect = { onChange(settings.copy(hdrToneMapping = it)) }
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Deinterlace",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = NormalItemColor
+            )
+            OutputOptionChips(
+                options = deinterlaceOptions,
+                selected = settings.deinterlaceMode.uppercase(),
+                onSelect = { onChange(settings.copy(deinterlaceMode = it)) }
+            )
+        }
+
+        val smoothNote = when {
+            weakPhone -> "Not available on this phone"
+            settings.smoothMotion && smoothMotionActive -> "Active — GPU frame blending smooths motion to display refresh rate"
+            settings.smoothMotion -> "Uses more battery and GPU. Off for this video (4K / heavy / dropping frames)"
+            else -> "Uses more battery and GPU. Turns itself off for 4K and heavy videos"
+        }
+        OutputSwitchRow(
+            title = "Smooth motion",
+            note = smoothNote,
+            checked = settings.smoothMotion && !weakPhone,
+            enabled = !weakPhone,
+            onChange = { onChange(settings.copy(smoothMotion = it)) }
+        )
+
+        if (caps.multipleRefreshRates) {
             OutputSwitchRow(
                 title = "Auto frame rate",
                 note = "Matches the screen refresh rate to the video (24 / 25 / 30 / 60 fps) to reduce judder",

@@ -73,7 +73,7 @@
 | `player/filters/` | 1 | `com.example.player` | Video filter presets and manual adjustments |
 | `player/layout/` | 2 | `com.example.ui.components`, `com.example.ui.state` | Custom player control layout editor screen and layout config models |
 | `player/mini/` | 4 | `com.example.player`, `com.example.ui.components` | Floating mini video player popup, session manager, foreground service |
-| `player/xe/` | 12 | `com.example.player` | `ViauraPlayerController`, `VideoPlayerEngineView`, `XeAnime4kGlView`, ExoPlayer streaming, FX, smart recovery, track & `Xe` subtitle pipeline |
+| `player/xe/` | 13 | `com.example.player` | `ViauraPlayerController`, `VideoPlayerEngineView`, `XeAnime4kGlView`, `XeGlShaderPrograms`, ExoPlayer streaming, FX, smart recovery, track & `Xe` subtitle pipeline |
 | `player/overlay/` | 18 | `com.example.ui.screens` | Player controls overlay, state/props, gestures, HUDs, scrubber, clock badge, glass styling, cast picker, mode enums |
 | `player/panels/` | 5 | `com.example.ui.components` | Chapter, sleep timer, delay controls, and shared glass modal sheet frame |
 | `player/panels/menu/` | 13 | `com.example.ui.components` | 3-dot overflow menu, speed, zoom, video/audio EQ, A-B loop, playlist, layout, quality panels |

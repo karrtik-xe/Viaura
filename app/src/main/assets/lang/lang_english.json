@@ -1179,5 +1179,21 @@
   "GPU shader that restores sharp lines and upscales anime / cartoons. Uses more battery.": "GPU shader that restores sharp lines and upscales anime / cartoons. Uses more battery.",
   "Deband": "Deband",
   "Smooths colour banding in skies, gradients and dark scenes. Works on its own or together with Anime4K.": "Smooths colour banding in skies, gradients and dark scenes. Works on its own or together with Anime4K.",
-  "DISPLAY OUTPUT": "DISPLAY OUTPUT"
+  "DISPLAY OUTPUT": "DISPLAY OUTPUT",
+  "Xe Quality Profile": "Xe Quality Profile",
+  "Custom GPU shader and output tuning": "Custom GPU shader and output tuning",
+  "Anime HD": "Anime HD",
+  "Anime4K Mode B + Deband + subtle line clarity": "Anime4K Mode B + Deband + subtle line clarity",
+  "Cinema 4K HDR": "Cinema 4K HDR",
+  "BT.2390 HDR tone-mapping + Deband + crisp detail": "BT.2390 HDR tone-mapping + Deband + crisp detail",
+  "Ultra Clarity": "Ultra Clarity",
+  "Fast Anime4K edge sharpen + denoise + deband": "Fast Anime4K edge sharpen + denoise + deband",
+  "Battery Saver": "Battery Saver",
+  "Disables GPU shaders & smooth motion for zero-copy playback": "Disables GPU shaders & smooth motion for zero-copy playback",
+  "Custom": "Custom",
+  "BT.2390": "BT.2390",
+  "Mobius": "Mobius",
+  "Hable": "Hable",
+  "GPU edge-adaptive de-combing for interlaced MPEG-2 / TS / DVD video": "GPU edge-adaptive de-combing for interlaced MPEG-2 / TS / DVD video",
+  "Active — GPU frame blending smooths motion to display refresh rate": "Active — GPU frame blending smooths motion to display refresh rate"
 }

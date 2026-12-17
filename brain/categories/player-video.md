@@ -14,7 +14,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/chapters/ChapterSkipDetection.kt` | Matches playback time to chapter/online skip intervals | `ChapterSkipDetector` | 165 |
 | `player/chapters/ChapterSkipModels.kt` | Skip marker type and interval models | `SkipMarkerType`, `ChapterSkipMarker` | 29 |
 | `player/chapters/IntroSkipMarkerClients.kt` | Clients for AniSkip, IntroDB, and TheIntroDB skip markers | `OnlineSkipMarkerService` | 169 |
-| `player/filters/VideoFilterPresets.kt` | Color filter presets and manual adjustment values | `VideoFilterPreset`, `ManualVideoAdjustments` | 150 |
+| `player/filters/VideoFilterPresets.kt` | Color filter presets, manual adjustment values & `XeQualityProfile` presets | `VideoFilterPreset`, `ManualVideoAdjustments`, `XeQualityProfile` | 230 |
 | `player/layout/ControlLayoutEditorScreen.kt` | Drag-and-drop player button layout editor screen | `ControlLayoutEditor` | 886 |
 | `player/layout/PlayerControlLayoutModels.kt` | Orientation layouts, control IDs, default button placements | `LayoutOrientationMode`, `ControlArea`, `PlayerControlId`, `PlayerLayoutConfig` | 521 |
 | `player/mini/MiniVideoPlayerBar.kt` | Floating pill mini video player UI | `MinimizedVideoPlayer` | 374 |
@@ -55,7 +55,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/panels/menu/PlayerSpeedAndAbLoopPanels.kt` | Playback speed selector and A-B repeat loop modal panels | `SpeedSelectionPanel`, `AbLoopSelectionPanel` | 373 |
 | `player/panels/menu/PlayerStreamAndQualityPanels.kt` | Online video quality and media provider server/quality chooser panels | `PluginStreamPanel`, `VideoQualitySelectionPanel` | 362 |
 | `player/panels/menu/PlayerVideoEqualizerSliders.kt` | Video EQ wrapper and chunky vertical/horizontal EQ slider widgets | `VideoEqSelectionPanel`, `VerticalEqChunkySlider`, `HorizontalBoostChunkySlider` | 471 |
-| `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | Video filters, Anime4K, tone mapping, smooth motion, deinterlace, HDR | `VideoSettingSelectionPanel` | 317 |
+| `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | Video filters, Anime4K, Xe Quality Profiles, tone mapping, smooth motion, deinterlace, HDR | `VideoSettingSelectionPanel`, `XeQualityProfilesSection` | 502 |
 | `player/panels/menu/PlayerVideoZoomPanel.kt` | Video zoom scale/pan panel and -25%..400% zoom slider row | `VideoZoomSelectionPanel` | 339 |
 | `player/panels/shared/PlayerPanelChipAndLabelHelpers.kt` | Glass preset chips, stepper sliders, track/chapter title & codec formatters | `GlassPresetChip`, `GlassStepperSliderRow`, `formatLanguageName` | 299 |
 | `player/panels/shared/PlayerTrackAndChapterItems.kt` | Swipeable/selectable track rows and chapter row items | `trackMetadataTags`, `SwipeableTrackItem`, `SelectableTrackItem`, `SelectableChapterItem` | 550 |

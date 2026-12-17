@@ -28,10 +28,10 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/dashboard/SettingsAppearanceThemeTab.kt` | Appearance theme mode, variant grid, custom gradient & bottom tab order | `SettingsAppearanceThemeSection` | 677 |
 | `settings/dashboard/SettingsAudioTabContent.kt` | Audio tab playback, Bluetooth, fade, loudness, EQ & volume-button rules | `SettingsAudioTabSection` | 869 |
 | `settings/dashboard/SettingsDashboardSheet.kt` | Main Settings modal sheet host, tab pager & category chrome | `SettingsSheet` | 834 |
-| `settings/dashboard/SettingsLiquidGlassAndDecoderTabs.kt` | Liquid Glass tuning, Decoder HW/SW & Player Layout settings sections | `SettingsLiquidGlassTabSection`, `SettingsDecoderTabSection`, `SettingsPlayerLayoutTabSection` | 548 |
+| `settings/dashboard/SettingsLiquidGlassAndDecoderTabs.kt` | Liquid Glass tuning, Decoder HW/SW, Quality Profiles, Video Output & Player Layout sections | `SettingsLiquidGlassTabSection`, `SettingsDecoderTabSection`, `SettingsPlayerLayoutTabSection` | 762 |
 | `settings/dashboard/SettingsPlayerAndSubtitleCallerTabs.kt` | Pager page dispatch & Player/Subtitles/Audio-Player section wrappers | `SettingsCategoryPageBody`, `SettingsPlayerTabSection`, `SettingsSubtitlesCallerTabSection`, `AudioPlayerSettingsTabContent` | 634 |
 | `settings/dashboard/SettingsSearchFocus.kt` | Search jump-to-anchor highlighting inside settings tabs | `SettingsSearchFocus`, `LocalSettingsSearchFocus`, `settingsAnchor` | 94 |
-| `settings/dashboard/SettingsSearchOverlay.kt` | Full-text settings search index, suggestions & categorized results overlay | `SettingsSearchEntry`, `SettingsSearchIndex`, `searchSettings` | 865 |
+| `settings/dashboard/SettingsSearchOverlay.kt` | Full-text settings search index, suggestions & categorized results overlay | `SettingsSearchEntry`, `SettingsSearchIndex`, `searchSettings` | 868 |
 | `settings/dashboard/SettingsSheetChromeWidgets.kt` | Settings sheet drag handle, header search trigger, tab strip & title panel | `SettingsSheetHandle`, `SettingsSheetHeader`, `SettingsTabRow`, `SettingsPageTitlePanel` | 321 |
 | `settings/dashboard/SettingsSheetHostState.kt` | `SettingsCategoryTab` enum, chunk reveal CompositionLocal & tab gate state | `SettingsCategoryTab`, `SettingsChunk`, `SettingsChunkReveal`, `SettingsSheetGate` | 279 |
 | `settings/folders/FolderSettingsRowCards.kt` | Cards for scanned, hidden/blocked, and private vault folders | `FolderMetadataCard`, `BlockedFolderRowItem`, `PrivateFolderItemCard` | 371 |

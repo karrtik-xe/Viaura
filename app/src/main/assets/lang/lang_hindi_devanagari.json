@@ -1330,5 +1330,21 @@
   "GPU shader that restores sharp lines and upscales anime / cartoons. Uses more battery.": "GPU शेडर जो एनीमे / कार्टून की लाइनें तेज़ करता है और अपस्केल करता है। बैटरी ज़्यादा खर्च होती है।",
   "Deband": "डीबैंड",
   "Smooths colour banding in skies, gradients and dark scenes. Works on its own or together with Anime4K.": "आसमान, ग्रेडिएंट और डार्क सीन की कलर बैंडिंग को स्मूद करता है। अकेले या Anime4K के साथ काम करता है।",
-  "DISPLAY OUTPUT": "डिस्प्ले आउटपुट"
+  "DISPLAY OUTPUT": "डिस्प्ले आउटपुट",
+  "Xe Quality Profile": "Xe क्वालिटी प्रोफ़ाइल",
+  "Custom GPU shader and output tuning": "कस्टम GPU शेडर और आउटपुट ट्यूनिंग",
+  "Anime HD": "एनीमे HD",
+  "Anime4K Mode B + Deband + subtle line clarity": "Anime4K मोड B + डीबैंड + हल्की लाइन क्लैरिटी",
+  "Cinema 4K HDR": "सिनेमा 4K HDR",
+  "BT.2390 HDR tone-mapping + Deband + crisp detail": "BT.2390 HDR टोन-मैपिंग + डीबैंड + शार्प डिटेल",
+  "Ultra Clarity": "अल्ट्रा क्लैरिटी",
+  "Fast Anime4K edge sharpen + denoise + deband": "फास्ट Anime4K एज शार्पन + डीनॉइज़ + डीबैंड",
+  "Battery Saver": "बैटरी सेवर",
+  "Disables GPU shaders & smooth motion for zero-copy playback": "ज़ीरो-कॉपी प्लेबैक के लिए GPU शेडर और स्मूद मोशन बंद करता है",
+  "Custom": "कस्टम",
+  "BT.2390": "BT.2390",
+  "Mobius": "मोबियस",
+  "Hable": "हेबल",
+  "GPU edge-adaptive de-combing for interlaced MPEG-2 / TS / DVD video": "इंटरलेस्ड MPEG-2 / TS / DVD वीडियो के लिए GPU एज-अडैप्टिव डी-कॉम्बिंग",
+  "Active — GPU frame blending smooths motion to display refresh rate": "चालू — GPU फ्रेम ब्लेंडिंग डिस्प्ले रिफ्रेश रेट के अनुसार मोशन स्मूद कर रहा है"
 }

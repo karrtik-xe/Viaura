@@ -193,8 +193,11 @@ internal class SmartRecoveryState {
 @OptIn(UnstableApi::class)
 internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer, appCtx: Context) {
     val s = recovery
-    player.setVideoFrameMetadataListener(VideoFrameMetadataListener { _, _, _, _ ->
-        s.frameCounter.incrementAndGet()
+    player.setVideoFrameMetadataListener(VideoFrameMetadataListener { _, _, format, mediaFormat ->
+        val count = s.frameCounter.incrementAndGet()
+        if (count <= 2L || (count and 31L) == 0L) {
+            updateVideoStreamSignalImpl(format, mediaFormat)
+        }
     })
     player.addAnalyticsListener(object : AnalyticsListener {
         override fun onVideoDecoderInitialized(
@@ -204,6 +207,17 @@ internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer,
             initializationDurationMs: Long
         ) {
             s.decoderName = decoderName
+        }
+
+        override fun onAudioSinkError(
+            eventTime: AnalyticsListener.EventTime,
+            audioSinkError: Exception
+        ) {
+            if (!isReleased && audioPassthroughEnabled) {
+                mainHandler.post {
+                    if (!isReleased) handleAudioPassthroughFailureImpl()
+                }
+            }
         }
 
         override fun onDroppedVideoFrames(
