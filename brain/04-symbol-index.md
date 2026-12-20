@@ -1589,7 +1589,7 @@ Total top-level declarations indexed: **2405**
 | `PluginStealthAdBlocker` | object | internal | `com.example.util.media` | `providers/browser/PluginStealthAdBlocker.kt` | 326 |
 | `PluginStreamPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerStreamAndQualityPanels.kt` | 362 |
 | `PluginStreamPanelData` | class | public | `com.example.ui.components` | `player/panels/menu/PlayerStreamAndQualityPanels.kt` | 362 |
-| `PluginWebViewSolver` | object | public | `com.example.util.media` | `providers/browser/HiddenWebViewChallengeSolver.kt` | 371 |
+| `PluginWebViewSolver` | object | public | `com.example.util.media` | `providers/browser/HiddenWebViewChallengeSolver.kt` | 372 |
 | `PodnapisiProvider` | object | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `polarLobeShape` | fun | internal | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `POP_LIFE` | val | private | `com.example.background` | `background/FreshBackdrops.kt` | 244 |

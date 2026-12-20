@@ -19,6 +19,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.update
 
 /**
  * `providerContext.openWebView`: a WebView opens the page (hidden first, shown in an in-app dialog when the user has to tap / sign in) (Cloudflare / browser check), waits until the check is
@@ -172,7 +174,7 @@ object PluginWebViewSolver {
             wv.settings.javaScriptCanOpenWindowsAutomatically = false
             wv.settings.setSupportMultipleWindows(true)
             cm.setAcceptThirdPartyCookies(wv, true)
-            @Volatile var activePageHost: String? = try { Uri.parse(url).host } catch (_: Throwable) { null }
+            val activePageHost = AtomicReference<String?>(try { Uri.parse(url).host } catch (_: Throwable) { null })
             val browserReq = PluginBrowserState.Request(
                 id = PluginBrowserState.newRequestId(),
                 title = opts.optString("title", ""),
@@ -190,7 +192,7 @@ object PluginWebViewSolver {
                     try {
                         val o = JSONObject(msg)
                         if (o.optBoolean("__adBlocked", false)) {
-                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            browserReq.blockedCount.update { it + 1 }
                             return@post
                         }
                         if (o.optBoolean("__waf", false)) {
@@ -219,8 +221,8 @@ object PluginWebViewSolver {
                     val v = view ?: return false
                     val hitUrl = try { v.hitTestResult?.extra } catch (_: Throwable) { null }
                     if (browserReq.adBlockEnabled.value) {
-                        if (hitUrl.isNullOrBlank() || PluginStealthAdBlocker.isAdOrTrackerUrl(hitUrl, activePageHost)) {
-                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                        if (hitUrl.isNullOrBlank() || PluginStealthAdBlocker.isAdOrTrackerUrl(hitUrl, activePageHost.get())) {
+                            browserReq.blockedCount.update { it + 1 }
                             return false
                         }
                     }
@@ -236,9 +238,9 @@ object PluginWebViewSolver {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                     if (browserReq.adBlockEnabled.value && request != null && !request.isForMainFrame) {
                         val reqUrl = request.url?.toString().orEmpty()
-                        val blocked = PluginStealthAdBlocker.maybeBlock(reqUrl, activePageHost)
+                        val blocked = PluginStealthAdBlocker.maybeBlock(reqUrl, activePageHost.get())
                         if (blocked != null) {
-                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            browserReq.blockedCount.update { it + 1 }
                             return blocked
                         }
                     }
@@ -253,22 +255,27 @@ object PluginWebViewSolver {
                     ) {
                         // Prevent intent://, market://, or external app-launch ad redirects
                         if (browserReq.adBlockEnabled.value) {
-                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            browserReq.blockedCount.update { it + 1 }
                         }
                         return true
                     }
-                    if (browserReq.adBlockEnabled.value && PluginStealthAdBlocker.isAdOrTrackerUrl(target, activePageHost)) {
-                        browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                    if (browserReq.adBlockEnabled.value && PluginStealthAdBlocker.isAdOrTrackerUrl(target, activePageHost.get())) {
+                        browserReq.blockedCount.update { it + 1 }
                         return true
                     }
                     return false
                 }
 
-                override fun doUpdateVisitedHistory(view: WebView?, u: String?, isReload: Boolean) {
+                private fun updateUrlState(u: String?) {
                     if (!u.isNullOrBlank()) {
-                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
+                        val h = try { Uri.parse(u).host } catch (_: Throwable) { null }
+                        if (!h.isNullOrBlank()) activePageHost.set(h)
                         browserReq.currentUrl.value = u
                     }
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, u: String?, isReload: Boolean) {
+                    updateUrlState(u)
                     if (view != null) {
                         browserReq.canGoBack.value = view.canGoBack()
                         browserReq.canGoForward.value = view.canGoForward()
@@ -276,10 +283,7 @@ object PluginWebViewSolver {
                 }
 
                 override fun onPageStarted(view: WebView, u: String?, favicon: android.graphics.Bitmap?) {
-                    if (!u.isNullOrBlank()) {
-                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
-                        browserReq.currentUrl.value = u
-                    }
+                    updateUrlState(u)
                     browserReq.isLoading.value = true
                     browserReq.canGoBack.value = view.canGoBack()
                     browserReq.canGoForward.value = view.canGoForward()
@@ -290,10 +294,7 @@ object PluginWebViewSolver {
                 }
 
                 override fun onPageFinished(view: WebView, u: String?) {
-                    if (!u.isNullOrBlank()) {
-                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
-                        browserReq.currentUrl.value = u
-                    }
+                    updateUrlState(u)
                     browserReq.isLoading.value = false
                     browserReq.loadProgress.value = 100
                     browserReq.canGoBack.value = view.canGoBack()
