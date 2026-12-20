@@ -113,6 +113,9 @@ internal fun MediaPosterCard(
     isDark: Boolean,
     primaryText: Color,
     borderColor: Color,
+    pluginId: String? = null,
+    scopeKey: String? = null,
+    thumbShape: ProviderThumbShape = ProviderThumbShape.RECTANGLE,
     onClick: () -> Unit,
     onRemove: (() -> Unit)?
 ) {
@@ -123,9 +126,21 @@ internal fun MediaPosterCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "posterPress"
     )
+    val cardWidthDp by animateFloatAsState(
+        targetValue = thumbShape.rowCardWidthDp,
+        animationSpec = tween(220),
+        label = "posterCardWidth"
+    )
+    val cardRatio by animateFloatAsState(
+        targetValue = thumbShape.aspectRatio,
+        animationSpec = tween(220),
+        label = "posterCardRatio"
+    )
+    val cornerShape = RoundedCornerShape(thumbShape.rowCornerDp.dp)
+    val shimmer = rememberSkeletonShimmerBrush(isDark)
     Column(
         modifier = Modifier
-            .width(126.dp)
+            .width(cardWidthDp.dp)
             .graphicsLayer {
                 val info = listState.layoutInfo
                 val item = info.visibleItemsInfo.firstOrNull { it.index == index }
@@ -145,27 +160,36 @@ internal fun MediaPosterCard(
                     translationY = raise
                 }
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(cornerShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(22.dp))
+                .aspectRatio(cardRatio)
+                .clip(cornerShape)
                 .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0)
-                .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                .border(1.dp, borderColor, cornerShape)
         ) {
-            LinkThumbnail(
-                thumbnail = post.image.ifBlank { null },
+            ProviderThumbImage(
+                url = post.image.ifBlank { null },
+                pluginId = pluginId,
+                scopeKey = scopeKey,
+                refererUrl = post.link,
+                maxSidePx = 900,
                 modifier = Modifier.fillMaxSize(),
-                fallback = {
-                    StyledIcon(
-                        drawableRes = R.drawable.viaura_video,
-                        contentDescription = null,
-                        tint = primaryText.copy(alpha = 0.35f),
-                        modifier = Modifier.size(30.dp)
-                    )
+                placeholder = {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(shimmer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_video,
+                            contentDescription = null,
+                            tint = primaryText.copy(alpha = 0.25f),
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             )
             if (onRemove != null) {
@@ -219,14 +243,24 @@ private fun MediaPostCard(
     primaryText: Color,
     borderColor: Color,
     modifier: Modifier = Modifier,
+    pluginId: String? = null,
+    scopeKey: String? = null,
+    thumbShape: ProviderThumbShape = ProviderThumbShape.RECTANGLE,
     onClick: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null
 ) {
+    val cardRatio by animateFloatAsState(
+        targetValue = thumbShape.aspectRatio,
+        animationSpec = tween(220),
+        label = "gridCardRatio"
+    )
+    val cornerShape = RoundedCornerShape(thumbShape.gridCornerDp.dp)
+    val shimmer = rememberSkeletonShimmerBrush(isDark)
     Column(
         modifier = modifier.then(
             if (onClick != null) {
                 Modifier
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(cornerShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             } else Modifier
         )
@@ -234,21 +268,30 @@ private fun MediaPostCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(18.dp))
+                .aspectRatio(cardRatio)
+                .clip(cornerShape)
                 .background(if (isDark) Neutral.D111827 else Neutral.E2E8F0)
-                .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                .border(1.dp, borderColor, cornerShape)
         ) {
-            LinkThumbnail(
-                thumbnail = post.image.ifBlank { null },
+            ProviderThumbImage(
+                url = post.image.ifBlank { null },
+                pluginId = pluginId,
+                scopeKey = scopeKey,
+                refererUrl = post.link,
+                maxSidePx = 900,
                 modifier = Modifier.fillMaxSize(),
-                fallback = {
-                    StyledIcon(
-                        drawableRes = R.drawable.viaura_video,
-                        contentDescription = null,
-                        tint = primaryText.copy(alpha = 0.35f),
-                        modifier = Modifier.size(30.dp)
-                    )
+                placeholder = {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(shimmer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledIcon(
+                            drawableRes = R.drawable.viaura_video,
+                            contentDescription = null,
+                            tint = primaryText.copy(alpha = 0.25f),
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             )
             if (onRemove != null) {
@@ -300,6 +343,7 @@ private fun MediaPostCard(
 @Composable
 internal fun MediaPostGrid(
     identity: String,
+    pluginId: String,
     title: String,
     isDark: Boolean,
     onBack: (() -> Unit)?,
@@ -308,10 +352,14 @@ internal fun MediaPostGrid(
     modifier: Modifier = Modifier,
     onFirstLoad: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
     val surfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val gridScopeKey = "$pluginId|grid|$identity"
+    val thumbShape = ProviderThumbShapeStore.shapeFor(context, pluginId, gridScopeKey)
+    val isRect = thumbShape == ProviderThumbShape.RECTANGLE
 
     // A result list that was on screen before (a title was opened / the player was used) comes back as it was: same items, same pages, same scroll place
     val saved = remember(identity) { MediaGridMemory.get(identity) }
@@ -368,15 +416,24 @@ internal fun MediaPostGrid(
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(thumbShape.gridColumns),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (isRect) 12.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isRect) 16.dp else 14.dp)
             ) {
                 items(items, key = { it.link + "|" + it.title }) { post ->
-                    MediaPostCard(post, isDark, primaryText, borderColor, onClick = { onOpenPost(post) })
+                    MediaPostCard(
+                        post = post,
+                        isDark = isDark,
+                        primaryText = primaryText,
+                        borderColor = borderColor,
+                        pluginId = pluginId,
+                        scopeKey = gridScopeKey,
+                        thumbShape = thumbShape,
+                        onClick = { onOpenPost(post) }
+                    )
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "footer") {
                     // Composed when the end of the grid is reached -> loads the next page.
@@ -399,37 +456,40 @@ internal fun MediaPostGrid(
                 }
             }
             if (loading && items.isEmpty()) {
-                MediaPostGridSkeleton(isDark = isDark, modifier = Modifier.fillMaxSize())
+                MediaPostGridSkeleton(isDark = isDark, thumbShape = thumbShape, modifier = Modifier.fillMaxSize())
             }
         }
     }
 }
 
-/** 3-column shimmering poster skeleton matching [MediaPostGrid]. */
+/** Shimmering skeleton grid matching [MediaPostGrid] (2-column 16:9 rectangle or 3-column 2:3 portrait). */
 @Composable
 internal fun MediaPostGridSkeleton(
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    thumbShape: ProviderThumbShape = ProviderThumbShape.RECTANGLE
 ) {
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val shimmer = rememberSkeletonShimmerBrush(isDark)
+    val isRect = thumbShape == ProviderThumbShape.RECTANGLE
+    val corner = thumbShape.gridCornerDp.dp
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Fixed(thumbShape.gridColumns),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isRect) 12.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isRect) 16.dp else 14.dp),
         userScrollEnabled = false
     ) {
-        items(9) {
+        items(if (isRect) 8 else 9) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(18.dp))
+                        .aspectRatio(thumbShape.aspectRatio)
+                        .clip(RoundedCornerShape(corner))
                         .background(shimmer)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .border(1.dp, borderColor, RoundedCornerShape(corner))
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(
@@ -472,6 +532,7 @@ internal object MediaGridMemory {
 /** "Watch later" category: the movies / episodes saved from a detail page. Tap plays, the cross removes. */
 @Composable
 internal fun MediaWatchLaterRow(
+    pluginId: String,
     videos: List<MediaSavedVideo>,
     isDark: Boolean,
     primaryText: Color,
@@ -480,6 +541,14 @@ internal fun MediaWatchLaterRow(
     onPlay: (MediaSavedVideo) -> Unit,
     onRemove: (MediaSavedVideo) -> Unit
 ) {
+    val context = LocalContext.current
+    val scopeKey = "$pluginId|watch-later"
+    val thumbShape = ProviderThumbShapeStore.shapeFor(context, pluginId, scopeKey)
+    val cardWidthDp by animateFloatAsState(
+        targetValue = thumbShape.watchLaterWidthDp,
+        animationSpec = tween(220),
+        label = "watchLaterCardWidth"
+    )
     Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
         MediaSectionHeader(
             title = "Watch later",
@@ -500,7 +569,10 @@ internal fun MediaWatchLaterRow(
                     isDark = isDark,
                     primaryText = primaryText,
                     borderColor = borderColor,
-                    modifier = Modifier.width(118.dp),
+                    modifier = Modifier.width(cardWidthDp.dp),
+                    pluginId = pluginId,
+                    scopeKey = scopeKey,
+                    thumbShape = thumbShape,
                     onClick = { onPlay(v) },
                     onRemove = { onRemove(v) }
                 )

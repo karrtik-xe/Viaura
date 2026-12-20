@@ -99,7 +99,7 @@
 | `providers/settings/` | 1 | `com.example.util.media` | Provider stream language/server preferences |
 | `providers/store/` | 3 | `com.example.util.media` | Multi-repo plugin install store, watch-later store, watched history store |
 | `providers/thumbnails/` | 1 | `com.example.util.media` | Episode video-frame thumbnail grabber |
-| `providers/ui/` | 3 | `com.example.ui.screens` | Provider home page, hero slider, post cards, plugin repository manager UI |
+| `providers/ui/` | 4 | `com.example.ui.screens` | Provider home page, hero slider, post cards, adaptive thumb layout, plugin repository manager UI |
 | `settings/` | 1 | `com.example.util` | Settings XML export/import backup manager |
 | `settings/about/` | 2 | `com.example.ui.components` | About dashboard panel and device display/audio/hardware probe |
 | `settings/advanced/` | 3 | `com.example.ui.components`, `com.example.ui.state` | Advanced settings tab (`xe.conf`, `input.conf`, crash/diagnostic settings) |

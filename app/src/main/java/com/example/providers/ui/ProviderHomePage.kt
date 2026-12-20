@@ -237,6 +237,7 @@ fun MediaPluginPage(
             !typed.equals(com.example.ui.components.OnlineSearchBridge.lastPicked.trim(), ignoreCase = true)) delay(250L)
         activeQuery = typed
     }
+    val defaultShape = ProviderThumbShapeStore.shapeFor(context, plugin.value)
     if (typed.isNotEmpty()) {
         Column(modifier = modifier.fillMaxSize()) {
             // Suggestions: the first five titles this plugin (Vega or CloudStream) finds for the typed text; results start below them
@@ -250,12 +251,13 @@ fun MediaPluginPage(
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (activeQuery.isEmpty()) {
-                MediaPostGridSkeleton(isDark = isDark, modifier = Modifier.fillMaxSize())
+                MediaPostGridSkeleton(isDark = isDark, thumbShape = defaultShape, modifier = Modifier.fillMaxSize())
             } else {
                 val searchIdentity = plugin.value + "|search|" + activeQuery + "|" + gridReloadKey
                 key(searchIdentity) {
                     MediaPostGrid(
                         identity = searchIdentity,
+                        pluginId = plugin.value,
                         title = "Results for \"$activeQuery\"",
                         isDark = isDark,
                         onBack = null,
@@ -279,6 +281,7 @@ fun MediaPluginPage(
         key(gridIdentity) {
             MediaPostGrid(
                 identity = gridIdentity,
+                pluginId = plugin.value,
                 title = current.title,
                 isDark = isDark,
                 onBack = { seeAll = null },
@@ -304,7 +307,7 @@ fun MediaPluginPage(
             }
         }
         cat == null -> {
-            ProviderCatalogSkeleton(isDark = isDark, modifier = modifier)
+            ProviderCatalogSkeleton(isDark = isDark, thumbShape = defaultShape, modifier = modifier)
         }
         cat.categories.isEmpty() && cat.genres.isEmpty() -> {
             Box(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
@@ -336,6 +339,8 @@ fun MediaPluginPage(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             MediaFocusRow(
+                                pluginId = plugin.value,
+                                scopeKey = "${plugin.value}|continue-watching",
                                 posts = watched.map { MediaPost(it.title, it.link, it.image, null) },
                                 isDark = isDark,
                                 primaryText = primaryText,
@@ -349,6 +354,7 @@ fun MediaPluginPage(
                 if (savedVideos.isNotEmpty()) {
                     item(key = "watch-later") {
                         MediaWatchLaterRow(
+                            pluginId = plugin.value,
                             videos = savedVideos,
                             isDark = isDark,
                             primaryText = primaryText,
@@ -475,10 +481,13 @@ private fun MediaHeroSlider(
                     .border(1.dp, borderColor, RoundedCornerShape(26.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpenPost(post) }
             ) {
-                HighResImage(
+                ProviderThumbImage(
                     url = post.image.ifBlank { null },
+                    pluginId = null,
+                    refererUrl = post.link,
                     modifier = Modifier.fillMaxSize(),
                     alignment = Alignment.TopCenter,
+                    maxSidePx = 1400,
                     placeholder = {
                         StyledIcon(
                             drawableRes = R.drawable.viaura_video,
@@ -632,6 +641,8 @@ internal fun MediaSectionHeader(
  */
 @Composable
 private fun MediaFocusRow(
+    pluginId: String,
+    scopeKey: String,
     posts: List<MediaPost>,
     isDark: Boolean,
     primaryText: Color,
@@ -639,6 +650,8 @@ private fun MediaFocusRow(
     onOpenPost: (MediaPost) -> Unit,
     onRemove: ((MediaPost) -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val thumbShape = ProviderThumbShapeStore.shapeFor(context, pluginId, scopeKey)
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
@@ -654,6 +667,9 @@ private fun MediaFocusRow(
                 isDark = isDark,
                 primaryText = primaryText,
                 borderColor = borderColor,
+                pluginId = pluginId,
+                scopeKey = scopeKey,
+                thumbShape = thumbShape,
                 onClick = { onOpenPost(post) },
                 onRemove = onRemove?.let { remover -> { remover(post) } }
             )
@@ -676,6 +692,8 @@ private fun MediaCategoryRow(
     onSeeAll: () -> Unit
 ) {
     val context = LocalContext.current
+    val rowScopeKey = "${plugin.value}|cat|${entry.filter}"
+    val thumbShape = ProviderThumbShapeStore.shapeFor(context, plugin.value, rowScopeKey)
     var posts by remember(plugin.value, entry.filter) { mutableStateOf<List<MediaPost>?>(null) }
     var error by remember(plugin.value, entry.filter) { mutableStateOf<String?>(null) }
     var attempt by remember(plugin.value, entry.filter) { mutableStateOf(0) }
@@ -717,6 +735,8 @@ private fun MediaCategoryRow(
         when {
             list != null && list.isNotEmpty() -> {
                 MediaFocusRow(
+                    pluginId = plugin.value,
+                    scopeKey = rowScopeKey,
                     posts = list,
                     isDark = isDark,
                     primaryText = primaryText,
@@ -746,20 +766,21 @@ private fun MediaCategoryRow(
             }
             else -> {
                 val shimmer = rememberSkeletonShimmerBrush(isDark)
+                val corner = thumbShape.rowCornerDp.dp
                 LazyRow(
                     contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     userScrollEnabled = false
                 ) {
                     items(4) {
-                        Column(modifier = Modifier.width(126.dp)) {
+                        Column(modifier = Modifier.width(thumbShape.rowCardWidthDp.dp)) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .aspectRatio(thumbShape.aspectRatio)
+                                    .clip(RoundedCornerShape(corner))
                                     .background(shimmer)
-                                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                                    .border(1.dp, borderColor, RoundedCornerShape(corner))
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Box(
@@ -778,9 +799,14 @@ private fun MediaCategoryRow(
 }
 
 @Composable
-private fun ProviderCatalogSkeleton(isDark: Boolean, modifier: Modifier = Modifier) {
+private fun ProviderCatalogSkeleton(
+    isDark: Boolean,
+    thumbShape: ProviderThumbShape = ProviderThumbShape.RECTANGLE,
+    modifier: Modifier = Modifier
+) {
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val shimmer = rememberSkeletonShimmerBrush(isDark)
+    val corner = thumbShape.rowCornerDp.dp
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -814,14 +840,14 @@ private fun ProviderCatalogSkeleton(isDark: Boolean, modifier: Modifier = Modifi
                     userScrollEnabled = false
                 ) {
                     items(4) {
-                        Column(modifier = Modifier.width(126.dp)) {
+                        Column(modifier = Modifier.width(thumbShape.rowCardWidthDp.dp)) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .aspectRatio(thumbShape.aspectRatio)
+                                    .clip(RoundedCornerShape(corner))
                                     .background(shimmer)
-                                    .border(1.dp, borderColor, RoundedCornerShape(22.dp))
+                                    .border(1.dp, borderColor, RoundedCornerShape(corner))
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Box(

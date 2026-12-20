@@ -14,7 +14,7 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/browser/PluginStealthAdBlocker.kt` | Stealth 200-OK ad/tracker/popup blocker with anti-adblock API spoofing & click-hijack overlay protection | `PluginStealthAdBlocker` | 326 |
 | `providers/detail/MediaDetailGrouping.kt` | Groups episodes/qualities/audio options for provider detail pages | `QualityOption`, `AudioGroup`, `SeasonGroup`, `DetailVideo` | 221 |
 | `providers/detail/MediaDetailModalSheets.kt` | Download/batch-download sheets, pickers, busy overlay & resolve failure sheet | `MediaDetailModalSheets`, `MediaResolveFailureSheet` | 308 |
-| `providers/detail/MediaDetailPage.kt` | Provider title detail screen (seasons, episodes, trailers) | `MediaDetailScreen` | 910 |
+| `providers/detail/MediaDetailPage.kt` | Provider title detail screen (seasons, episodes, trailers) | `MediaDetailScreen` | 934 |
 | `providers/detail/MediaDetailPickers.kt` | Pill pickers and option sheets for season, audio, and quality | `DetailPill`, `PickerPill`, `OptionSheet` | 217 |
 | `providers/detail/MediaDetailState.kt` | Process-wide open detail page state surviving player navigation | `MediaDetailState` | 126 |
 | `providers/download/ProviderBatchDownload.kt` | Batch episode downloader for provider series | `BatchEpisode`, `BatchVariant`, `BatchReference`, `QOption` | 664 |
@@ -41,8 +41,9 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/store/WatchedTitleHistoryStore.kt` | Provider recently watched title history store | `MediaWatchedTitle`, `MediaHistoryStore` | 81 |
 | `providers/thumbnails/EpisodeFrameGrabber.kt` | Extracts video frame thumbnails for episode cards while verifying playability | `EpisodeFrames` | 336 |
 | `providers/ui/PluginRepositoryManager.kt` | Installed plugins & multi-repository manager UI | `MediaPluginManager`, `PluginIconButton` | 906 |
-| `providers/ui/ProviderHomePage.kt` | Provider catalog home screen (hero banner, continue watching, rows) | `MediaPluginPage`, `RetryPill`, `MediaSectionHeader` | 840 |
-| `providers/ui/ProviderPostCards.kt` | Poster cards and skeleton grids for provider catalogs | `MediaPosterCard`, `MediaPostGrid`, `MediaGridMemory` | 510 |
+| `providers/ui/ProviderHomePage.kt` | Provider catalog home screen (hero banner, continue watching, rows) | `MediaPluginPage`, `RetryPill`, `MediaSectionHeader` | 866 |
+| `providers/ui/ProviderPostCards.kt` | Adaptive rectangle/portrait poster cards and skeleton grids for provider catalogs | `MediaPosterCard`, `MediaPostGrid`, `MediaGridMemory` | 582 |
+| `providers/ui/ProviderThumbLayout.kt` | Auto rectangle/portrait layout voting, URL-upgraded HD loader & anti-crop backdrop compositor | `ProviderThumbShape`, `ProviderThumbShapeStore`, `ProviderThumbnailLoader`, `ProviderThumbImage` | 402 |
 
 ## 3. Quick Answers ("If you want to change…")
 - **Multi-repo URL resolution (`author@cb`, GitLab, Bitbucket) or `.cs3` install**: open `providers/store/PluginInstallStore.kt`.

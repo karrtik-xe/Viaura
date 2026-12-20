@@ -2995,6 +2995,22 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ProviderThumbImage"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ProviderThumbShape"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ProviderThumbShapeStore"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ProviderThumbnailLoader"
     }
   ],
   "allowed_removed_symbols": [

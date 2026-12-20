@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2405**
+Total top-level declarations indexed: **2409**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -850,7 +850,7 @@ Total top-level declarations indexed: **2405**
 | `HeaderPillAction` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
 | `HeadInfo` | class | public | `com.example.download` | `download/http/FetchExceptionsAndTokens.kt` | 62 |
 | `heightLabel` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
-| `heroEntry` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `heroEntry` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `hevcLevelAndTier` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
 | `hevcProfileName` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
 | `highlighted` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
@@ -1126,15 +1126,15 @@ Total top-level declarations indexed: **2405**
 | `MediaActor` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaBatchDownloadSheet` | fun | internal | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
 | `MediaCatalogEntry` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
-| `MediaCategoryRow` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `MediaCategoryRow` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `MediaDetailModalSheets` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailModalSheets.kt` | 308 |
-| `MediaDetailScreen` | fun | public | `com.example.ui.screens` | `providers/detail/MediaDetailPage.kt` | 910 |
+| `MediaDetailScreen` | fun | public | `com.example.ui.screens` | `providers/detail/MediaDetailPage.kt` | 934 |
 | `MediaDetailState` | object | public | `com.example.ui.screens` | `providers/detail/MediaDetailState.kt` | 126 |
 | `MediaDirectLink` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaDownloadSheet` | fun | public | `com.example.ui.components` | `providers/download/ProviderDownloadSheet.kt` | 375 |
-| `MediaFocusRow` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
-| `MediaGridMemory` | object | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
-| `MediaHeroSlider` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `MediaFocusRow` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
+| `MediaGridMemory` | object | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
+| `MediaHeroSlider` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `MediaHistoryStore` | object | public | `com.example.util.media` | `providers/store/WatchedTitleHistoryStore.kt` | 81 |
 | `MediaInfo` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaInfoContent` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoSectionsContent.kt` | 523 |
@@ -1160,20 +1160,20 @@ Total top-level declarations indexed: **2405**
 | `MediaPluginInfo` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaPluginListCache` | object | private | `com.example.ui.screens` | `providers/ui/PluginRepositoryManager.kt` | 906 |
 | `MediaPluginManager` | fun | public | `com.example.ui.screens` | `providers/ui/PluginRepositoryManager.kt` | 906 |
-| `MediaPluginPage` | fun | public | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `MediaPluginPage` | fun | public | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `MediaPluginStore` | object | public | `com.example.util.media` | `providers/store/PluginInstallStore.kt` | 897 |
 | `MediaPost` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
-| `MediaPostCard` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
-| `MediaPosterCard` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
-| `MediaPostGrid` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
-| `MediaPostGridSkeleton` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
+| `MediaPostCard` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
+| `MediaPosterCard` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
+| `MediaPostGrid` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
+| `MediaPostGridSkeleton` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
 | `MediaPreferences` | object | public | `com.example.util.media` | `providers/settings/ProviderStreamPreferences.kt` | 104 |
 | `MediaProbe` | object | public | `com.example.download` | `download/probe/OnlineMediaProber.kt` | 724 |
 | `MediaProviderRepository` | object | public | `com.example.util.media` | `providers/ProviderApiRepository.kt` | 583 |
 | `MediaQualityBadgesPanel` | fun | internal | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
 | `MediaResolveFailureSheet` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailModalSheets.kt` | 308 |
 | `MediaSavedVideo` | class | public | `com.example.util.media` | `providers/store/WatchLaterStore.kt` | 94 |
-| `MediaSectionHeader` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `MediaSectionHeader` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `MediaSeenManager` | object | public | `com.example.util` | `library/history/SeenUnplayedTracker.kt` | 179 |
 | `MediaServerAccount` | class | public | `com.example.mediaserver` | `mediaserver/MediaServerModels.kt` | 164 |
 | `MediaServerApiClient` | object | public | `com.example.mediaserver` | `mediaserver/MediaServerApiClient.kt` | 969 |
@@ -1194,7 +1194,7 @@ Total top-level declarations indexed: **2405**
 | `MediaStream` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaSubtitle` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaWatchedTitle` | class | public | `com.example.util.media` | `providers/store/WatchedTitleHistoryStore.kt` | 81 |
-| `MediaWatchLaterRow` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 510 |
+| `MediaWatchLaterRow` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
 | `megabytes` | fun | private | `com.example.ui.components` | `settings/advanced/AdvancedEngineSections.kt` | 514 |
 | `MegalobizProvider` | object | internal | `com.example.data.lyrics.providers` | `lyrics/providers/MegalobizLyricsScraper.kt *(in lyrics-providers-src.zip)*` | 42 |
 | `MenuActionItem` | fun | internal | `com.example.ui.components` | `player/panels/menu/PlayerMoreMenuOverflowPanel.kt` | 451 |
@@ -1607,13 +1607,17 @@ Total top-level declarations indexed: **2405**
 | `probeFileQuality` | fun | internal | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `ProbeState` | interface | private | `com.example.ui.components` | `download/ui/OnlineDownloadOptionsSheet.kt` | 550 |
 | `ProviderBatchDownloader` | object | internal | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
-| `ProviderCatalogSkeleton` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `ProviderCatalogSkeleton` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `providerHeaders` | fun | internal | `com.example.ui.screens` | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | 604 |
 | `providerNameOf` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ProviderPlayerSection.kt` | 225 |
 | `ProviderOutcome` | interface | public | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsSourceRegistry.kt *(in lyrics-providers-src.zip)*` | 111 |
 | `ProviderPicker` | class | private | `com.example.ui.components` | `providers/download/ProviderDownloadSheet.kt` | 375 |
 | `ProviderPlayerSection` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ProviderPlayerSection.kt` | 225 |
 | `providerSessionOf` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ProviderPlayerSection.kt` | 225 |
+| `ProviderThumbImage` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderThumbLayout.kt` | 402 |
+| `ProviderThumbnailLoader` | object | internal | `com.example.ui.screens` | `providers/ui/ProviderThumbLayout.kt` | 402 |
+| `ProviderThumbShape` | class | internal | `com.example.ui.screens` | `providers/ui/ProviderThumbLayout.kt` | 402 |
+| `ProviderThumbShapeStore` | object | internal | `com.example.ui.screens` | `providers/ui/ProviderThumbLayout.kt` | 402 |
 | `pruneDeletedFromFolder` | fun | internal | `com.example.ui.screens` | `library/home/HomeFolderTreeHelpers.kt` | 312 |
 | `PullHolder` | class | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `PullIndicatorLayer` | fun | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
@@ -1725,7 +1729,7 @@ Total top-level declarations indexed: **2405**
 | `RESTRICTED_DIR_NAMES` | val | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
 | `RESTRICTED_FOLDER_NAMES` | val | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `resyncInPlace` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 862 |
-| `RetryPill` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 840 |
+| `RetryPill` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `RevealActionButton` | fun | private | `com.example.ui.components` | `library/playlists/PlaylistRevealSwipeRow.kt` | 302 |
 | `ROW_GAP_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
 | `ROW_H_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |

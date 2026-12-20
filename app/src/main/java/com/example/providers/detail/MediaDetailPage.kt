@@ -6,6 +6,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -444,8 +446,11 @@ fun MediaDetailScreen(
                             .height(230.dp)
                             .clip(RoundedCornerShape(topStart = 14.5.dp, topEnd = 14.5.dp))
                     ) {
-                        HighResImage(
+                        ProviderThumbImage(
                             url = backdrop.ifBlank { null },
+                            pluginId = null,
+                            refererUrl = post.link,
+                            maxSidePx = 1400,
                             modifier = Modifier.fillMaxSize(),
                             placeholder = {
                                 Box(modifier = Modifier.fillMaxSize().background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0))
@@ -638,6 +643,18 @@ fun MediaDetailScreen(
                                     }
                                 }
                                 if (loaded.recommendations.isNotEmpty()) {
+                                    val recScopeKey = "${plugin.value}|rec|${post.link}"
+                                    val recShape = ProviderThumbShapeStore.shapeFor(context, plugin.value, recScopeKey)
+                                    val recWidthDp by animateFloatAsState(
+                                        targetValue = recShape.recCardWidthDp,
+                                        animationSpec = tween(220),
+                                        label = "recCardWidth"
+                                    )
+                                    val recRatio by animateFloatAsState(
+                                        targetValue = recShape.aspectRatio,
+                                        animationSpec = tween(220),
+                                        label = "recCardRatio"
+                                    )
                                     Spacer(modifier = Modifier.height(14.dp))
                                     Text(text = "More like this", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryText)
                                     Spacer(modifier = Modifier.height(8.dp))
@@ -648,7 +665,7 @@ fun MediaDetailScreen(
                                         loaded.recommendations.forEach { rec ->
                                             Column(
                                                 modifier = Modifier
-                                                    .width(112.dp)
+                                                    .width(recWidthDp.dp)
                                                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                                         MediaDetailState.open(plugin, rec)
                                                     }
@@ -656,12 +673,19 @@ fun MediaDetailScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .aspectRatio(2f / 3f)
+                                                        .aspectRatio(recRatio)
                                                         .clip(RoundedCornerShape(12.dp))
                                                         .background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0)
                                                 ) {
                                                     if (rec.image.isNotBlank()) {
-                                                        HighResImage(url = rec.image, modifier = Modifier.fillMaxSize(), maxSidePx = 500)
+                                                        ProviderThumbImage(
+                                                            url = rec.image,
+                                                            pluginId = plugin.value,
+                                                            scopeKey = recScopeKey,
+                                                            refererUrl = rec.link,
+                                                            maxSidePx = 720,
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
                                                     }
                                                 }
                                                 Spacer(modifier = Modifier.height(4.dp))
