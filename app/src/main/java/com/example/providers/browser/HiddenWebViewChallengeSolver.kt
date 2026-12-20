@@ -2,10 +2,15 @@ package com.example.util.media
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.CompletableDeferred
@@ -164,13 +169,30 @@ object PluginWebViewSolver {
             wv.settings.javaScriptEnabled = true
             wv.settings.domStorageEnabled = true
             wv.settings.userAgentString = ua
+            wv.settings.javaScriptCanOpenWindowsAutomatically = false
+            wv.settings.setSupportMultipleWindows(true)
             cm.setAcceptThirdPartyCookies(wv, true)
+            @Volatile var activePageHost: String? = try { Uri.parse(url).host } catch (_: Throwable) { null }
+            val browserReq = PluginBrowserState.Request(
+                id = PluginBrowserState.newRequestId(),
+                title = opts.optString("title", ""),
+                description = opts.optString("description", ""),
+                webView = wv,
+                onDone = { handler.post { grabHtmlThenFinish() } },
+                onCancel = { handler.post { fail("Verification was cancelled") } },
+                initialUrl = url
+            )
+
             wv.addJavascriptInterface(WafBridge { msg ->
                 // window.ReactNativeWebView.postMessage(JSON.stringify({__waf: true, data | token: ...}))
                 handler.post {
                     if (finished) return@post
                     try {
                         val o = JSONObject(msg)
+                        if (o.optBoolean("__adBlocked", false)) {
+                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            return@post
+                        }
                         if (o.optBoolean("__waf", false)) {
                             val payload: Any? = if (o.has("data")) o.get("data") else if (o.has("token")) o.get("token") else null
                             if (payload != null) finish(if (payload is String) payload else payload.toString())
@@ -178,12 +200,109 @@ object PluginWebViewSolver {
                     } catch (_: Throwable) {}
                 }
             }, "ViauraWafHost")
-            wv.webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView, u: String?, favicon: android.graphics.Bitmap?) {
-                    view.evaluateJavascript(SHIM, null)
+            wv.webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    browserReq.loadProgress.value = newProgress.coerceIn(0, 100)
+                    browserReq.isLoading.value = newProgress in 1..99
                 }
-                override fun onPageFinished(view: WebView, u: String?) {
+
+                override fun onReceivedTitle(view: WebView?, title: String?) {
+                    if (!title.isNullOrBlank()) browserReq.pageTitle.value = title
+                }
+
+                override fun onCreateWindow(
+                    view: WebView?,
+                    isDialog: Boolean,
+                    isUserGesture: Boolean,
+                    resultMsg: Message?
+                ): Boolean {
+                    val v = view ?: return false
+                    val hitUrl = try { v.hitTestResult?.extra } catch (_: Throwable) { null }
+                    if (browserReq.adBlockEnabled.value) {
+                        if (hitUrl.isNullOrBlank() || PluginStealthAdBlocker.isAdOrTrackerUrl(hitUrl, activePageHost)) {
+                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            return false
+                        }
+                    }
+                    if (isUserGesture && !hitUrl.isNullOrBlank() &&
+                        (hitUrl.startsWith("http://", true) || hitUrl.startsWith("https://", true))
+                    ) {
+                        v.loadUrl(hitUrl)
+                    }
+                    return false
+                }
+            }
+            wv.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    if (browserReq.adBlockEnabled.value && request != null && !request.isForMainFrame) {
+                        val reqUrl = request.url?.toString().orEmpty()
+                        val blocked = PluginStealthAdBlocker.maybeBlock(reqUrl, activePageHost)
+                        if (blocked != null) {
+                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                            return blocked
+                        }
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val target = request?.url?.toString() ?: return false
+                    val low = target.lowercase()
+                    if (!low.startsWith("http://") && !low.startsWith("https://") &&
+                        !low.startsWith("about:") && !low.startsWith("data:")
+                    ) {
+                        // Prevent intent://, market://, or external app-launch ad redirects
+                        if (browserReq.adBlockEnabled.value) {
+                            browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                        }
+                        return true
+                    }
+                    if (browserReq.adBlockEnabled.value && PluginStealthAdBlocker.isAdOrTrackerUrl(target, activePageHost)) {
+                        browserReq.blockedCount.value = browserReq.blockedCount.value + 1
+                        return true
+                    }
+                    return false
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, u: String?, isReload: Boolean) {
+                    if (!u.isNullOrBlank()) {
+                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
+                        browserReq.currentUrl.value = u
+                    }
+                    if (view != null) {
+                        browserReq.canGoBack.value = view.canGoBack()
+                        browserReq.canGoForward.value = view.canGoForward()
+                    }
+                }
+
+                override fun onPageStarted(view: WebView, u: String?, favicon: android.graphics.Bitmap?) {
+                    if (!u.isNullOrBlank()) {
+                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
+                        browserReq.currentUrl.value = u
+                    }
+                    browserReq.isLoading.value = true
+                    browserReq.canGoBack.value = view.canGoBack()
+                    browserReq.canGoForward.value = view.canGoForward()
                     view.evaluateJavascript(SHIM, null)
+                    if (browserReq.adBlockEnabled.value) {
+                        view.evaluateJavascript(PluginStealthAdBlocker.STEALTH_DOM_SCRIPT, null)
+                    }
+                }
+
+                override fun onPageFinished(view: WebView, u: String?) {
+                    if (!u.isNullOrBlank()) {
+                        activePageHost = try { Uri.parse(u).host ?: activePageHost } catch (_: Throwable) { activePageHost }
+                        browserReq.currentUrl.value = u
+                    }
+                    browserReq.isLoading.value = false
+                    browserReq.loadProgress.value = 100
+                    browserReq.canGoBack.value = view.canGoBack()
+                    browserReq.canGoForward.value = view.canGoForward()
+                    view.title?.takeIf { it.isNotBlank() }?.let { browserReq.pageTitle.value = it }
+                    view.evaluateJavascript(SHIM, null)
+                    if (browserReq.adBlockEnabled.value) {
+                        view.evaluateJavascript(PluginStealthAdBlocker.STEALTH_DOM_SCRIPT, null)
+                    }
                     if (injected != null) view.evaluateJavascript("$injected;\ntrue;", null)
                     pageLoadedAt = System.currentTimeMillis()
                 }
@@ -228,13 +347,7 @@ object PluginWebViewSolver {
                     // (right away for a forced check, otherwise when it is still not passed after a few seconds)
                     if (!shown && (force || waitCookie == null || injected != null || now - startedAt > SHOW_AFTER_MS)) {
                         shown = true
-                        dialogId = PluginBrowserState.show(
-                            wv,
-                            opts.optString("title", ""),
-                            opts.optString("description", ""),
-                            onDone = { handler.post { grabHtmlThenFinish() } },
-                            onCancel = { handler.post { fail("Verification was cancelled") } }
-                        )
+                        dialogId = PluginBrowserState.showRequest(browserReq)
                     }
                     val limit = if (shown) MANUAL_TIMEOUT_MS else timeoutMs
                     if (now - startedAt > limit) {

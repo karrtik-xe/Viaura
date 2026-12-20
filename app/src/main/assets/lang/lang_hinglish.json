@@ -1346,5 +1346,8 @@
   "Mobius": "Mobius",
   "Hable": "Hable",
   "GPU edge-adaptive de-combing for interlaced MPEG-2 / TS / DVD video": "Interlaced MPEG-2 / TS / DVD video ke liye GPU edge-adaptive de-combing",
-  "Active — GPU frame blending smooths motion to display refresh rate": "Active — GPU frame blending video ko screen refresh rate par smooth karta hai"
+  "Active — GPU frame blending smooths motion to display refresh rate": "Active — GPU frame blending video ko screen refresh rate par smooth karta hai",
+  "Verify you are human": "Verify karein ki aap human hain",
+  "Complete the check below, then tap Done.": "Neeche verification poora karein, phir Done tap karein.",
+  "Browser": "Browser"
 }

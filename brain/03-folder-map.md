@@ -88,7 +88,7 @@
 | `player/screen/tracks/` | 1 | `com.example.ui.screens` | Per-video audio/subtitle track memory, uploaded subtitle restore/import & translation |
 | `player/smart/` | 1 | `com.example.player` | Smart Auto Playback hardware/codec/HDR advisor |
 | `providers/` | 1 | `com.example.util.media` | Media provider repository coordinator (Vega + CloudStream + Cinemeta) |
-| `providers/browser/` | 3 | `com.example.ui.components`, `com.example.util.media` | Hidden WebView Cloudflare/login solver and in-app browser sheet |
+| `providers/browser/` | 4 | `com.example.ui.components`, `com.example.util.media` | Hidden WebView Cloudflare/login solver, stealth ad blocker, and in-app browser sheet |
 | `providers/detail/` | 5 | `com.example.ui.screens` | Provider title detail page, modal sheets/pickers, season/audio/quality grouping |
 | `providers/download/` | 3 | `com.example.ui.components` | Provider download sheet and parallel server/quality probing |
 | `providers/hls/` | 2 | `com.example.util.media` | HLS master playlist rendition parser and models |

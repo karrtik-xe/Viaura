@@ -2987,6 +2987,14 @@
     {
       "package": "com.example.ui.components",
       "name": "XeQualityProfilesSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "BrowserNavIconButton"
+    },
+    {
+      "package": "com.example.util.media",
+      "name": "PluginStealthAdBlocker"
     }
   ],
   "allowed_removed_symbols": [

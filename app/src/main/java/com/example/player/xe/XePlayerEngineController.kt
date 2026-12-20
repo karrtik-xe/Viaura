@@ -320,6 +320,7 @@ class ViauraPlayerController {
 
     suspend fun awaitFileLoaded(timeoutMs: Long = 15000L): Boolean = awaitFileLoadedImpl(timeoutMs)
     fun markInitialStreamLoading() {
+        _playWhenReady.value = true
         _isInitialStreamLoading.value = true
         _isBuffering.value = true
     }

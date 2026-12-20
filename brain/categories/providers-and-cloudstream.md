@@ -8,9 +8,10 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
 | `providers/ProviderApiRepository.kt` | Unified catalog/meta/stream repository (Vega, CloudStream, Cinemeta) | `MediaProviderRepository` | 583 |
-| `providers/browser/HiddenWebViewChallengeSolver.kt` | Hidden/interactive WebView solving Cloudflare/WAF/login (`ViauraWafHost`) | `PluginWebViewSolver` | 258 |
-| `providers/browser/InAppBrowserRequestState.kt` | Global browser challenge request state & `ViauraNetworkHooks` wiring | `PluginBrowserState` | 50 |
-| `providers/browser/PluginBrowserHostSheet.kt` | Full-app modal sheet hosting `PluginWebViewSolver` | `PluginBrowserHost` | 86 |
+| `providers/browser/HiddenWebViewChallengeSolver.kt` | Hidden/interactive WebView solving Cloudflare/WAF/login (`ViauraWafHost`) with stealth ad/popup blocking | `PluginWebViewSolver` | 371 |
+| `providers/browser/InAppBrowserRequestState.kt` | Global browser challenge request state, navigation/adblock StateFlows & `ViauraNetworkHooks` wiring | `PluginBrowserState` | 93 |
+| `providers/browser/PluginBrowserHostSheet.kt` | Full-app modal browser sheet with Back/Forward/URL/Reload/AdBlock toolbar & history Back navigation | `PluginBrowserHost` | 390 |
+| `providers/browser/PluginStealthAdBlocker.kt` | Stealth 200-OK ad/tracker/popup blocker with anti-adblock API spoofing & click-hijack overlay protection | `PluginStealthAdBlocker` | 326 |
 | `providers/detail/MediaDetailGrouping.kt` | Groups episodes/qualities/audio options for provider detail pages | `QualityOption`, `AudioGroup`, `SeasonGroup`, `DetailVideo` | 221 |
 | `providers/detail/MediaDetailModalSheets.kt` | Download/batch-download sheets, pickers, busy overlay & resolve failure sheet | `MediaDetailModalSheets`, `MediaResolveFailureSheet` | 308 |
 | `providers/detail/MediaDetailPage.kt` | Provider title detail screen (seasons, episodes, trailers) | `MediaDetailScreen` | 910 |

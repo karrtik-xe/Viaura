@@ -93,7 +93,9 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
                 state.playEpisodeAtIndex(0)
             }
         },
-        hidePlayPauseButton = state.queuedResolving || (
+        hidePlayPauseButton = state.queuedResolving ||
+            (state.isOnlineStreamOrMedia && state.isInitialStreamLoading && !state.controllerEof &&
+                state.streamError.isNullOrBlank() && !state.allServersFailed && state.queuedResolveError.isNullOrBlank()) || (
             state.isBuffering &&
                 (state.isPlaying || state.controllerPlayWhenReady) &&
                 (state.isOnlineStreamOrMedia || (uiState.playerSettings.showLoadingCircle && state.isInitialStreamLoading))

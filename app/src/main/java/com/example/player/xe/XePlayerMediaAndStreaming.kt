@@ -296,7 +296,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
                     _eofReached.value = true
                 }
                 Player.STATE_IDLE -> {
-                    _isBuffering.value = false
+                    if (!_isInitialStreamLoading.value) _isBuffering.value = false
                 }
             }
         }
@@ -660,7 +660,9 @@ internal fun ViauraPlayerController.startPollingLoop(scope: CoroutineScope) {
                 // "playing" so the play / pause button does not flip on and off.
                 _isPlaying.value = p.isPlaying ||
                     (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING && isSilentRecoveryActive())
-                _playWhenReady.value = p.playWhenReady
+                if (p.playbackState != Player.STATE_IDLE || !_isInitialStreamLoading.value) {
+                    _playWhenReady.value = p.playWhenReady
+                }
                 if (p.playbackState == Player.STATE_READY &&
                     (_hasRenderedFirstFrame.value || p.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO })
                 ) {
