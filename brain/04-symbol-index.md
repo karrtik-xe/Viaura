@@ -1161,7 +1161,7 @@ Total top-level declarations indexed: **2409**
 | `MediaPluginListCache` | object | private | `com.example.ui.screens` | `providers/ui/PluginRepositoryManager.kt` | 906 |
 | `MediaPluginManager` | fun | public | `com.example.ui.screens` | `providers/ui/PluginRepositoryManager.kt` | 906 |
 | `MediaPluginPage` | fun | public | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
-| `MediaPluginStore` | object | public | `com.example.util.media` | `providers/store/PluginInstallStore.kt` | 897 |
+| `MediaPluginStore` | object | public | `com.example.util.media` | `providers/store/PluginInstallStore.kt` | 898 |
 | `MediaPost` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 166 |
 | `MediaPostCard` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
 | `MediaPosterCard` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |

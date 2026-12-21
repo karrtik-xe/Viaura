@@ -483,7 +483,8 @@ object MediaPluginStore {
                 adult = o.optBoolean("adult", false)
             )
         }
-        val fileUrl = convertRawGitUrl(o.optString("url", ""))
+        val rawFileUrl = o.optString("url", "").trim()
+        val fileUrl = convertRawGitUrl(resolveAgainst(base, rawFileUrl))
         val internal = o.optString("internalName", "").ifBlank { o.optString("name", "") }
         if (fileUrl.isBlank() || internal.isBlank()) return null
         if (o.optInt("status", 1) == 0) return null // the repository marks this extension as down
@@ -497,7 +498,7 @@ object MediaPluginStore {
             value = internal,
             name = cleanName(o.optString("name", ""), internal),
             version = o.versionText(),
-            icon = cleanIconUrl(o.optString("iconUrl", o.optString("icon", ""))),
+            icon = cleanIconUrl(resolveAgainst(base, o.optString("iconUrl", o.optString("icon", "")))),
             type = typeText,
             engine = MediaPluginInfo.ENGINE_CLOUDSTREAM,
             url = fileUrl,
