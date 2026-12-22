@@ -667,7 +667,6 @@ internal fun ViauraPlayerController.loadVideoInternal(
     view.primaryAssHandler.resetForNewMedia()
     view.secondaryAssHandler.resetForNewMedia()
 
-    val appCtx = view.context.applicationContext
     playerScope.launch(Dispatchers.IO) {
         try {
             SubtitleFontManager.syncFonts(appCtx, filePath)
