@@ -151,14 +151,22 @@ object OnlineSearchRanker {
         if (title.contains(q)) s += 25.0
         else if ("$artist $title".contains(q) || "$title $artist".contains(q)) s += 12.0
 
-        // Big boost for MUSIC_SONGS filtered results so official tracks sit on top
-        if (item.fromMusicSongsFilter) s += 45.0
+        // Big boost for MUSIC_SONGS filtered results & square artwork so original songs sit on top of music videos
+        if (item.fromMusicSongsFilter) s += 60.0
 
         val channelRaw = item.artist.lowercase(Locale.ROOT)
-        if (item.isTopicChannel) s += 28.0
-        if (isKnownLabel(channelRaw)) s += 14.0
+        if (item.isTopicChannel) s += 36.0
+        if (isKnownLabel(channelRaw)) s += 16.0
         if (item.isOfficialSource) s += 24.0
-        if (item.thumbnailIsSquare == true) s += 10.0
+        when (item.thumbnailIsSquare) {
+            true -> s += 24.0
+            false -> if (!phraseRegex("video").containsMatchIn(q)) s -= 24.0
+            null -> {}
+        }
+        val videoUploadWords = listOf("official video", "music video", "full video", "video song", "lyrical video", "lyric video", "4k video", "hd video")
+        if (!phraseRegex("video").containsMatchIn(q) && videoUploadWords.any { title.contains(it) }) {
+            s -= 26.0
+        }
         if (artistTokens.isNotEmpty() && artistTokens.any { it in qTokens }) s += 8.0
         if (item.isOfficialSource && artistTokens.isNotEmpty() && artistTokens.all { it in qTokens || it in title.split(' ') }) s += 10.0
 

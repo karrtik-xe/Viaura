@@ -125,10 +125,21 @@ fun DownloadOptionsSheet(
     val primary = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondary = if (isDark) DarkTextSecondary else LightTextSecondary
     var attempt by remember { mutableIntStateOf(0) }
+    var resolveAsPlaylist by remember(url) { mutableStateOf(isDedicatedPlaylistUrl(url)) }
+    var playlistBatch by remember(url) { mutableStateOf<Pair<String, List<DownloadRequest>>?>(null) }
     var state by remember { mutableStateOf<ProbeState>(ProbeState.Loading) }
 
-    LaunchedEffect(url, attempt) {
+    LaunchedEffect(url, attempt, resolveAsPlaylist) {
         state = ProbeState.Loading
+        if (resolveAsPlaylist) {
+            val resolved = resolvePlaylistDownloadRequests(context, url, preferAudio = audioOnly || startWithAudio)
+            if (resolved != null && resolved.second.isNotEmpty()) {
+                playlistBatch = resolved
+            } else {
+                state = ProbeState.Failed("Could not load items from this playlist link")
+            }
+            return@LaunchedEffect
+        }
         // the panel opens as soon as the website has answered; exact sizes are measured right after and fill in by themselves
         val r = MediaProbe.probe(context, url, headers, measureSizes = false, useCache = attempt == 0)
         state = r.fold(
@@ -144,20 +155,34 @@ fun DownloadOptionsSheet(
         }
     }
 
+    val batch = playlistBatch
+    if (batch != null) {
+        OnlineBatchDownloadSheet(
+            requests = batch.second,
+            isDark = isDark,
+            glassBlurTransparency = glassBlurTransparency,
+            playlistTitle = batch.first,
+            allowModeSwitch = !audioOnly,
+            forceAudioOnly = audioOnly,
+            onDismiss = onDismiss
+        )
+        return
+    }
+
     DownloadGlassSheet(isDark, glassBlurTransparency, onDismiss) {
         when (val s = state) {
             ProbeState.Loading -> {
-                DownloadSheetHeader(title = if (audioOnly) "Download audio" else "Download", subtitle = "Adjust download", primary = primary, secondary = secondary, enabled = false) { }
+                DownloadSheetHeader(title = if (resolveAsPlaylist) "Download playlist" else if (audioOnly) "Download audio" else "Download", subtitle = "Adjust download", primary = primary, secondary = secondary, enabled = false) { }
                 Text(initialTitle.ifBlank { url }, fontSize = 14.sp, color = secondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
                 Row(modifier = Modifier.padding(top = 18.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AccentSkyBlue)
                     Spacer(Modifier.width(12.dp))
-                    Text("Checking the qualities this video really has…", fontSize = 13.sp, color = secondary)
+                    Text(if (resolveAsPlaylist) "Loading playlist tracks & videos…" else "Checking the qualities this video really has…", fontSize = 13.sp, color = secondary)
                 }
                 Spacer(Modifier.height(64.dp))
             }
             is ProbeState.Failed -> {
-                DownloadSheetHeader(title = if (audioOnly) "Download audio" else "Download", subtitle = "Adjust download", primary = primary, secondary = secondary, enabled = false) { }
+                DownloadSheetHeader(title = if (resolveAsPlaylist) "Download playlist" else if (audioOnly) "Download audio" else "Download", subtitle = "Adjust download", primary = primary, secondary = secondary, enabled = false) { }
                 Text(s.message, fontSize = 13.sp, color = secondary, modifier = Modifier.padding(top = 16.dp, bottom = 14.dp))
                 PrimaryButton("Retry") { attempt++ }
                 Spacer(Modifier.height(56.dp))
@@ -165,7 +190,9 @@ fun DownloadOptionsSheet(
             is ProbeState.Ready -> ReadyContent(
                 info = s.info, isDark = isDark, glassBlurTransparency = glassBlurTransparency, primary = primary, secondary = secondary, url = url,
                 initialThumbnail = initialThumbnail, initialAuthor = initialAuthor, startWithAudio = startWithAudio, audioOnly = audioOnly,
-                sourceType = sourceType, onDismiss = onDismiss
+                sourceType = sourceType,
+                onSwitchToPlaylist = if (extractDownloadablePlaylistId(url) != null) ({ resolveAsPlaylist = true }) else null,
+                onDismiss = onDismiss
             )
         }
     }
@@ -218,7 +245,7 @@ private fun subtitleKey(sb: PlanSubtitle): String = sb.language + "|" + sb.url
 private fun ColumnScope.ReadyContent(
     info: LinkInfo, isDark: Boolean, glassBlurTransparency: Float, primary: Color, secondary: Color, url: String,
     initialThumbnail: String?, initialAuthor: String?, startWithAudio: Boolean, audioOnly: Boolean,
-    sourceType: DownloadSourceType, onDismiss: () -> Unit
+    sourceType: DownloadSourceType, onSwitchToPlaylist: (() -> Unit)? = null, onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val canAudioMode = info.audioQualities.isNotEmpty() || info.audioTracks.isNotEmpty() || info.videos.any { it.muxed }
@@ -336,6 +363,19 @@ private fun ColumnScope.ReadyContent(
     if (showTabs) {
         Spacer(Modifier.height(14.dp))
         DownloadModeTabs(tabs = listOf("Audio", "Video"), selectedIndex = if (audioMode) 0 else 1, primary = primary, secondary = secondary, onSelect = { audioMode = it == 0 })
+    }
+    if (onSwitchToPlaylist != null) {
+        Spacer(Modifier.height(12.dp))
+        SelectorRow(
+            badge = "PLAYLIST",
+            title = "Download full playlist",
+            chips = listOf(SheetChip("All tracks / videos", accent = true)),
+            selected = false,
+            primary = primary,
+            secondary = secondary,
+            onClick = onSwitchToPlaylist,
+            trailing = SheetTrailing.None
+        )
     }
     Spacer(Modifier.height(16.dp))
 

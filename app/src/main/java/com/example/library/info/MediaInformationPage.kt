@@ -196,6 +196,7 @@ fun MediaInformationScreen(
     var mediaThumbnail by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
     // Picture attached inside the MKV (cover / poster): shown in preference to the generated thumbnail.
     var attachedCover by remember(video.path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var onlineDownloadReq by remember { mutableStateOf<com.example.ui.components.DownloadRequest?>(null) }
 
     var lastExtractDir by rememberSaveable {
         mutableStateOf<String?>(SettingsPreferencesManager.getLastExtractDirectory(context))
@@ -513,6 +514,56 @@ fun MediaInformationScreen(
         ?: onlineDirectStreamUrl?.takeIf { it.isNotBlank() }
     val effectiveThumb = onlineThumbBitmap ?: attachedCover ?: mediaThumbnail
 
+    if (onlineDownloadReq != null) {
+        val req = onlineDownloadReq!!
+        val srcType = when {
+            req.audio -> com.example.util.DownloadSourceType.ONLINE_AUDIO
+            video.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX) -> com.example.util.DownloadSourceType.ONLINE_VIDEO
+            else -> com.example.util.DownloadSourceType.NETWORK_LINK
+        }
+        val hdrs = remember(video.path, req.url) {
+            com.example.util.media.PluginPlaybackSessions.get(video.path)?.let { s ->
+                s.servers.firstOrNull { it.link == video.path }?.let { sv ->
+                    if (sv.headers.isNotEmpty()) sv.headers else s.headers
+                } ?: s.headers
+            } ?: emptyMap()
+        }
+        com.example.ui.components.DownloadOptionsSheet(
+            isDark = isDark,
+            glassBlurTransparency = uiState.glassBlurTransparency,
+            url = req.url,
+            initialTitle = req.title,
+            initialAuthor = req.author,
+            initialThumbnail = req.thumbnail,
+            startWithAudio = req.audio,
+            audioOnly = req.audio,
+            sourceType = srcType,
+            headers = hdrs,
+            onDismiss = { onlineDownloadReq = null }
+        )
+    }
+
+    val effectiveOnlineDownload: (() -> Unit)? = onOnlineDownload ?: if (isOnlineAudioMedia || isOnlineVideoMedia) {
+        {
+            val targetUrl = when {
+                isOnlineAudioMedia -> video.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+                video.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX) ->
+                    com.example.util.OnlineVideoService.toWatchUrl(video.path)
+                else -> onlinePlaybackInfo?.pageUrl?.takeIf { it.startsWith("http", true) }
+                    ?: video.path.takeIf { it.startsWith("http", true) }
+                    ?: effectiveDirectStreamUrl
+                    ?: video.uri.toString()
+            }
+            onlineDownloadReq = com.example.ui.components.DownloadRequest(
+                url = targetUrl,
+                title = onlineBundle?.data?.tracks?.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: video.displayName,
+                author = video.channelName,
+                thumbnail = video.thumbnailUrl,
+                audio = isOnlineAudioMedia
+            )
+        }
+    } else null
+
     val infoShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
     androidx.compose.runtime.CompositionLocalProvider(
         com.example.ui.components.LocalExpressiveShapeEpoch provides infoShapeEpoch
@@ -752,7 +803,7 @@ fun MediaInformationScreen(
                                 audioExtras = effectiveAudioExtras,
                                 audioExtrasLoading = audioExtrasLoading && onlineBundle == null,
                                 onlineDirectUrl = effectiveDirectStreamUrl,
-                                onOnlineDownload = onOnlineDownload,
+                                onOnlineDownload = effectiveOnlineDownload,
                                 liveLyricsContent = liveLyricsContent
                             )
                         }

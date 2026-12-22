@@ -90,6 +90,7 @@ internal fun OnlineMusicBrowseAndSearchContent(
     results: List<OnlineTrackResult>,
     hasSearchedOnce: Boolean,
     channelResults: List<OnlineChannelResult>,
+    playlistResults: List<com.example.util.OnlineHomePlaylist> = emptyList(),
     shownTracks: List<OnlineTrackResult>,
     currentPlayingTrack: AudioTrackItem?,
     isPlaying: Boolean,
@@ -234,10 +235,10 @@ Column(modifier = modifier.fillMaxSize()) {
                 )
             }
         }
-        (isSearching && results.isEmpty()) || (st.isRefreshing && !isFeedMode) -> {
+        (isSearching && results.isEmpty() && playlistResults.isEmpty()) || (st.isRefreshing && !isFeedMode) -> {
             OtubeSearchSkeleton(isDark = isDark)
         }
-        hasSearchedOnce && results.isEmpty() -> {
+        hasSearchedOnce && results.isEmpty() && playlistResults.isEmpty() -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     if (searchQuery.isNotBlank())
@@ -326,6 +327,33 @@ Column(modifier = modifier.fillMaxSize()) {
                                 isDark = isDark,
                                 onClick = { onOpenChannel?.invoke(channel) }
                             )
+                        }
+                    }
+                    if (playlistResults.isNotEmpty()) {
+                        item(key = "online_audio_search_playlists") {
+                            val plPrimary = if (isDark) com.example.ui.theme.DarkTextPrimary else com.example.ui.theme.LightTextPrimary
+                            val tiles = remember(playlistResults) {
+                                playlistResults.map { p ->
+                                    OmHomeTile(
+                                        id = "search_pl_${p.url}",
+                                        title = p.name,
+                                        subtitle = if (p.owner.isNotBlank()) "Playlist \u2022 ${p.owner}" else "Playlist",
+                                        covers = listOfNotNull(p.thumbnailUrl),
+                                        playlistUrl = p.url
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                                OmSectionTitle(title = "Playlists", primary = plPrimary)
+                                OmSquareRow(
+                                    items = tiles,
+                                    isDark = isDark,
+                                    primary = plPrimary,
+                                    secondary = secondaryText,
+                                    onLongClick = {},
+                                    onClick = { tile -> tile.playlistUrl?.let(onOpenHomePlaylist) }
+                                )
+                            }
                         }
                     }
                     items(shownTracks, key = { "oa_${st.generation}_${it.videoUrl}" }) { result ->

@@ -473,8 +473,16 @@ object SettingsPreferencesManager {
         val blList = blStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultBottomLeftControls
         val brList = brStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultBottomRightControls
 
-        val ptList = ptStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultPortraitTopControls
+        val rawPtList = ptStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultPortraitTopControls
         val pbList = pbStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultPortraitBottomControls
+        val migratedChapter = prefs.getBoolean("key_portrait_chapter_migrated_v1", false)
+        val ptList = if (!migratedChapter && PlayerControlId.CHAPTER !in rawPtList && PlayerControlId.CHAPTER !in pbList) {
+            prefs.edit().putBoolean("key_portrait_chapter_migrated_v1", true).apply()
+            listOf(PlayerControlId.CHAPTER) + rawPtList
+        } else {
+            if (!migratedChapter) prefs.edit().putBoolean("key_portrait_chapter_migrated_v1", true).apply()
+            rawPtList
+        }
 
         return PlayerLayoutConfig(
             topRightControls = trList,

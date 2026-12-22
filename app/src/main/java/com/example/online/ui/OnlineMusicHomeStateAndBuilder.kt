@@ -335,11 +335,12 @@ internal object OmHomeBuilder {
         return out
     }
 
-    /** The speed dial ("Your orbit"): only songs the listener keeps replaying, at most 3 pages of 9. Nothing to show = no section. */
+    /** The speed dial ("Your orbit"): replayed & top songs; falls back to recent played stats so it never goes empty. */
     private fun speedDial(c: android.content.Context): OmHomeSection.SpeedDial? {
         val songs = MusicTaste.speedDialSongs(c, 40)
             .map(::playedToTrack)
-            .filter { it.videoUrl !in hiddenNow }
+            .ifEmpty { OnlineMusicHomeStats.topSongs(c, 18) }
+            .filter { it.videoUrl !in hiddenNow && it.title.isNotBlank() }
             .distinctBy { baseKey(it) }
             .take(27)
             .map { trackTile(it) }
@@ -393,6 +394,20 @@ internal object OmHomeBuilder {
         }
         OnlineMusicHomeState.chips.clear()
         OnlineMusicHomeState.chips.addAll(chipsFor(c))
+        val recPlaylistsJob = async {
+            try {
+                val seedCat = MusicRecoEngine.favoriteCategories(c).firstOrNull()
+                    ?: MusicRecoEngine.topGenres(c).firstOrNull()
+                    ?: "Top Hits"
+                val firstPls = OnlineMusicService.searchHomePlaylists("$seedCat playlist", albums = false, limit = 8)
+                val secondPls = OnlineMusicService.searchHomePlaylists("Best songs mix playlist", albums = false, limit = 6)
+                (firstPls + secondPls).distinctBy { it.url }.take(12)
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (_: Throwable) {
+                emptyList()
+            }
+        }
         val feed = MusicRecoEngine.feed(c, mutableSetOf())
         val fill = feed.firstOrNull { it.id == "trending" }?.tracks.orEmpty() + feed.firstOrNull { it.id == "popular" }?.tracks.orEmpty() + feed.firstOrNull { it.id == "new" }?.tracks.orEmpty()
         // Levyra-style order: speed dial, listen again (from the audio player), quick picks + "because you played" rows,
@@ -400,7 +415,16 @@ internal object OmHomeBuilder {
         val converted = convert(feed)
         val lead = converted.filter { it.key == "om_quick_picks" || it.key == "om_recent" || it.key == "om_similar" }
         val rest = converted.filterNot { it in lead }
-        val out = dedupe(listOfNotNull(speedDial(c), listenAgain(c)) + lead + listOfNotNull(forgottenFavorites(c)) + rest, used)
+        val recPlaylists = recPlaylistsJob.await()
+        val plSection = recPlaylists.takeIf { it.isNotEmpty() }?.let { list ->
+            OmHomeSection.Squares(
+                "om_home_recommended_playlists",
+                "Recommended playlists",
+                list.map { p -> playlistTile(p, "Playlist") },
+                "Picked from your taste"
+            )
+        }
+        val out = dedupe(listOfNotNull(speedDial(c), listenAgain(c)) + lead + listOfNotNull(forgottenFavorites(c)) + rest + listOfNotNull(plSection), used)
         out.forEach { used.add(it.key) }
         out
     }

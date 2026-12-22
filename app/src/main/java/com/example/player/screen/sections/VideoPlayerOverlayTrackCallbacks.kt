@@ -413,11 +413,30 @@ internal fun VideoPlayerScreenState.handleTogglePip() {
 }
 
 internal fun VideoPlayerScreenState.handleToggleOrientation() {
+    applySeamlessRotationAnimation(activity?.window)
     val current = activity?.requestedOrientation
-    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || isLandscape) {
+    if (current == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+        current == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
+        current == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
+        isLandscape
+    ) {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     } else {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+}
+
+internal fun applySeamlessRotationAnimation(window: android.view.Window?) {
+    if (window == null) return
+    val params = window.attributes
+    val targetAnim = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS
+    } else {
+        android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT
+    }
+    if (params.rotationAnimation != targetAnim) {
+        params.rotationAnimation = targetAnim
+        window.attributes = params
     }
 }
 

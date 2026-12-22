@@ -113,8 +113,11 @@ fun DownloadGlassSheet(
     val maxExtraPx = with(density) { (configuration.screenHeightDp * 0.93f).dp.toPx() } - baseSheetHeightPx
     val extraHeight = remember { Animatable(0f) }
     // room that always stays free under the last option: the height of the gesture / navigation bar (never less than 32dp,
-    // some phones report 0 inside a dialog) so nothing is cut off at the bottom
-    val navBarRoom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }.coerceAtLeast(32.dp)
+    // using activity root inset fallback when a dialog reports 0) so nothing is cut off at the bottom
+    val localView = LocalView.current
+    val reportedNavBottom = WindowInsets.navigationBars.getBottom(density)
+    val fallbackNavBottom = remember(localView) { resolveDialogBottomInsetPx(localView) }
+    val navBarRoom = with(density) { maxOf(reportedNavBottom, fallbackNavBottom).toDp() }.coerceAtLeast(32.dp)
     val screenHeightPx = with(density) { (configuration.screenHeightDp + 100).dp.toPx() }
     val scope = rememberCoroutineScope()
     val sheetOffsetY = remember { Animatable(screenHeightPx) }

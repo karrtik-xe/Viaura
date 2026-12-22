@@ -163,7 +163,11 @@ internal fun quickTargetForAudio(t: AudioTrackItem) = PlaylistQuickTarget(
     path = t.path,
     isAudio = true,
     result = com.example.util.OnlineTrackResult(
-        videoUrl = t.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX),
+        videoUrl = if (t.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
+            t.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+        } else {
+            t.path
+        },
         title = t.title,
         artist = t.artist,
         durationSec = t.durationMs / 1000L,
@@ -173,16 +177,26 @@ internal fun quickTargetForAudio(t: AudioTrackItem) = PlaylistQuickTarget(
     audio = t
 )
 
-internal fun quickTargetForVideo(v: VideoItem) = PlaylistQuickTarget(
-    path = v.path,
-    isAudio = false,
-    result = com.example.util.OnlineTrackResult(
-        videoUrl = v.path.removePrefix(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX),
-        title = v.displayName,
-        artist = v.channelName ?: "",
-        durationSec = v.durationMs / 1000L,
-        thumbnailUrl = v.thumbnailUrl,
-        uploadDateEpochMs = v.dateModified.takeIf { it > 0L }
-    ),
-    video = v
-)
+internal fun quickTargetForVideo(v: VideoItem): PlaylistQuickTarget {
+    val resolvedUrl = when {
+        v.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX) ->
+            com.example.util.OnlineVideoService.toWatchUrl(v.path)
+        v.path.startsWith("http://", ignoreCase = true) || v.path.startsWith("https://", ignoreCase = true) ->
+            v.path
+        v.uri != android.net.Uri.EMPTY -> v.uri.toString()
+        else -> v.path
+    }
+    return PlaylistQuickTarget(
+        path = v.path,
+        isAudio = false,
+        result = com.example.util.OnlineTrackResult(
+            videoUrl = resolvedUrl,
+            title = v.displayName,
+            artist = v.channelName ?: "",
+            durationSec = v.durationMs / 1000L,
+            thumbnailUrl = v.thumbnailUrl,
+            uploadDateEpochMs = v.dateModified.takeIf { it > 0L }
+        ),
+        video = v
+    )
+}

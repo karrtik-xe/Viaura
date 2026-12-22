@@ -60,19 +60,8 @@ import com.example.ui.theme.AccentSkyBlue
 @Composable
 internal fun AudioPlayerScreenState.AudioPlayerControlsAndToolSheets() {
 if (showAddToPlaylistDialog) {
-    val audioVideoItem = remember(track) {
-        VideoItem(
-            id = track.id,
-            displayName = track.title,
-            path = track.path,
-            uri = track.uri,
-            durationMs = track.durationMs,
-            sizeBytes = track.sizeBytes,
-            dateModified = track.dateModified
-        )
-    }
     AddToPlaylistDialog(
-        selectedVideos = listOf(audioVideoItem),
+        selectedAudioTracks = listOf(track),
         isDark = isDark,
         glassBlurTransparency = glassBlurTransparency,
         onDismiss = { showAddToPlaylistDialog = false }

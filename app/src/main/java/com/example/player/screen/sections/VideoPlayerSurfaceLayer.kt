@@ -73,7 +73,20 @@ internal fun VideoScalableSurfaceLayer(
             .clipToBounds(),
         contentAlignment = Alignment.Center
     ) {
-        val effectiveDisplayScale = if (state.isPinchZooming) targetDisplayScale else animatedDisplayScale
+        val orientationEase = remember { androidx.compose.animation.core.Animatable(1f) }
+        var lastOrientation by remember { androidx.compose.runtime.mutableIntStateOf(state.configuration.orientation) }
+        androidx.compose.runtime.LaunchedEffect(state.configuration.orientation) {
+            if (state.configuration.orientation != lastOrientation) {
+                lastOrientation = state.configuration.orientation
+                orientationEase.snapTo(0.96f)
+                orientationEase.animateTo(
+                    1f,
+                    androidx.compose.animation.core.tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+        val orientScale = orientationEase.value
+        val effectiveDisplayScale = (if (state.isPinchZooming) targetDisplayScale else animatedDisplayScale) * (0.985f + 0.015f * orientScale)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -113,6 +126,21 @@ internal fun VideoScalableSurfaceLayer(
                             parkedView
                         } else {
                             VideoPlayerEngineView(ctx).also { engineView ->
+                                val manualMode = when (state.decoderMode) {
+                                    DecoderMode.HW -> com.example.ui.state.HwAccelMode.PREFER
+                                    DecoderMode.SW -> com.example.ui.state.HwAccelMode.DISABLE
+                                    else -> com.example.ui.state.HwAccelMode.FORCE
+                                }
+                                controller.setDecoderChoice(state.decoderMode == DecoderMode.AUTO, manualMode)
+                                controller.setVideoOutputOptions(
+                                    state.uiState.playerSettings.hdrToneMapping,
+                                    state.uiState.playerSettings.smoothMotion,
+                                    state.uiState.playerSettings.deinterlaceMode,
+                                    state.outputCaps.displayHdr,
+                                    state.weakPhone
+                                )
+                                controller.setVideoFilterAndAdjustments(state.videoFilterPreset, state.manualVideoAdjustments)
+                                controller.setVideoTransform(state.isVideoFlippedVertically, state.isVideoMirrored)
                                 controller.attach(engineView, coroutineScope)
                                 state.miniViewHolder[0] = engineView
                             }

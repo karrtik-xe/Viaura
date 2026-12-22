@@ -698,7 +698,8 @@ AnimatedVisibility(
 
 if (playlistTargets.isNotEmpty()) {
     com.example.ui.components.AddToPlaylistDialog(
-        selectedVideos = playlistTargets.map { it.toOnlineVideoItem() },
+        selectedVideos = if (isAudioMode) emptyList() else playlistTargets.map { it.toOnlineVideoItem() },
+        selectedAudioTracks = if (isAudioMode) playlistTargets.map { it.toAudioTrackItem() } else emptyList(),
         isDark = isDark,
         glassBlurTransparency = glassBlurTransparency,
         onDismiss = { onSetPlaylistTargets(emptyList()) },

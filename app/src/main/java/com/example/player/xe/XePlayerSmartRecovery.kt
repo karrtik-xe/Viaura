@@ -230,7 +230,20 @@ internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer,
     })
     // Resolution adaptation, step 0: never ask a multi-quality stream for more than the display shows or the
     // hardware decoder can decode in real time. Single-quality files are untouched (constraints are soft).
-    s.capShortSide = DeviceQualityCap.maxDecodableHeight() ?: Int.MAX_VALUE
+    // Peek cached cap first so player creation never blocks the Main thread scanning MediaCodecList; warm asynchronously.
+    val cachedCap = DeviceQualityCap.peekMaxDecodableHeight()
+    s.capShortSide = cachedCap ?: Int.MAX_VALUE
+    if (cachedCap == null) {
+        playerScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val computed = DeviceQualityCap.maxDecodableHeight() ?: return@launch
+            mainHandler.post {
+                if (!isReleased) {
+                    s.capShortSide = computed
+                    applyMaxVideoSize(player, computed)
+                }
+            }
+        }
+    }
     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
         .setViewportSizeToPhysicalDisplaySize(appCtx, true)
         .build()
@@ -242,7 +255,7 @@ internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer,
 internal fun ViauraPlayerController.smartOnNewMedia(player: ExoPlayer, keepHistory: Boolean) {
     recovery.onNewMedia(keepHistory, isLocalMedia = !isNetworkSource())
     if (!keepHistory) {
-        recovery.capShortSide = DeviceQualityCap.maxDecodableHeight() ?: Int.MAX_VALUE
+        recovery.capShortSide = DeviceQualityCap.peekMaxDecodableHeight() ?: Int.MAX_VALUE
         applyMaxVideoSize(player, recovery.capShortSide)
     }
 }

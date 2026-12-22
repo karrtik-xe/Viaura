@@ -701,15 +701,13 @@ object MusicTaste {
             Played(k.removePrefix("t:"), o.optString("title"), o.optString("artist"), o.optString("thumb").ifBlank { null }, o.optLong("dur"), o.optLong("last"), o.optInt("plays"), o.optInt("comp"))
         }.sortedByDescending { it.last }.take(n)
 
-    /** A song must be listened to this many times (really listened, not skipped) to enter the speed dial. */
-    const val SPEED_DIAL_MIN_PLAYS = 3
-    /** A song not heard for this many days leaves the speed dial (it fades to the back before that). */
-    const val SPEED_DIAL_MAX_IDLE_DAYS = 4
+    /** Minimum plays to enter the speed dial (1 so picked/played tracks stay available in Your orbit). */
+    const val SPEED_DIAL_MIN_PLAYS = 1
+    /** Days before an inactive song ages out of the speed dial. */
+    const val SPEED_DIAL_MAX_IDLE_DAYS = 30
 
     /**
-     * The speed dial songs: only songs the listener keeps replaying (at least [SPEED_DIAL_MIN_PLAYS] real listens), best first.
-     * The score falls with every day a song is not played again, so songs he lost interest in slide to the back and are gone
-     * after [SPEED_DIAL_MAX_IDLE_DAYS] days without a replay.
+     * The speed dial songs: replayed & recently chosen tracks (at least [SPEED_DIAL_MIN_PLAYS] listen), best first.
      */
     fun speedDialSongs(c: Context, limit: Int): List<Played> {
         val now = System.currentTimeMillis()
@@ -719,7 +717,7 @@ object MusicTaste {
                 Played(k.removePrefix("t:"), o.optString("title"), o.optString("artist"), o.optString("thumb").ifBlank { null }, o.optLong("dur"), o.optLong("last"), o.optInt("plays"), o.optInt("comp"))
             }
             .filter { it.title.isNotBlank() && it.plays >= SPEED_DIAL_MIN_PLAYS && (now - it.last) < SPEED_DIAL_MAX_IDLE_DAYS * dayMs }
-            .sortedByDescending { it.plays * Math.pow(0.5, (now - it.last) / dayMs / 1.5) }
+            .sortedByDescending { (it.plays.coerceAtLeast(1) + it.completes) * Math.pow(0.5, (now - it.last) / dayMs / 5.0) }
             .take(limit)
     }
 

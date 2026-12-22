@@ -492,6 +492,23 @@ fun AudioTrackListCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (com.example.util.isOnlineMediaPath(track.path)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(com.example.ui.components.chipTone(if (isDark) AccentSkyBlue.copy(alpha = 0.22f) else AccentSkyBlue.copy(alpha = 0.14f)))
+                                    .border(1.dp, AccentSkyBlue.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Audio",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) AccentSkyBlue else AccentSkyBlueStrong
+                                )
+                            }
+                        }
+
                         // Lyrics Chip (replaces the old separate Extension chip): shows when the track has lyrics
                         if (visibleFields.showLyrics && track.hasLyrics) {
                             Box(

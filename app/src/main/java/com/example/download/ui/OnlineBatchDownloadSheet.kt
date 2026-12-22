@@ -5,10 +5,16 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -194,15 +200,107 @@ internal object OnlineBatchDownloader {
 private val VIDEO_TARGETS = listOf(0 to "Best available", 2160 to "2160p (4K)", 1440 to "1440p", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p", 240 to "240p")
 private val AUDIO_TARGETS = listOf(0 to "Best available", 320 to "320 kbps", 256 to "256 kbps", 192 to "192 kbps", 160 to "160 kbps", 128 to "128 kbps", 96 to "96 kbps", 64 to "64 kbps")
 
-/** Shows the batch panel for [requests] (several items picked with the swipe toolbar). */
+/** Shows the batch panel for [requests] (several items picked with the swipe toolbar or a full playlist). */
 @Composable
 fun OnlineBatchDownloadHost(requests: List<DownloadRequest>?, isDark: Boolean, glassBlurTransparency: Float, onDismiss: () -> Unit) {
     val r = requests ?: return
-    OnlineBatchDownloadSheet(r, isDark, glassBlurTransparency, onDismiss)
+    OnlineBatchDownloadSheet(r, isDark, glassBlurTransparency, onDismiss = onDismiss)
+}
+
+/**
+ * Checks whether [rawUrl] refers to a dedicated playlist/album link (or watch URL carrying a non-Mix playlist id).
+ */
+internal fun extractDownloadablePlaylistId(rawUrl: String): String? {
+    val trimmed = rawUrl.trim()
+    val lower = trimmed.lowercase(java.util.Locale.ROOT)
+    if (lower.contains("open.spotify.com/playlist/") ||
+        lower.contains("open.spotify.com/album/") ||
+        lower.contains("spotify.link/")
+    ) {
+        return trimmed
+    }
+    if (lower.contains("list=")) {
+        val listId = trimmed.substringAfter("list=").substringBefore("&").substringBefore("#").trim()
+        if (listId.isNotBlank() && !listId.startsWith("RD", ignoreCase = true) && !listId.equals("WL", ignoreCase = true)) {
+            return listId
+        }
+    }
+    return null
+}
+
+/** True when [rawUrl] is directly a playlist/album container link rather than a single video/track link. */
+internal fun isDedicatedPlaylistUrl(rawUrl: String): Boolean {
+    val lower = rawUrl.trim().lowercase(java.util.Locale.ROOT)
+    if (lower.contains("open.spotify.com/playlist/") ||
+        lower.contains("open.spotify.com/album/") ||
+        (lower.contains("spotify.link/") && !lower.contains("/track/"))
+    ) return true
+    if (extractDownloadablePlaylistId(rawUrl) == null) return false
+    val hasSingleVideo = lower.contains("v=") || lower.contains("youtu.be/") || lower.contains("/shorts/")
+    return !hasSingleVideo
+}
+
+internal suspend fun resolvePlaylistDownloadRequests(
+    context: android.content.Context,
+    url: String,
+    preferAudio: Boolean
+): Pair<String, List<DownloadRequest>>? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    val ytmOrSpotify = com.example.util.OnlineMusicService.fetchPlaylistDetails(url)
+    if (ytmOrSpotify != null && ytmOrSpotify.tracks.isNotEmpty()) {
+        val items = ytmOrSpotify.tracks.map { t ->
+            DownloadRequest(
+                url = t.videoUrl,
+                title = t.title,
+                author = t.artist.ifBlank { ytmOrSpotify.author },
+                thumbnail = t.thumbnailUrl ?: ytmOrSpotify.coverUrl,
+                audio = preferAudio
+            )
+        }
+        return@withContext ytmOrSpotify.title.ifBlank { "Playlist" } to items
+    }
+    // Generic fallback via yt-dlp flat-playlist JSON (SoundCloud, Bandcamp, generic web playlists)
+    if (com.example.BuildConfig.ENABLE_YTDLP && com.example.ytdlp.YtdlpManager.isInstalled(context)) {
+        try {
+            val res = com.example.ytdlp.YtdlpManager.execute(
+                context,
+                url,
+                listOf("--flat-playlist", "--dump-single-json", "--no-warnings", "--ignore-errors")
+            )
+            val json = org.json.JSONObject(res.out.orEmpty())
+            val entries = json.optJSONArray("entries")
+            if (entries != null && entries.length() > 0) {
+                val plTitle = json.optString("title").ifBlank { "Playlist" }
+                val plUploader = json.optString("uploader").ifBlank { json.optString("channel") }
+                val items = ArrayList<DownloadRequest>(entries.length())
+                for (i in 0 until entries.length()) {
+                    val e = entries.optJSONObject(i) ?: continue
+                    val entryUrl = e.optString("webpage_url").ifBlank { e.optString("url") }
+                    if (entryUrl.isBlank()) continue
+                    val fullUrl = when {
+                        entryUrl.startsWith("http", true) -> entryUrl
+                        url.contains("youtube.com", true) || url.contains("youtu.be", true) ->
+                            "https://www.youtube.com/watch?v=$entryUrl"
+                        else -> entryUrl
+                    }
+                    items += DownloadRequest(
+                        url = fullUrl,
+                        title = e.optString("title").ifBlank { "Item ${i + 1}" },
+                        author = e.optString("uploader").ifBlank { plUploader }.ifBlank { null },
+                        thumbnail = e.optString("thumbnail").ifBlank { null },
+                        audio = preferAudio
+                    )
+                }
+                if (items.isNotEmpty()) return@withContext plTitle to items
+            }
+        } catch (_: Throwable) {
+        }
+    }
+    null
 }
 
 /** One selected item of the batch panel: what the person edits (title, author) and what was found out about the link. */
 private class BatchRow(val req: DownloadRequest) {
+    var selected by mutableStateOf(true)
     var title by mutableStateOf(req.title)
     var author by mutableStateOf(req.author.orEmpty())
     var info by mutableStateOf<LinkInfo?>(null)
@@ -213,11 +311,19 @@ private class BatchRow(val req: DownloadRequest) {
 }
 
 @Composable
-private fun OnlineBatchDownloadSheet(requests: List<DownloadRequest>, isDark: Boolean, glassBlurTransparency: Float, onDismiss: () -> Unit) {
+internal fun OnlineBatchDownloadSheet(
+    requests: List<DownloadRequest>,
+    isDark: Boolean,
+    glassBlurTransparency: Float,
+    playlistTitle: String? = null,
+    allowModeSwitch: Boolean = false,
+    forceAudioOnly: Boolean = false,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val primary = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondary = if (isDark) DarkTextSecondary else LightTextSecondary
-    val audio = requests.all { it.audio }
+    var audio by remember(requests, forceAudioOnly) { mutableStateOf(forceAudioOnly || requests.all { it.audio }) }
     val rows = remember(requests) { requests.map { BatchRow(it) } }
 
     // The quality of Settings > Network > Media is chosen from the very first frame and stays until the person picks
@@ -293,18 +399,34 @@ private fun OnlineBatchDownloadSheet(requests: List<DownloadRequest>, isDark: Bo
             Triple(listOf(v.label, v.codecName).filter { it.isNotBlank() }.joinToString(" · "), bytes, v.sizeApprox)
         }
     }
+    val selectedRows = rows.filter { it.selected }
     val summaries = rows.map { summaryOf(it) }
-    val totalBytes = summaries.sumOf { (it?.second ?: 0L).coerceAtLeast(0L) }
-    val totalApprox = summaries.any { it != null && (it.third || it.second <= 0L) }
+    val totalBytes = rows.indices.filter { rows[it].selected }.sumOf { (summaries[it]?.second ?: 0L).coerceAtLeast(0L) }
+    val totalApprox = rows.indices.filter { rows[it].selected }.any { summaries[it] != null && (summaries[it]!!.third || summaries[it]!!.second <= 0L) }
+    val allChecked = rows.isNotEmpty() && rows.all { it.selected }
 
     DownloadGlassSheet(isDark, glassBlurTransparency, onDismiss) {
         DownloadSheetHeader(
-            title = if (audio) "Download audio" else "Download", subtitle = "${requests.size} ${if (audio) "audio" else "video"}${if (requests.size == 1) "" else "s"} selected" + (if (totalBytes > 0L) " · " + (if (totalApprox) "~" else "") + DownloadFormat.bytes(totalBytes) else ""),
-            primary = primary, secondary = secondary, enabled = true
+            title = if (playlistTitle != null) playlistTitle else if (audio) "Download audio" else "Download",
+            subtitle = "${selectedRows.size} of ${requests.size} ${if (audio) "audio" else "video"}${if (requests.size == 1) "" else "s"} selected" + (if (totalBytes > 0L) " · " + (if (totalApprox) "~" else "") + DownloadFormat.bytes(totalBytes) else ""),
+            primary = primary, secondary = secondary, enabled = selectedRows.isNotEmpty()
         ) {
-            val edited = rows.associate { it.req.url to BatchEdit(it.title.trim(), it.author.trim(), it.videoKey, it.audioKey) }
-            OnlineBatchDownloader.start(context, requests, audio, if (audio) audioTarget else target, edited)
+            val activeRequests = selectedRows.map { it.req.copy(audio = audio) }
+            val edited = selectedRows.associate { it.req.url to BatchEdit(it.title.trim(), it.author.trim(), it.videoKey, it.audioKey) }
+            OnlineBatchDownloader.start(context, activeRequests, audio, if (audio) audioTarget else target, edited)
             onDismiss()
+        }
+        if (allowModeSwitch && !forceAudioOnly) {
+            DownloadModeTabs(listOf("Audio", "Video"), if (audio) 0 else 1, primary, secondary, { audio = it == 0 })
+        }
+        if (rows.size > 1) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("${selectedRows.size} / ${rows.size} selected", fontSize = 12.5.sp, color = secondary)
+                SheetTextAction(if (allChecked) "Clear all" else "Select all") {
+                    val targetChecked = !allChecked
+                    rows.forEach { it.selected = targetChecked }
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -312,14 +434,37 @@ private fun OnlineBatchDownloadSheet(requests: List<DownloadRequest>, isDark: Bo
             Row(modifier = Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AccentSkyBlue)
                 Spacer(Modifier.width(10.dp))
-                Text("Checking the qualities of each video… $probed of ${rows.size}", fontSize = 13.sp, color = secondary)
+                Text("Checking the qualities of each ${if (audio) "track" else "video"}… $probed of ${rows.size}", fontSize = 13.sp, color = secondary)
             }
         }
 
-        // ---- the selected items, one below the other: cover + title + author (editable) and what will be downloaded ----
+        // ---- the selected items, one below the other: toggle + cover + title + author (editable) and what will be downloaded ----
         Spacer(Modifier.height(6.dp))
         rows.forEachIndexed { i, row ->
             if (i > 0) Spacer(Modifier.height(26.dp))
+            if (rows.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { row.selected = !row.selected },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = row.selected,
+                        onCheckedChange = { row.selected = it },
+                        colors = CheckboxDefaults.colors(checkedColor = AccentSkyBlue, uncheckedColor = secondary, checkmarkColor = androidx.compose.ui.graphics.Color.White)
+                    )
+                    Text(
+                        text = "#${i + 1} · ${row.title.ifBlank { row.req.url }}",
+                        fontSize = 13.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        color = if (row.selected) primary else secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
             // thumbnail in its own ratio, the title below it (the author is taken from the link)
             SheetThumbnailBanner(
                 thumbnail = row.info?.thumbnailUrl?.takeIf { it.isNotBlank() } ?: row.req.thumbnail,

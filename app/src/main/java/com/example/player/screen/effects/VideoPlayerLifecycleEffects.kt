@@ -70,8 +70,9 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
 
     // Physical orientation follows the selected Player Settings mode.
     DisposableEffect(uiState.playerSettings.orientation, uiState.playerSettings.portraitChannelPlayer) {
+        applySeamlessRotationAnimation(activity?.window)
         val requested = when (uiState.playerSettings.orientation) {
-            "VIDEO" -> if (state.entryVideoIsWide || state.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "VIDEO" -> if (state.entryVideoIsWide || state.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "REVERSE_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             "SENSOR_PORTRAIT" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -86,6 +87,11 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         }
         onDispose {
             if (ActivePlayerSession.currentId == myPlayerSessionId) {
+                activity?.window?.let { window ->
+                    val params = window.attributes
+                    params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
+                    window.attributes = params
+                }
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
         }
@@ -115,12 +121,8 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         if (state.entryFakeLandscape && state.isLandscape) {
             androidx.compose.runtime.withFrameNanos { }
             state.entryFakeLandscape = false
-            activity?.window?.let { window ->
-                val params = window.attributes
-                params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE
-                window.attributes = params
-            }
-            if (state.entryRequestedMode == "SENSOR_LANDSCAPE") {
+            applySeamlessRotationAnimation(activity?.window)
+            if (state.entryRequestedMode == "SENSOR_LANDSCAPE" || state.entryRequestedMode == "VIDEO") {
                 activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
         }

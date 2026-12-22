@@ -182,9 +182,20 @@ private class Anime4kRenderer(
     @Volatile private var decoderSurface: Surface? = null
 
     private var oesProgram = 0
+    private var oesPosLoc = -1; private var oesUvLoc = -1; private var oesMatLoc = -1; private var oesTexLoc = -1
+
     private var restoreProgram = 0
+    private var resPosLoc = -1; private var resUvLoc = -1; private var resTexLoc = -1; private var resTexelLoc = -1
+    private var resLineLoc = -1; private var resDenoiseLoc = -1; private var resDeintLoc = -1
+    private var resHdrKindLoc = -1; private var resToneLoc = -1; private var resBt2020Loc = -1; private var resPeakLoc = -1
+
     private var compositeProgram = 0
+    private var compPosLoc = -1; private var compUvLoc = -1; private var compTexLoc = -1; private var compTexelLoc = -1
+    private var compSharpLoc = -1; private var compDebandLoc = -1; private var compHasCmLoc = -1
+    private var compCmLoc = -1; private var compOffLoc = -1
+
     private var smoothProgram = 0
+    private var smPosLoc = -1; private var smUvLoc = -1; private var smPrevLoc = -1; private var smCurrLoc = -1; private var smBlendLoc = -1
 
     private var fboIdA = 0
     private var fboTexA = 0
@@ -292,9 +303,24 @@ private class Anime4kRenderer(
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
 
         oesProgram = buildProgram(XeGlShaderPrograms.VS_OES, XeGlShaderPrograms.FS_OES)
-        restoreProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_ANIME4K_RESTORE)
+        if (oesProgram != 0) {
+            oesPosLoc = GLES20.glGetAttribLocation(oesProgram, "aPos")
+            oesUvLoc = GLES20.glGetAttribLocation(oesProgram, "aTexCoord")
+            oesMatLoc = GLES20.glGetUniformLocation(oesProgram, "uTexMatrix")
+            oesTexLoc = GLES20.glGetUniformLocation(oesProgram, "uOesTex")
+        }
         compositeProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_ANIME4K_COMPOSITE)
-        smoothProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_SMOOTH_MOTION)
+        if (compositeProgram != 0) {
+            compPosLoc = GLES20.glGetAttribLocation(compositeProgram, "aPos")
+            compUvLoc = GLES20.glGetAttribLocation(compositeProgram, "aTexCoord")
+            compTexLoc = GLES20.glGetUniformLocation(compositeProgram, "uTex")
+            compTexelLoc = GLES20.glGetUniformLocation(compositeProgram, "uTexel")
+            compSharpLoc = GLES20.glGetUniformLocation(compositeProgram, "uSharp")
+            compDebandLoc = GLES20.glGetUniformLocation(compositeProgram, "uDeband")
+            compHasCmLoc = GLES20.glGetUniformLocation(compositeProgram, "uHasColorMat")
+            compCmLoc = GLES20.glGetUniformLocation(compositeProgram, "uColorMat")
+            compOffLoc = GLES20.glGetUniformLocation(compositeProgram, "uColorOffset")
+        }
 
         val oldSurf = decoderSurface
         val oldSt = surfaceTexture
@@ -332,10 +358,21 @@ private class Anime4kRenderer(
             } catch (_: Throwable) {}
         }
 
-        if (oesProgram == 0 || restoreProgram == 0 || compositeProgram == 0) return
+        if (oesProgram == 0 || compositeProgram == 0) return
 
         val c = cfg
-        val useSmoothMotion = c.smoothMotion && !c.weakDevice && !smoothMotionThrottled && smoothProgram != 0 && playbackActive
+        val wantSmoothNow = c.smoothMotion && !c.weakDevice && !smoothMotionThrottled && playbackActive
+        if (wantSmoothNow && smoothProgram == 0) {
+            smoothProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_SMOOTH_MOTION)
+            if (smoothProgram != 0) {
+                smPosLoc = GLES20.glGetAttribLocation(smoothProgram, "aPos")
+                smUvLoc = GLES20.glGetAttribLocation(smoothProgram, "aTexCoord")
+                smPrevLoc = GLES20.glGetUniformLocation(smoothProgram, "uPrevTex")
+                smCurrLoc = GLES20.glGetUniformLocation(smoothProgram, "uCurrTex")
+                smBlendLoc = GLES20.glGetUniformLocation(smoothProgram, "uBlend")
+            }
+        }
+        val useSmoothMotion = wantSmoothNow && smoothProgram != 0
         val (workW, workH) = computeWorkingSize()
         ensureFbos(workW, workH)
         if (useSmoothMotion) {
@@ -378,12 +415,12 @@ private class Anime4kRenderer(
             val blend = if (hasPrevFrame) ((startNs - currArrivalNs).toFloat() / denom).coerceIn(0f, 1f) else 1f
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, prevTex)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(smoothProgram, "uPrevTex"), 0)
+            GLES20.glUniform1i(smPrevLoc, 0)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexCurr)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(smoothProgram, "uCurrTex"), 1)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(smoothProgram, "uBlend"), blend)
-            drawQuad(smoothProgram)
+            GLES20.glUniform1i(smCurrLoc, 1)
+            GLES20.glUniform1f(smBlendLoc, blend)
+            drawQuad(smPosLoc, smUvLoc)
         }
 
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startNs) / 1_000_000L
@@ -437,13 +474,30 @@ private class Anime4kRenderer(
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdA)
         GLES20.glViewport(0, 0, fboW, fboH)
         GLES20.glUseProgram(oesProgram)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(oesProgram, "uTexMatrix"), 1, false, finalTexMat, 0)
+        GLES20.glUniformMatrix4fv(oesMatLoc, 1, false, finalTexMat, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(oesProgram, "uOesTex"), 0)
-        drawQuad(oesProgram)
+        GLES20.glUniform1i(oesTexLoc, 0)
+        drawQuad(oesPosLoc, oesUvLoc)
 
         if (needsRestorePass(c)) {
+            if (restoreProgram == 0) {
+                restoreProgram = buildProgram(XeGlShaderPrograms.VS_QUAD, XeGlShaderPrograms.FS_ANIME4K_RESTORE)
+                if (restoreProgram != 0) {
+                    resPosLoc = GLES20.glGetAttribLocation(restoreProgram, "aPos")
+                    resUvLoc = GLES20.glGetAttribLocation(restoreProgram, "aTexCoord")
+                    resTexLoc = GLES20.glGetUniformLocation(restoreProgram, "uTex")
+                    resTexelLoc = GLES20.glGetUniformLocation(restoreProgram, "uTexel")
+                    resLineLoc = GLES20.glGetUniformLocation(restoreProgram, "uLineStrength")
+                    resDenoiseLoc = GLES20.glGetUniformLocation(restoreProgram, "uDenoise")
+                    resDeintLoc = GLES20.glGetUniformLocation(restoreProgram, "uDeinterlace")
+                    resHdrKindLoc = GLES20.glGetUniformLocation(restoreProgram, "uHdrKind")
+                    resToneLoc = GLES20.glGetUniformLocation(restoreProgram, "uToneMapMode")
+                    resBt2020Loc = GLES20.glGetUniformLocation(restoreProgram, "uIsBt2020")
+                    resPeakLoc = GLES20.glGetUniformLocation(restoreProgram, "uHdrPeakNits")
+                }
+            }
+            if (restoreProgram == 0) return
             val (lineStrength, baseDenoise, _) = anime4kParams(c.mode)
             val effDenoise = (baseDenoise + (c.denoise / 100f) * 0.65f).coerceIn(0f, 1f)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIdB)
@@ -451,16 +505,16 @@ private class Anime4kRenderer(
             GLES20.glUseProgram(restoreProgram)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTexA)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(restoreProgram, "uTex"), 0)
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(restoreProgram, "uTexel"), 1f / fboW, 1f / fboH)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uLineStrength"), lineStrength)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uDenoise"), effDenoise)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uDeinterlace"), if (c.deinterlace) 1f else 0f)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uHdrKind"), c.hdrKind.code.toFloat())
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uToneMapMode"), c.toneMapCurve.shaderCode.toFloat())
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uIsBt2020"), if (c.isBt2020) 1f else 0f)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(restoreProgram, "uHdrPeakNits"), c.hdrPeakNits)
-            drawQuad(restoreProgram)
+            GLES20.glUniform1i(resTexLoc, 0)
+            GLES20.glUniform2f(resTexelLoc, 1f / fboW, 1f / fboH)
+            GLES20.glUniform1f(resLineLoc, lineStrength)
+            GLES20.glUniform1f(resDenoiseLoc, effDenoise)
+            GLES20.glUniform1f(resDeintLoc, if (c.deinterlace) 1f else 0f)
+            GLES20.glUniform1f(resHdrKindLoc, c.hdrKind.code.toFloat())
+            GLES20.glUniform1f(resToneLoc, c.toneMapCurve.shaderCode.toFloat())
+            GLES20.glUniform1f(resBt2020Loc, if (c.isBt2020) 1f else 0f)
+            GLES20.glUniform1f(resPeakLoc, c.hdrPeakNits)
+            drawQuad(resPosLoc, resUvLoc)
         }
     }
 
@@ -474,16 +528,16 @@ private class Anime4kRenderer(
         GLES20.glUseProgram(compositeProgram)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sourceTex)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(compositeProgram, "uTex"), 0)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(compositeProgram, "uTexel"), 1f / fboW, 1f / fboH)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uSharp"), effSharp)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uDeband"), effDeband)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(compositeProgram, "uHasColorMat"), if (hasColorMatrix) 1f else 0f)
+        GLES20.glUniform1i(compTexLoc, 0)
+        GLES20.glUniform2f(compTexelLoc, 1f / fboW, 1f / fboH)
+        GLES20.glUniform1f(compSharpLoc, effSharp)
+        GLES20.glUniform1f(compDebandLoc, effDeband)
+        GLES20.glUniform1f(compHasCmLoc, if (hasColorMatrix) 1f else 0f)
         if (hasColorMatrix) {
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorMat"), 1, false, colorMat4, 0)
-            GLES20.glUniform4fv(GLES20.glGetUniformLocation(compositeProgram, "uColorOffset"), 1, colorOffset4, 0)
+            GLES20.glUniformMatrix4fv(compCmLoc, 1, false, colorMat4, 0)
+            GLES20.glUniform4fv(compOffLoc, 1, colorOffset4, 0)
         }
-        drawQuad(compositeProgram)
+        drawQuad(compPosLoc, compUvLoc)
     }
 
     private fun anime4kParams(mode: Anime4kMode): QuadParams = when (mode) {
@@ -496,9 +550,7 @@ private class Anime4kRenderer(
 
     private data class QuadParams(val line: Float, val denoise: Float, val sharp: Float, val deband: Boolean)
 
-    private fun drawQuad(program: Int) {
-        val posLoc = GLES20.glGetAttribLocation(program, "aPos")
-        val uvLoc = GLES20.glGetAttribLocation(program, "aTexCoord")
+    private fun drawQuad(posLoc: Int, uvLoc: Int) {
         quadBuf.position(0)
         GLES20.glEnableVertexAttribArray(posLoc)
         GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 16, quadBuf)

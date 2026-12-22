@@ -67,18 +67,21 @@ fun configureEdgeToEdgeDialogWindow(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT
             )
-            // Some phones (black status / navigation bar, notch hidden, 3-button navigation, older Android / OEM skins) resolve
-            // MATCH_PARENT to the app area only, while FLAG_LAYOUT_IN_SCREEN starts the window at the very top of the display.
-            // The window is then shifted up and every sheet looks lifted, with the app showing below it. So the window is
-            // pinned to the REAL display size, from (0,0). Skipped in split-screen / freeform / PiP where the window is smaller.
+            // Anchor the dialog to the bottom edge so on phones with hidden notches, 3-button nav, or
+            // OEM compat modes where the top area is inset or DialogLayout measures screenHeightDp < decor.height,
+            // the bottom sheet NEVER lifts off the bottom of the screen.
             pinDialogWindowToDisplay(win, view)
+            (view.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
+                flp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                flp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                flp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
+                view.layoutParams = flp
+            }
             win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             win.clearFlags(
                 WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
                 WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
             )
-            // The window must reach under the status / navigation bar, otherwise the strip behind the clock and
-            // network icons is NOT dimmed / blurred and shows the plain app colour (a different shade).
             win.addFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -93,6 +96,7 @@ fun configureEdgeToEdgeDialogWindow(
                         }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         fitInsetsTypes = 0
+                        fitInsetsSides = 0
                     }
                 }
             }
@@ -171,7 +175,7 @@ private fun pinDialogWindowToDisplay(win: android.view.Window, view: android.vie
             height = dm.heightPixels
         }
         if (width <= 0 || height <= 0) return
-        win.setGravity(android.view.Gravity.TOP or android.view.Gravity.START)
+        win.setGravity(android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
         val lp = win.attributes
         if (lp.x != 0 || lp.y != 0 || lp.width != width || lp.height != height) {
             lp.x = 0
@@ -181,6 +185,23 @@ private fun pinDialogWindowToDisplay(win: android.view.Window, view: android.vie
             win.attributes = lp
         }
     } catch (_: Throwable) {
+    }
+}
+
+/**
+ * Returns the bottom inset in pixels reliably even inside a Dialog where fitInsetsTypes = 0 zeroes
+ * Jetpack Compose's WindowInsets.navigationBars on some phones.
+ */
+internal fun resolveDialogBottomInsetPx(view: android.view.View): Int {
+    return try {
+        val rootInsets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+        val sys = rootInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val actDecor = findActivity(view.context)?.window?.decorView
+        val actInsets = actDecor?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it) }
+            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        maxOf(sys, actInsets)
+    } catch (_: Throwable) {
+        0
     }
 }
 
@@ -249,24 +270,29 @@ private fun installDialogFrameSync(view: android.view.View) {
                 }
                 val loc = IntArray(2)
                 decor.getLocationOnScreen(loc)
-                val dx = 0 - loc[0]
-                val dy = 0 - loc[1]
+                val bottom = loc[1] + decor.height
+                val bottomGap = display[1] - bottom
                 val dw = display[0] - decor.width
                 val dh = display[1] - decor.height
-                if (kotlin.math.abs(dx) <= 1 && kotlin.math.abs(dy) <= 1 && kotlin.math.abs(dw) <= 1 && kotlin.math.abs(dh) <= 1) {
+                // Pin root DialogLayout to bottom of decorView so Compose screenHeightDp capping never leaves an empty bottom strip.
+                (view.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
+                    if (flp.gravity != (android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)) {
+                        flp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
+                        view.layoutParams = flp
+                    }
+                }
+                if (kotlin.math.abs(bottomGap) <= 1 && kotlin.math.abs(dw) <= 1 && kotlin.math.abs(dh) <= 1) {
                     return@OnGlobalLayoutListener
                 }
                 if (fixes >= 6) return@OnGlobalLayoutListener
                 fixes++
                 val lp = win.attributes
-                lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                lp.x = lp.x + dx
-                lp.y = lp.y + dy
-                val baseW = if (lp.width > 0) lp.width else decor.width
-                val baseH = if (lp.height > 0) lp.height else decor.height
-                // never grow past a sane bound if a phone refuses to honour the size
-                lp.width = (baseW + dw).coerceIn(display[0] / 2, display[0] * 5 / 4)
-                lp.height = (baseH + dh).coerceIn(display[1] / 2, display[1] * 5 / 4)
+                lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
+                lp.x = 0
+                lp.y = 0
+                // Never expand beyond real display height or shift lp.y negatively upward (that lifted the bottom edge!).
+                lp.width = display[0]
+                lp.height = display[1]
                 win.attributes = lp
             } catch (_: Throwable) {
             }

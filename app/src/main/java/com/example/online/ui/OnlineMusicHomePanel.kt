@@ -82,6 +82,7 @@ fun OnlineMusicPanel(
     val st = OnlineAudioFeedState
     var results by st::results
     var channelResults by st::channelResults
+    var playlistResults by st::playlistResults
     var isSearching by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
     var loadingVideoUrl by remember { mutableStateOf<String?>(null) }
@@ -153,6 +154,7 @@ fun OnlineMusicPanel(
         searchSuggestion = null
         isCorrectedSearch = false
         channelResults = emptyList()
+        playlistResults = emptyList()
         activeExtractor = null
         nextPage = null
         hasNextPage = false
@@ -319,6 +321,7 @@ fun OnlineMusicPanel(
                 results = saved
                 st.savedFeed = null
                 channelResults = emptyList()
+                playlistResults = emptyList()
                 activeExtractor = null
                 nextPage = null
                 hasNextPage = false
@@ -369,7 +372,7 @@ fun OnlineMusicPanel(
                 throw t
             } catch (_: Throwable) {
                 withContext(Dispatchers.Main) {
-                    if (searchToken == feedToken[0]) { results = emptyList(); channelResults = emptyList(); isSearching = false }
+                    if (searchToken == feedToken[0]) { results = emptyList(); channelResults = emptyList(); playlistResults = emptyList(); isSearching = false }
                     st.isRefreshing = false
                 }
                 return@launch
@@ -387,6 +390,7 @@ fun OnlineMusicPanel(
                 isCorrectedSearch = page.isCorrectedSearch
                 results = ranked
                 channelResults = page.channelResults
+                playlistResults = page.playlistResults
                 st.lastQuery = trimmed
                 st.initialized = true
                 isSearching = false
@@ -703,6 +707,7 @@ fun OnlineMusicPanel(
         results = results,
         hasSearchedOnce = hasSearchedOnce,
         channelResults = channelResults,
+        playlistResults = playlistResults,
         shownTracks = shownTracks,
         currentPlayingTrack = currentPlayingTrack,
         isPlaying = isPlaying,

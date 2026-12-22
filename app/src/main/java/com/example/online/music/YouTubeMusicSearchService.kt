@@ -127,7 +127,8 @@ object OnlineMusicService {
         val hasNextPage: Boolean,
         val searchSuggestion: String? = null,
         val isCorrectedSearch: Boolean = false,
-        val channelResults: List<OnlineChannelResult> = emptyList()
+        val channelResults: List<OnlineChannelResult> = emptyList(),
+        val playlistResults: List<OnlineHomePlaylist> = emptyList()
     )
 
     /** Search suggestion keywords for query autocompletion dropdown. */
@@ -250,9 +251,33 @@ object OnlineMusicService {
                 extractor.fetchPage()
                 extractor to extractor.initialPage
             }
+            val playlistsJob = async {
+                try {
+                    searchHomePlaylists(query, albums = false, limit = 8)
+                } catch (t: CancellationException) {
+                    throw t
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+            }
 
             val songsResults = songsJob.await()
             val (extractor, initialPage) = normalJob.await()
+            val musicPlaylists = playlistsJob.await()
+            val pagePlaylists = initialPage.items
+                .filterIsInstance<org.schabi.newpipe.extractor.playlist.PlaylistInfoItem>()
+                .mapNotNull { p ->
+                    val name = p.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    OnlineHomePlaylist(
+                        url = p.url,
+                        name = name,
+                        thumbnailUrl = extractBestThumbnailUrl(p.thumbnails, null),
+                        owner = (p.uploaderName ?: "").cleanUploaderName(),
+                        songCount = p.streamCount.coerceAtLeast(0L),
+                        isAlbum = false
+                    )
+                }
+            val combinedPlaylists = (musicPlaylists + pagePlaylists).distinctBy { it.url }.take(10)
             val normalResults = initialPage.items
                 .filterIsInstance<StreamInfoItem>()
                 .map { it.toOnlineTrackResult(query, fromMusicSongs = false) }
@@ -296,7 +321,8 @@ object OnlineMusicService {
                 hasNextPage = initialPage.hasNextPage(),
                 searchSuggestion = searchSuggestion,
                 isCorrectedSearch = isCorrected,
-                channelResults = channelResults
+                channelResults = channelResults,
+                playlistResults = combinedPlaylists
             )
             Pair(extractor, page)
         }

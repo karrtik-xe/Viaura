@@ -764,8 +764,13 @@ fun SettingsSheet(
                         pageViewportHeight = pageViewportHeight
                     )
                 // Seamless bottom navigation bar spacing:
-                // Ensures sheet background bleeds completely under the gesture pill without visual cut-off
-                Spacer(modifier = Modifier.navigationBarsPadding())
+                // Ensures sheet background bleeds completely under the gesture/3-button bar without visual cut-off
+                val navDensity = androidx.compose.ui.platform.LocalDensity.current
+                val navView = LocalView.current
+                val reportedBottomPx = WindowInsets.navigationBars.getBottom(navDensity)
+                val fallbackBottomPx = remember(navView) { com.example.ui.components.resolveDialogBottomInsetPx(navView) }
+                val effectiveNavDp = with(navDensity) { maxOf(reportedBottomPx, fallbackBottomPx).toDp() }
+                Spacer(modifier = Modifier.height(effectiveNavDp))
                 // Extra bottom scroll buffer so the last settings item can fully scroll
                 // into view above the nav bar on smaller-height screens instead of
                 // getting clipped at the bottom edge of the sheet.

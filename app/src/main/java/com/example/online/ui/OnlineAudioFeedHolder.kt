@@ -146,6 +146,7 @@ object OnlineSearchBridge {
 object OnlineAudioFeedState {
     var results by mutableStateOf<List<OnlineTrackResult>>(emptyList())
     var channelResults by mutableStateOf<List<OnlineChannelResult>>(emptyList())
+    var playlistResults by mutableStateOf<List<com.example.util.OnlineHomePlaylist>>(emptyList())
     var hasSearchedOnce by mutableStateOf(false)
     var extractor by mutableStateOf<SearchExtractor?>(null)
     var nextPage by mutableStateOf<Page?>(null)

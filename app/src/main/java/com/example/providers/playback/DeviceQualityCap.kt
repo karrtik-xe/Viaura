@@ -31,6 +31,11 @@ internal object DeviceQualityCap {
         cachedMaxHeight
     }
 
+    /** Non-blocking fast cache read for Main thread playback startup; returns null if not yet computed. */
+    fun peekMaxDecodableHeight(): Int? = synchronized(lock) {
+        if (computed) cachedMaxHeight else null
+    }
+
     private fun isHardware(info: MediaCodecInfo): Boolean {
         if (Build.VERSION.SDK_INT >= 29) return info.isHardwareAccelerated && !info.isSoftwareOnly
         val n = info.name.lowercase(Locale.US)

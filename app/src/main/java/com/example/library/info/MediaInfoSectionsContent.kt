@@ -243,6 +243,7 @@ internal fun MediaInfoContent(
                     }
                 }
                 val allVideoTracks = data.tracks.filter { it.trackType == MkvTrackType.VIDEO }
+                val isOnlineVideoMedia = isOnlineAudioPath(video.path) || isOnlineOrNetworkVideo(video)
                 items(tracks, key = { "v-${it.id}-${it.trackNumber}" }) { track ->
                     TrackCard(
                         track = track, type = MkvTrackType.VIDEO, thumbnail = mediaThumbnail, isDark = isDark, primary = primary,
@@ -251,18 +252,23 @@ internal fun MediaInfoContent(
                         onCopy = {
                             onCopy("Video Track #${track.trackNumber}: ${track.displayCodec} | ${track.displayResolution} | ${if (track.frameRate > 0) "%.3f FPS".format(Locale.US, track.frameRate) else ""} | ${trackLanguageLabel(track.language)}".trim())
                         },
+                        extractLabel = if (isOnlineVideoMedia && onOnlineDownload != null) "Download" else null,
                         onExtract = {
-                            val ext = videoExtension(track)
-                            val baseVideoName = sanitizeFileComponent(video.displayName.substringBeforeLast('.', video.displayName))
-                            val trackIndex = allVideoTracks.indexOfFirst { it.id == track.id && it.trackNumber == track.trackNumber }
-                                .takeIf { it >= 0 } ?: allVideoTracks.indexOf(track)
-                            val videoSuffix = if (trackIndex <= 0) "" else "${trackIndex + 1}"
-                            val outFileName = "$baseVideoName-video$videoSuffix.$ext"
-                            onExtract(outFileName) { uri ->
-                                onProgress(.12f, "Scanning video track...", outFileName)
-                                MkvManagerEngine.extractSingleTrack(
-                                    context, video.uri, data.metadata, track, uri
-                                ) { f, msg -> onProgress(f, msg, outFileName) }
+                            if (isOnlineVideoMedia && onOnlineDownload != null) {
+                                onOnlineDownload()
+                            } else {
+                                val ext = videoExtension(track)
+                                val baseVideoName = sanitizeFileComponent(video.displayName.substringBeforeLast('.', video.displayName))
+                                val trackIndex = allVideoTracks.indexOfFirst { it.id == track.id && it.trackNumber == track.trackNumber }
+                                    .takeIf { it >= 0 } ?: allVideoTracks.indexOf(track)
+                                val videoSuffix = if (trackIndex <= 0) "" else "${trackIndex + 1}"
+                                val outFileName = "$baseVideoName-video$videoSuffix.$ext"
+                                onExtract(outFileName) { uri ->
+                                    onProgress(.12f, "Scanning video track...", outFileName)
+                                    MkvManagerEngine.extractSingleTrack(
+                                        context, video.uri, data.metadata, track, uri
+                                    ) { f, msg -> onProgress(f, msg, outFileName) }
+                                }
                             }
                         }
                     )
@@ -298,7 +304,7 @@ internal fun MediaInfoContent(
                     }
                 }
                 items(tracks, key = { "a-${it.id}-${it.trackNumber}" }) { track ->
-                    val isOnlineAudioTrack = isOnlineAudioPath(video.path)
+                    val isOnlineAudioOrVideo = isOnlineAudioPath(video.path) || isOnlineOrNetworkVideo(video)
                     TrackCard(
                         track = track, type = MkvTrackType.AUDIO, isDark = isDark, primary = primary,
                         secondary = secondary, surface = surface, border = border,
@@ -306,9 +312,9 @@ internal fun MediaInfoContent(
                         onCopy = {
                             onCopy("Audio Track #${track.trackNumber}: ${track.displayCodec} | ${channelLabel(track.channels)} | ${if (track.sampleRate > 0) "${track.sampleRate} Hz" else ""} | ${trackLanguageLabel(track.language)}".trim())
                         },
-                        extractLabel = if (isOnlineAudioTrack && onOnlineDownload != null) "Download" else null,
+                        extractLabel = if (isOnlineAudioOrVideo && onOnlineDownload != null) "Download" else null,
                         onExtract = {
-                            if (isOnlineAudioTrack && onOnlineDownload != null) {
+                            if (isOnlineAudioOrVideo && onOnlineDownload != null) {
                                 onOnlineDownload()
                             } else {
                                 val ext = audioExtension(track)

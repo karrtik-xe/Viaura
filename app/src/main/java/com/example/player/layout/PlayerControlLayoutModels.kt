@@ -379,6 +379,7 @@ data class PlayerLayoutConfig(
         )
 
         val defaultPortraitTopControls = listOf(
+            PlayerControlId.CHAPTER,
             PlayerControlId.SUBTITLES,
             PlayerControlId.AUDIO_TRACK,
             PlayerControlId.MORE_OPTIONS

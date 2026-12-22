@@ -300,7 +300,7 @@ Column(
                             Toast.makeText(context, if (now) "Added to Favourite" else "Removed from Favourite", Toast.LENGTH_SHORT).show()
                         },
                         onToggleSaved = {},
-                        onQuickActions = if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
+                        onQuickActions = if (com.example.util.isOnlineMediaPath(track.path)) {
                             { revealedPath = null; quickTarget = quickTargetForAudio(track) }
                         } else null
                     ) {
@@ -473,7 +473,7 @@ Column(
                             marksVersion++
                             Toast.makeText(context, if (now) "Saved" else "Removed from Saved", Toast.LENGTH_SHORT).show()
                         },
-                        onQuickActions = if (video.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX)) {
+                        onQuickActions = if (com.example.util.isOnlineMediaPath(video.path)) {
                             { revealedPath = null; quickTarget = quickTargetForVideo(video) }
                         } else null
                     ) {
