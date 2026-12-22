@@ -898,6 +898,7 @@ fun ChannelDetailScreen(
                 onSetPlaylistTargets = { playlistTargets = it },
                 onSetWatchLaterList = { watchLaterList = it },
                 onIncrementHiddenVersion = { hiddenVersion++ },
+                isAudioMode = isAudioMode,
             )
             }
         }

@@ -523,9 +523,8 @@ fun MediaInformationScreen(
         }
         val hdrs = remember(video.path, req.url) {
             com.example.util.media.PluginPlaybackSessions.get(video.path)?.let { s ->
-                s.servers.firstOrNull { it.link == video.path }?.let { sv ->
-                    if (sv.headers.isNotEmpty()) sv.headers else s.headers
-                } ?: s.headers
+                s.servers.firstOrNull { it.link == video.path }?.headers?.takeIf { it.isNotEmpty() }
+                    ?: s.servers.getOrNull(s.selectedServer)?.headers
             } ?: emptyMap()
         }
         com.example.ui.components.DownloadOptionsSheet(

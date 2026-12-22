@@ -616,6 +616,7 @@ internal fun ChannelQuickActionOverlay(
     onSetPlaylistTargets: (List<OnlineTrackResult>) -> Unit,
     onSetWatchLaterList: (List<OnlineTrackResult>) -> Unit,
     onIncrementHiddenVersion: () -> Unit,
+    isAudioMode: Boolean = false,
 ) {
     val context = LocalContext.current
 // Swipe toolbar (download / playlist / watch later / not interested / share), same as Online Videos
@@ -627,7 +628,7 @@ AnimatedVisibility(
 ) {
     val t = actionTarget ?: lastActionTarget
     if (t != null) {
-        val kind = com.example.util.OnlineMediaLibrary.KIND_VIDEO
+        val kind = if (isAudioMode) com.example.util.OnlineMediaLibrary.KIND_AUDIO else com.example.util.OnlineMediaLibrary.KIND_VIDEO
         // every action works on ALL selected cards (one card = the same as before)
         val picks = actionState.items.toList().ifEmpty { listOf(t) }
         com.example.ui.components.OnlineQuickActionBar(
@@ -638,9 +639,9 @@ AnimatedVisibility(
         onClearSelection = { onClearTarget() },
         onDownload = {
             if (actionState.size > 1) {
-                onSetBatchDownload(actionState.items.map { x -> com.example.ui.components.DownloadRequest(x.videoUrl, x.title, x.artist, x.thumbnailUrl, false) })
+                onSetBatchDownload(actionState.items.map { x -> com.example.ui.components.DownloadRequest(x.videoUrl, x.title, x.artist, x.thumbnailUrl, isAudioMode) })
             } else {
-                onSetDownload(com.example.ui.components.DownloadRequest(t.videoUrl, t.title, t.artist, t.thumbnailUrl, false))
+                onSetDownload(com.example.ui.components.DownloadRequest(t.videoUrl, t.title, t.artist, t.thumbnailUrl, isAudioMode))
             }
             onClearTarget()
         },

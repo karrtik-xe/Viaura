@@ -121,6 +121,7 @@ object YtdlpManager {
     headers: Map<String, String> = emptyMap(),
     /** A yt-dlp `--format` selection (playback: the streams that are chosen come back as `requested_formats`). */
     format: String? = null,
+    noPlaylist: Boolean = true,
   ): Result<String> =
     withContext(Dispatchers.IO) {
       try {
@@ -132,7 +133,12 @@ object YtdlpManager {
               add("--format")
               add(it)
             }
-            add("--no-playlist")
+            if (noPlaylist) {
+              add("--no-playlist")
+            } else {
+              add("--yes-playlist")
+              add("--flat-playlist")
+            }
             add("--skip-download")
             add("--no-warnings")
             add("--no-progress")

@@ -261,12 +261,14 @@ internal suspend fun resolvePlaylistDownloadRequests(
     // Generic fallback via yt-dlp flat-playlist JSON (SoundCloud, Bandcamp, generic web playlists)
     if (com.example.BuildConfig.ENABLE_YTDLP && com.example.ytdlp.YtdlpManager.isInstalled(context)) {
         try {
-            val res = com.example.ytdlp.YtdlpManager.execute(
-                context,
-                url,
-                listOf("--flat-playlist", "--dump-single-json", "--no-warnings", "--ignore-errors")
+            val res = com.example.ytdlp.YtdlpManager.dumpSingleJson(
+                context = context,
+                source = url,
+                preferences = com.example.ytdlp.YtdlPreferences(context),
+                noPlaylist = false
             )
-            val json = org.json.JSONObject(res.out.orEmpty())
+            val rawJson = res.getOrNull().orEmpty()
+            val json = org.json.JSONObject(rawJson)
             val entries = json.optJSONArray("entries")
             if (entries != null && entries.length() > 0) {
                 val plTitle = json.optString("title").ifBlank { "Playlist" }
