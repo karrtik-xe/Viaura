@@ -64,7 +64,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/screen/VideoPlayerPathResolver.kt` | Content URI/archive/online path resolver, glass bounds, subtitle persistence lock | `getPlayableFilePath`, `AmbienceGlassSync`, `formatPlaybackTime`, `persistSubtitleChoiceInBackground` | 164 |
 | `player/screen/VideoPlayerScreenHost.kt` | Thin player screen entry point & Box/BoxWithConstraints layout container | `VideoPlayerScreen`, `VideoPlayerScreenImpl` | 240 |
 | `player/screen/effects/VideoPlayerLifecycleEffects.kt` | Orientation, haptics, window bars/cutout, PiP, Cast, preferred track & Back effects | `VideoPlayerLifecycleEffects` | 694 |
-| `player/screen/effects/VideoPlayerPlaybackEffects.kt` | Media load, EOF repeat, A-B loop, skip markers, error failover & output effects | `VideoPlayerPlaybackEffects` | 493 |
+| `player/screen/effects/VideoPlayerPlaybackEffects.kt` | Media load, EOF repeat, A-B loop, skip markers, error failover & output effects | `VideoPlayerPlaybackEffects` | 502 |
 | `player/screen/pinned/ChannelModeLayer.kt` | Portrait pinned-player header, draggable handle, search & channel sheet host | `ChannelModeLayer` | 209 |
 | `player/screen/pinned/ChannelPlayerSection.kt` | Portrait YouTube/local video metadata card, subscribe, comments & recommendations | `ChannelPlayerSection`, `ChannelActionChip` | 878 |
 | `player/screen/pinned/ProviderPlayerSection.kt` | Portrait provider episode info cards, save/download/playlist actions & episode list | `ProviderPlayerSection`, `isProviderPlayback` | 225 |
@@ -75,7 +75,7 @@ Folders: `player/`, `player/chapters/`, `player/filters/`, `player/layout/`, `pl
 | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | Native `VideoPlayerXeView` zoom/pan/freeze surface and 4-edge Ambience Mode glow canvas | `VideoScalableSurfaceLayer`, `VideoAmbienceGlowLayer` | 367 |
 | `player/screen/state/VideoPlayerScreenState.kt` | State holder class for player playback, tracks, zoom, failover & pinned metrics | `VideoPlayerScreenState` | 395 |
 | `player/screen/state/VideoPlayerStateFactory.kt` | Remembered state factory preserving keys, flow collectors & Document file pickers | `rememberVideoPlayerScreenState` | 795 |
-| `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | YouTube, Network-tab, HLS rendition & media-plugin stream resolution/failover | `openPluginStream`, `startOnlinePlayback`, `startNetworkPlayback`, `failoverToWorkingServer` | 597 |
+| `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | YouTube, Network-tab, HLS rendition & media-plugin stream resolution/failover | `openPluginStream`, `startOnlinePlayback`, `startNetworkPlayback`, `failoverToWorkingServer` | 649 |
 | `player/screen/tracks/VideoPlayerTrackAndSubtitleMemory.kt` | Per-video audio/subtitle track memory, external subtitle restore/import & translation | `selectSubtitleTracks`, `restoreSubtitlesForVideo`, `importSubtitleFileSafely`, `translateSubtitleTrackAction` | 463 |
 | `player/smart/SmartAutoPlaybackAdvisor.kt` | Analyzes codec/HDR/FPS against device capabilities for Smart Auto | `SmartTier`, `SmartDeviceProfile`, `SmartStreamInfo`, `SmartTuning` | 325 |
 

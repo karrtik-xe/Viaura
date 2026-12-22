@@ -165,6 +165,8 @@ class ViauraPlayerController {
     @Volatile internal var archiveStreamMode = false
     @Volatile internal var networkRequestOptions: StreamRequestOptions.Options? = null
     @Volatile internal var networkHeaderMap: Map<String, String> = emptyMap()
+    @Volatile internal var networkHeaderTargetUrl: String? = null
+    @Volatile internal var networkHeaderPending: Boolean = false
     @Volatile internal var hlsMaxBitrate: Int = Int.MAX_VALUE
     @Volatile var directStreamMaxRetries: Int = 3
     @Volatile internal var streamRetryCount: Int = 0

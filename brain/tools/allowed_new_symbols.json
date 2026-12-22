@@ -3011,6 +3011,26 @@
     {
       "package": "com.example.ui.screens",
       "name": "ProviderThumbnailLoader"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.resolveHttpRequestHeaders"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraPlayerController.syncStreamRequestOptions"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isRemoteHttpUrl"
+    },
+    {
+      "package": "com.example.player",
+      "name": "putCanonicalStreamHeader"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "VideoPlayerScreenState.resolveStreamHeaders"
     }
   ],
   "allowed_removed_symbols": [

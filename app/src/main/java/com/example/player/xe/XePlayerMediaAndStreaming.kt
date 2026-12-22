@@ -224,7 +224,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     }
 
     val mediaSourceFactory = DefaultMediaSourceFactory(
-        buildDataSourceFactory(appCtx),
+        buildDataSourceFactory(appCtx, currentFilePath),
         extractorsFactory
     )
 
@@ -424,13 +424,86 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
     exoPlayer = player
 }
 
+private fun isRemoteHttpUrl(url: String?): Boolean =
+    !url.isNullOrBlank() && (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true))
+
+private fun putCanonicalStreamHeader(target: MutableMap<String, String>, rawKey: String, rawValue: String?) {
+    val keyTrim = rawKey.trim()
+    val valTrim = rawValue?.trim().orEmpty()
+    if (keyTrim.isEmpty() || valTrim.isEmpty()) return
+    val low = keyTrim.lowercase()
+    if (low == "host" || low == "connection" || low == "content-length" ||
+        low == "transfer-encoding" || low == "te"
+    ) return
+    val canon = when (low) {
+        "user-agent" -> "User-Agent"
+        "referer", "referrer" -> "Referer"
+        "cookie" -> "Cookie"
+        "origin" -> "Origin"
+        else -> keyTrim
+    }
+    target.keys.filter { it.equals(canon, ignoreCase = true) && it != canon }.forEach { target.remove(it) }
+    target[canon] = valTrim
+}
+
+internal fun ViauraPlayerController.syncStreamRequestOptions(context: Context, url: String?) {
+    if (isRemoteHttpUrl(url)) {
+        com.example.util.StreamEntryStore.attach(context)
+        networkRequestOptions = StreamRequestOptions.forUrl(url!!)
+    } else {
+        networkRequestOptions = null
+    }
+    val trimmed = url?.trim()
+    if (networkHeaderPending) {
+        networkHeaderPending = false
+        networkHeaderTargetUrl = trimmed
+    } else if (trimmed != null && networkHeaderTargetUrl != null && networkHeaderTargetUrl != trimmed) {
+        networkHeaderMap = emptyMap()
+        networkHeaderTargetUrl = null
+    }
+}
+
+private fun ViauraPlayerController.resolveHttpRequestHeaders(context: Context, streamUrl: String?): Pair<String?, Map<String, String>> {
+    val url = streamUrl ?: currentFilePath
+    if (isRemoteHttpUrl(url)) {
+        com.example.util.StreamEntryStore.attach(context)
+        com.example.util.media.PluginCookieJar.attach(context)
+    }
+    val savedOptions = networkRequestOptions ?: url?.takeIf { isRemoteHttpUrl(it) }?.let { StreamRequestOptions.forUrl(it) }
+    val resolved = LinkedHashMap<String, String>()
+    savedOptions?.userAgent?.let { putCanonicalStreamHeader(resolved, "User-Agent", it) }
+    savedOptions?.referrer?.let { putCanonicalStreamHeader(resolved, "Referer", it) }
+    savedOptions?.extraHeaders?.forEach { (k, v) -> putCanonicalStreamHeader(resolved, k, v) }
+    networkHeaderMap.forEach { (k, v) -> putCanonicalStreamHeader(resolved, k, v) }
+
+    if (isRemoteHttpUrl(url)) {
+        val existingCookie = resolved.entries.firstOrNull { it.key.equals("Cookie", ignoreCase = true) }?.value
+        val jarCookie = try {
+            com.example.util.media.PluginCookieJar.header(url!!, existingCookie)
+        } catch (_: Throwable) {
+            ""
+        }
+        if (jarCookie.isNotBlank()) {
+            putCanonicalStreamHeader(resolved, "Cookie", jarCookie)
+        }
+    }
+
+    val ua = resolved.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value?.takeIf { it.isNotBlank() }
+        ?: if (isRemoteHttpUrl(url) || onlineStreamMode || directStreamMode) {
+            com.example.util.network.ViauraHttpClient.DEFAULT_USER_AGENT
+        } else {
+            null
+        }
+    val defaultProps = LinkedHashMap<String, String>()
+    for ((k, v) in resolved) {
+        if (!k.equals("User-Agent", ignoreCase = true)) defaultProps[k] = v
+    }
+    return ua to defaultProps
+}
+
 @OptIn(UnstableApi::class)
-internal fun ViauraPlayerController.buildDataSourceFactory(context: Context): DataSource.Factory {
-    val headers = LinkedHashMap<String, String>()
-    networkRequestOptions?.userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
-    networkRequestOptions?.referrer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
-    networkRequestOptions?.extraHeaders?.let { headers.putAll(it) }
-    headers.putAll(networkHeaderMap)
+internal fun ViauraPlayerController.buildDataSourceFactory(context: Context, streamUrl: String? = currentFilePath): DataSource.Factory {
+    val (ua, defaultProps) = resolveHttpRequestHeaders(context, streamUrl)
 
     com.example.util.network.ViauraDns.init(context)
     val okBuilder = com.example.util.network.ViauraHttpClient.get().newBuilder()
@@ -439,8 +512,35 @@ internal fun ViauraPlayerController.buildDataSourceFactory(context: Context): Da
         .followRedirects(true)
         .followSslRedirects(true)
         .dns(com.example.util.network.ViauraDns)
+        .addInterceptor { chain ->
+            val orig = chain.request()
+            val reqUrl = orig.url.toString()
+            val b = orig.newBuilder()
+            var changed = false
+            val curUa = orig.header("User-Agent")
+            if (ua != null && (curUa.isNullOrBlank() || curUa.startsWith("okhttp/", ignoreCase = true))) {
+                b.header("User-Agent", ua)
+                changed = true
+            }
+            for ((k, v) in defaultProps) {
+                if (orig.header(k).isNullOrBlank()) {
+                    b.header(k, v)
+                    changed = true
+                }
+            }
+            val jarCookie = try {
+                com.example.util.media.PluginCookieJar.header(reqUrl, orig.header("Cookie"))
+            } catch (_: Throwable) {
+                ""
+            }
+            if (jarCookie.isNotBlank() && jarCookie != orig.header("Cookie")) {
+                b.header("Cookie", jarCookie)
+                changed = true
+            }
+            chain.proceed(if (changed) b.build() else orig)
+        }
 
-    val host = currentFilePath?.let { runCatching { Uri.parse(it).host }.getOrNull() }
+    val host = (streamUrl ?: currentFilePath)?.let { runCatching { Uri.parse(it).host }.getOrNull() }
     val useProxy = forceProxyForCurrentStream || (host != null && streamHostUsesProxy[host] == true)
     if (useProxy) {
         NetworkBypass.okHttpProxy(context)?.let { okBuilder.proxy(it) }
@@ -448,8 +548,12 @@ internal fun ViauraPlayerController.buildDataSourceFactory(context: Context): Da
 
     val okClient = okBuilder.build()
     val httpFactory = OkHttpDataSource.Factory(okClient)
-        .setDefaultRequestProperties(headers)
-    headers["User-Agent"]?.let { httpFactory.setUserAgent(it) }
+    if (defaultProps.isNotEmpty()) {
+        httpFactory.setDefaultRequestProperties(defaultProps)
+    }
+    if (ua != null) {
+        httpFactory.setUserAgent(ua)
+    }
 
     val defaultFactory = DefaultDataSource.Factory(context, httpFactory)
     return DataSource.Factory {
@@ -497,6 +601,9 @@ internal fun ViauraPlayerController.loadVideoInternal(
 ) {
     if (!keepFallbackStage) localFallbackStage = 0
     val view = engineView ?: return
+    val appCtx = view.context.applicationContext
+    currentFilePath = filePath
+    syncStreamRequestOptions(appCtx, filePath)
     lastLoadStartMs = startPositionMs
     if (!keepFallbackStage && decoderPolicy.isDirty()) {
         // new media: forget the previous file's decoder blacklist / disabled tracks and rebuild the player clean
@@ -571,7 +678,7 @@ internal fun ViauraPlayerController.loadVideoInternal(
             view.secondaryAssHandler.reloadFonts()
         } catch (_: Throwable) {}
     }
-    val dsFactory = buildDataSourceFactory(appCtx)
+    val dsFactory = buildDataSourceFactory(appCtx, filePath)
     installDamagedRangeListener(view.primaryAssHandler)
     val msFactory = DefaultMediaSourceFactory(
         dsFactory,
@@ -811,6 +918,8 @@ internal fun ViauraPlayerController.setOnlineStreamImpl(
         providerVodMode = false
         networkRequestOptions = null
         networkHeaderMap = emptyMap()
+        networkHeaderTargetUrl = null
+        networkHeaderPending = false
     }
 }
 
@@ -847,6 +956,7 @@ internal fun ViauraPlayerController.applyHlsTrackSelectionParams(player: ExoPlay
 
 internal fun ViauraPlayerController.setNetworkRequestHeadersImpl(headers: Map<String, String>) {
     networkHeaderMap = headers
+    networkHeaderPending = true
 }
 
 internal fun ViauraPlayerController.resetStreamRouteImpl(url: String) {

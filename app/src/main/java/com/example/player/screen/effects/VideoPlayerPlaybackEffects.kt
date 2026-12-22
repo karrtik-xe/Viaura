@@ -394,6 +394,9 @@ internal fun VideoPlayerPlaybackEffects(state: VideoPlayerScreenState) {
                         if (!controller.isBuffering.value) return@launch
                         val pos = controller.currentPositionMs.value
                         Toast.makeText(context, "Network changed, reconnecting…", Toast.LENGTH_SHORT).show()
+                        val hdrs = state.resolveStreamHeaders(currentServer)
+                        state.networkRequestHeaders = hdrs
+                        controller.setNetworkRequestHeaders(hdrs)
                         controller.loadVideo(currentServer.link, pos)
                         controller.play()
                     }

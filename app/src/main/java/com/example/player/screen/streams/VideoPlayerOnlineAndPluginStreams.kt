@@ -139,17 +139,56 @@ internal suspend fun VideoPlayerScreenState.measureHlsSpeed(
     stream: com.example.util.media.MediaStream
 ): Long? =
     withContext(Dispatchers.IO) {
-        val headers = if (stream.headers.isNotEmpty()) stream.headers else providerHeaders(stream.link)
+        val headers = resolveStreamHeaders(stream)
         com.example.util.media.HlsVariants.measureThroughput(variants, headers, null)
             ?: com.example.util.NetworkBypass.okHttpProxy(context)?.let { px ->
                 com.example.util.media.HlsVariants.measureThroughput(variants, headers, px)
             }
     }
 
+/** Resolves and canonicalizes all request headers (saved StreamEntryStore + stream + PluginCookieJar + User-Agent). */
+internal fun VideoPlayerScreenState.resolveStreamHeaders(stream: com.example.util.media.MediaStream): Map<String, String> {
+    com.example.util.StreamEntryStore.attach(context)
+    com.example.util.media.PluginCookieJar.attach(context)
+    val merged = LinkedHashMap<String, String>()
+    fun putCanon(rawKey: String, rawVal: String?) {
+        val kTrim = rawKey.trim()
+        val vTrim = rawVal?.trim().orEmpty()
+        if (kTrim.isEmpty() || vTrim.isEmpty()) return
+        val low = kTrim.lowercase()
+        if (low == "host" || low == "connection" || low == "content-length" || low == "content-type" ||
+            low == "accept-encoding" || low == "range" || low == "if-range" || low == "transfer-encoding" ||
+            low == "te" || low == "upgrade-insecure-requests"
+        ) return
+        val canon = when (low) {
+            "user-agent" -> "User-Agent"
+            "referer", "referrer" -> "Referer"
+            "cookie" -> "Cookie"
+            "origin" -> "Origin"
+            else -> kTrim
+        }
+        merged.keys.filter { it.equals(canon, ignoreCase = true) && it != canon }.forEach { merged.remove(it) }
+        merged[canon] = vTrim
+    }
+    providerHeaders(stream.link).forEach { (k, v) -> putCanon(k, v) }
+    stream.headers.forEach { (k, v) -> putCanon(k, v) }
+    if (merged.keys.none { it.equals("User-Agent", true) }) {
+        putCanon("User-Agent", com.example.util.media.MediaPlayback.STREAM_UA)
+    }
+    val jarCookie = com.example.util.media.PluginCookieJar.header(stream.link, merged["Cookie"])
+    if (jarCookie.isNotBlank()) putCanon("Cookie", jarCookie)
+    return merged
+}
+
 /** Loads [link] with the HLS rendition [v] (null = xe's own choice) at [posMs]. */
 internal fun VideoPlayerScreenState.applyHlsVariant(v: com.example.util.media.HlsVariant?, posMs: Long) {
     hlsCurrentBandwidth = v?.bandwidth
     controller.setHlsBitrate(v?.bandwidth)
+    pluginSession?.let { it.servers.getOrNull(it.selectedServer) }?.let { srv ->
+        val hdrs = resolveStreamHeaders(srv)
+        networkRequestHeaders = hdrs
+        controller.setNetworkRequestHeaders(hdrs)
+    }
     controller.reloadCurrentStream(posMs)
     controller.play()
     pluginSession?.let { attachPluginSubtitles(it.subtitles, lastLoadedVideoKey) }
@@ -164,7 +203,7 @@ internal fun VideoPlayerScreenState.addMissingHlsRenditions(stream: com.example.
     if (!com.example.util.media.HlsVariants.looksLikeHls(stream.link, stream.type)) return
     if (!com.example.util.NetworkSettings.hlsHandlingEnabled(context)) return
     coroutineScope.launch {
-        val headers = if (stream.headers.isNotEmpty()) stream.headers else providerHeaders(stream.link)
+        val headers = resolveStreamHeaders(stream)
         val renditions = withContext(Dispatchers.IO) {
             val text = com.example.util.media.HlsVariants.fetchText(stream.link, headers, null, 4000)
                 ?: com.example.util.NetworkBypass.okHttpProxy(context)?.let { px ->
@@ -230,14 +269,14 @@ internal suspend fun VideoPlayerScreenState.openPluginStream(
     followPosition: Boolean = false
 ) {
     controller.resetStreamRoute(stream.link)
+    val resolvedHeaders = resolveStreamHeaders(stream)
     var variants: List<com.example.util.media.HlsVariant> = emptyList()
     if (com.example.util.media.HlsVariants.looksLikeHls(stream.link, stream.type)) {
         variants = withContext(Dispatchers.IO) {
-            val headers = if (stream.headers.isNotEmpty()) stream.headers else providerHeaders(stream.link)
             // only the quality list: a short wait, direct first, the proxy only when the request itself failed
-            com.example.util.media.HlsVariants.fetchResult(stream.link, headers, null, 2500)
+            com.example.util.media.HlsVariants.fetchResult(stream.link, resolvedHeaders, null, 2500)
                 ?: com.example.util.NetworkBypass.okHttpProxy(context)?.let { px ->
-                    com.example.util.media.HlsVariants.fetchResult(stream.link, headers, px, 2500)
+                    com.example.util.media.HlsVariants.fetchResult(stream.link, resolvedHeaders, px, 2500)
                 }
                 ?: emptyList()
         }
@@ -249,15 +288,14 @@ internal suspend fun VideoPlayerScreenState.openPluginStream(
     // background with longer waits and shown as soon as it arrives (the video keeps playing, nothing is reloaded).
     if (variants.isEmpty() && com.example.util.media.HlsVariants.looksLikeHls(stream.link, stream.type)) {
         coroutineScope.launch {
-            val headers = if (stream.headers.isNotEmpty()) stream.headers else providerHeaders(stream.link)
             for (attempt in 1..3) {
                 delay(if (attempt == 1) 1200L else 3500L)
                 if (key != null && lastLoadedVideoKey != key) return@launch
                 if (hlsVariants.isNotEmpty()) return@launch
                 val found = withContext(Dispatchers.IO) {
-                    com.example.util.media.HlsVariants.fetchResult(stream.link, headers, null, 7000)
+                    com.example.util.media.HlsVariants.fetchResult(stream.link, resolvedHeaders, null, 7000)
                         ?: com.example.util.NetworkBypass.okHttpProxy(context)?.let { px ->
-                            com.example.util.media.HlsVariants.fetchResult(stream.link, headers, px, 8000)
+                            com.example.util.media.HlsVariants.fetchResult(stream.link, resolvedHeaders, px, 8000)
                         }
                 }
                 if (key != null && lastLoadedVideoKey != key) return@launch
@@ -303,6 +341,9 @@ internal suspend fun VideoPlayerScreenState.openPluginStream(
         if (kbps > 0) (kbps * 600L).coerceIn(800_000L, 4_000_000L) else 2_500_000L
     } else null
     controller.setHlsBitrate(chosen?.bandwidth ?: blindCap)
+    val finalHeaders = resolveStreamHeaders(stream)
+    networkRequestHeaders = finalHeaders
+    controller.setNetworkRequestHeaders(finalHeaders)
     // the old video kept playing while the quality list was read: continue from where it is NOW, not from where it was
     val resumeMs = if (followPosition) maxOf(startMs, controller.currentPositionMs.value) else startMs
     controller.loadVideo(stream.link, resumeMs)
@@ -315,6 +356,10 @@ internal suspend fun VideoPlayerScreenState.openDirectStream(path: String, start
     val session = com.example.util.media.PluginPlaybackSessions.get(path)
     val stream = session?.servers?.firstOrNull { it.link == path }
     if (session == null || stream == null) {
+        com.example.util.StreamEntryStore.attach(context)
+        val savedHeaders = providerHeaders(path)
+        networkRequestHeaders = savedHeaders
+        controller.setNetworkRequestHeaders(savedHeaders)
         controller.setOnlineStream(true)
         controller.setDirectStream(true)
         controller.loadVideo(path, startPositionMs = startMs)
