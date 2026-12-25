@@ -499,14 +499,15 @@ private fun ColumnScope.ReadyContent(
     // ---- second sheets ----
     when (picker) {
         Picker.VIDEO -> DownloadPickerSheet("Video quality", isDark, glassBlurTransparency, primary, onDismiss = { picker = null }) {
-            for (v in info.videos) {
+            info.videos.forEachIndexed { idx, v ->
                 val (bytes, approx) = totalOf(v)
                 val on = v.key == chosenVideo?.key
                 SelectorRow(
                     badge = v.ext, title = v.label, chips = videoChips(v, bytes, approx), selected = on, primary = primary, secondary = secondary,
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
                     onClick = { videoKey = v.key; picker = null },
-                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None
+                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None,
+                    segmentPosition = segmentPositionFor(idx, info.videos.size)
                 )
             }
         }
@@ -514,6 +515,7 @@ private fun ColumnScope.ReadyContent(
             val pool = if (audioNeeded) info.audioTracks else extraChoices
             val keys = if (audioNeeded) selectedAudioKeys else selectedExtraAudioKeys
             val allOn = pool.isNotEmpty() && pool.all { it.key in keys.value }
+            val totalRows = (if (!audioNeeded) 1 else 0) + pool.size
             DownloadPickerSheet(
                 "Audio tracks", isDark, glassBlurTransparency, primary, onDismiss = { picker = null }, showDone = true,
                 action = {
@@ -524,25 +526,30 @@ private fun ColumnScope.ReadyContent(
                     }
                 }
             ) {
+                var rowIdx = 0
                 if (!audioNeeded) {
                     SelectorRow(
                         badge = "AUDIO", title = "Original audio", chips = listOf(SheetChip(if (chosenVideo?.muxed == true) "included in video" else "kept as in the file")),
-                        selected = true, primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
+                        selected = true, primary = primary, secondary = secondary,
+                        modifier = Modifier.padding(top = 8.dp),
                         leadingIconRes = R.drawable.viaura_audio_track,
-                        trailing = SheetTrailing.Locked
+                        trailing = SheetTrailing.Locked,
+                        segmentPosition = segmentPositionFor(rowIdx++, totalRows)
                     )
                 }
                 for (a in pool) {
                     val on = a.key in keys.value
+                    val idx = rowIdx++
                     SelectorRow(
                         badge = a.ext.ifBlank { "audio" }, title = a.label, chips = audioChips(a), selected = on, primary = primary, secondary = secondary,
-                        modifier = Modifier.padding(top = 10.dp),
+                        modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
                         leadingIconRes = R.drawable.viaura_audio_track,
                         onClick = {
                             val cur = keys.value
                             keys.value = if (a.key in cur) cur - a.key else cur + a.key
                         },
-                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked
+                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked,
+                        segmentPosition = segmentPositionFor(idx, totalRows)
                     )
                 }
                 val picked = pool.filter { it.key in keys.value }
@@ -560,28 +567,32 @@ private fun ColumnScope.ReadyContent(
                 "Subtitles", isDark, glassBlurTransparency, primary, onDismiss = { picker = null }, showDone = true,
                 action = { SheetTextAction(if (allOn) "Clear" else "Select all") { selectedSubKeys.value = if (allOn) emptySet() else allSubKeys.toSet() } }
             ) {
-                for (sb in info.subtitles) {
+                info.subtitles.forEachIndexed { idx, sb ->
                     val key = subtitleKey(sb)
                     val on = key in selectedSubKeys.value
                     SelectorRow(
                         badge = sb.ext.ifBlank { "sub" }, title = sb.name,
                         chips = listOfNotNull(sb.language.takeIf { it.isNotBlank() }?.let { SheetChip(it) }, if (sb.isAuto) SheetChip("auto-generated", warn = true) else null),
-                        selected = on, primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
+                        selected = on, primary = primary, secondary = secondary,
+                        modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
                         onClick = { selectedSubKeys.value = if (on) selectedSubKeys.value - key else selectedSubKeys.value + key },
-                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked
+                        trailing = SheetTrailing.None,
+                        segmentPosition = segmentPositionFor(idx, info.subtitles.size)
                     )
                 }
                 SheetCaption("Selected subtitles are kept inside one MKV file.", secondary)
             }
         }
         Picker.AUDIO_QUALITY -> DownloadPickerSheet("Audio quality", isDark, glassBlurTransparency, primary, onDismiss = { picker = null }) {
-            for (a in audioQualityList) {
+            audioQualityList.forEachIndexed { idx, a ->
                 val on = a.key == chosenAudioQ?.key
                 SelectorRow(
                     badge = a.ext.ifBlank { "audio" }, title = audioQualityTitle(a), chips = audioChips(a), selected = on, primary = primary, secondary = secondary,
-                    modifier = Modifier.padding(top = 10.dp), leadingIconRes = R.drawable.viaura_audio_track,
+                    modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
+                    leadingIconRes = R.drawable.viaura_audio_track,
                     onClick = { audioQualityKey = a.key; picker = null },
-                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None
+                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None,
+                    segmentPosition = segmentPositionFor(idx, audioQualityList.size)
                 )
             }
         }

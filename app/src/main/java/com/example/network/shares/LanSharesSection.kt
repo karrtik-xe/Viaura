@@ -4,13 +4,19 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,8 +42,10 @@ import com.example.ui.i18n.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,8 +54,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -561,31 +575,87 @@ private fun RemoteShareConfigBottomSheet(
                 isDark = isDark
             )
 
-            // Protocol Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ShareProtocol.entries.forEach { p ->
-                    val sel = protocol == p
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) AccentGradient else SolidColor(cardBg))
-                            .border(1.dp, if (sel) Color.Transparent else borderColor, RoundedCornerShape(50))
-                            .clickable {
-                                protocol = p
-                                portText = p.defaultPort.toString()
-                                if (p == ShareProtocol.WEBDAV) useTls = true
-                                else if (p != ShareProtocol.FTP) useTls = false
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+            // Protocol Underline Tabs (SMB / LAN | WebDAV | FTP | SFTP)
+            val protoBounds = remember { mutableStateMapOf<ShareProtocol, Pair<Float, Float>>() }
+            val protoScroll = rememberScrollState()
+            var stripWidthPx by remember { mutableStateOf(0) }
+            val density = LocalDensity.current
+            val selectedBounds = protoBounds[protocol]
+            val targetLeft = selectedBounds?.first ?: 0f
+            val targetRight = (selectedBounds?.first ?: 0f) + (selectedBounds?.second ?: 0f)
+            val lastIdx = remember { intArrayOf(ShareProtocol.entries.indexOf(protocol)) }
+            val curIdx = ShareProtocol.entries.indexOf(protocol)
+            val movingRight = curIdx >= lastIdx[0]
+            SideEffect { lastIdx[0] = curIdx }
+            val fastSpec = tween<Float>(durationMillis = 200, easing = FastOutSlowInEasing)
+            val slowSpec = tween<Float>(durationMillis = 340, easing = FastOutSlowInEasing)
+            val leftEdge by animateFloatAsState(targetValue = targetLeft, animationSpec = if (movingRight) slowSpec else fastSpec, label = "ProtoTabLeft")
+            val rightEdge by animateFloatAsState(targetValue = targetRight, animationSpec = if (movingRight) fastSpec else slowSpec, label = "ProtoTabRight")
+
+            LaunchedEffect(protocol, selectedBounds, stripWidthPx) {
+                val b = selectedBounds ?: return@LaunchedEffect
+                if (stripWidthPx <= 0) return@LaunchedEffect
+                val target = (b.first + b.second / 2f - stripWidthPx / 2f).roundToInt().coerceAtLeast(0)
+                protoScroll.animateScrollTo(target, tween(260, easing = FastOutSlowInEasing))
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { stripWidthPx = it.width }
+                        .horizontalScroll(protoScroll)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Text(p.displayName, fontSize = 12.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Color.White else primaryText)
+                        ShareProtocol.entries.forEach { p ->
+                            val sel = protocol == p
+                            val labelColor by animateColorAsState(
+                                targetValue = if (sel) primaryText else secondaryText,
+                                animationSpec = tween(200),
+                                label = "ProtoTabText"
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .width(IntrinsicSize.Max)
+                                    .onGloballyPositioned { coords ->
+                                        protoBounds[p] = coords.positionInParent().x to coords.size.width.toFloat()
+                                    }
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                        protocol = p
+                                        portText = p.defaultPort.toString()
+                                        if (p == ShareProtocol.WEBDAV) useTls = true
+                                        else if (p != ShareProtocol.FTP) useTls = false
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    p.displayName,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = labelColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                    if (targetRight > targetLeft) {
+                        val widthDp = with(density) { (rightEdge - leftEdge).coerceAtLeast(0f).toDp() }
+                        val offsetDp = with(density) { leftEdge.toDp() }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .offset { IntOffset(with(density) { offsetDp.toPx() }.roundToInt(), 0) }
+                                .width(widthDp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(AccentGradient)
+                        )
                     }
                 }
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(borderColor))
             }
 
             ViauraOutlinedTextField(

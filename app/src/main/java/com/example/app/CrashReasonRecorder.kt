@@ -149,7 +149,14 @@ object CrashReporter {
                 ApplicationExitInfo.REASON_ANR -> "App not responding (ANR)"
                 ApplicationExitInfo.REASON_CRASH -> "Crash"
                 ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "App startup crash"
-                ApplicationExitInfo.REASON_SIGNALED -> "Process killed by OS signal"
+                ApplicationExitInfo.REASON_SIGNALED -> {
+                    // SIGKILL (9) / SIGTERM (15) or any non-foreground kill (importance > IMPORTANCE_FOREGROUND)
+                    // is an OS/MIUI/LMKD background or service reclaim, not an in-app crash.
+                    val isOsKillSignal = newest.status == 9 || newest.status == 15
+                    val isForeground = newest.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                    if (isOsKillSignal || !isForeground) return null
+                    "Process killed by OS signal"
+                }
                 else -> return null
             }
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(newest.timestamp))
@@ -217,14 +224,17 @@ object CrashReporter {
                 return ""
             }
             try { proc.destroy() } catch (_: Throwable) {}
+            val myPidToken = "(${android.os.Process.myPid()})"
             out.lineSequence()
                 .filter { line ->
-                    line.contains(" E ") || line.contains(" F ") ||
-                        line.contains("AndroidRuntime", ignoreCase = true) ||
-                        line.contains("FATAL", ignoreCase = true) ||
-                        line.contains("Exception", ignoreCase = true) ||
-                        line.contains("com.example", ignoreCase = true) ||
-                        line.contains("viaura", ignoreCase = true)
+                    !line.contains(myPidToken) && (
+                        line.contains(" E ") || line.contains(" F ") ||
+                            line.contains("AndroidRuntime", ignoreCase = true) ||
+                            line.contains("FATAL", ignoreCase = true) ||
+                            line.contains("Exception", ignoreCase = true) ||
+                            line.contains("backtrace:", ignoreCase = true) ||
+                            line.contains("tombstone", ignoreCase = true)
+                        )
                 }
                 .toList()
                 .takeLast(60)

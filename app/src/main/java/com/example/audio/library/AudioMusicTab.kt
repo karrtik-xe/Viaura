@@ -196,7 +196,7 @@ fun AudioMusicTabContent(
 
     val allTracks = remember {
         mutableStateListOf<AudioTrackItem>().apply {
-            val cached = AudioLibraryCache.loadCachedTracks(context)
+            val cached = AudioLibraryCache.getCachedTracks()
             if (!cached.isNullOrEmpty()) {
                 addAll(cached)
             }
@@ -298,6 +298,12 @@ fun AudioMusicTabContent(
     // pull-to-refresh gesture sets showIndicator=true, so file-manager changes appear without
     // the refresh animation flashing on screen.
     LaunchedEffect(Unit) {
+        if (allTracks.isEmpty()) {
+            val diskCached = withContext(Dispatchers.IO) { AudioLibraryCache.loadCachedTracks(context) }
+            if (!diskCached.isNullOrEmpty() && allTracks.isEmpty()) {
+                allTracks.addAll(diskCached)
+            }
+        }
         scanAudioFiles()
     }
 

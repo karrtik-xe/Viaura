@@ -52,7 +52,17 @@ object YtmAccountClient {
     private const val CLIENT_VERSION = "1.20241111.01.00"
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).build()
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 48
+            maxRequestsPerHost = 16
+        })
+        .connectionPool(okhttp3.ConnectionPool(24, 5, TimeUnit.MINUTES))
+        .dns(com.example.util.network.ViauraDns)
+        .connectTimeout(7, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
 
     private fun cookieValue(cookie: String, name: String): String? =
         cookie.split(';').map { it.trim() }.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')

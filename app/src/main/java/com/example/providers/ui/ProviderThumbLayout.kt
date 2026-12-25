@@ -167,6 +167,13 @@ internal object ProviderThumbnailLoader {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
 
+    fun trimMemory(level: Int) {
+        when {
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE -> memory.evictAll()
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> memory.trimToSize(memory.maxSize() / 4)
+        }
+    }
+
     private val aspectMemory = ConcurrentHashMap<String, Float>()
 
     private val TMDB_RE = Regex("(image\\.tmdb\\.org/t/p/)(w\\d+|h\\d+|original)(/)", RegexOption.IGNORE_CASE)

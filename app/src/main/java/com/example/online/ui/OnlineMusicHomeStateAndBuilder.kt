@@ -376,7 +376,11 @@ internal object OmHomeBuilder {
         return dedupe(listOfNotNull(speedDial(c), forgottenFavorites(c)) + convert(feed), used)
     }
 
-    suspend fun firstBatch(c: android.content.Context, used: MutableSet<String>): List<OmHomeSection> = kotlinx.coroutines.coroutineScope {
+    suspend fun firstBatch(
+        c: android.content.Context,
+        used: MutableSet<String>,
+        onProgress: (suspend (List<OmHomeSection>) -> Unit)? = null
+    ): List<OmHomeSection> = kotlinx.coroutines.coroutineScope {
         refreshHidden(c)
         // Connected YouTube Music account: its own home (listen again, quick picks, mixes, recommendations) is the home
         val ytm = if (com.example.util.YtmSession.isConnected()) {
@@ -399,17 +403,30 @@ internal object OmHomeBuilder {
                 val seedCat = MusicRecoEngine.favoriteCategories(c).firstOrNull()
                     ?: MusicRecoEngine.topGenres(c).firstOrNull()
                     ?: "Top Hits"
-                val firstPls = OnlineMusicService.searchHomePlaylists("$seedCat playlist", albums = false, limit = 8)
-                val secondPls = OnlineMusicService.searchHomePlaylists("Best songs mix playlist", albums = false, limit = 6)
-                (firstPls + secondPls).distinctBy { it.url }.take(12)
+                val firstJob = async { OnlineMusicService.searchHomePlaylists("$seedCat playlist", albums = false, limit = 8) }
+                val secondJob = async { OnlineMusicService.searchHomePlaylists("Best songs mix playlist", albums = false, limit = 6) }
+                (firstJob.await() + secondJob.await()).distinctBy { it.url }.take(12)
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (_: Throwable) {
                 emptyList()
             }
         }
-        val feed = MusicRecoEngine.feed(c, mutableSetOf())
-        val fill = feed.firstOrNull { it.id == "trending" }?.tracks.orEmpty() + feed.firstOrNull { it.id == "popular" }?.tracks.orEmpty() + feed.firstOrNull { it.id == "new" }?.tracks.orEmpty()
+        val streamed = java.util.Collections.synchronizedList(ArrayList<MusicFeedSection>())
+        val localTop = listOfNotNull(speedDial(c), listenAgain(c))
+        if (localTop.isNotEmpty() && onProgress != null) {
+            onProgress(dedupe(localTop, mutableSetOf()))
+        }
+        val feed = MusicRecoEngine.feed(c, mutableSetOf()) { sec ->
+            streamed.add(sec)
+            if (onProgress != null && streamed.size <= 3) {
+                val snap = synchronized(streamed) { streamed.toList() }
+                val partial = convert(snap)
+                val lead = partial.filter { it.key == "om_quick_picks" || it.key == "om_recent" || it.key == "om_similar" }
+                val rest = partial.filterNot { it in lead }
+                onProgress(dedupe(localTop + lead + listOfNotNull(forgottenFavorites(c)) + rest, mutableSetOf()))
+            }
+        }
         // Levyra-style order: speed dial, listen again (from the audio player), quick picks + "because you played" rows,
         // forgotten favourites, then the rest of the feed (trending, genres, new releases, similar artists ...)
         val converted = convert(feed)
@@ -424,7 +441,7 @@ internal object OmHomeBuilder {
                 "Picked from your taste"
             )
         }
-        val out = dedupe(listOfNotNull(speedDial(c), listenAgain(c)) + lead + listOfNotNull(forgottenFavorites(c)) + rest + listOfNotNull(plSection), used)
+        val out = dedupe(localTop + lead + listOfNotNull(forgottenFavorites(c)) + rest + listOfNotNull(plSection), used)
         out.forEach { used.add(it.key) }
         out
     }

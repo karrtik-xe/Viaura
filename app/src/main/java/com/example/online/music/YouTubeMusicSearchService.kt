@@ -40,7 +40,20 @@ import java.util.Locale
  */
 object OnlineMusicService {
     internal const val TAG = "OnlineMusicService"
-    internal val httpClient = OkHttpClient.Builder().build()
+    internal val httpClient = OkHttpClient.Builder()
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 24
+        })
+        .connectionPool(okhttp3.ConnectionPool(32, 5, java.util.concurrent.TimeUnit.MINUTES))
+        .protocols(listOf(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
+        .dns(com.example.util.network.ViauraDns)
+        .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(18, java.util.concurrent.TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
 
     @Volatile
     private var initialized = false
@@ -300,9 +313,9 @@ object OnlineMusicService {
             val searchSuggestion = try { extractor.searchSuggestion } catch (_: Throwable) { null }
             val isCorrected = try { extractor.isCorrectedSearch } catch (_: Throwable) { false }
             var ranked = OnlineSearchRanker.rankAudio(query, byUrl.values.toList())
-            if (ranked.take(6).none { it.isOfficialSource || it.isTopicChannel } && query.trim().length >= 3) {
+            if (ranked.take(6).none { it.isOfficialSource || it.isTopicChannel } && ranked.size < 12 && query.trim().length >= 3) {
                 val extra = try {
-                    kotlinx.coroutines.withTimeoutOrNull(4500L) {
+                    kotlinx.coroutines.withTimeoutOrNull(2200L) {
                         val ex = service.getSearchExtractor(service.searchQHFactory.fromQuery(query.trim() + " official audio"))
                         ex.fetchPage()
                         ex.initialPage.items.filterIsInstance<StreamInfoItem>()
@@ -359,11 +372,10 @@ object OnlineMusicService {
         // If no matching official/creator channel upload appeared in the first batch, merge top/popular videos from matching channel
         if (query.trim().length >= 3 && ranked.take(5).none { it.isOfficialSource }) {
             val mergedExtra = try {
-                kotlinx.coroutines.withTimeoutOrNull(4500L) {
+                kotlinx.coroutines.withTimeoutOrNull(2200L) {
                     val ch = channelResults.firstOrNull() ?: searchArtistChannel(query.trim())
                     if (ch != null) {
-                        val det = fetchChannelDetail(ch.channelUrl)
-                        det?.initialTracks?.items.orEmpty().take(6)
+                        fetchChannelLatestVideos(ch.channelUrl, 6)
                     } else emptyList()
                 }
             } catch (t: CancellationException) {

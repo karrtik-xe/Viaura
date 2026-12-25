@@ -210,7 +210,17 @@ fun OnlineMusicPanel(
                     if (cached.isNotEmpty()) { home.sections.addAll(cached); home.usedKeys.addAll(used) }
                 }
                 val usedFresh = mutableSetOf<String>()
-                val first = withContext(Dispatchers.IO) { OmHomeBuilder.firstBatch(context, usedFresh) }
+                val hadInitial = home.sections.isNotEmpty()
+                val first = withContext(Dispatchers.IO) {
+                    OmHomeBuilder.firstBatch(context, usedFresh) { partial ->
+                        if (!hadInitial && !reset && partial.isNotEmpty()) {
+                            withContext(Dispatchers.Main) {
+                                home.sections.clear()
+                                home.sections.addAll(partial)
+                            }
+                        }
+                    }
+                }
                 if (first.size >= 2 || home.sections.isEmpty()) {
                     home.sections.clear()
                     home.sections.addAll(first)
@@ -532,6 +542,8 @@ fun OnlineMusicPanel(
         )
 
         scope.launch(Dispatchers.IO) {
+            // Give the active track's stream resolution a tiny head start before queueing background radio searches
+            delay(250L)
             // repeat count for the speed dial + a clear seed for the recommendations (he tapped this song himself)
             OnlineMusicHomeStats.bump(context, result)
             MusicTaste.onUserPicked(context, result)

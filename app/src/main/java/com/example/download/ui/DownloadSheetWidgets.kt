@@ -215,6 +215,10 @@ fun SelectorRow(
                             color = if (selected) AccentSkyBlue else secondary.copy(alpha = 0.18f)
                         ),
                         borderColor = if (selected) AccentSkyBlue else secondary.copy(alpha = 0.18f)
+                    ).then(
+                        if (selected && LocalLiquidGlass.current) {
+                            Modifier.background(AccentSkyBlue.copy(alpha = 0.16f), rowShape)
+                        } else Modifier
                     )
                 } else {
                     Modifier

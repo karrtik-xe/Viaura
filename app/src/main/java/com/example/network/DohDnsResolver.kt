@@ -43,6 +43,9 @@ object ViauraDns : Dns {
     // Host -> DoH URL whose answer did not lead to a working connection (that provider is tried last for the host)
     private val hostAvoidDoh = ConcurrentHashMap<String, String>()
 
+    // Per-host lock so concurrent requests coalesce onto one DoH lookup instead of firing duplicate queries
+    private val hostLocks = ConcurrentHashMap<String, Any>()
+
     @Volatile private var appContext: Context? = null
 
     fun init(context: Context) {
@@ -98,63 +101,90 @@ object ViauraDns : Dns {
             }
         }
 
-        // 4. Build fallback provider list
-        val providers = mutableListOf<String>()
-        val ctx = appContext
-        if (ctx != null) {
-            try {
-                if (NetworkBypass.isDohEnabled(ctx)) {
+        // 4. Coalesce concurrent lookups for the same hostname onto a single network query
+        val lock = hostLocks.computeIfAbsent(host) { Any() }
+        synchronized(lock) {
+            val freshNow = System.currentTimeMillis()
+            memoryCache[host]?.let { (ips, expiry) ->
+                if (freshNow < expiry && ips.isNotEmpty()) {
+                    return ips
+                }
+            }
+
+            val ctx = appContext
+            var dohEnabled = true
+            if (ctx != null) {
+                try {
+                    dohEnabled = NetworkBypass.isDohEnabled(ctx)
+                } catch (_: Throwable) {}
+            }
+
+            // If user disabled DoH, prefer fast system resolver first and only fall back to DoH on failure.
+            if (!dohEnabled) {
+                try {
+                    val sys = Dns.SYSTEM.lookup(host)
+                    if (sys.isNotEmpty()) {
+                        memoryCache[host] = Pair(sys, freshNow + DNS_CACHE_TTL_MS)
+                        return sys
+                    }
+                } catch (_: Throwable) {}
+            }
+
+            // Build DoH provider list
+            val providers = mutableListOf<String>()
+            if (ctx != null && dohEnabled) {
+                try {
                     val userDohIdx = NetworkBypass.dohProviderIndex(ctx)
                     val userProvider = NetworkBypass.dohProviders.getOrNull(userDohIdx)?.url
                     if (!userProvider.isNullOrBlank()) {
                         providers.add(userProvider)
                     }
-                }
-            } catch (_: Throwable) {}
-        }
-
-        val preferred = hostPreferredDoh[host]
-        if (!preferred.isNullOrBlank() && !providers.contains(preferred)) {
-            providers.add(0, preferred)
-        }
-
-        val defaultList = listOf(CLOUDFLARE.url, GOOGLE.url, ADGUARD.url)
-        for (url in defaultList) {
-            if (!providers.contains(url)) {
-                providers.add(url)
+                } catch (_: Throwable) {}
             }
-        }
-        // the provider whose answer did not connect goes last for this host
-        hostAvoidDoh[host]?.let { avoid ->
-            if (providers.size > 1 && providers.remove(avoid)) providers.add(avoid)
-        }
 
-        // 5. Try DoH providers in order
-        for (providerUrl in providers) {
+            val preferred = hostPreferredDoh[host]
+            if (!preferred.isNullOrBlank() && !providers.contains(preferred)) {
+                providers.add(0, preferred)
+            }
+
+            val defaultList = listOf(CLOUDFLARE.url, GOOGLE.url, ADGUARD.url)
+            for (url in defaultList) {
+                if (!providers.contains(url)) {
+                    providers.add(url)
+                }
+            }
+            // the provider whose answer did not connect goes last for this host
+            hostAvoidDoh[host]?.let { avoid ->
+                if (providers.size > 1 && providers.remove(avoid)) providers.add(avoid)
+            }
+
+            // 5. Try DoH providers in order
+            for (providerUrl in providers) {
+                try {
+                    val resolved = queryDoh(providerUrl, host)
+                    if (!resolved.isNullOrEmpty()) {
+                        memoryCache[host] = Pair(resolved, freshNow + DNS_CACHE_TTL_MS)
+                        hostPreferredDoh[host] = providerUrl
+                        return resolved
+                    }
+                } catch (_: Throwable) {}
+            }
+
+            // 6. System resolver fallback
             try {
-                val resolved = queryDoh(providerUrl, host)
-                if (!resolved.isNullOrEmpty()) {
-                    memoryCache[host] = Pair(resolved, now + DNS_CACHE_TTL_MS)
-                    hostPreferredDoh[host] = providerUrl
-                    return resolved
+                val systemResolved = Dns.SYSTEM.lookup(host)
+                if (systemResolved.isNotEmpty()) {
+                    memoryCache[host] = Pair(systemResolved, freshNow + DNS_CACHE_TTL_MS)
+                    return systemResolved
                 }
-            } catch (_: Throwable) {}
-        }
-
-        // 6. System resolver fallback
-        try {
-            val systemResolved = Dns.SYSTEM.lookup(host)
-            if (systemResolved.isNotEmpty()) {
-                memoryCache[host] = Pair(systemResolved, now + DNS_CACHE_TTL_MS)
-                return systemResolved
+            } catch (e: UnknownHostException) {
+                throw e
+            } catch (t: Throwable) {
+                throw UnknownHostException("Unable to resolve $host: ${t.message}")
             }
-        } catch (e: UnknownHostException) {
-            throw e
-        } catch (t: Throwable) {
-            throw UnknownHostException("Unable to resolve $host: ${t.message}")
-        }
 
-        throw UnknownHostException("Could not resolve host: $host")
+            throw UnknownHostException("Could not resolve host: $host")
+        }
     }
 
     private fun queryDoh(dohBaseUrl: String, host: String): List<InetAddress>? {
@@ -165,8 +195,8 @@ object ViauraDns : Dns {
             val targetUrl = "$dohBaseUrl${sep}name=$encodedHost&type=A"
 
             conn = (URL(targetUrl).openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
-                connectTimeout = 3_500
-                readTimeout = 3_500
+                connectTimeout = 2_200
+                readTimeout = 2_200
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/dns-json")
                 setRequestProperty("User-Agent", "Viaura/1.0")

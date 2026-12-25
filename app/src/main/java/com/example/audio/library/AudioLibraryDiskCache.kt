@@ -134,6 +134,7 @@ object AudioLibraryCache {
             if (cachedTracks == null) {
                 loadCachedTracks(context)
             }
+            val prevByPath = cachedTracks?.associateBy { it.path }.orEmpty()
 
             val list = mutableListOf<AudioTrackItem>()
             try {
@@ -198,28 +199,34 @@ object AudioLibraryCache {
 
                         var hasLyrics = false
                         var lyricsText = ""
-                        try {
-                            if (path.isNotBlank()) {
-                                val audioFile = File(path)
-                                val lrcFile = File(path.substringBeforeLast('.') + ".lrc")
-                                if (lrcFile.exists() && lrcFile.length() > 0) {
-                                    hasLyrics = true
-                                    lyricsText = lrcFile.readText()
-                                } else if (audioFile.exists()) {
-                                    val extLower = audioFile.extension.lowercase()
-                                    val embedded = when (extLower) {
-                                        "mp3" -> AudioMetadataExtractor.extractId3Lyrics(audioFile)
-                                        "m4a", "mp4", "aac" -> AudioMetadataExtractor.extractMp4Lyrics(audioFile)
-                                        "flac", "ogg", "opus" -> AudioMetadataExtractor.extractVorbisLyrics(audioFile)
-                                        else -> null
-                                    }
-                                    if (!embedded.isNullOrBlank()) {
+                        val prevCached = if (path.isNotBlank()) prevByPath[path] else null
+                        if (prevCached != null && prevCached.sizeBytes == size && prevCached.dateModified == dateModified) {
+                            hasLyrics = prevCached.hasLyrics
+                            lyricsText = prevCached.lyricsText
+                        } else {
+                            try {
+                                if (path.isNotBlank()) {
+                                    val audioFile = File(path)
+                                    val lrcFile = File(path.substringBeforeLast('.') + ".lrc")
+                                    if (lrcFile.exists() && lrcFile.length() > 0) {
                                         hasLyrics = true
-                                        lyricsText = embedded
+                                        lyricsText = lrcFile.readText()
+                                    } else if (audioFile.exists()) {
+                                        val extLower = audioFile.extension.lowercase()
+                                        val embedded = when (extLower) {
+                                            "mp3" -> AudioMetadataExtractor.extractId3Lyrics(audioFile)
+                                            "m4a", "mp4", "aac" -> AudioMetadataExtractor.extractMp4Lyrics(audioFile)
+                                            "flac", "ogg", "opus" -> AudioMetadataExtractor.extractVorbisLyrics(audioFile)
+                                            else -> null
+                                        }
+                                        if (!embedded.isNullOrBlank()) {
+                                            hasLyrics = true
+                                            lyricsText = embedded
+                                        }
                                     }
                                 }
-                            }
-                        } catch (_: Exception) {}
+                            } catch (_: Exception) {}
+                        }
 
                         val audioType = if (ext.equals("WAV", ignoreCase = true) || ext.equals("AMR", ignoreCase = true)) "Mono" else "Stereo"
                         val isNew = (nowSec - dateModified) < (7 * 24 * 3600)

@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.download.AudioChoice
 import com.example.download.DownloadPlan
 import com.example.download.LinkInfo
@@ -519,18 +520,23 @@ internal fun OnlineBatchDownloadSheet(
             ) {
                 if (isAudio) {
                     val current = audioOf(row, info)?.key
-                    OnlineBatchDownloader.audioQualities(info).forEach { a ->
+                    val audioQualities = OnlineBatchDownloader.audioQualities(info)
+                    audioQualities.forEachIndexed { idx, a ->
                         val on = a.key == current
                         SelectorRow(
                             badge = a.ext.uppercase().ifBlank { "AUDIO" }, title = if (a.bitrateKbps > 0) "${a.bitrateKbps} kbps" else a.label.ifBlank { "Audio" },
                             chips = listOf(SheetChip(if (a.sizeBytes > 0L) (if (a.sizeApprox) "~" else "") + DownloadFormat.bytes(a.sizeBytes) else "size not provided", accent = true)),
-                            selected = on, primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
-                            onClick = { row.audioKey = a.key; pickerRow = null }, trailing = if (on) SheetTrailing.Tick else SheetTrailing.None
+                            selected = on, primary = primary, secondary = secondary,
+                            modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
+                            leadingIconRes = R.drawable.viaura_audio_track,
+                            onClick = { row.audioKey = a.key; pickerRow = null },
+                            trailing = if (on) SheetTrailing.Tick else SheetTrailing.None,
+                            segmentPosition = segmentPositionFor(idx, audioQualities.size)
                         )
                     }
                 } else {
                     val current = videoOf(row, info)?.key
-                    info.videos.forEach { v ->
+                    info.videos.forEachIndexed { idx, v ->
                         val on = v.key == current
                         val extra = if (!v.muxed && info.audioTracks.isNotEmpty()) info.audioTracks.first().sizeBytes.coerceAtLeast(0L) else 0L
                         val bytes = if (v.sizeBytes > 0L) v.sizeBytes + extra else -1L
@@ -540,8 +546,11 @@ internal fun OnlineBatchDownloadSheet(
                                 v.codecName.takeIf { it.isNotBlank() }?.let { SheetChip(it) },
                                 SheetChip(if (bytes > 0L) (if (v.sizeApprox) "~" else "") + DownloadFormat.bytes(bytes) else "size not provided", accent = true)
                             ),
-                            selected = on, primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
-                            onClick = { row.videoKey = v.key; pickerRow = null }, trailing = if (on) SheetTrailing.Tick else SheetTrailing.None
+                            selected = on, primary = primary, secondary = secondary,
+                            modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
+                            onClick = { row.videoKey = v.key; pickerRow = null },
+                            trailing = if (on) SheetTrailing.Tick else SheetTrailing.None,
+                            segmentPosition = segmentPositionFor(idx, info.videos.size)
                         )
                     }
                 }

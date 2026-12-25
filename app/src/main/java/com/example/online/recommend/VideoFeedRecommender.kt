@@ -32,11 +32,12 @@ object OnlineVideoRecommender {
     private const val KEY_LIKED = "liked_channels"          // JSON object: channel -> score (watched half or more)
     private const val KEY_LIKED_ORDER = "liked_order"       // JSON array, most recent first
     private const val KEY_CHANNEL_URLS = "channel_urls"     // JSON object: channel name -> channel url
+    private const val KEY_FEED_CACHE = "cached_feed_v1"     // JSON array of last feed batch for instant open
     private const val MAX_COMPLETED = 3000
     private const val MAX_META = 40
     private const val MAX_CREDITED = 300
     private const val SUBSCRIBED_QUOTA = 12                 // max NEW uploads of subscribed channels at the top of a batch
-    private const val SUBSCRIBED_CHANNELS_PER_BATCH = 24
+    private const val SUBSCRIBED_CHANNELS_PER_BATCH = 8
     private const val SUBSCRIBED_PER_CHANNEL = 3
     private const val NEW_WINDOW_MS = 14L * 24 * 60 * 60 * 1000
     private const val MAX_SHOWN = 800
@@ -336,6 +337,53 @@ object OnlineVideoRecommender {
         return hit.channelUrl
     }
 
+    fun cachedFeed(c: Context): List<OnlineTrackResult> {
+        return try {
+            val arr = readArr(c, KEY_FEED_CACHE)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val url = o.optString("u").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                OnlineTrackResult(
+                    videoUrl = url,
+                    title = o.optString("t"),
+                    artist = o.optString("a"),
+                    durationSec = o.optLong("d"),
+                    thumbnailUrl = o.optString("th").ifBlank { null },
+                    uploadDateText = o.optString("ut").ifBlank { null },
+                    uploadDateEpochMs = o.optLong("ue").takeIf { it > 0L },
+                    viewCount = o.optLong("v"),
+                    channelUrl = o.optString("cu").ifBlank { null },
+                    channelAvatarUrl = o.optString("ca").ifBlank { null }
+                )
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    fun saveCachedFeed(c: Context, items: List<OnlineTrackResult>) {
+        if (items.isEmpty()) return
+        try {
+            val arr = JSONArray()
+            items.take(30).forEach { t ->
+                arr.put(
+                    JSONObject()
+                        .put("u", t.videoUrl)
+                        .put("t", t.title)
+                        .put("a", t.artist)
+                        .put("d", t.durationSec)
+                        .put("th", t.thumbnailUrl ?: "")
+                        .put("ut", t.uploadDateText ?: "")
+                        .put("ue", t.uploadDateEpochMs ?: 0L)
+                        .put("v", t.viewCount)
+                        .put("cu", t.channelUrl ?: "")
+                        .put("ca", t.channelAvatarUrl ?: "")
+                )
+            }
+            prefs(c).edit().putString(KEY_FEED_CACHE, arr.toString()).apply()
+        } catch (_: Throwable) {}
+    }
+
     // ---------- feed ----------
     /**
      * One batch of feed videos. [excludeUrls] = already on screen, [usedQueries] is shared between calls so
@@ -353,57 +401,72 @@ object OnlineVideoRecommender {
         val shown = readObj(context, KEY_SHOWN)
         val opened = readArr(context, KEY_OPENED).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
 
+        // Run related + trending in parallel with main batch so cold start doesn't wait sequentially
+        val relatedJob = async(Dispatchers.IO) {
+            kotlinx.coroutines.withTimeoutOrNull(3500L) {
+                val seeds = VideoRecoEngine.recentSeeds(context, 2)
+                if (seeds.isEmpty()) emptyList()
+                else seeds.map { async { relatedOf(it) } }.awaitAll().flatten()
+            } ?: emptyList()
+        }
+        val trendingJob = async(Dispatchers.IO) {
+            kotlinx.coroutines.withTimeoutOrNull(4000L) { fetchTrending(context, 24) } ?: emptyList()
+        }
+
         val focus = OnlineInterestProfile.focus(context, OnlineInterestProfile.KIND_VIDEO, 2)
-        if (focus.isNotEmpty()) {
-            return@coroutineScope withTrending(context, withRelated(context, fetchInterestBatch(context, focus, excludeUrls, usedQueries, total, shown, opened, onScreenChannels), excludeUrls), excludeUrls)
-        }
+        val baseBatch = if (focus.isNotEmpty()) {
+            fetchInterestBatch(context, focus, excludeUrls, usedQueries, total, shown, opened, onScreenChannels)
+        } else {
+            val similarQueries = if (favs.isEmpty()) emptyList() else
+                List(minOf(2, favs.size + 1)) { OnlineRecommendationMixer.freshQuery(favs, usedQueries) }.filterNotNull()
+            val discoveryQueries = List(if (favs.isEmpty()) 4 else 2) {
+                OnlineRecommendationMixer.freshQuery(DISCOVERY_TOPICS, usedQueries)
+            }.filterNotNull()
 
-        val similarQueries = if (favs.isEmpty()) emptyList() else
-            List(minOf(3, favs.size + 1)) { OnlineRecommendationMixer.freshQuery(favs, usedQueries) }.filterNotNull()
-        val discoveryQueries = List(if (favs.isEmpty()) 5 else 3) {
-            OnlineRecommendationMixer.freshQuery(DISCOVERY_TOPICS, usedQueries)
-        }.filterNotNull()
+            suspend fun run(queries: List<String>): List<List<OnlineTrackResult>> =
+                queries.map { q -> async(Dispatchers.IO) { OnlineMusicService.search(q) } }.awaitAll()
 
-        suspend fun run(queries: List<String>): List<List<OnlineTrackResult>> =
-            queries.map { q -> async(Dispatchers.IO) { OnlineMusicService.search(q) } }.awaitAll()
+            val similarJob = async { run(similarQueries) }
+            val discoveryJob = async { run(discoveryQueries) }
+            val subscribedJob = async { kotlinx.coroutines.withTimeoutOrNull(4500L) { fetchSubscribedUploads(context, excludeUrls, opened) } ?: emptyList() }
+            val similarRaw = similarJob.await()
+            val discoveryRaw = discoveryJob.await()
+            val subscribed = subscribedJob.await()
+            val ignored = ignoredChannels(context)
 
-        val similarRaw = run(similarQueries)
-        val discoveryRaw = run(discoveryQueries)
-
-        fun ok(r: OnlineTrackResult): Boolean {
-            val ch = r.artist.lowercase(Locale.ROOT)
-            return r.videoUrl.isNotBlank() && r.title.isNotBlank() &&
-                r.videoUrl !in excludeUrls &&
-                !isSpamOrShortOrLive(r) &&
-                !isCompleted(context, r.videoUrl) &&
-                ch !in ignoredChannels(context) &&
-                !(shown.optInt(r.videoUrl, 0) >= IGNORE_AFTER && r.videoUrl !in opened) &&
-                onScreenChannels.getOrDefault(ch, 0) < CHANNEL_CAP
-        }
-
-        // per query: drop bad ones, cap each channel to 2 so one channel cannot flood a query's results
-        fun clean(lists: List<List<OnlineTrackResult>>): List<List<OnlineTrackResult>> = lists.map { l ->
-            val perChannel = HashMap<String, Int>()
-            l.filter { ok(it) }.filter {
-                val key = it.artist.lowercase(Locale.ROOT)
-                val n = perChannel.getOrDefault(key, 0)
-                perChannel[key] = n + 1
-                n < 2
+            fun ok(r: OnlineTrackResult): Boolean {
+                val ch = r.artist.lowercase(Locale.ROOT)
+                return r.videoUrl.isNotBlank() && r.title.isNotBlank() &&
+                    r.videoUrl !in excludeUrls &&
+                    !isSpamOrShortOrLive(r) &&
+                    !isCompleted(context, r.videoUrl) &&
+                    ch !in ignored &&
+                    !(shown.optInt(r.videoUrl, 0) >= IGNORE_AFTER && r.videoUrl !in opened) &&
+                    onScreenChannels.getOrDefault(ch, 0) < CHANNEL_CAP
             }
+
+            fun clean(lists: List<List<OnlineTrackResult>>): List<List<OnlineTrackResult>> = lists.map { l ->
+                val perChannel = HashMap<String, Int>()
+                l.filter { ok(it) }.filter {
+                    val key = it.artist.lowercase(Locale.ROOT)
+                    val n = perChannel.getOrDefault(key, 0)
+                    perChannel[key] = n + 1
+                    n < 2
+                }
+            }
+
+            val subscribedUrls = subscribed.map { it.videoUrl }.toSet()
+            val similar = OnlineRecommendationMixer.roundRobin(clean(similarRaw)).distinctBy { it.videoUrl }
+                .filter { it.videoUrl !in subscribedUrls }
+            val discovery = OnlineRecommendationMixer.roundRobin(clean(discoveryRaw)).distinctBy { it.videoUrl }
+                .filter { it.videoUrl !in subscribedUrls }
+            val rest = (total - subscribed.size).coerceAtLeast(0)
+            val mixed = if (favs.isEmpty()) discovery.take(rest)
+            else OnlineRecommendationMixer.mix(similar = similar, discovery = discovery, total = rest)
+            subscribed + spreadChannels(mixed)
         }
-
-        val subscribed = fetchSubscribedUploads(context, excludeUrls, opened)
-        val subscribedUrls = subscribed.map { it.videoUrl }.toSet()
-
-        val similar = OnlineRecommendationMixer.roundRobin(clean(similarRaw)).distinctBy { it.videoUrl }
-            .filter { it.videoUrl !in subscribedUrls }
-        val discovery = OnlineRecommendationMixer.roundRobin(clean(discoveryRaw)).distinctBy { it.videoUrl }
-            .filter { it.videoUrl !in subscribedUrls }
-        val rest = (total - subscribed.size).coerceAtLeast(0)
-        val mixed = if (favs.isEmpty()) discovery.take(rest)
-        else OnlineRecommendationMixer.mix(similar = similar, discovery = discovery, total = rest)
-        // NEW uploads of subscribed channels stay on top, the personalised / discovery mix follows.
-        withTrending(context, withRelated(context, subscribed + spreadChannels(mixed), excludeUrls), excludeUrls)
+        val relMerged = mergeRelated(context, baseBatch, relatedJob.await(), excludeUrls, opened)
+        mergeTrending(context, relMerged, trendingJob.await(), excludeUrls, opened)
     }
 
     private val relatedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<OnlineTrackResult>>>()
@@ -416,46 +479,47 @@ object OnlineVideoRecommender {
         return list
     }
 
-    /**
-     * "More like what you watch": YouTube's own related list of the videos he opened last (the same list the Up Next uses), ranked by the
-     * local engine and scattered through the feed (position 2, 5, 8 ...), so the home shows the same kind of videos as the ones he plays.
-     */
-    private suspend fun withRelated(context: Context, batch: List<OnlineTrackResult>, excludeUrls: Set<String>): List<OnlineTrackResult> {
+    private fun mergeRelated(
+        context: Context,
+        batch: List<OnlineTrackResult>,
+        pool: List<OnlineTrackResult>,
+        excludeUrls: Set<String>,
+        opened: Set<String>
+    ): List<OnlineTrackResult> {
         return try {
-            val seeds = VideoRecoEngine.recentSeeds(context, 3)
-            if (seeds.isEmpty()) return batch
-            val pool = kotlinx.coroutines.coroutineScope { seeds.map { async { relatedOf(it) } }.awaitAll().flatten() }
+            if (pool.isEmpty()) return batch
             val have = batch.map { it.videoUrl }.toSet()
             val fresh = pool.distinctBy { it.videoUrl }.filter {
                 it.videoUrl !in have && it.videoUrl !in excludeUrls && it.durationSec >= 60L && !isCompleted(context, it.videoUrl)
             }
             if (fresh.isEmpty()) return batch
-            val opened = readArr(context, KEY_OPENED).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
             val aff = readObj(context, KEY_WATCHED).let { o -> o.keys().asSequence().associate { it.lowercase(Locale.ROOT) to o.optDouble(it, 0.0) } }
             val picks = spreadChannels(VideoRecoEngine.rank(context, fresh, null, { isCompleted(context, it) }, opened, ignoredChannels(context), aff)).take(6)
             val out = batch.toMutableList()
             picks.forEachIndexed { i, t -> out.add((2 + i * 3).coerceAtMost(out.size), t) }
             out
-        } catch (t: kotlinx.coroutines.CancellationException) {
-            throw t
         } catch (_: Throwable) {
             batch
         }
     }
 
-    /** 3 trending videos that fit the watch history best are scattered into a batch (never at the very top, never next to each other). */
-    private suspend fun withTrending(context: Context, batch: List<OnlineTrackResult>, excludeUrls: Set<String>): List<OnlineTrackResult> {
+    private fun mergeTrending(
+        context: Context,
+        batch: List<OnlineTrackResult>,
+        trending: List<OnlineTrackResult>,
+        excludeUrls: Set<String>,
+        opened: Set<String>
+    ): List<OnlineTrackResult> {
         return try {
+            if (trending.isEmpty()) return batch
             val have = batch.map { it.videoUrl }.toSet()
-            val opened = readArr(context, KEY_OPENED).let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
-            val fresh = fetchTrending(context, 30).filter { it.videoUrl !in have && it.videoUrl !in excludeUrls && it.durationSec >= 60L && !isCompleted(context, it.videoUrl) }
+            val fresh = trending.filter { it.videoUrl !in have && it.videoUrl !in excludeUrls && it.durationSec >= 60L && !isCompleted(context, it.videoUrl) }
+            if (fresh.isEmpty()) return batch
             val aff = readObj(context, KEY_WATCHED).let { o -> o.keys().asSequence().associate { it.lowercase(Locale.ROOT) to o.optDouble(it, 0.0) } }
             val picks = spreadChannels(VideoRecoEngine.rank(context, fresh, null, { isCompleted(context, it) }, opened, ignoredChannels(context), aff)).take(3)
             val out = batch.toMutableList()
             picks.forEachIndexed { i, t -> out.add((4 + i * 6).coerceAtMost(out.size), t) }
             out
-        } catch (t: kotlinx.coroutines.CancellationException) {
-            throw t
         } catch (_: Throwable) {
             batch
         }
@@ -490,13 +554,13 @@ object OnlineVideoRecommender {
             .map { OnlineInterestProfile.videoQueryFor(it) }
         val avoid = focus.map { it.category }.toSet()
 
-        val sameQueries = List(3) { OnlineRecommendationMixer.freshQuery(listOf(sameBase), usedQueries, modifiers = trendy) }.filterNotNull()
-        val tasteQueries = List(2) { OnlineRecommendationMixer.freshQuery(tasteBases, usedQueries, modifiers = plain) }.filterNotNull()
-        val relatedQueries = List(3) { OnlineRecommendationMixer.freshQuery(relatedBases, usedQueries, modifiers = plain) }.filterNotNull()
-        val diverseQueries = OnlineInterestProfile.diverseQueries(OnlineInterestProfile.KIND_VIDEO, avoid, 4) { opts ->
+        val sameQueries = List(2) { OnlineRecommendationMixer.freshQuery(listOf(sameBase), usedQueries, modifiers = trendy) }.filterNotNull()
+        val tasteQueries = List(1) { OnlineRecommendationMixer.freshQuery(tasteBases, usedQueries, modifiers = plain) }.filterNotNull()
+        val relatedQueries = List(2) { OnlineRecommendationMixer.freshQuery(relatedBases, usedQueries, modifiers = plain) }.filterNotNull()
+        val diverseQueries = OnlineInterestProfile.diverseQueries(OnlineInterestProfile.KIND_VIDEO, avoid, 2) { opts ->
             OnlineRecommendationMixer.freshQuery(opts, usedQueries, modifiers = listOf("")) ?: opts.random()
         }
-        val channelPicked = List(2) {
+        val channelPicked = List(1) {
             OnlineRecommendationMixer.freshQuery(OnlineInterestProfile.POPULAR_VIDEO_CHANNELS, usedQueries, modifiers = listOf("latest video", "new video", "best video"))
         }.filterNotNull()
 
@@ -508,9 +572,9 @@ object OnlineVideoRecommender {
         val relatedJob = async { run(relatedQueries) }
         val diverseJob = async { run(diverseQueries) }
         val channelJob = async { run(channelPicked) }
-        val subscribedJob = async { fetchSubscribedUploads(context, excludeUrls, opened) }
+        val subscribedJob = async { kotlinx.coroutines.withTimeoutOrNull(4500L) { fetchSubscribedUploads(context, excludeUrls, opened) } ?: emptyList() }
         val likedName = likedChannelName(context)
-        val likedJob = async { fetchLikedChannelLatest(context, likedName, excludeUrls, opened) }
+        val likedJob = async { kotlinx.coroutines.withTimeoutOrNull(3500L) { fetchLikedChannelLatest(context, likedName, excludeUrls, opened) } ?: emptyList() }
         val ignored = ignoredChannels(context)
         val subscribedNames = SubscribedChannelsManager.getAll(context).map { it.name.lowercase(Locale.ROOT) }.toSet()
 

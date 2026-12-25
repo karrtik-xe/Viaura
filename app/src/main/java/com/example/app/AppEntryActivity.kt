@@ -204,10 +204,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Keeps the reason of a crash so it can be shown (and copied) on the next start.
         com.example.util.CrashReporter.install(applicationContext)
-        val previousCrashReport = if (!crashReportCheckedThisProcess) {
-            crashReportCheckedThisProcess = true
-            com.example.util.CrashReporter.consume(applicationContext)
-        } else null
         applyLaunchWindowBackground()
         com.example.util.DownloadStore.init(applicationContext)
         // listening behaviour for the music recommendations (reads the real playback only, off the main thread)
@@ -554,7 +550,15 @@ class MainActivity : ComponentActivity() {
                         onFinished = { showLaunchSplash = false }
                     )
                 }
-                var crashReport by remember { mutableStateOf(previousCrashReport) }
+                var crashReport by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    if (!crashReportCheckedThisProcess) {
+                        crashReportCheckedThisProcess = true
+                        crashReport = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.example.util.CrashReporter.consume(applicationContext)
+                        }
+                    }
+                }
                 crashReport?.let {
                     com.example.ui.components.CrashReportDialog(
                         report = it,
@@ -759,6 +763,25 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Throwable) {}
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try {
+            val cache = com.example.ui.components.ThumbnailCache.memoryCache
+            when {
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE -> cache.evictAll()
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> cache.trimToSize(cache.maxSize() / 4)
+            }
+        } catch (_: Throwable) {}
+        try {
+            com.example.ui.screens.ProviderThumbnailLoader.trimMemory(level)
+        } catch (_: Throwable) {}
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     }
 
     override fun onDestroy() {

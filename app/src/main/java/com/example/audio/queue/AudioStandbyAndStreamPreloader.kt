@@ -96,9 +96,8 @@ internal fun AudioPlaybackManager.startMediaPlayer(
         _isBuffering.value = true
         streamResolutionJob = scope.launch(Dispatchers.IO) {
             val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
-            // For a fresh start or stream resume, prefer fresh resolution if not in cache
-            var resolvedUrl: String? = if (startPositionMs > 5000L) null
-            else preloadedOnlineStreams[videoUrl] ?: OnlineAudioCache.cachedStreamUrl(context, videoUrl)
+            // Reuse fresh (<6h) cached or preloaded URL immediately; onError already clears & re-resolves if expired.
+            var resolvedUrl: String? = preloadedOnlineStreams[videoUrl] ?: OnlineAudioCache.cachedStreamUrl(context, videoUrl)
             if (resolvedUrl == null) {
                 // Never skip at once: keep loading (the buffering state stays on) and keep trying - first the track itself,
                 // then (blocked in this country / removed) another upload of the same song - and only give up after about a minute.

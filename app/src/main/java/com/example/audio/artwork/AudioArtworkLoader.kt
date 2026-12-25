@@ -144,31 +144,29 @@ suspend fun loadRemoteAudioThumbnail(
         listOf(url)
     }
 
+    val thumbClient = com.example.util.network.ViauraHttpClient.get().newBuilder()
+        .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+
     for (candidateUrl in urlsToTry) {
         if (!isActive) return@withContext null
         try {
-            val connection = (URL(candidateUrl).openConnection() as? java.net.HttpURLConnection) ?: continue
-            connection.apply {
-                connectTimeout = 7000
-                readTimeout = 9000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36")
-                setRequestProperty("Accept", "image/webp,image/apng,image/jpeg,image/*,*/*;q=0.8")
+            val req = okhttp3.Request.Builder()
+                .url(candidateUrl)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36")
+                .header("Accept", "image/webp,image/apng,image/jpeg,image/*,*/*;q=0.8")
+                .build()
+            val bmp = thumbClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) null
+                else resp.body?.byteStream()?.use { stream ->
+                    val opts = BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                        inDither = true
+                    }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
             }
-            val code = connection.responseCode
-            if (code != java.net.HttpURLConnection.HTTP_OK) {
-                connection.disconnect()
-                continue
-            }
-
-            val opts = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inDither = true
-            }
-            val bmp = connection.inputStream.use { stream ->
-                BitmapFactory.decodeStream(stream, null, opts)
-            }
-            connection.disconnect()
 
             if (bmp == null) continue
 

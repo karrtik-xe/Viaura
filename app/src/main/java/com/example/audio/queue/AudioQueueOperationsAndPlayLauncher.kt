@@ -55,32 +55,15 @@ internal fun AudioPlaybackManager.playRecentTrackImpl(
         return true
     }
 
-    // If online track, re-resolve stream URL because CDN tokens expire
+    // If online track, start player immediately (with buffering state) and let startMediaPlayer resolve/use cached stream
     if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX) || !resume.videoUrl.isNullOrBlank()) {
-        val videoUrl = resume.videoUrl ?: track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
-        // Legacy disk-cache lookup is disabled; online tracks stay stream-based.
-        if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX) &&
-            OnlineAudioCache.cachedFile(
-                context.applicationContext,
-                track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
-            ) != null
-        ) {
-            playTrack(context, track, queueFor(track), targetPosition, continueIfCurrent = false)
-            openFullScreen()
-            return true
+        val activeTrack = if (track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)) {
+            track
+        } else {
+            track.copy(path = "${com.example.ui.components.ONLINE_TRACK_PATH_PREFIX}${resume.videoUrl}")
         }
-        scope.launch(Dispatchers.IO) {
-            val freshStreamUrl = com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
-            val activeTrack = if (freshStreamUrl != null) {
-                track.copy(uri = Uri.parse(freshStreamUrl))
-            } else {
-                track
-            }
-            withContext(Dispatchers.Main) {
-                playTrack(context, activeTrack, queueFor(activeTrack), targetPosition, continueIfCurrent = false)
-                openFullScreen()
-            }
-        }
+        playTrack(context, activeTrack, queueFor(activeTrack), targetPosition, continueIfCurrent = false)
+        openFullScreen()
         return true
     }
 

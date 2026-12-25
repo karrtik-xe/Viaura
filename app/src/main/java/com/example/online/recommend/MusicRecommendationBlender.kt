@@ -434,7 +434,18 @@ internal class JsonStore(private val name: String, private val cap: Int) {
 }
 
 internal object MusicHttp {
-    private val client = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder()
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 48
+            maxRequestsPerHost = 16
+        })
+        .connectionPool(okhttp3.ConnectionPool(24, 5, TimeUnit.MINUTES))
+        .dns(com.example.util.network.ViauraDns)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
 
     fun getRaw(url: String): String? = try {
         val req = Request.Builder().url(url).header("User-Agent", "Viaura/1.0 (Android music player; free metadata lookups)").header("Accept", "application/json").build()

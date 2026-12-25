@@ -162,16 +162,32 @@ fun OnlineVideoPanel(
         val appContext = context.applicationContext
         job = feedPrefetchScope.launch {
             try {
+                if (!fromRefresh && st.results.isEmpty()) {
+                    val cached = withContext(Dispatchers.IO) { OnlineVideoRecommender.cachedFeed(appContext) }
+                    if (cached.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            if (token == st.token && st.results.isEmpty()) {
+                                st.results = cached
+                                st.generation++
+                                st.initialized = true
+                                st.isSearching = false
+                            }
+                        }
+                    }
+                }
                 val batch = try {
                     // topics / creators that were not played for a few app starts fade out (once per app start)
                     OnlineVideoRecommender.onFeedOpened(appContext)
-                    kotlinx.coroutines.withTimeoutOrNull(12000L) {
+                    kotlinx.coroutines.withTimeoutOrNull(14000L) {
                         OnlineVideoRecommender.fetchFeedBatch(appContext, emptySet(), st.usedQueries)
                     } ?: emptyList()
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
                 } catch (_: Throwable) {
                     emptyList()
+                }
+                if (batch.isNotEmpty()) {
+                    withContext(Dispatchers.IO) { OnlineVideoRecommender.saveCachedFeed(appContext, batch) }
                 }
                 withContext(Dispatchers.Main) {
                     if (token == st.token) {
@@ -181,7 +197,7 @@ fun OnlineVideoPanel(
                             st.savedFeed = null
                             st.listIndex = 0; st.listOffset = 0; st.gridIndex = 0; st.gridOffset = 0
                         }
-                        st.initialized = batch.isNotEmpty()
+                        st.initialized = st.results.isNotEmpty()
                         st.isSearching = false
                         OnlineVideoRecommender.recordShownResults(appContext, batch)
                         if (fromRefresh && batch.isNotEmpty()) st.scrollTopTick++

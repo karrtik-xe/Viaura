@@ -263,7 +263,7 @@ internal object MusicSources {
         }
     }
 
-    private val sem = Semaphore(6)
+    private val sem = Semaphore(12)
     private val BAD = Regex("\\b(live|cover|karaoke|reaction|8d|nightcore|sped up|speed up|slowed|reverb|instrumental|tutorial|lesson)\\b")
 
     /** A candidate from a chart / related artist -> the playable YouTube Music track (cached forever once found). */
@@ -432,23 +432,28 @@ object MusicRecoEngine {
             rel.take(4).map { r -> async { MusicSources.deezerTop(c, r.id, 3, g, s, a) } }.awaitAll().flatten()
         } }
         val charts = async {
-            val list = ArrayList<MusicCandidate>()
-            list += MusicSources.deezerChart(c, 0, 40, "")
-            genres.forEach { g -> MusicSources.deezerGenreId(g)?.let { list += MusicSources.deezerChart(c, it, 25, g) } }
-            list += MusicSources.itunesChart(c, MusicSources.chartCountry(p.topLanguage))
-            list
+            kotlinx.coroutines.withTimeoutOrNull(6500L) {
+                val c0 = async { MusicSources.deezerChart(c, 0, 35, "") }
+                val cg = genres.mapNotNull { g -> MusicSources.deezerGenreId(g)?.let { id -> async { MusicSources.deezerChart(c, id, 22, g) } } }
+                val ci = async { MusicSources.itunesChart(c, MusicSources.chartCountry(p.topLanguage)) }
+                (listOf(c0) + cg + listOf(ci)).awaitAll().flatten()
+            } ?: emptyList()
         }
-        val yt = (subs.ifEmpty { genres }).take(3).map { sg -> async {
-            val g = genres.firstOrNull { true }.orEmpty()
+        val yt = (subs.ifEmpty { genres }).take(3).flatMap { sg ->
+            val g = genres.firstOrNull().orEmpty()
             val gOfSub = MusicTaste.top(c, "s:", 8).firstOrNull { it.first == sg }?.let { g } ?: g
-            MusicSources.youtube(c, "$sg new songs 2026", gOfSub, sg, null, 8) +
-                MusicSources.youtube(c, "best $sg songs popular", gOfSub, sg, null, 8)
-        } }
+            listOf(
+                async { MusicSources.youtube(c, "$sg new songs 2026", gOfSub, sg, null, 8) },
+                async { MusicSources.youtube(c, "best $sg songs popular", gOfSub, sg, null, 8) }
+            )
+        }
         val newest = artists.take(3).map { a -> async { val (g, s) = genreOfArtist(a); MusicSources.itunesNewest(c, a, g, s) } }
 
         val radios = p.recent.distinctBy { MusicText.artistKey(it.artist) }.take(3).map { r -> async {
             val e = MusicTaste.track(c, r.url)
-            MusicSources.radio(c, r.url, e?.optString("g").orEmpty(), e?.optString("s").orEmpty(), r.artist)
+            kotlinx.coroutines.withTimeoutOrNull(5500L) {
+                MusicSources.radio(c, r.url, e?.optString("g").orEmpty(), e?.optString("s").orEmpty(), r.artist)
+            } ?: emptyList()
         } }
         val all = (tops + related + listOf(charts) + yt + newest + radios).awaitAll().flatten()
         Pool(all, relatedArtists.distinctBy { it.name })
@@ -479,7 +484,7 @@ object MusicRecoEngine {
         val pool = try { gather(c, p) } catch (t: CancellationException) { throw t } catch (_: Throwable) { Pool(emptyList(), emptyList()) }
         if (pool.all.isEmpty()) return@withContext cachedFeed(c)
         val now = System.currentTimeMillis()
-        val out = ArrayList<MusicFeedSection>()
+        val out = java.util.Collections.synchronizedList(ArrayList<MusicFeedSection>())
         suspend fun add(id: String, title: String, picked: List<MusicCandidate>, limit: Int) {
             val tracks = resolveAll(c, picked, limit)
             if (tracks.size >= 3) {
@@ -489,37 +494,59 @@ object MusicRecoEngine {
             }
         }
         val last = p.recent.firstOrNull()
-        val lastMeta = last?.let { MusicTaste.track(c, it.url) }
-        val lastSub = lastMeta?.optString("s").orEmpty()
-        val lastGenre = lastMeta?.optString("g").orEmpty()
         val lastArtistKey = last?.let { MusicText.artistKey(it.artist) }.orEmpty()
 
-        add("recommended", "Recommended for you", pick(p, pool.all, RankWeights.BALANCED, 40, 2, taken, now), 32)
-        if (last != null) {
-            // exactly what YouTube Music would play after the last song (its radio), in its order
+        // Pre-pick deterministically before resolving in parallel so `taken` deduplication stays strict
+        val recPicked = pick(p, pool.all, RankWeights.BALANCED, 28, 2, taken, now)
+        val recentPicked = if (last != null) {
             val basedOn = pool.all.filter { it.source == "radio" && it.relatedTo != null && MusicText.artistKey(it.relatedTo) == lastArtistKey }
-            add("recent", "Based on ${shortTitle(last.title).ifBlank { "your last song" }}", pick(p, basedOn, RankWeights.RADIO, 16, 2, taken, now, allowHeard = true), 12)
-            val second = p.recent.firstOrNull { MusicText.artistKey(it.artist) != lastArtistKey }
-            if (second != null) {
-                val secKey = MusicText.artistKey(second.artist)
-                val more = pool.all.filter { it.source == "radio" && it.relatedTo != null && MusicText.artistKey(it.relatedTo) == secKey }
-                add("similar", "More like ${shortTitle(second.title).ifBlank { second.artist }}", pick(p, more, RankWeights.RADIO, 16, 2, taken, now, allowHeard = true), 12)
+            pick(p, basedOn, RankWeights.RADIO, 14, 2, taken, now, allowHeard = true)
+        } else emptyList()
+        val second = if (last != null) p.recent.firstOrNull { MusicText.artistKey(it.artist) != lastArtistKey } else null
+        val similarPicked = if (second != null) {
+            val secKey = MusicText.artistKey(second.artist)
+            val more = pool.all.filter { it.source == "radio" && it.relatedTo != null && MusicText.artistKey(it.relatedTo) == secKey }
+            pick(p, more, RankWeights.RADIO, 14, 2, taken, now, allowHeard = true)
+        } else emptyList()
+
+        // Stream primary shelves first, then resolve remaining shelves concurrently
+        coroutineScope {
+            val jRec = async { add("recommended", "Recommended for you", recPicked, 24) }
+            val jRecent = async {
+                if (last != null && recentPicked.isNotEmpty()) {
+                    add("recent", "Based on ${shortTitle(last.title).ifBlank { "your last song" }}", recentPicked, 12)
+                }
             }
+            val jSimilar = async {
+                if (second != null && similarPicked.isNotEmpty()) {
+                    add("similar", "More like ${shortTitle(second.title).ifBlank { second.artist }}", similarPicked, 12)
+                }
+            }
+            jRecent.await(); jSimilar.await(); jRec.await()
         }
-        add("trending", "Trending music", pick(p, pool.all.filter { it.trend }, RankWeights.TRENDING, 14, 2, taken, now), 12)
+
         val myGenres = p.topGenres.take(3).toSet()
-        add("popular", "Popular in your genres", pick(p, pool.all.filter { it.genre in myGenres }, RankWeights.POPULAR, 14, 2, taken, now), 12)
-        add("new", "New releases", pick(p, pool.all.filter { it.releaseMs > 0 && now - it.releaseMs < 90L * 86_400_000L }, RankWeights.NEW, 14, 2, taken, now), 12)
+        val trendPicked = pick(p, pool.all.filter { it.trend }, RankWeights.TRENDING, 12, 2, taken, now)
+        val popPicked = pick(p, pool.all.filter { it.genre in myGenres }, RankWeights.POPULAR, 12, 2, taken, now)
+        val newPicked = pick(p, pool.all.filter { it.releaseMs > 0 && now - it.releaseMs < 90L * 86_400_000L }, RankWeights.NEW, 12, 2, taken, now)
+        val discPicked = pick(p, pool.all.filter { (p.artists[MusicText.artistKey(it.artist)] ?: 0.0) == 0.0 }, RankWeights.DISCOVER, 12, 1, taken, now)
+        val genrePicked = p.topGenres.take(2).map { g -> g to pick(p, pool.all.filter { it.genre == g }, RankWeights.BALANCED, 10, 2, taken, now) }
+
         if (pool.relatedArtists.isNotEmpty()) {
             val s = MusicFeedSection("artists", "Similar artists", emptyList(), pool.relatedArtists.sortedByDescending { it.fans }.take(14))
             out.add(s); onSection?.invoke(s)
         }
-        add("discover", "Discover new music", pick(p, pool.all.filter { (p.artists[MusicText.artistKey(it.artist)] ?: 0.0) == 0.0 }, RankWeights.DISCOVER, 14, 1, taken, now), 12)
-        p.topGenres.take(2).forEach { g ->
-            add("genre_$g", "$g picks", pick(p, pool.all.filter { it.genre == g }, RankWeights.BALANCED, 12, 2, taken, now), 10)
+        coroutineScope {
+            val jobs = listOf(
+                async { add("trending", "Trending music", trendPicked, 10) },
+                async { add("popular", "Popular in your genres", popPicked, 10) },
+                async { add("new", "New releases", newPicked, 10) },
+                async { add("discover", "Discover new music", discPicked, 10) }
+            ) + genrePicked.map { (g, gp) -> async { add("genre_$g", "$g picks", gp, 8) } }
+            jobs.awaitAll()
         }
-        if (out.isNotEmpty()) MusicCache.saveFeed(c, out)
-        out
+        if (out.isNotEmpty()) MusicCache.saveFeed(c, out.toList())
+        out.toList()
     }
 
     /** More sections for the endless scroll: the listener's genres first (newest taste first), new categories later. */
