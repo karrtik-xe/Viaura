@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
@@ -117,6 +118,14 @@ enum class PlayerControlId(
         description = "Screen Cast / Wireless Display",
         icon = Icons.Outlined.Cast,
         viauraDrawableRes = R.drawable.viaura_screencast,
+        defaultArea = ControlArea.TOP_RIGHT
+    ),
+    PLAYBACK_SHARE(
+        id = "playback_share",
+        displayName = "Playback Share",
+        description = "Share playback with friends",
+        icon = Icons.Outlined.Share,
+        viauraDrawableRes = R.drawable.viaura_playback_share,
         defaultArea = ControlArea.TOP_RIGHT
     ),
     CHAPTER(
@@ -363,6 +372,7 @@ data class PlayerLayoutConfig(
             PlayerControlId.CHAPTER,
             PlayerControlId.AUDIO_TRACK,
             PlayerControlId.SUBTITLES,
+            PlayerControlId.PLAYBACK_SHARE,
             PlayerControlId.MORE_OPTIONS
         )
 
@@ -382,6 +392,7 @@ data class PlayerLayoutConfig(
             PlayerControlId.CHAPTER,
             PlayerControlId.SUBTITLES,
             PlayerControlId.AUDIO_TRACK,
+            PlayerControlId.PLAYBACK_SHARE,
             PlayerControlId.MORE_OPTIONS
         )
 

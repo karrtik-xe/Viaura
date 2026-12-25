@@ -57,6 +57,16 @@ internal fun PlayerOverlayDynamicControlItem(controlId: PlayerControlId, props: 
                     }
                 )
             }
+            PlayerControlId.PLAYBACK_SHARE -> {
+                FloatingCircleButton(
+                    drawableRes = R.drawable.viaura_playback_share,
+                    contentDescription = "Playback Share",
+                    onClick = {
+                        state.notifyInteraction()
+                        state.notifyAction("Playback Share")
+                    }
+                )
+            }
             PlayerControlId.CHAPTER -> {
                 AnimatedVisibility(
                     visible = !props.hideTrackButtons && props.chapters.isNotEmpty(),

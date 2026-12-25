@@ -469,19 +469,34 @@ object SettingsPreferencesManager {
             return PlayerLayoutConfig.default
         }
 
-        val trList = trStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultTopRightControls
+        val rawTrList = trStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultTopRightControls
         val blList = blStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultBottomLeftControls
         val brList = brStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultBottomRightControls
 
         val rawPtList = ptStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultPortraitTopControls
         val pbList = pbStr?.split(",")?.mapNotNull { PlayerControlId.fromId(it.trim()) } ?: PlayerLayoutConfig.defaultPortraitBottomControls
         val migratedChapter = prefs.getBoolean("key_portrait_chapter_migrated_v1", false)
-        val ptList = if (!migratedChapter && PlayerControlId.CHAPTER !in rawPtList && PlayerControlId.CHAPTER !in pbList) {
+        val ptListWithChapter = if (!migratedChapter && PlayerControlId.CHAPTER !in rawPtList && PlayerControlId.CHAPTER !in pbList) {
             prefs.edit().putBoolean("key_portrait_chapter_migrated_v1", true).apply()
             listOf(PlayerControlId.CHAPTER) + rawPtList
         } else {
             if (!migratedChapter) prefs.edit().putBoolean("key_portrait_chapter_migrated_v1", true).apply()
             rawPtList
+        }
+
+        val migratedPlaybackShare = prefs.getBoolean("key_playback_share_migrated_v1", false)
+        val trList = if (!migratedPlaybackShare && PlayerControlId.PLAYBACK_SHARE !in rawTrList && PlayerControlId.PLAYBACK_SHARE !in blList && PlayerControlId.PLAYBACK_SHARE !in brList) {
+            rawTrList + PlayerControlId.PLAYBACK_SHARE
+        } else {
+            rawTrList
+        }
+        val ptList = if (!migratedPlaybackShare && PlayerControlId.PLAYBACK_SHARE !in ptListWithChapter && PlayerControlId.PLAYBACK_SHARE !in pbList) {
+            ptListWithChapter + PlayerControlId.PLAYBACK_SHARE
+        } else {
+            ptListWithChapter
+        }
+        if (!migratedPlaybackShare) {
+            prefs.edit().putBoolean("key_playback_share_migrated_v1", true).apply()
         }
 
         return PlayerLayoutConfig(

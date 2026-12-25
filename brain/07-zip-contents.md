@@ -236,7 +236,7 @@ Full file listings inside every packed zip so tools can locate files without unz
 | `test/java/com/example/settings/SettingsXmlAndAssFontSanitizeTest.kt` | `com.example` (128 lines) — SettingsXmlAndAssFontSanitizeTest |
 | `test/java/com/example/subtitles/AssCueDurationResolveTest.kt` | `com.example.util` (69 lines) — AssCueDurationResolveTest |
 
-## `app/src/packed/viaura-icons.zip` (165 files → `app/src/main/res/drawable/`)
+## `app/src/packed/viaura-icons.zip` (166 files → `app/src/main/res/drawable/`)
 
 | Entry Path | Purpose |
 |---|---|
@@ -342,6 +342,7 @@ Full file listings inside every packed zip so tools can locate files without unz
 | `drawable/viaura_pip.xml` | Vector drawable icon `R.drawable.viaura_pip` |
 | `drawable/viaura_play_circle.xml` | Vector drawable icon `R.drawable.viaura_play_circle` |
 | `drawable/viaura_play_solid.xml` | Vector drawable icon `R.drawable.viaura_play_solid` |
+| `drawable/viaura_playback_share.xml` | Vector drawable icon `R.drawable.viaura_playback_share` |
 | `drawable/viaura_playlist_audio.xml` | Vector drawable icon `R.drawable.viaura_playlist_audio` |
 | `drawable/viaura_playlist_video.xml` | Vector drawable icon `R.drawable.viaura_playlist_video` |
 | `drawable/viaura_qr_code.xml` | Vector drawable icon `R.drawable.viaura_qr_code` |
