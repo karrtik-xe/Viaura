@@ -151,7 +151,7 @@ object DownloadManager {
         val app = context.applicationContext
         val (plan, size) = ArchiveEpisodeDownloader.buildPlan(app, archivePath, title, group)
             ?: return "Episode not found in archive"
-        return enqueuePlan(app, plan, DownloadSourceType.LOCAL_NETWORK, plan.qualityLabel.ifBlank { "Episode" }, size)
+        return enqueuePlan(app, plan, DownloadSourceType.NETWORK_LINK, plan.qualityLabel.ifBlank { "Episode" }, size)
     }
 
     fun enqueueTorrent(

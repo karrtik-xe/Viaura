@@ -796,7 +796,7 @@ fun OnlineVideoPanel(
                         val v = remember(r, watched) {
                             val base = r.toOnlineVideoItem()
                             val prog = if (watched > 0L && r.durationSec > 0L) (watched / (r.durationSec * 1000f)).coerceIn(0.02f, 1f) else 0f
-                            if (prog > 0f) base.copy(playbackProgress = prog) else base
+                            if (prog > 0f) base.copy(watchedProgress = prog) else base
                         }
                         Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
                             VideoItemGridCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { if (actionTarget != null) actionTarget = r else play(r) })
@@ -840,7 +840,7 @@ fun OnlineVideoPanel(
                         val v = remember(r, watched) {
                             val base = r.toOnlineVideoItem()
                             val prog = if (watched > 0L && r.durationSec > 0L) (watched / (r.durationSec * 1000f)).coerceIn(0.02f, 1f) else 0f
-                            if (prog > 0f) base.copy(playbackProgress = prog) else base
+                            if (prog > 0f) base.copy(watchedProgress = prog) else base
                         }
                         Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
                             VideoItemCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { if (actionTarget != null) actionTarget = r else play(r) })
