@@ -505,6 +505,18 @@ object PlaybackHistoryManager {
             val prefs = getPrefs(context)
             prefs.edit().clear().apply()
         } catch (_: Throwable) {}
+        _version.value = _version.value + 1
+    }
+
+    /** Clears only online-video (Vitube) playback history without affecting local library progress. */
+    fun clearOnlineVideoHistory(context: Context) {
+        val onlineRecords = getAllPlaybackRecords(context)
+            .filter { it.path.startsWith(com.example.util.OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX) }
+        onlineRecords.forEach { rec ->
+            clearPosition(context, rec.videoId, rec.path, rec.uriString, rec.title)
+        }
+        inMemoryLastWatchedRecord = null
+        _version.value = _version.value + 1
     }
 }
 

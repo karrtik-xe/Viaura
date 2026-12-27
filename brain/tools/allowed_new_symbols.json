@@ -3051,6 +3051,38 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
+    },
+    {
+      "package": "com.example.download",
+      "name": "ArchiveEpisodeDownloader"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FolderPreviewItem"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "OnlinePlaylistFolderCard"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "OnlineVideoPlaylistCreateSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "UmbrellaFanPreviewTile"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "WATCH_LATER_VIRTUAL_ID"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "extractDominantFolderTint"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "folderPreviewMemoryCache"
     }
   ],
   "allowed_removed_symbols": [

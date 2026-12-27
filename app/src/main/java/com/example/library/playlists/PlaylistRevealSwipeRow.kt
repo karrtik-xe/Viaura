@@ -76,6 +76,8 @@ fun PlaylistRevealSwipe(
      * the online quick-action bar (play next, playlist, download, share, favourite ...) at the bottom.
      */
     onQuickActions: (() -> Unit)? = null,
+    /** Allow left -> right horizontal swipe in addition to right -> left when triggering quick actions. */
+    allowRightSwipe: Boolean = false,
     /** Online folders: this card is part of the swipe multi-selection (gradient wash + border like Online Video cards). */
     quickSelected: Boolean = false,
     content: @Composable () -> Unit
@@ -97,7 +99,12 @@ fun PlaylistRevealSwipe(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onQuickActions != null) Modifier.swipeLeftForActions(enabled = enabled, selected = quickSelected, cornerRadius = 16.dp) { latestQuickActions?.invoke() }
+                if (onQuickActions != null) Modifier.swipeLeftForActions(
+                    enabled = enabled,
+                    selected = quickSelected,
+                    allowRightSwipe = allowRightSwipe,
+                    cornerRadius = 16.dp
+                ) { latestQuickActions?.invoke() }
                 else Modifier
             )
     ) {

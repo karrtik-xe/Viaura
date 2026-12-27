@@ -56,10 +56,10 @@ object OnlineVideoRecommender {
     private const val MIN_LIKE_SCORE = 0.9
 
     private val DISCOVERY_TOPICS = listOf(
-        "trending today", "music video", "podcast episode", "tech review", "documentary", "cooking recipe",
-        "travel vlog", "movie trailer", "science explained", "sports highlights", "comedy sketch", "news today",
-        "gaming gameplay", "DIY project", "fitness workout", "history explained", "short film", "street food",
-        "car review", "stand up comedy", "nature 4k", "cricket highlights", "bollywood", "anime"
+        "trending india today", "new movies trailer 2026", "hindi podcast episode", "tech review india", "documentary hindi",
+        "street food india", "travel vlog india", "science explained", "cricket highlights", "stand up comedy",
+        "bollywood music video", "gaming gameplay hindi", "mystery documentary", "car review india",
+        "short film award winning", "coding technology explained", "history explained", "anime explained", "nature 4k documentary"
     )
 
     // ---------- storage ----------

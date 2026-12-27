@@ -7,6 +7,7 @@ Folders: `download/`, `download/http/`, `download/model/`, `download/mux/`, `dow
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
+| `download/ArchiveEpisodeDownloader.kt` | Extracts and downloads single `archive://` episodes via Range/streaming without probing | `ArchiveEpisodeDownloader` | 187 |
 | `download/DownloadForegroundNotificationService.kt` | Foreground notification service for active downloads | `DownloadForegroundService` | 226 |
 | `download/DownloadPublicFolderSaver.kt` | Exports finished files to public Movies/Viaura or Music/Viaura | `DownloadFileSaver` | 131 |
 | `download/DownloadQueueManager.kt` | Global download queue, parallel cover/subtitle fetch, muxing, transcoding | `DownloadManager` | 646 |

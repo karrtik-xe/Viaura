@@ -204,31 +204,44 @@ fun OnlineMusicPanel(
         scope.launch {
             try {
                 val used = if (reset) mutableSetOf<String>() else home.usedKeys
-                if (home.sections.isEmpty()) {
-                    // instantly from what is saved on the phone (works offline)
-                    val cached = withContext(Dispatchers.IO) { OmHomeBuilder.cachedHome(context, used) }
-                    if (cached.isNotEmpty()) { home.sections.addAll(cached); home.usedKeys.addAll(used) }
-                }
-                val usedFresh = mutableSetOf<String>()
                 val hadInitial = home.sections.isNotEmpty()
+                val usedFresh = mutableSetOf<String>()
                 val first = withContext(Dispatchers.IO) {
                     OmHomeBuilder.firstBatch(context, usedFresh) { partial ->
                         if (!hadInitial && !reset && partial.isNotEmpty()) {
                             withContext(Dispatchers.Main) {
                                 home.sections.clear()
                                 home.sections.addAll(partial)
+                                home.hasLoadedInProcess = true
                             }
                         }
                     }
                 }
-                if (first.size >= 2 || home.sections.isEmpty()) {
+                if (first.size >= 2) {
                     home.sections.clear()
                     home.sections.addAll(first)
                     home.usedKeys.clear()
                     home.usedKeys.addAll(usedFresh)
                     home.batch = 1
+                    home.hasLoadedInProcess = true
                     // the other tabs are built again from the new taste the next time they are opened
                     home.albums.clear(); home.artists.clear(); home.playlists.clear(); home.tabLoaded.clear()
+                } else if (home.sections.isEmpty()) {
+                    val cached = withContext(Dispatchers.IO) { OmHomeBuilder.cachedHome(context, used) }
+                    if (cached.isNotEmpty()) {
+                        home.sections.addAll(cached)
+                        home.usedKeys.addAll(used)
+                    } else if (first.isNotEmpty()) {
+                        home.sections.addAll(first)
+                        home.usedKeys.addAll(usedFresh)
+                    }
+                    home.hasLoadedInProcess = true
+                } else if (first.isNotEmpty()) {
+                    home.sections.clear()
+                    home.sections.addAll(first)
+                    home.usedKeys.clear()
+                    home.usedKeys.addAll(usedFresh)
+                    home.hasLoadedInProcess = true
                 }
                 home.lastBuild = System.currentTimeMillis()
             } catch (t: kotlinx.coroutines.CancellationException) {

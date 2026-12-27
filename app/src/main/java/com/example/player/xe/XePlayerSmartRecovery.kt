@@ -635,7 +635,7 @@ internal fun ViauraPlayerController.trySkipDamagedSpot(
     }
 
     val dur = player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
-    if (dur != null && resumeAt >= dur - 400L) {
+    if (mediaReady && dur != null && resumeAt > 2_000L && resumeAt >= dur - 400L) {
         Log.w(SR_TAG, "Damaged data until the end of the file at $resumeAt ms; finishing playback")
         _isBuffering.value = false
         _isInitialStreamLoading.value = false

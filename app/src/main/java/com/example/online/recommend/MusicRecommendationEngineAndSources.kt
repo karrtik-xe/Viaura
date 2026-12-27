@@ -111,7 +111,12 @@ internal object MusicSources {
 
     /** iTunes store used for the country charts (language of the listener decides which one). */
     fun chartCountry(language: String): String = when (language) {
-        "Hindi", "Punjabi", "Bhojpuri", "Haryanvi", "Tamil", "Telugu" -> "in"; "Portuguese" -> "br"; "Spanish" -> "mx"; "Korean" -> "kr"; "Japanese" -> "jp"; else -> "us"
+        "Hindi", "Punjabi", "Bhojpuri", "Haryanvi", "Tamil", "Telugu", "Bollywood", "Indian Pop" -> "in"
+        "Portuguese" -> "br"
+        "Spanish" -> "mx"
+        "Korean" -> "kr"
+        "Japanese" -> "jp"
+        else -> if (language.isBlank()) "in" else if (Locale.getDefault().country.equals("IN", true)) "in" else "us"
     }
 
     private fun pop(rank: Long): Float = (ln(rank + 1.0) / ln(1_000_001.0)).toFloat().coerceIn(0f, 1f)
@@ -318,8 +323,8 @@ internal class RankWeights(val g: Double, val s: Double, val a: Double, val era:
 
 object MusicRecoEngine {
     private const val FEED_TTL_MS = 3L * 3600_000L
-    private val COLD_GENRES = mapOf("Phonk" to 0.6, "Bollywood" to 0.5, "Hip-Hop" to 0.4, "Pop" to 0.4)
-    private val DISCOVERY_GENRES = listOf("Pop", "Hip-Hop", "Electronic", "Rock", "Latin", "R&B", "Jazz", "Bollywood", "Folk", "Soul", "Metal", "Classical")
+    private val COLD_GENRES = mapOf("Bollywood" to 0.75, "Hindi" to 0.65, "Indian Pop" to 0.55, "Punjabi" to 0.45, "Pop" to 0.40)
+    private val DISCOVERY_GENRES = listOf("Bollywood", "Indian Pop", "Punjabi", "Pop", "Lo-Fi", "Retro Hindi", "Hip-Hop", "Rock", "R&B", "Indie", "Jazz", "Classical")
 
     private fun norm(m: List<Pair<String, Double>>): Map<String, Double> {
         val mx = m.maxOfOrNull { it.second } ?: return emptyMap()
@@ -447,6 +452,13 @@ object MusicRecoEngine {
                 async { MusicSources.youtube(c, "best $sg songs popular", gOfSub, sg, null, 8) }
             )
         }
+        val indiaWarmup = if (p.coldStart || genres.any { it in setOf("Bollywood", "Hindi", "Indian Pop", "Punjabi", "Bhojpuri", "Haryanvi", "Tamil", "Telugu") }) {
+            listOf(
+                async { MusicSources.youtube(c, "latest hindi songs 2026", "Bollywood", "Hindi", null, 10) },
+                async { MusicSources.youtube(c, "top popular indian songs", "Bollywood", "Hindi", null, 8) },
+                async { MusicSources.youtube(c, "evergreen 90s hindi bollywood hits", "Bollywood", "Retro Hindi", null, 8) }
+            )
+        } else emptyList()
         val newest = artists.take(3).map { a -> async { val (g, s) = genreOfArtist(a); MusicSources.itunesNewest(c, a, g, s) } }
 
         val radios = p.recent.distinctBy { MusicText.artistKey(it.artist) }.take(3).map { r -> async {
@@ -455,7 +467,7 @@ object MusicRecoEngine {
                 MusicSources.radio(c, r.url, e?.optString("g").orEmpty(), e?.optString("s").orEmpty(), r.artist)
             } ?: emptyList()
         } }
-        val all = (tops + related + listOf(charts) + yt + newest + radios).awaitAll().flatten()
+        val all = (tops + related + listOf(charts) + yt + indiaWarmup + newest + radios).awaitAll().flatten()
         Pool(all, relatedArtists.distinctBy { it.name })
     }
 

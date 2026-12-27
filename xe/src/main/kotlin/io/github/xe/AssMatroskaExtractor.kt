@@ -18,10 +18,11 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
  */
 @UnstableApi
 class AssMatroskaExtractor(
-    private val handler: AssHandler
+    private val handler: AssHandler,
+    disableSeekForCues: Boolean = false
 ) : MatroskaExtractor(
     AssSubtitleParserFactory(),
-    FLAG_EMIT_RAW_SUBTITLE_DATA
+    FLAG_EMIT_RAW_SUBTITLE_DATA or if (disableSeekForCues) FLAG_DISABLE_SEEK_FOR_CUES else 0
 ) {
 
     companion object {

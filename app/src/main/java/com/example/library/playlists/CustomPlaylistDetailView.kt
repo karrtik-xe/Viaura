@@ -473,9 +473,11 @@ Column(
                             marksVersion++
                             Toast.makeText(context, if (now) "Saved" else "Removed from Saved", Toast.LENGTH_SHORT).show()
                         },
-                        onQuickActions = if (com.example.util.isOnlineMediaPath(video.path)) {
+                        onQuickActions = if (com.example.util.isOnlineMediaPath(video.path) || video.isArchiveEntry) {
                             { revealedPath = null; quickTarget = quickTargetForVideo(video) }
-                        } else null
+                        } else null,
+                        allowRightSwipe = video.isArchiveEntry || pl.isOnlineFolder,
+                        quickSelected = quickState.items.any { it.path == video.path }
                     ) {
                     VideoItemCard(
                         video = video,
@@ -508,11 +510,13 @@ Column(
                         onClick = {
                             if (isVideoSelection) {
                                 if (isSelected) selectedVideoPaths.remove(video.path) else selectedVideoPaths.add(video.path)
+                            } else if (quickState.size > 0 && (com.example.util.isOnlineMediaPath(video.path) || video.isArchiveEntry)) {
+                                quickTarget = quickTargetForVideo(video)
                             } else onPlayVideo(video, if (isFilteredView) shownVideos else plVideos)
                         },
                         onLongClick = {
-                            // online items are selected by swiping left, not by touch and hold
-                            if (!com.example.util.isOnlineMediaPath(video.path)) {
+                            // online & archive items are selected by swiping, not by touch and hold
+                            if (!com.example.util.isOnlineMediaPath(video.path) && !video.isArchiveEntry) {
                                 if (isSelected) selectedVideoPaths.remove(video.path) else selectedVideoPaths.add(video.path)
                             }
                         },

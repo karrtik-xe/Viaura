@@ -78,6 +78,8 @@ internal sealed class OmHomeSection(val key: String) {
 
 /** Survives leaving and coming back to the screen, like OnlineAudioFeedState. */
 internal object OnlineMusicHomeState {
+    /** Survives leaving and coming back to the screen; skeleton only triggers on cold process start. */
+    var hasLoadedInProcess by mutableStateOf(false)
     val sections = androidx.compose.runtime.mutableStateListOf<OmHomeSection>()
     var loading by mutableStateOf(false)
     /** True only while the endless scroll appends more (the bottom spinner). */
@@ -414,7 +416,7 @@ internal object OmHomeBuilder {
         }
         val streamed = java.util.Collections.synchronizedList(ArrayList<MusicFeedSection>())
         val localTop = listOfNotNull(speedDial(c), listenAgain(c))
-        if (localTop.isNotEmpty() && onProgress != null) {
+        if (OnlineMusicHomeState.hasLoadedInProcess && localTop.isNotEmpty() && onProgress != null) {
             onProgress(dedupe(localTop, mutableSetOf()))
         }
         val feed = MusicRecoEngine.feed(c, mutableSetOf()) { sec ->
@@ -464,7 +466,7 @@ internal object OmHomeBuilder {
      */
     suspend fun moreBatch(c: android.content.Context, batch: Int, used: MutableSet<String>): List<OmHomeSection> {
         refreshHidden(c)
-        val fav = MusicRecoEngine.favoriteCategories(c).ifEmpty { listOf("Phonk", "Hindi", "Pop") }
+        val fav = MusicRecoEngine.favoriteCategories(c).ifEmpty { listOf("Bollywood", "Hindi", "Indian Pop") }
         val adj = MusicRecoEngine.adjacentCategories(c).ifEmpty { MusicRecoEngine.diverseCategories(c) }
         val div = MusicRecoEngine.diverseCategories(c).ifEmpty { listOf("Indie", "Jazz", "Rock") }
         val variants = listOf("playlist", "mix", "best songs playlist", "hits playlist", "new songs playlist", "top playlist")
@@ -525,7 +527,7 @@ internal object OmHomeBuilder {
     }
 
     suspend fun playlistsTab(c: android.content.Context): List<OmHomeSection> = kotlinx.coroutines.coroutineScope {
-        val genres = MusicRecoEngine.topGenres(c).ifEmpty { listOf("Phonk", "Hindi", "Pop") }.take(3)
+        val genres = MusicRecoEngine.topGenres(c).ifEmpty { listOf("Bollywood", "Hindi", "Indian Pop") }.take(3)
         val mine = OnlineMusicHomeStats.playlists(c, 12)
         val jobs = genres.map { g -> async { g to OnlineMusicService.searchHomePlaylists("$g playlist best songs", albums = false, limit = 8) } }
         val out = ArrayList<OmHomeSection>()

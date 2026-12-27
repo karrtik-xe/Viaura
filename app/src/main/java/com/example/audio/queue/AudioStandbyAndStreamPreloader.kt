@@ -29,6 +29,7 @@ internal fun AudioPlaybackManager.startMediaPlayer(
     seamless: Boolean = false,
     crossfadeMs: Long = 0L
 ) {
+    ensureNetworkObserver(context)
     if (!eqLoadedOnce) {
         eqLoadedOnce = true
         runCatching {
@@ -58,9 +59,11 @@ internal fun AudioPlaybackManager.startMediaPlayer(
         mediaPlayerPrepared = false
         gaplessAttachedTrackId = null
 
-        // Cancel previous stream resolution job if running
+        // Cancel previous stream resolution & prepare watchdog jobs if running
         streamResolutionJob?.cancel()
         streamResolutionJob = null
+        prepareTimeoutJob?.cancel()
+        prepareTimeoutJob = null
 
         // Retire the previous player: immediate mute+stop when crossfade is off; smooth fade when crossfading.
         retireCurrentPlayer(fadeDurationMs = crossfadeMs)
@@ -103,6 +106,7 @@ internal fun AudioPlaybackManager.startMediaPlayer(
                 // then (blocked in this country / removed) another upload of the same song - and only give up after about a minute.
                 for (attempt in 1..14) {
                     if (generation != playbackGeneration) return@launch
+                    if (attempt > 1) com.example.util.OnlineMusicService.resetNetworkState()
                     resolvedUrl = com.example.util.OnlineMusicService.resolveStreamUrl(videoUrl, track.title, track.artist)
                     if (resolvedUrl == null && attempt >= 2 && attempt % 2 == 0) {
                         resolvedUrl = com.example.util.OnlineMusicService.resolveAlternativeStreamUrl(videoUrl, track.title, track.artist)
@@ -167,6 +171,8 @@ internal fun AudioPlaybackManager.startMediaPlayer(
             return
         }
         playbackBegan = true
+        prepareTimeoutJob?.cancel()
+        prepareTimeoutJob = null
         if (seamless && (userExplicitlyPaused || runCatching { previousPlayer?.isPlaying }.getOrNull() == false)) {
             // The user paused while the local copy was being prepared: keep everything as it
             // is (the stream player stays paused); the next start uses the cached file anyway.
@@ -319,6 +325,8 @@ internal fun AudioPlaybackManager.startMediaPlayer(
                         trackRetryCount++
                         val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                         preloadedOnlineStreams.remove(videoUrl)
+                        OnlineAudioCache.invalidateStreamUrl(context, videoUrl)
+                        com.example.util.OnlineMusicService.resetNetworkState()
                         Log.w(TAG, "Online audio stream ended prematurely at $pos ms / $dur ms. Re-connecting attempt $trackRetryCount of 3...")
                         _isBuffering.value = true
                         updateNotification(context, track, playing = true, isBuffering = true)
@@ -368,6 +376,8 @@ internal fun AudioPlaybackManager.startMediaPlayer(
                             trackRetryCount++
                             val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
                             preloadedOnlineStreams.remove(videoUrl)
+                            OnlineAudioCache.invalidateStreamUrl(context, videoUrl)
+                            com.example.util.OnlineMusicService.resetNetworkState()
                             Log.w(TAG, "Online audio stream error at $pos ms / $dur ms. Re-connecting attempt $trackRetryCount/20...")
                             _isBuffering.value = true
                             updateNotification(context, track, playing = true, isBuffering = true)
@@ -405,6 +415,32 @@ internal fun AudioPlaybackManager.startMediaPlayer(
             } else {
                 try { setVolume(0f, 0f) } catch (_: Throwable) {}
                 prepareAsync()
+                if (isOnlineTrack && !seamless) {
+                    prepareTimeoutJob?.cancel()
+                    prepareTimeoutJob = scope.launch {
+                        delay(10_000L)
+                        if (generation != playbackGeneration || token != startToken || playbackBegan) return@launch
+                        Log.w(TAG, "MediaPlayer prepareAsync timed out for ${track.title}; resetting network & retrying")
+                        runCatching { player.setOnErrorListener(null); player.setOnPreparedListener(null); player.reset(); player.release() }
+                        if (mediaPlayer === player) mediaPlayer = null
+                        val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+                        preloadedOnlineStreams.remove(videoUrl)
+                        OnlineAudioCache.invalidateStreamUrl(context, videoUrl)
+                        com.example.util.OnlineMusicService.resetNetworkState()
+                        if (lastRetriedTrackId != track.id) {
+                            lastRetriedTrackId = track.id
+                            trackRetryCount = 0
+                        }
+                        if (trackRetryCount < 20) {
+                            trackRetryCount++
+                            startMediaPlayer(context, track.copy(uri = Uri.EMPTY), startPositionMs = _currentPositionMs.value)
+                        } else {
+                            trackRetryCount = 0
+                            _isBuffering.value = false
+                            skipNext(context)
+                        }
+                    }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error setting up MediaPlayer: ${e.message}", e)

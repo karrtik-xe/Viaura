@@ -218,9 +218,11 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
     installDamagedRangeListener(view.primaryAssHandler)
     val extractorsFactory = if (localFallbackStage >= 2) {
-        DefaultExtractorsFactory().setSubtitleParserFactory(AssSubtitleParserFactory())
+        DefaultExtractorsFactory()
+            .setSubtitleParserFactory(AssSubtitleParserFactory())
+            .setMatroskaExtractorFlags(androidx.media3.extractor.mkv.MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
     } else {
-        AssExtractorsFactory(view.primaryAssHandler)
+        AssExtractorsFactory(view.primaryAssHandler, disableSeekForCues = localFallbackStage >= 1)
     }
 
     val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -290,10 +292,22 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
                     }
                 }
                 Player.STATE_ENDED -> {
-                    _isBuffering.value = false
-                    _isInitialStreamLoading.value = false
-                    _isPlaying.value = false
-                    _eofReached.value = true
+                    val path = currentFilePath.orEmpty()
+                    val isRemote = isRemoteHttpUrl(path)
+                    val zeroFrames = (recovery.frameCounter.get() - recovery.framesAtLoad) <= 0L
+                    if (!isRemote && !onlineStreamMode && !directStreamMode && !archiveStreamMode &&
+                        (!mediaReady || (player.currentPosition < 1_000L && zeroFrames)) &&
+                        localFallbackStage < 2 && path.isNotBlank()
+                    ) {
+                        localFallbackStage++
+                        Log.w(XE_TAG, "Premature STATE_ENDED at 0ms (corrupt tail/cues); retrying with stage=$localFallbackStage")
+                        reloadPlayerAt(lastLoadStartMs.coerceAtLeast(0L), rebuildPlayer = true, play = _playWhenReady.value)
+                    } else {
+                        _isBuffering.value = false
+                        _isInitialStreamLoading.value = false
+                        _isPlaying.value = false
+                        _eofReached.value = true
+                    }
                 }
                 Player.STATE_IDLE -> {
                     if (!_isInitialStreamLoading.value) _isBuffering.value = false
@@ -682,9 +696,11 @@ internal fun ViauraPlayerController.loadVideoInternal(
     val msFactory = DefaultMediaSourceFactory(
         dsFactory,
         if (localFallbackStage >= 2) {
-            DefaultExtractorsFactory().setSubtitleParserFactory(AssSubtitleParserFactory())
+            DefaultExtractorsFactory()
+                .setSubtitleParserFactory(AssSubtitleParserFactory())
+                .setMatroskaExtractorFlags(androidx.media3.extractor.mkv.MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
         } else {
-            AssExtractorsFactory(view.primaryAssHandler)
+            AssExtractorsFactory(view.primaryAssHandler, disableSeekForCues = localFallbackStage >= 1)
         }
     )
     val mediaItem = buildMediaItem(filePath)
@@ -804,32 +820,6 @@ internal suspend fun ViauraPlayerController.awaitFileLoadedImpl(timeoutMs: Long)
         delay(50L)
     }
     return mediaReady && !isReleased
-}
-
-internal fun ViauraPlayerController.playImpl() {
-    _playWhenReady.value = true
-    mainHandler.post {
-        if (!isReleased) {
-            exoPlayer?.play()
-            if (recovery.surfaceLost) onVideoSurfaceRestoredImpl()
-        }
-    }
-}
-
-internal fun ViauraPlayerController.pauseImpl() {
-    _playWhenReady.value = false
-    mainHandler.post {
-        if (!isReleased) exoPlayer?.pause()
-    }
-}
-
-internal fun ViauraPlayerController.togglePlayPauseImpl() {
-    mainHandler.post {
-        val p = exoPlayer ?: return@post
-        val next = !p.playWhenReady
-        _playWhenReady.value = next
-        if (next) p.play() else p.pause()
-    }
 }
 
 internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {

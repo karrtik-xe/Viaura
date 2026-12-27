@@ -293,6 +293,10 @@ internal fun OmHomeFeed(
     fun OmHomeTile.visible() = track == null || track.videoUrl !in hidden
 
     fun tileClick(t: OmHomeTile) {
+        if (actionState.size > 0) {
+            t.track?.let { onActionTarget(it) }
+            return
+        }
         when {
             t.track != null -> onPlayTrack(t.track)
             t.tracks.isNotEmpty() -> onPlayQueue(t.tracks)
@@ -333,7 +337,9 @@ internal fun OmHomeFeed(
                                 items(shown.chunked(4), key = { "om_col_${section.key}_${it.first().videoUrl}" }) { col ->
                                     Column(Modifier.width(screenW - 56.dp)) {
                                         col.forEach { t ->
-                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = { onPlayTrack(t) })
+                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = {
+                                                if (actionState.size > 0) onActionTarget(t) else onPlayTrack(t)
+                                            })
                                         }
                                     }
                                 }
@@ -396,7 +402,9 @@ internal fun OmHomeFeed(
                                 items(section.tracks.filter { it.videoUrl !in hidden }.distinctBy { it.videoUrl }.chunked(4), key = { "om_mix_${it.first().videoUrl}" }) { col ->
                                     Column(Modifier.width(screenW - 56.dp)) {
                                         col.forEach { t ->
-                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = { onPlayTrack(t) })
+                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = {
+                                                if (actionState.size > 0) onActionTarget(t) else onPlayTrack(t)
+                                            })
                                         }
                                     }
                                 }
@@ -487,7 +495,9 @@ internal fun OmHomeFeed(
                                             ) { Text("\u25B6", color = primary, fontSize = 22.sp) }
                                         }
                                         card.tracks.filter { it.videoUrl !in hidden }.forEach { t ->
-                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = { onPlayTrack(t) })
+                                            OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = {
+                                                if (actionState.size > 0) onActionTarget(t) else onPlayTrack(t)
+                                            })
                                         }
                                     }
                                 }
@@ -527,16 +537,37 @@ internal fun OmSquareRow(items: List<OmHomeTile>, isDark: Boolean, primary: Colo
     val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(items.distinctBy { it.id }, key = { it.id }) { t ->
-            val w = if (t.wide) screenW * 0.72f else if (t.circular) screenW * 0.36f else screenW * 0.42f
-            val coverShape = if (t.circular) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(10.dp)
-            Column(Modifier.width(w).combinedClickable(onClick = { onClick(t) }, onLongClick = if (t.track != null) ({ onLongClick(t) }) else null)) {
-                OmCover(
-                    t.covers,
-                    Modifier.fillMaxWidth().aspectRatio(if (t.wide) 16f / 9f else 1f).clip(coverShape),
-                    isDark
+            val isPlaylistFolder = !t.circular && !t.wide && (t.playlistUrl != null || (t.tracks.isNotEmpty() && t.track == null))
+            if (isPlaylistFolder) {
+                val w = screenW * 0.45f
+                val previews = remember(t.id, t.tracks) {
+                    t.tracks.map { FolderPreviewItem(it.title, it.thumbnailUrl) }
+                }
+                OnlinePlaylistFolderCard(
+                    title = t.title,
+                    subtitle = t.subtitle,
+                    covers = t.covers,
+                    isDark = isDark,
+                    primaryText = primary,
+                    secondaryText = secondary,
+                    isWatchLater = t.title.equals("Watch Later", ignoreCase = true) && t.covers.isEmpty(),
+                    playlistUrl = t.playlistUrl,
+                    previewItems = previews,
+                    modifier = Modifier.width(w),
+                    onClick = { onClick(t) }
                 )
-                Text(t.title, color = primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                if (t.subtitle.isNotBlank()) Text(t.subtitle, color = secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                val w = if (t.wide) screenW * 0.72f else if (t.circular) screenW * 0.36f else screenW * 0.42f
+                val coverShape = if (t.circular) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(10.dp)
+                Column(Modifier.width(w).combinedClickable(onClick = { onClick(t) }, onLongClick = if (t.track != null) ({ onLongClick(t) }) else null)) {
+                    OmCover(
+                        t.covers,
+                        Modifier.fillMaxWidth().aspectRatio(if (t.wide) 16f / 9f else 1f).clip(coverShape),
+                        isDark
+                    )
+                    Text(t.title, color = primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                    if (t.subtitle.isNotBlank()) Text(t.subtitle, color = secondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

@@ -15,7 +15,8 @@ import androidx.media3.extractor.mkv.MatroskaExtractor
  */
 @UnstableApi
 class AssExtractorsFactory(
-    private val handler: AssHandler
+    private val handler: AssHandler,
+    private val disableSeekForCues: Boolean = false
 ) : ExtractorsFactory {
 
     private val defaultFactory = DefaultExtractorsFactory()
@@ -27,7 +28,7 @@ class AssExtractorsFactory(
         return defaults.map { extractor ->
             if (extractor is MatroskaExtractor && extractor !is AssMatroskaExtractor) {
                 // Damaged clusters / unreadable sectors are skipped inside the extractor (no player error, no restart)
-                ResilientMatroskaExtractor(AssMatroskaExtractor(handler)) { startMs, endMs ->
+                ResilientMatroskaExtractor(AssMatroskaExtractor(handler, disableSeekForCues)) { startMs, endMs ->
                     handler.damagedRangeListener?.invoke(startMs, endMs)
                 }
             } else {

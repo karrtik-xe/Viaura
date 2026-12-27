@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 fun Modifier.swipeLeftForActions(
     enabled: Boolean = true,
     selected: Boolean = false,
+    allowRightSwipe: Boolean = false,
     verticalInset: androidx.compose.ui.unit.Dp = 0.dp,
     cornerRadius: androidx.compose.ui.unit.Dp? = null,
     onTriggered: () -> Unit
@@ -81,13 +82,13 @@ fun Modifier.swipeLeftForActions(
     val expressive = LocalMaterial3Expressive.current
 
     this
-        .pointerInput(enabled) {
+        .pointerInput(enabled, allowRightSwipe) {
             if (!enabled) return@pointerInput
             var total = 0f
             detectHorizontalDragGestures(
                 onDragStart = { total = 0f },
                 onDragEnd = {
-                    val fire = total <= -thresholdPx
+                    val fire = total <= -thresholdPx || (allowRightSwipe && total >= thresholdPx)
                     total = 0f
                     scope.launch { offset.animateTo(0f) }
                     if (fire) trigger()
@@ -99,8 +100,9 @@ fun Modifier.swipeLeftForActions(
                 onHorizontalDrag = { change, dx ->
                     change.consume()
                     total += dx
-                    // only right -> left is used; the card never moves to the right
-                    scope.launch { offset.snapTo(total.coerceIn(-maxPx, 0f)) }
+                    val minBound = -maxPx
+                    val maxBound = if (allowRightSwipe) maxPx else 0f
+                    scope.launch { offset.snapTo(total.coerceIn(minBound, maxBound)) }
                 }
             )
         }
@@ -361,6 +363,15 @@ data class DownloadRequest(val url: String, val title: String, val author: Strin
 @Composable
 fun DownloadRequestHost(request: DownloadRequest?, isDark: Boolean, glassBlurTransparency: Float, onDismiss: () -> Unit) {
     val r = request ?: return
+    if (com.example.util.archive.ArchiveStore.isArchivePath(r.url)) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(r.url, r.title) {
+            val msg = com.example.util.DownloadManager.enqueueArchiveEpisode(ctx, r.url, r.title, r.author)
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+        return
+    }
     DownloadOptionsSheet(
         isDark = isDark,
         glassBlurTransparency = glassBlurTransparency,

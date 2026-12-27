@@ -44,8 +44,10 @@ internal class ResilientMatroskaExtractor(
 
     private val gate = Gate()
     @Volatile private var tracksReady = false
+    @Volatile private var seenSample = false
     private var needScan = false
     private var lastResyncTarget = -1L
+    private var tailRewindCount = 0
     private var resyncCount = 0
 
     override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
@@ -60,6 +62,9 @@ internal class ResilientMatroskaExtractor(
         gate.active = false
         gate.gapFromUs = C.TIME_UNSET
         gate.lastVideoUs = timeUs
+        if (position == 0L && timeUs == 0L) {
+            lastResyncTarget = -1L
+        }
         delegate.seek(position, timeUs)
     }
 
@@ -83,20 +88,33 @@ internal class ResilientMatroskaExtractor(
         try {
             return delegate.read(input, seekPosition)
         } catch (e: ParserException) {
-            return recover(input, e)
+            return recover(input, seekPosition, e)
         } catch (e: EOFException) {
-            return recover(input, e)
+            return recover(input, seekPosition, e)
         } catch (e: InterruptedIOException) {
             throw e
         } catch (e: IOException) {
             if (tracksReady && isLocalDiskReadFailure(e)) return skipUnreadableBytes(input, seekPosition, e)
             throw e
         } catch (e: RuntimeException) {
-            return recover(input, e)
+            return recover(input, seekPosition, e)
         }
     }
 
-    private fun recover(input: ExtractorInput, e: Exception): Int {
+    private fun recover(input: ExtractorInput, seekPosition: PositionHolder, e: Exception): Int {
+        // SeekHead -> Cues near a corrupted/oversized file tail can throw before any Cluster is read, leaving
+        // input.position at the tail of the file. Rewind once near the start so Cluster 0 is scanned linearly
+        // instead of scanning forward from the tail straight into RESULT_END_OF_INPUT at 0:00.
+        if (!seenSample && input.position > 4L * 1024L * 1024L && tailRewindCount == 0 && tracksReady) {
+            tailRewindCount++
+            lastResyncTarget = -1L
+            resyncCount++
+            Log.w(TAG, "Container damage near tail (${input.position}) before first sample; rewinding to scan Cluster 0")
+            try { delegate.seek(TAIL_REWIND_BYTE, C.TIME_UNSET) } catch (_: Throwable) {}
+            needScan = true
+            seekPosition.position = TAIL_REWIND_BYTE
+            return Extractor.RESULT_SEEK
+        }
         if (!tracksReady) throw e
         resyncCount++
         Log.w(TAG, "Damaged container data near byte ${input.position} (${e.javaClass.simpleName}); resync #$resyncCount")
@@ -187,7 +205,11 @@ internal class ResilientMatroskaExtractor(
     private inner class GuardedOutput(private val out: ExtractorOutput) : ExtractorOutput by out {
         override fun track(id: Int, type: Int): TrackOutput {
             val t = out.track(id, type)
-            return if (type == C.TRACK_TYPE_VIDEO) KeyframeGateTrackOutput(t, gate, onDamagedRange) else t
+            return when (type) {
+                C.TRACK_TYPE_VIDEO -> KeyframeGateTrackOutput(t, gate, onDamagedRange) { seenSample = true }
+                C.TRACK_TYPE_AUDIO -> SampleSeenTrackOutput(t) { seenSample = true }
+                else -> t
+            }
         }
 
         override fun endTracks() {
@@ -196,8 +218,29 @@ internal class ResilientMatroskaExtractor(
         }
     }
 
+    private class SampleSeenTrackOutput(
+        private val d: TrackOutput,
+        private val onSample: () -> Unit
+    ) : TrackOutput by d {
+        override fun sampleMetadata(
+            timeUs: Long,
+            flags: Int,
+            size: Int,
+            offset: Int,
+            cryptoData: TrackOutput.CryptoData?
+        ) {
+            onSample()
+            d.sampleMetadata(timeUs, flags, size, offset, cryptoData)
+        }
+    }
+
     /** After a resync, video samples are dropped until a key frame arrives (bounded, so a bad flag can never mute video). */
     private class KeyframeGateTrackOutput(
+        private val d: TrackOutput,
+        private val gate: Gate,
+        private val onDamagedRange: ((Long, Long) -> Unit)?,
+        private val onSample: () -> Unit = {}
+    ) : TrackOutput {
         private val d: TrackOutput,
         private val gate: Gate,
         private val onDamagedRange: ((Long, Long) -> Unit)?
@@ -266,6 +309,7 @@ internal class ResilientMatroskaExtractor(
             cryptoData: TrackOutput.CryptoData?
         ) {
             if (!gate.active) {
+                onSample()
                 gate.lastVideoUs = timeUs
                 d.sampleMetadata(timeUs, flags, size, offset, cryptoData)
                 return
@@ -289,6 +333,7 @@ internal class ResilientMatroskaExtractor(
         private const val TAG = "xeresync"
         private const val SCAN_CHUNK = 64 * 1024
         private const val IO_SKIP_BYTES = 256L * 1024L
+        private const val TAIL_REWIND_BYTE = 4096L
         private const val MAX_CLUSTER_BYTES = 512L * 1024L * 1024L
         private const val MAX_GATED_SAMPLES = 400
         /** Shorter holes are normal frame spacing / a single dropped frame and are left to the player. */

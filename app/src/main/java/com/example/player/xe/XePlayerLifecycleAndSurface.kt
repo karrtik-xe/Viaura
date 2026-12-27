@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.view.Surface
+import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -241,5 +242,58 @@ internal fun ViauraPlayerController.releaseImpl() {
             engineView?.releaseView()
         } catch (_: Throwable) {}
         engineView = null
+    }
+}
+
+internal fun ViauraPlayerController.playImpl() {
+    _playWhenReady.value = true
+    _eofReached.value = false
+    mainHandler.post {
+        if (!isReleased) {
+            val p = exoPlayer
+            if (p == null || _playbackFailed.value) {
+                currentFilePath?.let { path ->
+                    _playbackFailed.value = false
+                    _errorMessage.value = null
+                    loadVideoInternal(path, lastLoadStartMs.coerceAtLeast(0L), keepFallbackStage = true)
+                }
+            } else if (p.playbackState == Player.STATE_ENDED) {
+                val target = if (mediaReady && p.duration > 2_000L) 0L else lastLoadStartMs.coerceAtLeast(0L)
+                p.seekTo(target)
+                p.prepare()
+                p.play()
+            } else if (p.playbackState == Player.STATE_IDLE) {
+                p.prepare()
+                p.play()
+            } else {
+                p.play()
+            }
+            if (recovery.surfaceLost) onVideoSurfaceRestoredImpl()
+        }
+    }
+}
+
+internal fun ViauraPlayerController.pauseImpl() {
+    _playWhenReady.value = false
+    mainHandler.post {
+        if (!isReleased) exoPlayer?.pause()
+    }
+}
+
+internal fun ViauraPlayerController.togglePlayPauseImpl() {
+    mainHandler.post {
+        val p = exoPlayer ?: return@post
+        if (p.playbackState == Player.STATE_ENDED || _eofReached.value) {
+            _playWhenReady.value = true
+            _eofReached.value = false
+            val target = if (mediaReady && p.duration > 2_000L) 0L else lastLoadStartMs.coerceAtLeast(0L)
+            p.seekTo(target)
+            p.prepare()
+            p.play()
+            return@post
+        }
+        val next = !p.playWhenReady
+        _playWhenReady.value = next
+        if (next) p.play() else p.pause()
     }
 }

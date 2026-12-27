@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.wifi.WifiManager
 import android.os.PowerManager
 import android.util.Log
+import com.example.download.ArchiveEpisodeDownloader
 import com.example.download.AudioTranscoder
 import com.example.download.AudioTagger
 import com.example.download.CancelToken
@@ -141,6 +142,18 @@ object DownloadManager {
     }
 
     /** Download the selected file from a torrent. */
+    fun enqueueArchiveEpisode(
+        context: Context,
+        archivePath: String,
+        title: String? = null,
+        group: String? = null
+    ): String {
+        val app = context.applicationContext
+        val (plan, size) = ArchiveEpisodeDownloader.buildPlan(app, archivePath, title, group)
+            ?: return "Episode not found in archive"
+        return enqueuePlan(app, plan, DownloadSourceType.LOCAL_NETWORK, plan.qualityLabel.ifBlank { "Episode" }, size)
+    }
+
     fun enqueueTorrent(
         context: Context,
         source: String,
@@ -324,7 +337,7 @@ object DownloadManager {
     }
 
     private fun partFile(dir: File, index: Int, part: PlanPart): File {
-        val ext = if (part.protocol == "http") part.ext.ifBlank { "bin" } else SegmentFetch.outputExt(part)
+        val ext = if (part.protocol == "http" || part.protocol == "archive") part.ext.ifBlank { "bin" } else SegmentFetch.outputExt(part)
         return File(dir, "part$index.$ext")
     }
 
@@ -453,10 +466,10 @@ object DownloadManager {
                             current.parts.mapIndexed { i, part ->
                                 async(Dispatchers.IO) {
                                     val dest = partFile(workDir, i, part)
-                                    if (part.protocol == "http") {
-                                        HttpFetch.download(app, part, dest, token, counters[i], totals[i], if (part.role == "audio") 4 else 8)
-                                    } else {
-                                        SegmentFetch.download(app, part, dest, token, counters[i], 6, totals[i])
+                                    when (part.protocol) {
+                                        "http" -> HttpFetch.download(app, part, dest, token, counters[i], totals[i], if (part.role == "audio") 4 else 8)
+                                        "archive" -> ArchiveEpisodeDownloader.downloadPart(app, part, dest, token, counters[i], totals[i])
+                                        else -> SegmentFetch.download(app, part, dest, token, counters[i], 6, totals[i])
                                     }
                                 }
                             }.awaitAll()
@@ -569,7 +582,8 @@ object DownloadManager {
             // it was downloaded. Re-muxing it would throw away its audio-track names / languages, subtitle tracks, chapters,
             // fonts and other attachments. A Matroska file is also kept untouched when extras were requested, for the same reason.
             val tvCompat = NetworkSettings.tvCompatibleDownloadAudio(app)
-            val single = plan.parts.size == 1 && plan.parts.first().role == "muxed" && plan.parts.first().protocol == "http"
+            val single = plan.parts.size == 1 && plan.parts.first().role == "muxed" &&
+                (plan.parts.first().protocol == "http" || plan.parts.first().protocol == "archive")
             val sniffed = if (single) ContainerSniffer.fromFile(partFiles.first()) else null
             val noExtras = subtitleFiles.isEmpty() && plan.chapters.isEmpty() && cover == null
             // Optional TV-compat mode converts Opus/Vorbis to AAC; off by default for fast finishing

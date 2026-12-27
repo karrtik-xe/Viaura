@@ -205,7 +205,22 @@ private val AUDIO_TARGETS = listOf(0 to "Best available", 320 to "320 kbps", 256
 @Composable
 fun OnlineBatchDownloadHost(requests: List<DownloadRequest>?, isDark: Boolean, glassBlurTransparency: Float, onDismiss: () -> Unit) {
     val r = requests ?: return
-    OnlineBatchDownloadSheet(r, isDark, glassBlurTransparency, onDismiss = onDismiss)
+    val archiveReqs = r.filter { com.example.util.archive.ArchiveStore.isArchivePath(it.url) }
+    val normalReqs = r.filterNot { com.example.util.archive.ArchiveStore.isArchivePath(it.url) }
+    if (archiveReqs.isNotEmpty()) {
+        val ctx = LocalContext.current
+        LaunchedEffect(archiveReqs) {
+            archiveReqs.forEach { req ->
+                com.example.util.DownloadManager.enqueueArchiveEpisode(ctx, req.url, req.title, req.author)
+            }
+            if (normalReqs.isEmpty()) {
+                android.widget.Toast.makeText(ctx, "${archiveReqs.size} episode download(s) started", android.widget.Toast.LENGTH_SHORT).show()
+                onDismiss()
+            }
+        }
+        if (normalReqs.isEmpty()) return
+    }
+    OnlineBatchDownloadSheet(normalReqs, isDark, glassBlurTransparency, onDismiss = onDismiss)
 }
 
 /**

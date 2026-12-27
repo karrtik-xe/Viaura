@@ -84,6 +84,7 @@ import java.util.Locale
  * pulls down to refresh or searches.
  */
 object OnlineVideoFeedState {
+    var hasLoadedInProcess by mutableStateOf(false)
     var isOpen by mutableStateOf(false)
     var results by mutableStateOf<List<OnlineTrackResult>>(emptyList())
     var channelResults by mutableStateOf<List<OnlineChannelResult>>(emptyList())

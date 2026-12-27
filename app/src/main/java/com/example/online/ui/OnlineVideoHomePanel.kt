@@ -162,19 +162,6 @@ fun OnlineVideoPanel(
         val appContext = context.applicationContext
         job = feedPrefetchScope.launch {
             try {
-                if (!fromRefresh && st.results.isEmpty()) {
-                    val cached = withContext(Dispatchers.IO) { OnlineVideoRecommender.cachedFeed(appContext) }
-                    if (cached.isNotEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            if (token == st.token && st.results.isEmpty()) {
-                                st.results = cached
-                                st.generation++
-                                st.initialized = true
-                                st.isSearching = false
-                            }
-                        }
-                    }
-                }
                 val batch = try {
                     // topics / creators that were not played for a few app starts fade out (once per app start)
                     OnlineVideoRecommender.onFeedOpened(appContext)
@@ -186,21 +173,25 @@ fun OnlineVideoPanel(
                 } catch (_: Throwable) {
                     emptyList()
                 }
-                if (batch.isNotEmpty()) {
+                val finalBatch = if (batch.isNotEmpty()) {
                     withContext(Dispatchers.IO) { OnlineVideoRecommender.saveCachedFeed(appContext, batch) }
-                }
+                    batch
+                } else if (st.results.isEmpty()) {
+                    withContext(Dispatchers.IO) { OnlineVideoRecommender.cachedFeed(appContext) }
+                } else emptyList()
                 withContext(Dispatchers.Main) {
                     if (token == st.token) {
-                        if (batch.isNotEmpty() || st.results.isEmpty()) {
-                            st.results = batch
+                        if (finalBatch.isNotEmpty() || st.results.isEmpty()) {
+                            st.results = finalBatch
                             st.generation++
                             st.savedFeed = null
                             st.listIndex = 0; st.listOffset = 0; st.gridIndex = 0; st.gridOffset = 0
                         }
+                        st.hasLoadedInProcess = true
                         st.initialized = st.results.isNotEmpty()
                         st.isSearching = false
-                        OnlineVideoRecommender.recordShownResults(appContext, batch)
-                        if (fromRefresh && batch.isNotEmpty()) st.scrollTopTick++
+                        OnlineVideoRecommender.recordShownResults(appContext, finalBatch)
+                        if (fromRefresh && finalBatch.isNotEmpty()) st.scrollTopTick++
                     }
                 }
             } finally {
@@ -449,11 +440,12 @@ fun OnlineVideoPanel(
         resumeItems = withContext(Dispatchers.IO) {
             try {
                 val prefix = OnlineVideoService.ONLINE_VIDEO_PATH_PREFIX
-                com.example.util.PlaybackHistoryManager.getAllPlaybackRecords(context)
+                val allUnfinished = com.example.util.PlaybackHistoryManager.getAllPlaybackRecords(context)
                     .filter { it.path.startsWith(prefix) && it.positionMs > 3_000L &&
                         !(it.durationMs > 0L && it.positionMs >= it.durationMs - it.durationMs / 25) }
+                resumePositions = allUnfinished.associate { OnlineVideoService.toWatchUrl(it.path) to it.positionMs }
+                allUnfinished
                     .take(5)
-                    .also { recs -> resumePositions = recs.associate { OnlineVideoService.toWatchUrl(it.path) to it.positionMs } }
                     .map { rec ->
                         val url = OnlineVideoService.toWatchUrl(rec.path)
                         OnlineMediaLibrary.getMeta(OnlineMediaLibrary.KIND_VIDEO, url, context)?.takeIf { it.artist.isNotBlank() }
@@ -494,15 +486,23 @@ fun OnlineVideoPanel(
         }.toMap()
         if (subs.isNotEmpty()) channelSubs = channelSubs + subs
     }
-    // Order: unfinished video(s) first, then Watch-later, then the recommendations; hidden/blocked ones never show.
-    val shown = remember(sorted, isFeedMode, st.watchLater, hidden, blockedChannels, resumeItems) {
+    // Keep Home clean: no Watch Later block pinned at top (moved to Playlists tab). Unfinished half-watched
+    // videos scatter naturally across the feed and always display their progress bar.
+    val shown = remember(sorted, isFeedMode, hidden, blockedChannels, resumeItems, st.generation) {
         fun isAllowed(r: OnlineTrackResult) =
             r.videoUrl !in hidden && (!isFeedMode || r.artist.lowercase(Locale.ROOT) !in blockedChannels)
-        val resume = if (isFeedMode) resumeItems.filter { isAllowed(it) } else emptyList()
-        val resumeUrls = resume.map { it.videoUrl }.toSet()
-        val pinned = if (isFeedMode) st.watchLater.filter { isAllowed(it) && it.videoUrl !in resumeUrls } else emptyList()
-        val pinnedUrls = resumeUrls + pinned.map { it.videoUrl }.toSet()
-        resume + pinned + sorted.filter { it.videoUrl !in pinnedUrls && isAllowed(it) }
+        val base = sorted.filter { isAllowed(it) }.toMutableList()
+        if (!isFeedMode) return@remember base
+        val existingUrls = base.map { it.videoUrl }.toSet()
+        val extraResume = resumeItems.filter { isAllowed(it) && it.videoUrl !in existingUrls }
+        if (extraResume.isNotEmpty()) {
+            val slots = listOf(2, 6, 11, 16, 22)
+            extraResume.forEachIndexed { idx, item ->
+                val target = slots.getOrElse(idx) { base.size }.coerceIn(0, base.size)
+                base.add(target, item)
+            }
+        }
+        base
     }
     val cardFields = visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false, showNewBadge = true)
 
@@ -686,6 +686,7 @@ fun OnlineVideoPanel(
             activeTab == "playlists" -> {
                 OnlineVideoPlaylistsTab(
                     isDark = isDark,
+                    glassBlurTransparency = glassBlurTransparency,
                     onPlay = { first, queue ->
                         OnlineVideoRecommender.recordOpened(context, first.videoUrl, first.artist, first.title)
                         onPlayVideo(first.toOnlineVideoItem(), queue.map { it.toOnlineVideoItem() })
@@ -746,7 +747,13 @@ fun OnlineVideoPanel(
                     }
                     items(shown, key = { "ov_y_${st.generation}_${it.videoUrl}" }) { r ->
                         Box(Modifier.swipeLeftForActions(selected = actionState.contains(r), verticalInset = 4.dp, cornerRadius = 16.dp) { actionTarget = r }) {
-                            OnlineYouTubeVideoCard(video = r, isDark = isDark, onClick = { actionTarget = null; play(r) }, onChannelClick = { openChannelOf(r) }, watchedMs = resumePositions[r.videoUrl] ?: 0L, subscribersText = channelSubs[r.videoUrl])
+                            OnlineYouTubeVideoCard(
+                                video = r, isDark = isDark,
+                                onClick = { if (actionTarget != null) actionTarget = r else play(r) },
+                                onChannelClick = { openChannelOf(r) },
+                                watchedMs = resumePositions[r.videoUrl] ?: 0L,
+                                subscribersText = channelSubs[r.videoUrl]
+                            )
                         }
                     }
                     if (st.isLoadingMore) {
@@ -785,9 +792,14 @@ fun OnlineVideoPanel(
                         })
                     }
                     items(shown, key = { "ov_g_${st.generation}_${it.videoUrl}" }) { r ->
-                        val v = remember(r) { r.toOnlineVideoItem() }
+                        val watched = resumePositions[r.videoUrl] ?: 0L
+                        val v = remember(r, watched) {
+                            val base = r.toOnlineVideoItem()
+                            val prog = if (watched > 0L && r.durationSec > 0L) (watched / (r.durationSec * 1000f)).coerceIn(0.02f, 1f) else 0f
+                            if (prog > 0f) base.copy(playbackProgress = prog) else base
+                        }
                         Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
-                            VideoItemGridCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                            VideoItemGridCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { if (actionTarget != null) actionTarget = r else play(r) })
                         }
                     }
                     if (st.isLoadingMore) {
@@ -824,9 +836,14 @@ fun OnlineVideoPanel(
                         })
                     }
                     items(shown, key = { "ov_l_${st.generation}_${it.videoUrl}" }) { r ->
-                        val v = remember(r) { r.toOnlineVideoItem() }
+                        val watched = resumePositions[r.videoUrl] ?: 0L
+                        val v = remember(r, watched) {
+                            val base = r.toOnlineVideoItem()
+                            val prog = if (watched > 0L && r.durationSec > 0L) (watched / (r.durationSec * 1000f)).coerceIn(0.02f, 1f) else 0f
+                            if (prog > 0f) base.copy(playbackProgress = prog) else base
+                        }
                         Box(Modifier.swipeLeftForActions(selected = false) { actionTarget = r }) {
-                            VideoItemCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { actionTarget = null; play(r) })
+                            VideoItemCard(video = v, isDark = isDark, isSelected = actionState.contains(r), visibleFields = cardFields, onClick = { if (actionTarget != null) actionTarget = r else play(r) })
                         }
                     }
                     if (st.isLoadingMore) {

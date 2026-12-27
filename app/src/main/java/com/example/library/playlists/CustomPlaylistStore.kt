@@ -94,7 +94,12 @@ object PlaylistManager {
                         if (p.isNotBlank()) paths.add(p)
                     }
                 }
-                list.add(CustomPlaylist(id, name, createdAt, paths, mediaType, isOnline))
+        val isOnlineFromArchive = paths.any {
+            com.example.util.archive.ArchiveStore.isArchivePath(it) &&
+                com.example.util.archive.ArchiveStreamServer.isRemoteArchive(context, it)
+        }
+        val effectiveOnline = isOnline || isOnlineFromArchive
+        list.add(CustomPlaylist(id, name, createdAt, paths, mediaType, effectiveOnline))
             }
         } catch (_: Throwable) {}
         return list

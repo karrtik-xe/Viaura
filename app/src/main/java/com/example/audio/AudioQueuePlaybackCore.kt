@@ -160,6 +160,41 @@ object AudioPlaybackManager {
 
     internal var streamResolutionJob: Job? = null
     internal var streamPreloadJob: Job? = null
+    internal var prepareTimeoutJob: Job? = null
+    @Volatile internal var networkObserverRegistered: Boolean = false
+
+    internal fun ensureNetworkObserver(context: Context) {
+        if (networkObserverRegistered) return
+        val appCtx = context.applicationContext
+        if (applicationContext == null) applicationContext = appCtx
+        synchronized(this) {
+            if (networkObserverRegistered) return
+            networkObserverRegistered = true
+        }
+        com.example.util.network.NetworkMonitor.register(appCtx)
+        com.example.util.network.NetworkMonitor.addListener(
+            com.example.util.network.NetworkMonitor.NetworkChangeListener { isAvailable ->
+                if (!isAvailable) return@NetworkChangeListener
+                com.example.util.OnlineMusicService.resetNetworkState()
+                preloadedOnlineStreams.clear()
+                scope.launch(Dispatchers.Main) {
+                    val track = _currentTrack.value ?: return@launch
+                    val isOnline = track.path.startsWith(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+                    if (!isOnline) return@launch
+                    val videoUrl = track.path.removePrefix(com.example.ui.components.ONLINE_TRACK_PATH_PREFIX)
+                    if ((_isBuffering.value || !mediaPlayerPrepared) && !userExplicitlyPaused) {
+                        Log.i(TAG, "Network restored while buffering '${track.title}'; resetting & retrying stream")
+                        OnlineAudioCache.invalidateStreamUrl(appCtx, videoUrl)
+                        trackRetryCount = 0
+                        val resumeAt = _currentPositionMs.value
+                        startMediaPlayer(appCtx, track.copy(uri = Uri.EMPTY), startPositionMs = resumeAt)
+                    } else {
+                        preloadUpcomingOnlineStreams()
+                    }
+                }
+            }
+        )
+    }
 
     // Standby player for the NEXT online track, prepared for stream playback.
     internal var standbyPlayer: MediaPlayer? = null
@@ -725,6 +760,8 @@ object AudioPlaybackManager {
         mediaPlayerPrepared = false
         streamResolutionJob?.cancel()
         streamResolutionJob = null
+        prepareTimeoutJob?.cancel()
+        prepareTimeoutJob = null
         streamPreloadJob?.cancel()
         streamPreloadJob = null
         lyricsPrefetchJob?.cancel()

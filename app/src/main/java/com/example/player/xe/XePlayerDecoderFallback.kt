@@ -193,6 +193,22 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     val f = analyzeDecoderFailure(error)
     var resumeAt = if (mediaReady) player.currentPosition.coerceAtLeast(0L) else lastLoadStartMs.coerceAtLeast(0L)
 
+    // Corrupt/oversized downloads: SeekHead -> Cues at the tail often fails before any frame is ready.
+    // Retry once immediately with SeekForCues disabled before attempting blind byte/time skips.
+    if (!mediaReady && localFallbackStage == 0 && !f.isDecoderError && isChunkOrContainerError(error)) {
+        localFallbackStage = 1
+        Log.w(FB_TAG, "Early container error (${error.errorCodeName}) before mediaReady; retrying with disableSeekForCues")
+        policy.retries++
+        discardPlayerForFallback()
+        ensureExoPlayerCreated(view)
+        view.bindVideoSurface(exoPlayer, force = true)
+        loadVideoInternal(path, resumeAt, keepFallbackStage = true)
+        _isBuffering.value = false
+        _isInitialStreamLoading.value = false
+        try { exoPlayer?.play() } catch (_: Throwable) {}
+        return true
+    }
+
     // Damaged data (corrupted frames / chunks) is jumped over in place: same player, same (hardware) decoder,
     // continue at the next clean key frame. Only when that does not apply the decoder ladder below runs.
     if (trySkipDamagedSpot(error, player, f, resumeAt)) return true

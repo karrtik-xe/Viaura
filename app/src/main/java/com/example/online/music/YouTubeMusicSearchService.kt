@@ -58,6 +58,11 @@ object OnlineMusicService {
     @Volatile
     private var initialized = false
 
+    internal fun resetNetworkState() {
+        runCatching { httpClient.connectionPool.evictAll() }
+        runCatching { com.example.util.network.ViauraDns.clearCache() }
+    }
+
     internal fun ensureInit() {
         if (initialized) return
         synchronized(this) {

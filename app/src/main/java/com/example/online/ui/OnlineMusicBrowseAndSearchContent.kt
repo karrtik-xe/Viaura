@@ -223,7 +223,7 @@ Column(modifier = modifier.fillMaxSize()) {
                     isDark = isDark,
                     actionState = actionState,
                     onActionTarget = { onSelectTarget(it) },
-                    onPlayTrack = { onClearTarget(); onPlayTrack(it) },
+                    onPlayTrack = { onPlayTrack(it) },
                     onPlayQueue = { onClearTarget(); onPlayQueue(it) },
                     onOpenPlaylist = { onOpenHomePlaylist(it) },
                     onOpenChannel = { onOpenChannel?.invoke(it) },
@@ -293,7 +293,10 @@ Column(modifier = modifier.fillMaxSize()) {
                                 isDark = isDark,
                                 isSelected = actionState.contains(result),
                                 visibleFields = visibleFields.copy(showExtension = false),
-                                onClick = { onClearTarget(); onPlayTrack(result) }
+                                onClick = {
+                                    if (actionTarget != null || actionState.size > 0) onSelectTarget(result)
+                                    else onPlayTrack(result)
+                                }
                             )
                         }
                     }
@@ -375,7 +378,10 @@ Column(modifier = modifier.fillMaxSize()) {
                                 isDark = isDark,
                                 isSelected = actionState.contains(result),
                                 visibleFields = visibleFields.copy(showExtension = false),
-                                onClick = { onClearTarget(); onPlayTrack(result) }
+                                onClick = {
+                                    if (actionTarget != null || actionState.size > 0) onSelectTarget(result)
+                                    else onPlayTrack(result)
+                                }
                             )
                         }
                     }

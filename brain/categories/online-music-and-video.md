@@ -34,6 +34,8 @@ Folders: `online/`, `online/model/`, `online/music/`, `online/recommend/`, `onli
 | `online/ui/OnlineMusicHomeComponents.kt` | Otube home feed rows, Speed Dial tiles, mood chip row & loading skeletons | `OmHomeFeed`, `OmSpeedDialTile`, `OtubeFeedSkeletonContent`, `OtubeSearchSkeleton` | 628 |
 | `online/ui/OnlineMusicHomePanel.kt` | Otube browsing/search coordinator orchestrating feed loading, playback & YTM sync | `OnlineMusicPanel` | 731 |
 | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | Otube home state/tile models, local play stats & personalized section builder | `OnlineMusicHomeState`, `OnlineMusicHomeStats`, `OmHomeBuilder`, `OmHomeSection` | 507 |
+| `online/ui/OnlinePlaylistFolderCard.kt` | Layered folder playlist card with peeking next track & umbrella touch-and-hold preview | `FolderPreviewItem`, `OnlinePlaylistFolderCard` | 544 |
+| `online/ui/OnlineVideoPlaylistCreateSheet.kt` | Liquid glass bottom sheet for creating Vitube playlists via URL or multi-video selection | `OnlineVideoPlaylistCreateSheet` | 350 |
 | `online/ui/OnlineSearchSuggestionList.kt` | Live type-ahead search suggestions dropdown | `OnlineSearchSuggestions` | 210 |
 | `online/ui/OnlineVideoFeedHolder.kt` | Process-wide Vitube state surviving player navigation | `OnlineVideoFeedState`, `SubsChannelGroup` | 172 |
 | `online/ui/OnlineVideoHomeCardsAndSkeletons.kt` | Vitube video card, channel logo, subscription group loader & feed shimmer skeleton | `OnlineYouTubeVideoCard`, `SubsChannelHeader`, `VitubeFeedSkeleton`, `rememberSkeletonShimmerBrush` | 391 |

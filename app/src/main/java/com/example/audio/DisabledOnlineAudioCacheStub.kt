@@ -137,6 +137,24 @@ object OnlineAudioCache {
         }
     }
 
+    /** Clears only the cached direct stream URL so stale/expired CDN links are re-resolved cleanly. */
+    fun invalidateStreamUrl(context: Context, videoUrl: String) {
+        val clean = videoUrl.removePrefix("online://")
+        if (clean.isBlank()) return
+        val k = key(clean)
+        synchronized(indexLock) {
+            val idx = readIndexLocked(context)
+            val entry = idx.optJSONObject(k) ?: return
+            var dirty = false
+            if (entry.has("streamUrl")) { entry.remove("streamUrl"); dirty = true }
+            if (entry.has("streamUpdatedAtMs")) { entry.remove("streamUpdatedAtMs"); dirty = true }
+            if (dirty) {
+                idx.put(k, entry)
+                writeIndexLocked(context, idx)
+            }
+        }
+    }
+
     fun delete(context: Context, videoUrl: String) {
         val clean = videoUrl.removePrefix("online://")
         val k = key(clean)
