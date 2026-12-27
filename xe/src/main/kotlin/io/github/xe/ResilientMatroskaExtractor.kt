@@ -241,10 +241,6 @@ internal class ResilientMatroskaExtractor(
         private val onDamagedRange: ((Long, Long) -> Unit)?,
         private val onSample: () -> Unit = {}
     ) : TrackOutput {
-        private val d: TrackOutput,
-        private val gate: Gate,
-        private val onDamagedRange: ((Long, Long) -> Unit)?
-    ) : TrackOutput {
         private var buf = ByteArray(64 * 1024)
         private var len = 0
 
