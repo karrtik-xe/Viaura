@@ -7,6 +7,7 @@ package com.example.ui.components
  */
 
 import com.example.ui.theme.Neutral
+import com.example.ui.theme.AccentContainerLight
 import com.example.ui.theme.AccentSkyBlueStrong
 import com.example.ui.theme.isAppInDarkTheme
 import androidx.compose.animation.AnimatedVisibility

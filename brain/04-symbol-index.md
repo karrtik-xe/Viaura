@@ -1794,9 +1794,9 @@ Total top-level declarations indexed: **2433**
 | `SegmentPosition` | class | public | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `segmentPositionFor` | fun | public | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `segmentShape` | fun | public | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
-| `SelectableChapterItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 562 |
+| `SelectableChapterItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 563 |
 | `SelectableFolderItemCard` | fun | private | `com.example.ui.components` | `audio/library/AudioFolderVideoPickerSheet.kt` | 965 |
-| `SelectableTrackItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 562 |
+| `SelectableTrackItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 563 |
 | `SelectableVideoItemCard` | fun | private | `com.example.ui.components` | `audio/library/AudioFolderVideoPickerSheet.kt` | 965 |
 | `SelectionCheckBadge` | fun | public | `com.example.ui.components` | `library/cards/CardStyleSettings.kt` | 140 |
 | `SelectionGradient` | val | private | `com.example.ui.components` | `audio/library/AudioFolderVideoPickerSheet.kt` | 965 |
@@ -2022,7 +2022,7 @@ Total top-level declarations indexed: **2433**
 | `superellipseShape` | fun | internal | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `SVG_PATH_DATA` | val | private | `com.example.ui.components` | `widgets/GradientPlayLogoIcon.kt *(in widgets-src.zip)*` | 75 |
 | `SWARM_LIFE` | val | private | `com.example.background` | `background/ClickBackdropsMore.kt` | 184 |
-| `SwipeableTrackItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 562 |
+| `SwipeableTrackItem` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 563 |
 | `SwipeActionState` | class | public | `com.example.ui.components` | `online/ui/OnlineCardSwipeToolbar.kt` | 386 |
 | `SyncedLine` | class | public | `com.example.domain.lyrics` | `lyrics/model/LyricsDataModels.kt` | 47 |
 | `SyncedWord` | class | public | `com.example.domain.lyrics` | `lyrics/model/LyricsDataModels.kt` | 47 |
@@ -2093,7 +2093,7 @@ Total top-level declarations indexed: **2433**
 | `trackFlags` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `trackLanguageLabel` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `trackMentions` | fun | private | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
-| `trackMetadataTags` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 562 |
+| `trackMetadataTags` | fun | internal | `com.example.ui.components` | `player/panels/shared/PlayerTrackAndChapterItems.kt` | 563 |
 | `TrackRef` | class | public | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsSourceContract.kt *(in lyrics-providers-src.zip)*` | 74 |
 | `TrackSectionExpandPrefs` | object | internal | `com.example.ui.components` | `player/panels/PlayerPanelGlassTokens.kt` | 349 |
 | `TrackSubtitleStyleMemory` | object | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |

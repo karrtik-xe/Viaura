@@ -222,7 +222,7 @@ object TorrentDownloadEngine {
                 if (isCancelled()) return null
                 if (!handle.isValid) throw TorrentException("Torrent session stopped unexpectedly.")
                 val (status, done) = try {
-                    handle.status() to (handle.fileProgress(TorrentHandle.FileProgressFlags.PIECE_GRANULARITY).getOrNull(fileIndex) ?: 0L).coerceIn(0L, size)
+                    handle.status() to (handle.fileProgress().getOrNull(fileIndex) ?: 0L).coerceIn(0L, size)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     // a single failed status read must never end (or crash) the download: the next tick tries again
