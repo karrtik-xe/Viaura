@@ -252,16 +252,13 @@ internal fun VideoSubtitleAndAudioFileTrees(state: VideoPlayerScreenState) {
                     try {
                         if (selectedFile.exists() && selectedFile.length() > 0) {
                             state.hasManualAudioTrackSelection = true
-                            val addedAudioId = controller.addExternalAudio(selectedFile.absolutePath, originalName = selectedFile.name)
+                            val addedAudioId = controller.addExternalAudio(
+                                selectedFile.absolutePath,
+                                originalName = selectedFile.name,
+                                select = true
+                            )
                             if (addedAudioId != null && addedAudioId > 0) {
                                 state.selectedAudioTrackId = addedAudioId
-                                controller.setAudioTrack(addedAudioId)
-                            } else {
-                                val lastTrack = controller.audioTracks.value.lastOrNull()?.id
-                                if (lastTrack != null && lastTrack > 0) {
-                                    state.selectedAudioTrackId = lastTrack
-                                    controller.setAudioTrack(lastTrack)
-                                }
                             }
                             Toast.makeText(context, "Loaded Audio Track: ${selectedFile.name}", Toast.LENGTH_LONG).show()
                         } else {

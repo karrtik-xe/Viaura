@@ -37,11 +37,26 @@ internal class SmartAudioBoosterProcessor : BaseAudioProcessor() {
     @Volatile private var drcEnabled: Boolean = false
     @Volatile private var normalizationEnabled: Boolean = false
     @Volatile private var nightModeEnabled: Boolean = false
+    @Volatile private var targetDelayMs: Long = 0L
 
     private var smoothedGain = 1.0
     private var rmsEnvelope = 0.08
     private var compressorGain = 1.0
     private var peakEnvelope = 0.0
+
+    // Circular FIFO delay line for real +/- AV sync adjustment (ms)
+    private var appliedDelayMs: Long = 0L
+    private var pendingPadFrames: Long = 0L
+    private var pendingSkipFrames: Long = 0L
+    private var delayRing: ByteArray = ByteArray(0)
+    private var ringRead: Int = 0
+    private var ringWrite: Int = 0
+    private var ringBytes: Int = 0
+    private var stageBuf: ByteArray = ByteArray(0)
+
+    fun setDelayMs(delayMs: Long) {
+        this.targetDelayMs = delayMs.coerceIn(-60000L, 60000L)
+    }
 
     fun updateSettings(
         boostDb: Float,
@@ -58,6 +73,65 @@ internal class SmartAudioBoosterProcessor : BaseAudioProcessor() {
     private fun isEffectivelyBypassed(): Boolean =
         boostDb <= 0.05f && !drcEnabled && !normalizationEnabled && !nightModeEnabled
 
+    private fun isDelayIdle(): Boolean =
+        targetDelayMs == 0L && appliedDelayMs == 0L && pendingPadFrames == 0L && pendingSkipFrames == 0L && ringBytes == 0
+
+    private fun ensureRingCapacity(neededBytes: Int) {
+        if (delayRing.size >= neededBytes) return
+        val newCap = maxOf(neededBytes, maxOf(65536, delayRing.size * 2))
+        val next = ByteArray(newCap)
+        if (ringBytes > 0) {
+            val firstPart = min(ringBytes, delayRing.size - ringRead)
+            System.arraycopy(delayRing, ringRead, next, 0, firstPart)
+            if (ringBytes > firstPart) {
+                System.arraycopy(delayRing, 0, next, firstPart, ringBytes - firstPart)
+            }
+        }
+        delayRing = next
+        ringRead = 0
+        ringWrite = ringBytes
+    }
+
+    private fun pushToRing(src: ByteArray, off: Int, len: Int) {
+        if (len <= 0) return
+        ensureRingCapacity(ringBytes + len)
+        val firstPart = min(len, delayRing.size - ringWrite)
+        System.arraycopy(src, off, delayRing, ringWrite, firstPart)
+        if (len > firstPart) {
+            System.arraycopy(src, off + firstPart, delayRing, 0, len - firstPart)
+        }
+        ringWrite = (ringWrite + len) % delayRing.size
+        ringBytes += len
+    }
+
+    private fun popFromRingToBuffer(dst: ByteBuffer, len: Int) {
+        if (len <= 0 || ringBytes <= 0) return
+        val take = min(len, ringBytes)
+        val firstPart = min(take, delayRing.size - ringRead)
+        dst.put(delayRing, ringRead, firstPart)
+        if (take > firstPart) {
+            dst.put(delayRing, 0, take - firstPart)
+        }
+        ringRead = (ringRead + take) % delayRing.size
+        ringBytes -= take
+        if (ringBytes == 0) {
+            ringRead = 0
+            ringWrite = 0
+        }
+    }
+
+    private fun discardFromRing(bytes: Int): Int {
+        if (bytes <= 0 || ringBytes <= 0) return 0
+        val drop = min(bytes, ringBytes)
+        ringRead = (ringRead + drop) % delayRing.size
+        ringBytes -= drop
+        if (ringBytes == 0) {
+            ringRead = 0
+            ringWrite = 0
+        }
+        return drop
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val enc = inputAudioFormat.encoding
         if (enc != C.ENCODING_PCM_16BIT && enc != C.ENCODING_PCM_FLOAT) {
@@ -72,129 +146,231 @@ internal class SmartAudioBoosterProcessor : BaseAudioProcessor() {
 
         val enc = inputAudioFormat.encoding
         val sr = inputAudioFormat.sampleRate.coerceAtLeast(8000).toDouble()
+        val srLong = sr.toLong()
         val chCount = inputAudioFormat.channelCount.coerceAtLeast(1)
+        val bytesPerSample = if (enc == C.ENCODING_PCM_FLOAT) 4 else 2
+        val frameBytes = bytesPerSample * chCount
 
-        if (isEffectivelyBypassed() && abs(smoothedGain - 1.0) < 0.002 && abs(compressorGain - 1.0) < 0.002) {
+        val curTargetDelay = targetDelayMs
+        if (curTargetDelay != appliedDelayMs) {
+            val maxDelayFrames = srLong * 15L
+            val clampedTargetFrames = ((curTargetDelay * srLong) / 1000L).coerceIn(-maxDelayFrames, maxDelayFrames)
+            val prevFrames = ((appliedDelayMs * srLong) / 1000L).coerceIn(-maxDelayFrames, maxDelayFrames)
+            val deltaFrames = clampedTargetFrames - prevFrames
+            appliedDelayMs = curTargetDelay
+            if (deltaFrames > 0L) {
+                if (pendingSkipFrames >= deltaFrames) {
+                    pendingSkipFrames -= deltaFrames
+                } else {
+                    pendingPadFrames = (pendingPadFrames + deltaFrames - pendingSkipFrames).coerceAtMost(maxDelayFrames)
+                    pendingSkipFrames = 0L
+                }
+            } else if (deltaFrames < 0L) {
+                val absDelta = -deltaFrames
+                if (pendingPadFrames >= absDelta) {
+                    pendingPadFrames -= absDelta
+                } else {
+                    pendingSkipFrames += (absDelta - pendingPadFrames)
+                    pendingPadFrames = 0L
+                }
+            }
+        }
+
+        if (isDelayIdle() && isEffectivelyBypassed() && abs(smoothedGain - 1.0) < 0.002 && abs(compressorGain - 1.0) < 0.002) {
             val out = replaceOutputBuffer(remaining)
             out.put(inputBuffer)
             out.flip()
             return
         }
 
-        val out = replaceOutputBuffer(remaining)
+        val inFrames = remaining / frameBytes
+        if (inFrames <= 0) return
 
-        // Pre-compute frame-level time constants
-        val gainAlpha = 1.0 - exp(-1.0 / (0.025 * sr))
-        val rmsAttack = 1.0 - exp(-1.0 / (0.050 * sr))
-        val rmsRelease = 1.0 - exp(-1.0 / (0.350 * sr))
-        val compAttack = 1.0 - exp(-1.0 / (0.006 * sr))
-        val compRelease = 1.0 - exp(-1.0 / (0.110 * sr))
-        val limAttack = 1.0 - exp(-1.0 / (0.0005 * sr))
-        val limRelease = 1.0 - exp(-1.0 / (0.055 * sr))
-
-        val effectiveDb = boostDb.toDouble() +
-            (if (normalizationEnabled) 2.5 else 0.0) +
-            (if (drcEnabled) 1.5 else 0.0) +
-            (if (nightModeEnabled) 2.0 else 0.0)
-        // Perceptual gain curve with headroom taper at upper dB so clarity stays intact
-        val targetBaseGain = if (effectiveDb <= 0.05) 1.0 else 10.0.pow(effectiveDb / 20.0)
-
-        // Compressor threshold & ratio
-        val compThresh = when {
-            nightModeEnabled -> 0.14 // -17 dBFS
-            drcEnabled -> 0.18       // -15 dBFS
-            normalizationEnabled -> 0.22
-            boostDb > 4f -> 0.25
-            else -> 0.35
+        val useStage = !isDelayIdle()
+        val out = if (useStage) null else replaceOutputBuffer(remaining)
+        if (useStage && stageBuf.size < remaining) {
+            stageBuf = ByteArray(maxOf(remaining, 16384))
         }
-        val compRatio = when {
-            nightModeEnabled -> 3.6
-            drcEnabled -> 3.0
-            normalizationEnabled -> 2.5
-            boostDb > 0.05f -> 2.2
-            else -> 1.0
-        }
+        val stageWrap = if (useStage) java.nio.ByteBuffer.wrap(stageBuf, 0, remaining).order(inputBuffer.order()) else null
 
-        val agcActive = normalizationEnabled || nightModeEnabled || boostDb > 0.5f
-        val agcTargetRms = 0.20 // -14 dBFS comfortable target loudness
-        val maxAgcGain = if (nightModeEnabled || normalizationEnabled) 2.1 else 1.45
+        if (isEffectivelyBypassed() && abs(smoothedGain - 1.0) < 0.002 && abs(compressorGain - 1.0) < 0.002) {
+            if (useStage) {
+                inputBuffer.get(stageBuf, 0, remaining)
+            } else {
+                out!!.put(inputBuffer)
+                out.flip()
+                return
+            }
+        } else {
+            val targetBuf = stageWrap ?: out!!
 
-        val bytesPerSample = if (enc == C.ENCODING_PCM_FLOAT) 4 else 2
-        val frameCount = remaining / (bytesPerSample * chCount)
-        val frameSamples = DoubleArray(chCount)
+            // Pre-compute frame-level time constants
+            val gainAlpha = 1.0 - exp(-1.0 / (0.025 * sr))
+            val rmsAttack = 1.0 - exp(-1.0 / (0.050 * sr))
+            val rmsRelease = 1.0 - exp(-1.0 / (0.350 * sr))
+            val compAttack = 1.0 - exp(-1.0 / (0.006 * sr))
+            val compRelease = 1.0 - exp(-1.0 / (0.110 * sr))
+            val limAttack = 1.0 - exp(-1.0 / (0.0005 * sr))
+            val limRelease = 1.0 - exp(-1.0 / (0.055 * sr))
 
-        for (f in 0 until frameCount) {
-            var frameSqSum = 0.0
-            var framePeak = 0.0
-            for (c in 0 until chCount) {
-                val sample = if (enc == C.ENCODING_PCM_FLOAT) {
-                    inputBuffer.float.toDouble()
+            val effectiveDb = boostDb.toDouble() +
+                (if (normalizationEnabled) 2.5 else 0.0) +
+                (if (drcEnabled) 1.5 else 0.0) +
+                (if (nightModeEnabled) 2.0 else 0.0)
+            // Perceptual gain curve with headroom taper at upper dB so clarity stays intact
+            val targetBaseGain = if (effectiveDb <= 0.05) 1.0 else 10.0.pow(effectiveDb / 20.0)
+
+            // Compressor threshold & ratio
+            val compThresh = when {
+                nightModeEnabled -> 0.14 // -17 dBFS
+                drcEnabled -> 0.18       // -15 dBFS
+                normalizationEnabled -> 0.22
+                boostDb > 4f -> 0.25
+                else -> 0.35
+            }
+            val compRatio = when {
+                nightModeEnabled -> 3.6
+                drcEnabled -> 3.0
+                normalizationEnabled -> 2.5
+                boostDb > 0.05f -> 2.2
+                else -> 1.0
+            }
+
+            val agcActive = normalizationEnabled || nightModeEnabled || boostDb > 0.5f
+            val agcTargetRms = 0.20 // -14 dBFS comfortable target loudness
+            val maxAgcGain = if (nightModeEnabled || normalizationEnabled) 2.1 else 1.45
+
+            val frameSamples = DoubleArray(chCount)
+
+            for (f in 0 until inFrames) {
+                var frameSqSum = 0.0
+                var framePeak = 0.0
+                for (c in 0 until chCount) {
+                    val sample = if (enc == C.ENCODING_PCM_FLOAT) {
+                        inputBuffer.float.toDouble()
+                    } else {
+                        inputBuffer.short.toDouble() / 32768.0
+                    }
+                    frameSamples[c] = sample
+                    val absS = abs(sample)
+                    if (absS > framePeak) framePeak = absS
+                    frameSqSum += sample * sample
+                }
+                val frameRms = sqrt(frameSqSum / chCount.toDouble())
+
+                // 1. AGC RMS envelope follower (never boosts near-silence noise floor)
+                val rmsCoeff = if (frameRms > rmsEnvelope) rmsAttack else rmsRelease
+                rmsEnvelope += rmsCoeff * (frameRms - rmsEnvelope)
+                val agcGain = if (agcActive && rmsEnvelope > 0.012) {
+                    (agcTargetRms / max(rmsEnvelope, 0.035)).coerceIn(0.85, maxAgcGain)
                 } else {
-                    inputBuffer.short.toDouble() / 32768.0
+                    1.0
                 }
-                frameSamples[c] = sample
-                val absS = abs(sample)
-                if (absS > framePeak) framePeak = absS
-                frameSqSum += sample * sample
-            }
-            val frameRms = sqrt(frameSqSum / chCount.toDouble())
 
-            // 1. AGC RMS envelope follower (never boosts near-silence noise floor)
-            val rmsCoeff = if (frameRms > rmsEnvelope) rmsAttack else rmsRelease
-            rmsEnvelope += rmsCoeff * (frameRms - rmsEnvelope)
-            val agcGain = if (agcActive && rmsEnvelope > 0.012) {
-                (agcTargetRms / max(rmsEnvelope, 0.035)).coerceIn(0.85, maxAgcGain)
-            } else {
-                1.0
-            }
+                // 2. Smooth user gain + AGC ramp
+                val desiredGain = targetBaseGain * agcGain
+                smoothedGain += gainAlpha * (desiredGain - smoothedGain)
 
-            // 2. Smooth user gain + AGC ramp
-            val desiredGain = targetBaseGain * agcGain
-            smoothedGain += gainAlpha * (desiredGain - smoothedGain)
-
-            // 3. Soft-knee Compressor / DRC on boosted signal
-            val preLevel = framePeak * smoothedGain
-            val targetCompGain = if (compRatio > 1.01 && preLevel > compThresh) {
-                val over = preLevel / compThresh
-                val compressed = compThresh * over.pow(1.0 / compRatio)
-                (compressed / preLevel).coerceIn(0.15, 1.0)
-            } else {
-                1.0
-            }
-            val compCoeff = if (targetCompGain < compressorGain) compAttack else compRelease
-            compressorGain += compCoeff * (targetCompGain - compressorGain)
-
-            // 4. True-Peak Limiter (-0.55 dBFS ceiling = 0.938f)
-            val drive = smoothedGain * compressorGain
-            val postPeak = framePeak * drive
-            val ceiling = 0.935
-            val limGainTarget = if (postPeak > ceiling) (ceiling / postPeak) else 1.0
-            if (postPeak > peakEnvelope) {
-                peakEnvelope += limAttack * (postPeak - peakEnvelope)
-            } else {
-                peakEnvelope += limRelease * (postPeak - peakEnvelope)
-            }
-            val limiterGain = if (peakEnvelope > ceiling) min(limGainTarget, ceiling / peakEnvelope) else limGainTarget
-            val finalGain = drive * limiterGain
-
-            for (c in 0 until chCount) {
-                var s = frameSamples[c] * finalGain
-                // Transparent soft-saturation safety knee above 0.84 to prevent any hard clipping
-                val absS = abs(s)
-                if (absS > 0.84) {
-                    val excess = (absS - 0.84) / 0.16
-                    val shaped = 0.84 + 0.105 * tanh(excess * 1.4)
-                    s = if (s >= 0.0) shaped else -shaped
-                }
-                s = s.coerceIn(-0.945, 0.945)
-                if (enc == C.ENCODING_PCM_FLOAT) {
-                    out.putFloat(s.toFloat())
+                // 3. Soft-knee Compressor / DRC on boosted signal
+                val preLevel = framePeak * smoothedGain
+                val targetCompGain = if (compRatio > 1.01 && preLevel > compThresh) {
+                    val over = preLevel / compThresh
+                    val compressed = compThresh * over.pow(1.0 / compRatio)
+                    (compressed / preLevel).coerceIn(0.15, 1.0)
                 } else {
-                    out.putShort((s * 32767.0).roundToInt().coerceIn(-32767, 32767).toShort())
+                    1.0
                 }
+                val compCoeff = if (targetCompGain < compressorGain) compAttack else compRelease
+                compressorGain += compCoeff * (targetCompGain - compressorGain)
+
+                // 4. True-Peak Limiter (-0.55 dBFS ceiling = 0.938f)
+                val drive = smoothedGain * compressorGain
+                val postPeak = framePeak * drive
+                val ceiling = 0.935
+                val limGainTarget = if (postPeak > ceiling) (ceiling / postPeak) else 1.0
+                if (postPeak > peakEnvelope) {
+                    peakEnvelope += limAttack * (postPeak - peakEnvelope)
+                } else {
+                    peakEnvelope += limRelease * (postPeak - peakEnvelope)
+                }
+                val limiterGain = if (peakEnvelope > ceiling) min(limGainTarget, ceiling / peakEnvelope) else limGainTarget
+                val finalGain = drive * limiterGain
+
+                for (c in 0 until chCount) {
+                    var s = frameSamples[c] * finalGain
+                    // Transparent soft-saturation safety knee above 0.84 to prevent any hard clipping
+                    val absS = abs(s)
+                    if (absS > 0.84) {
+                        val excess = (absS - 0.84) / 0.16
+                        val shaped = 0.84 + 0.105 * tanh(excess * 1.4)
+                        s = if (s >= 0.0) shaped else -shaped
+                    }
+                    s = s.coerceIn(-0.945, 0.945)
+                    if (enc == C.ENCODING_PCM_FLOAT) {
+                        targetBuf.putFloat(s.toFloat())
+                    } else {
+                        targetBuf.putShort((s * 32767.0).roundToInt().coerceIn(-32767, 32767).toShort())
+                    }
+                }
+            }
+            if (!useStage) {
+                out!!.flip()
+                return
             }
         }
-        out.flip()
+
+        // Delay path: drop frames if pendingSkipFrames > 0, prepend silence for pendingPadFrames, otherwise stream through FIFO ring
+        var inOffsetBytes = 0
+        var inValidBytes = inFrames * frameBytes
+        if (pendingSkipFrames > 0L) {
+            if (ringBytes > 0) {
+                val droppedFromRing = discardFromRing((pendingSkipFrames * frameBytes).coerceAtMost(ringBytes.toLong()).toInt())
+                pendingSkipFrames -= (droppedFromRing / frameBytes)
+            }
+            if (pendingSkipFrames > 0L && inValidBytes > 0) {
+                val dropIn = min(inValidBytes.toLong(), pendingSkipFrames * frameBytes).toInt()
+                inOffsetBytes += dropIn
+                inValidBytes -= dropIn
+                pendingSkipFrames -= (dropIn / frameBytes)
+            }
+        }
+        if (inValidBytes > 0) {
+            pushToRing(stageBuf, inOffsetBytes, inValidBytes)
+        }
+
+        val padFramesNow = min(inFrames.toLong(), pendingPadFrames).toInt()
+        val padBytesNow = padFramesNow * frameBytes
+        pendingPadFrames -= padFramesNow
+
+        val remainFramesSlot = (inFrames - padFramesNow).coerceAtLeast(0)
+        val desiredRingBytes = if (pendingPadFrames == 0L && pendingSkipFrames == 0L) {
+            val targetRingFrames = ((appliedDelayMs * srLong) / 1000L).coerceAtLeast(0L).toInt()
+            targetRingFrames * frameBytes
+        } else {
+            ringBytes
+        }
+        val excessRingBytes = (ringBytes - desiredRingBytes).coerceAtLeast(0)
+        val popBytesNow = min(ringBytes, maxOf(remainFramesSlot * frameBytes, excessRingBytes))
+        val totalOutBytes = padBytesNow + popBytesNow
+        if (totalOutBytes > 0) {
+            val delayedOut = replaceOutputBuffer(totalOutBytes)
+            if (padBytesNow > 0) {
+                repeat(padBytesNow) { delayedOut.put(0) }
+            }
+            if (popBytesNow > 0) {
+                popFromRingToBuffer(delayedOut, popBytesNow)
+            }
+            delayedOut.flip()
+        }
+    }
+
+    override fun onQueueEndOfStream() {
+        if (ringBytes > 0) {
+            val flushBytes = ringBytes
+            val out = replaceOutputBuffer(flushBytes)
+            popFromRingToBuffer(out, flushBytes)
+            out.flip()
+        }
     }
 
     override fun onFlush() {
@@ -202,6 +378,23 @@ internal class SmartAudioBoosterProcessor : BaseAudioProcessor() {
         rmsEnvelope = 0.08
         compressorGain = 1.0
         peakEnvelope = 0.0
+        ringRead = 0
+        ringWrite = 0
+        ringBytes = 0
+        val srLong = inputAudioFormat.sampleRate.takeIf { it > 0 }?.toLong() ?: 48000L
+        val maxDelayFrames = srLong * 15L
+        val clamped = targetDelayMs
+        appliedDelayMs = clamped
+        if (clamped > 0L) {
+            pendingPadFrames = ((clamped * srLong) / 1000L).coerceAtMost(maxDelayFrames)
+            pendingSkipFrames = 0L
+        } else if (clamped < 0L) {
+            pendingSkipFrames = ((-clamped * srLong) / 1000L).coerceAtMost(maxDelayFrames)
+            pendingPadFrames = 0L
+        } else {
+            pendingPadFrames = 0L
+            pendingSkipFrames = 0L
+        }
     }
 
     override fun onReset() {

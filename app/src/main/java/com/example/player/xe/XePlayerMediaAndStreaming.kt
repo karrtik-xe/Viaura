@@ -349,6 +349,7 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
         override fun onCues(cueGroup: CueGroup) {
             if (isReleased) return
+            if (holdSubtitleAutoSelect) return
             // Cues of ExoPlayer's text slot are ignored only when nothing real is playing through it: the primary is an
             // external .sup file or already runs in libass, and no secondary image track holds the slot.
             val primaryIsExternalSup = externalSupTrackId > 0 && externalSupTrackId == selectedPrimarySubId
@@ -611,7 +612,8 @@ internal fun ViauraPlayerController.loadVideoImpl(filePath: String, startPositio
 internal fun ViauraPlayerController.loadVideoInternal(
     filePath: String,
     startPositionMs: Long,
-    keepFallbackStage: Boolean = false
+    keepFallbackStage: Boolean = false,
+    preserveExternalTracks: Boolean = false
 ) {
     if (!keepFallbackStage) localFallbackStage = 0
     val view = engineView ?: return
@@ -648,7 +650,7 @@ internal fun ViauraPlayerController.loadVideoInternal(
         _chapters.value = externalChapters.orEmpty()
     }
 
-    if (!keepFallbackStage) {
+    if (!keepFallbackStage && !preserveExternalTracks) {
         audioPassthroughFailedForMedia = false
         streamHdrKind = HdrTransferKind.SDR
         streamIsBt2020 = false
@@ -662,11 +664,15 @@ internal fun ViauraPlayerController.loadVideoInternal(
         _secondarySubtitleTrackId.value = 0
         externalSubtitles.clear()
         externalAudios.clear()
+        externalAudioGroupIds.clear()
+        pendingSelectExternalAudioId = 0
         rawOverrides.clear()
         extractedEmbeddedSubCache.clear()
         externalSupCues = emptyList()
         externalSupTrackId = 0
         lastSupWindowIdx = -1
+    } else if (preserveExternalTracks) {
+        externalAudioGroupIds.clear()
     }
     exoTrackMapping.clear()
     audioOverrideMap.clear()
@@ -711,17 +717,30 @@ internal fun ViauraPlayerController.loadVideoInternal(
         val chosenAudio = onlineAudioSources.getOrNull(onlineAudioSelectedIndex) ?: onlineAudioSources.first()
         sourcesToMerge.add(msFactory.createMediaSource(buildMediaItem(chosenAudio.url)))
     }
-    for (extA in externalAudios) {
-        sourcesToMerge.add(msFactory.createMediaSource(buildMediaItem(extA.path)))
+    if (externalAudios.isNotEmpty()) {
+        val extAudioMsFactory = DefaultMediaSourceFactory(
+            dsFactory,
+            DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+        )
+        for (extA in externalAudios) {
+            val rawExtSource = extAudioMsFactory.createMediaSource(buildMediaItem(extA.path))
+            sourcesToMerge.add(TaggedExternalAudioMediaSource(rawExtSource, extA.id, externalAudioGroupIds))
+        }
     }
 
     val finalSource = if (sourcesToMerge.size == 1) {
         baseSource
     } else {
-        MergingMediaSource(true, true, *sourcesToMerge.toTypedArray())
+        MergingMediaSource(true, false, *sourcesToMerge.toTypedArray())
     }
 
     probeLocalChaptersAsync(appCtx, filePath)
+    if (holdSubtitleAutoSelect && !preserveExternalTracks) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+    }
     player.setMediaSource(finalSource, startPositionMs.coerceAtLeast(0L))
     player.prepare()
 }

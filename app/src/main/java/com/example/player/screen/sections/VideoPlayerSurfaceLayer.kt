@@ -214,6 +214,9 @@ internal fun VideoAmbienceGlowLayer(
 
     val showGlow = state.isAmbienceEnabled &&
         !state.isExitingPlayer &&
+        !state.isInitialStreamLoading &&
+        !state.isBuffering &&
+        state.controllerHasRenderedFirstFrame &&
         realVideoWidth > 0 && realVideoHeight > 0
     val glowAlpha by animateFloatAsState(
         targetValue = if (showGlow) 1f else 0f,
@@ -250,6 +253,12 @@ internal fun VideoAmbienceGlowLayer(
     val anyMarginVisible = cw > 4f && ch > 4f && (
         visLeft > 1.5f || (cw - visRight) > 1.5f || visTop > 1.5f || (ch - visBottom) > 1.5f
         )
+
+    LaunchedEffect(state.isInitialStreamLoading, state.isBuffering, state.controllerHasRenderedFirstFrame) {
+        if (state.isInitialStreamLoading || state.isBuffering || !state.controllerHasRenderedFirstFrame) {
+            frame = null
+        }
+    }
 
     val glowPausedKey = if (!isPlaying) state.currentPositionMs / 250L else 0L
     LaunchedEffect(showGlow, anyMarginVisible, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey) {

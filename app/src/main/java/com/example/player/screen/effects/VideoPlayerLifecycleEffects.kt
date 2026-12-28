@@ -157,6 +157,22 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         }
     }
 
+    LaunchedEffect(state.selectedAudioTrackId, state.realAudioTracks, state.currentVideo) {
+        val video = state.currentVideo ?: return@LaunchedEffect
+        val activeAudio = state.realAudioTracks.firstOrNull { it.id == state.selectedAudioTrackId }
+        val savedAudioDelay = com.example.player.TrackDelayMemory.getAudioDelay(
+            context = context,
+            videoPath = video.path,
+            videoId = video.id,
+            track = activeAudio
+        )
+        val resolvedDelay = savedAudioDelay ?: uiState.playerSettings.defaultAudioDelayMs
+        if (state.audioDelayMs != resolvedDelay || controller.userAudioDelayMs != resolvedDelay) {
+            state.audioDelayMs = resolvedDelay
+            controller.setAudioDelay(resolvedDelay)
+        }
+    }
+
     LaunchedEffect(state.selectedAudioTrackId, state.trackAudioConfigs, state.resolvedPlayablePath) {
         val config = state.trackAudioConfigs[state.selectedAudioTrackId] ?: TrackAudioConfig()
         controller.setAudioProcessing(config.channelMode, config.volumeNormalization, config.dynamicRangeCompression, config.nightMode)
@@ -311,6 +327,17 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
                 state.liveSubtitleSettings = loaded
                 state.subtitleScale = loaded.subtitleScale
                 state.subtitlePosition = loaded.subtitlePosition
+            }
+            val savedSubDelay = com.example.player.TrackDelayMemory.getSubtitleDelay(
+                context = context,
+                videoPath = state.currentVideo?.path,
+                videoId = state.currentVideo?.id ?: 0L,
+                track = active
+            )
+            val resolvedSubDelay = savedSubDelay ?: baseDefaults.defaultSubtitleDelayMs
+            if (state.subtitleOffsetMs != resolvedSubDelay || controller.userSubtitleDelayMs != resolvedSubDelay) {
+                state.subtitleOffsetMs = resolvedSubDelay
+                controller.setSubtitleDelay(resolvedSubDelay)
             }
         } else if (state.selectedSubtitleTrackId > 0 &&
             state.pendingSavedSubtitleRestore == null &&

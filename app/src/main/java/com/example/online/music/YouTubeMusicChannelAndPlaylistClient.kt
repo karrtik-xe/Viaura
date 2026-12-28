@@ -272,21 +272,39 @@ internal suspend fun OnlineMusicService.searchHomePlaylistsImpl(query: String, a
     try {
         ensureInit()
         val service = ServiceList.YouTube
-        val filter = if (albums) "music_albums" else "music_playlists"
-        val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
-        val extractor = service.getSearchExtractor(handler)
-        extractor.fetchPage()
-        extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().take(limit).mapNotNull { p ->
-            val name = p.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            OnlineHomePlaylist(
-                url = p.url,
-                name = name,
-                thumbnailUrl = extractBestThumbnailUrl(p.thumbnails, null),
-                owner = (p.uploaderName ?: "").cleanUploaderName(),
-                songCount = p.streamCount.coerceAtLeast(0L),
-                isAlbum = albums
-            )
+        val filtersToTry = if (albums) listOf("music_albums", "playlists") else listOf("music_playlists", "playlists")
+        val collected = ArrayList<OnlineHomePlaylist>()
+        for (filter in filtersToTry) {
+            if (collected.size >= limit) break
+            try {
+                val handler = service.searchQHFactory.fromQuery(query, listOf(filter), "")
+                val extractor = service.getSearchExtractor(handler)
+                extractor.fetchPage()
+                extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().forEach { p ->
+                    val raw = p.url?.takeIf { it.isNotBlank() } ?: return@forEach
+                    val name = p.name?.takeIf { it.isNotBlank() } ?: return@forEach
+                    val normUrl = if (raw.contains("/browse/VL")) {
+                        val id = raw.substringAfter("/browse/VL").substringBefore("?").substringBefore("/")
+                        "https://www.youtube.com/playlist?list=$id"
+                    } else raw
+                    if (collected.none { it.url == normUrl }) {
+                        collected.add(
+                            OnlineHomePlaylist(
+                                url = normUrl,
+                                name = name,
+                                thumbnailUrl = extractBestThumbnailUrl(p.thumbnails, null),
+                                owner = (p.uploaderName ?: "").cleanUploaderName(),
+                                songCount = p.streamCount.coerceAtLeast(0L),
+                                isAlbum = albums
+                            )
+                        )
+                    }
+                }
+            } catch (t: CancellationException) {
+                throw t
+            } catch (_: Throwable) {}
         }
+        collected.take(limit)
     } catch (t: CancellationException) {
         throw t
     } catch (_: Throwable) {
@@ -590,10 +608,26 @@ internal suspend fun OnlineMusicService.fetchPlaylistDetailsImpl(rawUrl: String)
             return@withContext fetchSpotifyPlaylistDetails(url)
         }
 
-        // YouTube / YouTube Music playlist
-        val listId = if (url.contains("list=")) {
-            url.substringAfter("list=").substringBefore("&").substringBefore("#")
-        } else null
+        // YouTube / YouTube Music playlist or album browse link
+        var listId = when {
+            url.contains("list=") -> url.substringAfter("list=").substringBefore("&").substringBefore("#")
+            url.contains("/browse/VL") -> url.substringAfter("/browse/VL").substringBefore("?").substringBefore("/")
+            else -> null
+        }
+
+        // YouTube Music Album links (/browse/MPREb...): resolve underlying playlistId (OLAK5uy_... / PL...) via InnerTube browse
+        if (listId == null && url.contains("/browse/")) {
+            val browseId = url.substringAfter("/browse/").substringBefore("?").substringBefore("/").trim()
+            if (browseId.isNotBlank()) {
+                val browseJson = innertubeBrowse(JSONObject().put("browseId", browseId))
+                val match = browseJson?.toString()?.let { body ->
+                    Regex("\"(?:playlistId|audioPlaylistId)\"\\s*:\\s*\"((?:OLAK|PL|RDCLAK)[^\"]+)\"").find(body)?.groupValues?.get(1)
+                }
+                if (!match.isNullOrBlank()) {
+                    listId = match
+                }
+            }
+        }
 
         // Connected account: its own (also private) playlists / liked songs / albums come with the account session
         if (listId != null && YtmSession.isConnected()) {

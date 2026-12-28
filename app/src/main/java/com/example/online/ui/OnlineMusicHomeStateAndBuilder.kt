@@ -165,6 +165,25 @@ internal object OnlineMusicHomeStats {
         }
     }
 
+        val songs = try {
+            val raw = read(c, "songs")
+            raw.keys().asSequence().sumOf { raw.getJSONObject(it).optInt("count", 0) }
+        } catch (_: Throwable) { 0 }
+        return songs
+    }
+
+    /** Total online song plays tracked across search/home/repeat plays. */
+    fun totalPlayCount(c: android.content.Context): Int = readSongCountTotal(c)
+
+    private fun readSongCountTotal(c: android.content.Context): Int {
+        return try {
+            val songs = read(c, "songs")
+            var total = 0
+            songs.keys().forEach { k -> total += songs.optJSONObject(k)?.optInt("count", 0) ?: 0 }
+            total
+        } catch (_: Throwable) { 0 }
+    }
+
     @Synchronized
     fun recordPlaylist(c: android.content.Context, d: com.example.util.OnlinePlaylistDetail) {
         try {
@@ -337,16 +356,19 @@ internal object OmHomeBuilder {
         return out
     }
 
-    /** The speed dial ("Your orbit"): replayed & top songs; falls back to recent played stats so it never goes empty. */
+    /** The speed dial ("Your orbit"): shown only once the user has played > 3-4 online songs cleanly. */
     private fun speedDial(c: android.content.Context): OmHomeSection.SpeedDial? {
-        val songs = MusicTaste.speedDialSongs(c, 40)
+        val playedEntries = com.example.util.MusicTaste.played(c)
+        val totalPlays = maxOf(OnlineMusicHomeStats.totalPlayCount(c), playedEntries.sumOf { it.plays })
+        if (totalPlays < 4) return null
+        val songs = com.example.util.MusicTaste.speedDialSongs(c, 40)
             .map(::playedToTrack)
             .ifEmpty { OnlineMusicHomeStats.topSongs(c, 18) }
             .filter { it.videoUrl !in hiddenNow && it.title.isNotBlank() }
             .distinctBy { baseKey(it) }
             .take(27)
             .map { trackTile(it) }
-        return if (songs.isEmpty()) null else OmHomeSection.SpeedDial(songs)
+        return if (songs.size < 3) null else OmHomeSection.SpeedDial(songs)
     }
 
     private fun convert(feed: List<MusicFeedSection>): List<OmHomeSection> = feed.mapNotNull { s ->
@@ -460,30 +482,32 @@ internal object OmHomeBuilder {
     }
 
     /**
-     * The endless scroll, in this order: the first 6 pages are playlists of the listener's OWN categories, the next 6 pages are categories
-     * next to his (Phonk -> Brazilian phonk, Trap ...), after that new categories with songs and playlists. A page that finds nothing
-     * moves on to the next category, so the scroll never stops.
+     * YouTube Music-style endless feed: primarily song recommendations & mixes matching listener's taste,
+     * with only occasional curated playlists (every 3rd batch) so Home stays song-focused.
      */
     suspend fun moreBatch(c: android.content.Context, batch: Int, used: MutableSet<String>): List<OmHomeSection> {
         refreshHidden(c)
         val fav = MusicRecoEngine.favoriteCategories(c).ifEmpty { listOf("Bollywood", "Hindi", "Indian Pop") }
         val adj = MusicRecoEngine.adjacentCategories(c).ifEmpty { MusicRecoEngine.diverseCategories(c) }
         val div = MusicRecoEngine.diverseCategories(c).ifEmpty { listOf("Indie", "Jazz", "Rock") }
-        val variants = listOf("playlist", "mix", "best songs playlist", "hits playlist", "new songs playlist", "top playlist")
         for (attempt in 0 until 8) {
             val n = batch + attempt
-            val stage = if (n < 6) 0 else if (n < 12) 1 else 2
+            val stage = if (n < 4) 0 else if (n < 9) 1 else 2
             val cats = when (stage) { 0 -> fav; 1 -> adj; else -> div }
-            val idx = when (stage) { 0 -> n; 1 -> n - 6; else -> n - 12 }
+            val idx = when (stage) { 0 -> n; 1 -> n - 4; else -> n - 9 }
             val cat = cats[idx % cats.size]
-            val variant = variants[(idx / cats.size.coerceAtLeast(1) + stage) % variants.size]
             val sections = ArrayList<OmHomeSection>()
-            val pls = try { OnlineMusicService.searchHomePlaylists("$cat $variant", albums = false, limit = 10) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-            if (pls.isNotEmpty()) sections.add(OmHomeSection.Squares("om_more_pl_${cat}_${batch}_$n", if (stage == 0) "$cat playlists" else "$cat for you", pls.map { playlistTile(it, "Playlist") }))
-            // songs of the category: always added after the first stage, and also when no playlist was found, so a page is never empty
-            if (stage >= 1 || sections.isEmpty()) {
-                val songs = try { MusicRecoEngine.categorySongs(c, cat, mutableSetOf(), 12) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-                if (songs.size >= 3) sections.add(OmHomeSection.Squares("om_more_songs_${cat}_${batch}_$n", if (stage == 0) "$cat mix" else "$cat songs", songs.map { trackTile(it) }))
+            val songs = try { MusicRecoEngine.categorySongs(c, cat, mutableSetOf(), 12) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
+            if (songs.size >= 4) {
+                if (n % 2 == 0) {
+                    sections.add(OmHomeSection.SongColumns("om_more_col_${cat}_${batch}_$n", "$cat mix", songs, "Based on your listening"))
+                } else {
+                    sections.add(OmHomeSection.Squares("om_more_songs_${cat}_${batch}_$n", "$cat picks", songs.map { trackTile(it) }))
+                }
+            }
+            if (n % 3 == 1 || sections.isEmpty()) {
+                val pls = try { OnlineMusicService.searchHomePlaylists(cat, albums = false, limit = 8) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
+                if (pls.isNotEmpty()) sections.add(OmHomeSection.Squares("om_more_pl_${cat}_${batch}_$n", "$cat playlists", pls.map { playlistTile(it, "Playlist") }))
             }
             val out = dedupe(sections, used)
             if (out.isNotEmpty()) {
@@ -491,7 +515,6 @@ internal object OmHomeBuilder {
                 return out
             }
         }
-        // last resort: the engine's own genre sections
         val extra = try { MusicRecoEngine.moreSections(c, batch, mutableSetOf()) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
         return dedupe(convert(extra), used).also { l -> l.forEach { used.add(it.key) } }
     }
@@ -529,13 +552,17 @@ internal object OmHomeBuilder {
     suspend fun playlistsTab(c: android.content.Context): List<OmHomeSection> = kotlinx.coroutines.coroutineScope {
         val genres = MusicRecoEngine.topGenres(c).ifEmpty { listOf("Bollywood", "Hindi", "Indian Pop") }.take(3)
         val mine = OnlineMusicHomeStats.playlists(c, 12)
-        val jobs = genres.map { g -> async { g to OnlineMusicService.searchHomePlaylists("$g playlist best songs", albums = false, limit = 8) } }
+        val jobs = genres.map { g -> async { g to OnlineMusicService.searchHomePlaylists(g, albums = false, limit = 10) } }
+        val popularJob = async { OnlineMusicService.searchHomePlaylists("top hits", albums = false, limit = 10) }
         val out = ArrayList<OmHomeSection>()
         out.addAll(ytmLibrarySection("om_ytm_lib_playlists", "Your YouTube Music playlists") { com.example.util.YtmAccountClient.libraryPlaylists() })
         if (mine.isNotEmpty()) out.add(OmHomeSection.Squares("om_pl_mine", "Your playlists", mine))
         val used = mutableSetOf<String>()
         jobs.awaitAll().forEach { (g, l) ->
             l.filter { used.add(it.url) }.takeIf { it.isNotEmpty() }?.let { out.add(OmHomeSection.Squares("om_pl_$g", "$g playlists", it.map { p -> playlistTile(p, "Playlist") })) }
+        }
+        popularJob.await().filter { used.add(it.url) }.takeIf { it.isNotEmpty() }?.let {
+            out.add(OmHomeSection.Squares("om_pl_popular", "Popular playlists", it.map { p -> playlistTile(p, "Playlist") }))
         }
         out
     }

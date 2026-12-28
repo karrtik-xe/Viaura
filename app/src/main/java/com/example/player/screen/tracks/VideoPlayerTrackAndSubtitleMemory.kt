@@ -315,22 +315,6 @@ internal fun VideoPlayerScreenState.restoreSubtitlesForVideo(
             withContext(Dispatchers.IO) { controller.awaitFileLoaded(120000L) }
             if (lastLoadedVideoKey != loadKey) return@launch
 
-            if (uiState.playerSettings.autoLoadExternalSubtitles && uiState.playerSettings.detectSubtitlesByFilename) {
-                val videoFile = File(targetVideo.path)
-                val parent = videoFile.parentFile
-                val base = videoFile.nameWithoutExtension.lowercase()
-                val candidates = parent?.listFiles()?.filter { file ->
-                    file.isFile && file.extension.lowercase() in setOf("srt", "ass", "ssa", "vtt", "ttml", "smi", "sub", "sup") &&
-                        file.nameWithoutExtension.lowercase().startsWith(base)
-                }.orEmpty()
-                withContext(Dispatchers.IO) {
-                    for (file in candidates) {
-                        if (uploaded.none { it.filePath.equals(file.absolutePath, ignoreCase = true) }) {
-                            controller.addExternalSubtitle(file.absolutePath, context, originalName = file.name, select = false)
-                        }
-                    }
-                }
-            }
             if (uploaded.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     for (sub in uploaded) {

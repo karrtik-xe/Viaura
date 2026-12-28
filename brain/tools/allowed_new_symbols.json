@@ -29,6 +29,10 @@
       "name": "MainActivity.resolveMediaUri"
     },
     {
+      "package": "com.example.download",
+      "name": "ArchiveEpisodeDownloader"
+    },
+    {
       "package": "com.example.player",
       "name": "ACTION_GAP_MS"
     },
@@ -611,6 +615,18 @@
     {
       "package": "com.example.player",
       "name": "SubtitleFontManager.writeFontconfigConfig"
+    },
+    {
+      "package": "com.example.player",
+      "name": "TaggedExternalAudioMediaSource"
+    },
+    {
+      "package": "com.example.player",
+      "name": "TaggedExternalAudioPeriod"
+    },
+    {
+      "package": "com.example.player",
+      "name": "TrackDelayMemory"
     },
     {
       "package": "com.example.player",
@@ -2182,6 +2198,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "FolderPreviewItem"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "FoldersSettingsTabState"
     },
     {
@@ -2191,6 +2211,14 @@
     {
       "package": "com.example.ui.components",
       "name": "OnlineMusicBrowseAndSearchContent"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "OnlinePlaylistFolderCard"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "OnlineVideoPlaylistCreateSheet"
     },
     {
       "package": "com.example.ui.components",
@@ -2206,7 +2234,19 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "UmbrellaFanPreviewTile"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "WATCH_LATER_VIRTUAL_ID"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "XeQualityProfilesSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "extractDominantFolderTint"
     },
     {
       "package": "com.example.ui.components",
@@ -2214,7 +2254,27 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "folderPreviewMemoryCache"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "forget"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "isDedicatedPlaylistUrl"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "playlists"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "readSongCountTotal"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "recordPlaylist"
     },
     {
       "package": "com.example.ui.components",
@@ -2227,6 +2287,10 @@
     {
       "package": "com.example.ui.components",
       "name": "resolvePlaylistDownloadRequests"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "totalPlayCount"
     },
     {
       "package": "com.example.ui.screens",
@@ -2371,6 +2435,10 @@
     {
       "package": "com.example.ui.screens",
       "name": "HomeScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "HomeScreenState.applyScannedFolders"
     },
     {
       "package": "com.example.ui.screens",
@@ -3051,38 +3119,6 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
-    },
-    {
-      "package": "com.example.download",
-      "name": "ArchiveEpisodeDownloader"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "FolderPreviewItem"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "OnlinePlaylistFolderCard"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "OnlineVideoPlaylistCreateSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "UmbrellaFanPreviewTile"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "WATCH_LATER_VIRTUAL_ID"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "extractDominantFolderTint"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "folderPreviewMemoryCache"
     }
   ],
   "allowed_removed_symbols": [

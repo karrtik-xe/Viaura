@@ -12,6 +12,51 @@ import kotlinx.coroutines.withContext
  * Feature: Home Library. Entry point: HomeScreen (library/home/HomeLibraryScreen.kt).
  * Documented in: brain/categories/library-home-and-scan.md.
  */
+private fun HomeScreenState.applyScannedFolders(scanned: List<VideoFolder>) {
+    if (videoFolders.toList() == scanned) return
+    val newIds = scanned.map { it.id }.toSet()
+    videoFolders.removeAll { it.id !in newIds }
+    for (i in scanned.indices) {
+        val item = scanned[i]
+        val existingIndex = videoFolders.indexOfFirst { it.id == item.id }
+        if (existingIndex == -1) {
+            videoFolders.add(i.coerceAtMost(videoFolders.size), item)
+        } else if (videoFolders[existingIndex] != item) {
+            videoFolders[existingIndex] = item
+        }
+    }
+    for (i in scanned.indices) {
+        if (i < videoFolders.size && videoFolders[i].id != scanned[i].id) {
+            val targetIdx = videoFolders.indexOfFirst { it.id == scanned[i].id }
+            if (targetIdx != -1) {
+                val el = videoFolders.removeAt(targetIdx)
+                videoFolders.add(i, el)
+            }
+        }
+    }
+
+    if (folderStack.isNotEmpty()) {
+        val newStack = mutableListOf<VideoFolder>()
+        var valid = true
+        for (stacked in folderStack) {
+            val matched = findFolderInTree(scanned, stacked.id, stacked.path)
+            if (matched != null) newStack.add(matched)
+            else {
+                valid = false
+                break
+            }
+        }
+        if (valid && newStack.isNotEmpty()) {
+            folderStack.clear()
+            folderStack.addAll(newStack)
+            syncFolderStackToViewModel()
+        } else if (!valid) {
+            folderStack.clear()
+            syncFolderStackToViewModel()
+        }
+    }
+}
+
 internal fun HomeScreenState.reloadFolders(showIndicator: Boolean = false) {
     if (showIndicator) {
         isManualRefreshing = true
@@ -25,7 +70,15 @@ internal fun HomeScreenState.reloadFolders(showIndicator: Boolean = false) {
     coroutineScope.launch(Dispatchers.IO) {
         try {
             val startTime = System.currentTimeMillis()
-            val scanned = VideoFolderScanner.scanVideoFolders(context, customFolders.toList())
+            val scanned = VideoFolderScanner.scanVideoFolders(
+                context = context,
+                customFolders = customFolders.toList(),
+                onFastFoldersReady = { fastFolders ->
+                    withContext(Dispatchers.Main) {
+                        applyScannedFolders(fastFolders)
+                    }
+                }
+            )
             if (showIndicator) {
                 val elapsed = System.currentTimeMillis() - startTime
                 val minDisplayTime = 700L
@@ -34,49 +87,7 @@ internal fun HomeScreenState.reloadFolders(showIndicator: Boolean = false) {
                 }
             }
             withContext(Dispatchers.Main) {
-                if (videoFolders.toList() != scanned) {
-                    val newIds = scanned.map { it.id }.toSet()
-                    videoFolders.removeAll { it.id !in newIds }
-                    for (i in scanned.indices) {
-                        val item = scanned[i]
-                        val existingIndex = videoFolders.indexOfFirst { it.id == item.id }
-                        if (existingIndex == -1) {
-                            videoFolders.add(i.coerceAtMost(videoFolders.size), item)
-                        } else if (videoFolders[existingIndex] != item) {
-                            videoFolders[existingIndex] = item
-                        }
-                    }
-                    for (i in scanned.indices) {
-                        if (i < videoFolders.size && videoFolders[i].id != scanned[i].id) {
-                            val targetIdx = videoFolders.indexOfFirst { it.id == scanned[i].id }
-                            if (targetIdx != -1) {
-                                val el = videoFolders.removeAt(targetIdx)
-                                videoFolders.add(i, el)
-                            }
-                        }
-                    }
-
-                    if (folderStack.isNotEmpty()) {
-                        val newStack = mutableListOf<VideoFolder>()
-                        var valid = true
-                        for (stacked in folderStack) {
-                            val matched = findFolderInTree(scanned, stacked.id, stacked.path)
-                            if (matched != null) newStack.add(matched)
-                            else {
-                                valid = false
-                                break
-                            }
-                        }
-                        if (valid && newStack.isNotEmpty()) {
-                            folderStack.clear()
-                            folderStack.addAll(newStack)
-                            syncFolderStackToViewModel()
-                        } else if (!valid) {
-                            folderStack.clear()
-                            syncFolderStackToViewModel()
-                        }
-                    }
-                }
+                applyScannedFolders(scanned)
             }
         } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {

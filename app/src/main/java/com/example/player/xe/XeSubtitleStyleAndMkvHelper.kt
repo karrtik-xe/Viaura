@@ -188,6 +188,67 @@ internal object TrackSubtitleStyleMemory {
     }
 }
 
+/**
+ * Remembers user-calibrated subtitle and audio sync delays per video + track so reopening a
+ * video, restarting the player, or switching between tracks never resets or shifts configured delays.
+ */
+internal object TrackDelayMemory {
+    private const val PREF = "viaura_track_delays"
+
+    private fun videoKey(path: String?, videoId: Long): String {
+        val cleanPath = path?.trim().orEmpty()
+        return if (cleanPath.isNotEmpty()) cleanPath else "id:$videoId"
+    }
+
+    private fun trackKey(track: PlayerMediaTrack?): String {
+        if (track == null) return "__default__"
+        return if (track.isExternal) {
+            "ext:${track.originalFilename.ifBlank { track.title }.lowercase(Locale.ROOT)}"
+        } else {
+            "emb:${track.id}:${track.language.lowercase(Locale.ROOT)}:${track.codec.lowercase(Locale.ROOT)}"
+        }
+    }
+
+    private fun prefKey(kind: String, videoPath: String?, videoId: Long, track: PlayerMediaTrack?): String =
+        "$kind||${videoKey(videoPath, videoId)}||${trackKey(track)}"
+
+    fun saveAudioDelay(context: Context, videoPath: String?, videoId: Long, track: PlayerMediaTrack?, delayMs: Long) {
+        val prefs = context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong(prefKey("aud", videoPath, videoId, track), delayMs)
+            .apply()
+    }
+
+    fun getAudioDelay(context: Context, videoPath: String?, videoId: Long, track: PlayerMediaTrack?): Long? {
+        val prefs = context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val exactKey = prefKey("aud", videoPath, videoId, track)
+        if (prefs.contains(exactKey)) return prefs.getLong(exactKey, 0L)
+        if (track != null) {
+            val fallbackKey = prefKey("aud", videoPath, videoId, null)
+            if (prefs.contains(fallbackKey)) return prefs.getLong(fallbackKey, 0L)
+        }
+        return null
+    }
+
+    fun saveSubtitleDelay(context: Context, videoPath: String?, videoId: Long, track: PlayerMediaTrack?, delayMs: Long) {
+        val prefs = context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong(prefKey("sub", videoPath, videoId, track), delayMs)
+            .apply()
+    }
+
+    fun getSubtitleDelay(context: Context, videoPath: String?, videoId: Long, track: PlayerMediaTrack?): Long? {
+        val prefs = context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val exactKey = prefKey("sub", videoPath, videoId, track)
+        if (prefs.contains(exactKey)) return prefs.getLong(exactKey, 0L)
+        if (track != null) {
+            val fallbackKey = prefKey("sub", videoPath, videoId, null)
+            if (prefs.contains(fallbackKey)) return prefs.getLong(fallbackKey, 0L)
+        }
+        return null
+    }
+}
+
 private fun buildStyleOverrideValues(
     overrideEnabled: Boolean,
     fontName: String,

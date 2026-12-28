@@ -23,9 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -174,7 +174,12 @@ internal fun OnlineVideoPlaylistsTab(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear", tint = secondary, modifier = Modifier.size(14.dp))
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_trash_bin_2,
+                                    contentDescription = "Clear",
+                                    tint = secondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
                                 Text("Clear", color = primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -329,6 +334,8 @@ internal fun OnlineVideoPlaylistsTab(
                                     primaryText = primary,
                                     secondaryText = secondary,
                                     isWatchLater = true,
+                                    folderAspectRatio = 16f / 10f,
+                                    playlistBadgeRes = R.drawable.viaura_playlist_video,
                                     previewItems = wlPreviews,
                                     modifier = Modifier.weight(1f),
                                     onClick = { openId = WATCH_LATER_VIRTUAL_ID }
@@ -347,6 +354,8 @@ internal fun OnlineVideoPlaylistsTab(
                                     primaryText = primary,
                                     secondaryText = secondary,
                                     isWatchLater = false,
+                                    folderAspectRatio = 16f / 10f,
+                                    playlistBadgeRes = R.drawable.viaura_playlist_video,
                                     previewItems = plPreviews,
                                     modifier = Modifier.weight(1f),
                                     onClick = { openId = pl.id }

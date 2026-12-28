@@ -550,6 +550,8 @@ internal fun OmSquareRow(items: List<OmHomeTile>, isDark: Boolean, primary: Colo
                     isDark = isDark,
                     primaryText = primary,
                     secondaryText = secondary,
+                    folderAspectRatio = 1f,
+                    playlistBadgeRes = com.example.R.drawable.viaura_playlist_audio,
                     isWatchLater = t.title.equals("Watch Later", ignoreCase = true) && t.covers.isEmpty(),
                     playlistUrl = t.playlistUrl,
                     previewItems = previews,

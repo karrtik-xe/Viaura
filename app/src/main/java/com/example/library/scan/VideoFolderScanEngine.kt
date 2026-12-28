@@ -19,7 +19,10 @@ import com.example.util.MediaMetadataExtractor
 import com.example.util.VideoLibraryCache
 import com.example.util.accessibleStorageRoots
 import com.example.util.isOnUnavailableRemovableVolume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -41,13 +44,24 @@ object VideoFolderScanner {
 
     private val scanMutex = kotlinx.coroutines.sync.Mutex()
 
+    private data class DeferredExtractTarget(
+        val playbackPath: String,
+        val diskPath: String,
+        val uri: Uri,
+        val displayName: String,
+        val sizeBytes: Long,
+        val dateModified: Long
+    )
+
     suspend fun scanVideoFolders(
         context: Context,
-        customFolders: List<String> = emptyList()
+        customFolders: List<String> = emptyList(),
+        onFastFoldersReady: (suspend (List<VideoFolder>) -> Unit)? = null
     ): List<VideoFolder> = withContext(Dispatchers.IO) {
         scanMutex.withLock {
             val folderMap = mutableMapOf<String, MutableList<VideoItem>>()
             val folderNameMap = mutableMapOf<String, String>()
+            val pendingMetaTargets = mutableListOf<DeferredExtractTarget>()
 
         // Initialize metadata cache from disk if needed
         VideoLibraryCache.loadMetaCache(context)
@@ -216,23 +230,25 @@ object VideoFolderScanner {
                         extSubFormats = cachedMeta.externalSubtitleFormats
                         fontCount = cachedMeta.embeddedFontCount
                     } else {
-                        val meta = try {
-                            MediaMetadataExtractor.extractMetadata(
-                                filePath = if (diskFile != null) path else "",
-                                context = context,
+                        // Fast pass: show folder + video immediately from MediaStore columns and defer
+                        // slow MediaMetadataExtractor parsing to background Stage 2.
+                        finalDuration = dur.coerceAtLeast(0L)
+                        finalResolution = detectedRes
+                        finalFps = 0.0
+                        realSubFormats = emptyList()
+                        embSubFormats = emptyList()
+                        extSubFormats = emptyList()
+                        fontCount = 0
+                        pendingMetaTargets.add(
+                            DeferredExtractTarget(
+                                playbackPath = cacheKey,
+                                diskPath = if (diskFile != null) path else "",
                                 uri = contentUri,
                                 displayName = name,
                                 sizeBytes = size,
                                 dateModified = date
                             )
-                        } catch (_: Throwable) { null }
-                        finalDuration = if (dur > 0) dur else (meta?.durationMs ?: 0L)
-                        finalResolution = if (!meta?.resolution.isNullOrBlank()) meta!!.resolution else detectedRes
-                        finalFps = meta?.framerate ?: 0.0
-                        embSubFormats = meta?.embeddedSubtitleFormats ?: emptyList()
-                        extSubFormats = meta?.externalSubtitleFormats ?: emptyList()
-                        realSubFormats = meta?.effectiveSubtitleFormats ?: (embSubFormats + extSubFormats)
-                        fontCount = meta?.embeddedFontCount ?: 0
+                        )
                     }
 
                     val videoItem = VideoItem(
@@ -267,11 +283,39 @@ object VideoFolderScanner {
             Log.e(TAG, "MediaStore query encountered an exception", e)
         }
 
+        // Quick Stage-1 shallow check of common download/video directories so newly downloaded
+        // files (not yet indexed by MediaStore) appear right away without waiting for a full tree walk.
+        if (hasPerm) {
+            val quickDirs = listOfNotNull(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                File("/storage/emulated/0/Download"),
+                File("/storage/emulated/0/Movies"),
+                File("/storage/emulated/0/Videos")
+            ).distinctBy { it.absolutePath }.filter { it.exists() && it.canRead() }
+            for (qDir in quickDirs) {
+                try {
+                    scanDirectoryForVideos(
+                        context = context,
+                        root = qDir,
+                        folderMap = folderMap,
+                        folderNameMap = folderNameMap,
+                        maxDepth = 2,
+                        deferMetadataTargets = pendingMetaTargets
+                    )
+                } catch (_: Throwable) {}
+            }
+        }
+
+        if (onFastFoldersReady != null && folderMap.isNotEmpty()) {
+            val fastSnapshot = buildSortedVideoFolders(folderMap, folderNameMap, customFolders)
+            onFastFoldersReady.invoke(fastSnapshot)
+        }
+
         // 3. Direct filesystem discovery. When All Files Access (or legacy full
         // storage access on Android 10 and below) is available, enumerate every
         // accessible shared-storage volume instead of relying only on MediaStore's
-        // OEM-dependent indexing. This is what prevents folders from disappearing
-        // on other manufacturers/devices.
+        // OEM-dependent indexing.
         if (hasAllFilesAccess(context)) {
             val roots = try {
                 accessibleStorageRoots(context)
@@ -282,14 +326,15 @@ object VideoFolderScanner {
             var scannedRoots = 0
             for (root in roots) {
                 try {
-                    scanDirectoryForVideos(context, root, folderMap, folderNameMap)
+                    scanDirectoryForVideos(
+                        context = context,
+                        root = root,
+                        folderMap = folderMap,
+                        folderNameMap = folderNameMap,
+                        deferMetadataTargets = pendingMetaTargets
+                    )
                     scannedRoots++
                 } catch (e: Throwable) {
-                    // A problem scanning one volume (e.g. a restricted/broken folder that only
-                    // exists on this particular device/OEM) must never prevent scanning the
-                    // remaining volumes — this is what previously made folders (often the SD
-                    // card, since it was scanned after the primary volume) vanish entirely on
-                    // some phones while working fine on others.
                     Log.w(TAG, "Full-storage filesystem scanning exception for root ${root.path}", e)
                 }
             }
@@ -308,10 +353,70 @@ object VideoFolderScanner {
                 ).distinct().filter { it.exists() && it.canRead() }
 
                 for (dir in publicDirs) {
-                    scanDirectoryForVideos(context, dir, folderMap, folderNameMap)
+                    scanDirectoryForVideos(
+                        context = context,
+                        root = dir,
+                        folderMap = folderMap,
+                        folderNameMap = folderNameMap,
+                        deferMetadataTargets = pendingMetaTargets
+                    )
                 }
             } catch (e: Throwable) {
                 Log.w(TAG, "Filesystem fallback scanning exception", e)
+            }
+        }
+
+        // Emit updated folder structure immediately after deep directory walk if new folders appeared
+        // before running deeper MediaMetadataExtractor extraction on uncached videos.
+        if (onFastFoldersReady != null && folderMap.isNotEmpty() && pendingMetaTargets.isNotEmpty()) {
+            onFastFoldersReady.invoke(buildSortedVideoFolders(folderMap, folderNameMap, customFolders))
+        }
+
+        // Stage 2: Extract rich metadata (FPS, subtitle formats, duration fallback) for uncached videos
+        if (pendingMetaTargets.isNotEmpty()) {
+            val enrichedByPath = HashMap<String, CachedVideoMeta>(pendingMetaTargets.size)
+            for (target in pendingMetaTargets.distinctBy { it.playbackPath }) {
+                try {
+                    val meta = MediaMetadataExtractor.extractMetadata(
+                        filePath = target.diskPath,
+                        context = context,
+                        uri = target.uri,
+                        displayName = target.displayName,
+                        sizeBytes = target.sizeBytes,
+                        dateModified = target.dateModified
+                    )
+                    if (meta != null) {
+                        enrichedByPath[target.playbackPath] = CachedVideoMeta(
+                            durationMs = meta.durationMs,
+                            resolution = meta.resolution,
+                            framerate = meta.framerate,
+                            subtitleFormats = meta.effectiveSubtitleFormats,
+                            hasSubtitles = meta.effectiveSubtitleFormats.isNotEmpty(),
+                            embeddedSubtitleFormats = meta.embeddedSubtitleFormats,
+                            externalSubtitleFormats = meta.externalSubtitleFormats,
+                            embeddedFontCount = meta.embeddedFontCount
+                        )
+                    }
+                } catch (_: Throwable) {}
+            }
+            if (enrichedByPath.isNotEmpty()) {
+                for ((_, list) in folderMap) {
+                    for (idx in list.indices) {
+                        val v = list[idx]
+                        val m = enrichedByPath[v.path] ?: continue
+                        val mergedSubs = m.subtitleFormats.ifEmpty { m.embeddedSubtitleFormats + m.externalSubtitleFormats }
+                        list[idx] = v.copy(
+                            durationMs = if (v.durationMs > 0L) v.durationMs else m.durationMs,
+                            resolution = m.resolution.ifBlank { v.resolution },
+                            framerate = if (m.framerate > 0.0) m.framerate else v.framerate,
+                            hasSubtitles = mergedSubs.isNotEmpty() || m.embeddedSubtitleFormats.isNotEmpty() || m.externalSubtitleFormats.isNotEmpty(),
+                            subtitleFormats = mergedSubs,
+                            embeddedSubtitleFormats = m.embeddedSubtitleFormats,
+                            externalSubtitleFormats = m.externalSubtitleFormats,
+                            embeddedFontCount = m.embeddedFontCount
+                        )
+                    }
+                }
             }
         }
 
@@ -323,9 +428,23 @@ object VideoFolderScanner {
             }
         }
 
-        // 3. Flat Direct Folder Generation & Strict De-duplication
-        val rawFolders = mutableListOf<VideoFolder>()
+        val sortedResult = buildSortedVideoFolders(folderMap, folderNameMap, customFolders)
 
+        // Persist to disk cache and meta cache asynchronously
+        VideoLibraryCache.saveCachedFolders(context, sortedResult)
+        VideoLibraryCache.saveMetaCache(context)
+
+        Log.i(TAG, "scanVideoFolders returning ${sortedResult.size} deduplicated folders with total ${sortedResult.sumOf { it.videoCount }} videos")
+        sortedResult
+        }
+    }
+
+    private fun buildSortedVideoFolders(
+        folderMap: Map<String, List<VideoItem>>,
+        folderNameMap: Map<String, String>,
+        customFolders: List<String>
+    ): List<VideoFolder> {
+        val rawFolders = mutableListOf<VideoFolder>()
         for ((folderKey, items) in folderMap) {
             if (items.isEmpty()) continue
             val folderName = folderNameMap[folderKey] ?: File(folderKey).name.ifBlank { "Videos" }
@@ -333,7 +452,6 @@ object VideoFolderScanner {
             val totalSize = deduplicatedVideos.sumOf { it.sizeBytes }
             val newCount = deduplicatedVideos.count { it.isNew }
             val previewUri = deduplicatedVideos.firstOrNull()?.uri
-
             rawFolders.add(
                 VideoFolder(
                     id = folderKey,
@@ -349,8 +467,6 @@ object VideoFolderScanner {
                 )
             )
         }
-
-        // Add user-created custom folders (if any)
         for (customName in customFolders) {
             val customPath = "custom_$customName"
             if (rawFolders.none { it.name.equals(customName, ignoreCase = true) || it.path.equals(customPath, ignoreCase = true) }) {
@@ -371,25 +487,13 @@ object VideoFolderScanner {
                 )
             }
         }
-
-        // 4. Final strict de-duplication pass
         val deduplicatedFolders = VideoLibraryCache.deduplicateFoldersList(rawFolders)
-
-        // Sort: custom folders first, then folders with new videos, then video count and name
-        val sortedResult = deduplicatedFolders.sortedWith(
+        return deduplicatedFolders.sortedWith(
             compareByDescending<VideoFolder> { it.isCustom }
                 .thenByDescending { it.newVideosCount }
                 .thenByDescending { it.videoCount }
                 .thenBy { it.name.lowercase() }
         )
-
-        // Persist to disk cache and meta cache asynchronously
-        VideoLibraryCache.saveCachedFolders(context, sortedResult)
-        VideoLibraryCache.saveMetaCache(context)
-
-        Log.i(TAG, "scanVideoFolders returning ${sortedResult.size} deduplicated folders with total ${sortedResult.sumOf { it.videoCount }} videos")
-        sortedResult
-        }
     }
 
     /** Reads the provider's real size instead of trusting a potentially stale MediaStore SIZE column. */
@@ -419,19 +523,16 @@ object VideoFolderScanner {
         context: Context,
         root: File,
         folderMap: MutableMap<String, MutableList<VideoItem>>,
-        folderNameMap: MutableMap<String, String>
+        folderNameMap: MutableMap<String, String>,
+        maxDepth: Int = Int.MAX_VALUE,
+        deferMetadataTargets: MutableList<DeferredExtractTarget>? = null
     ) {
-        // Iterative (stack-based) traversal instead of recursion: a real device can have very
-        // deep or very wide folder trees (backup apps, cloud-sync clients, other file managers),
-        // and an unbounded recursive call risks a StackOverflowError that would silently abort
-        // the entire scan. A canonical-path "visited" set also guards against symlink loops
-        // (e.g. /storage/self/primary style bind-mounts some OEMs expose).
         val visited = HashSet<String>()
-        val stack = ArrayDeque<File>()
-        stack.addLast(root)
+        val stack = ArrayDeque<Pair<File, Int>>()
+        stack.addLast(root to 0)
 
         while (stack.isNotEmpty()) {
-            val dir = stack.removeLast()
+            val (dir, depth) = stack.removeLast()
 
             val canonicalDirPath = try {
                 dir.canonicalPath
@@ -449,13 +550,14 @@ object VideoFolderScanner {
             for (file in files) {
                 try {
                     if (file.isDirectory) {
+                        if (depth >= maxDepth) continue
                         val dirName = file.name
                         if (dirName.isEmpty() || dirName.startsWith(".")) continue
                         if (dir.name.equals("Android", ignoreCase = true) &&
                             (dirName.equals("data", ignoreCase = true) || dirName.equals("obb", ignoreCase = true))
                         ) continue
                         if (dirName.lowercase() in skippedDirNames) continue
-                        stack.addLast(file)
+                        stack.addLast(file to (depth + 1))
                     } else if (file.isFile && !file.name.startsWith(".")) {
                         val ext = file.extension.lowercase()
                         if (supportedExtensions.contains(ext)) {
@@ -472,27 +574,40 @@ object VideoFolderScanner {
 
                             var cachedMeta = VideoLibraryCache.getCachedVideoMeta(path, size, date)
                             if (cachedMeta == null) {
-                                val meta = try {
-                                    MediaMetadataExtractor.extractMetadata(
-                                        filePath = path,
-                                        context = context,
-                                        uri = uri,
-                                        displayName = name,
-                                        sizeBytes = size,
-                                        dateModified = date
+                                if (deferMetadataTargets != null) {
+                                    deferMetadataTargets.add(
+                                        DeferredExtractTarget(
+                                            playbackPath = path,
+                                            diskPath = path,
+                                            uri = uri,
+                                            displayName = name,
+                                            sizeBytes = size,
+                                            dateModified = date
+                                        )
                                     )
-                                } catch (_: Throwable) { null }
-                                if (meta != null) {
-                                    cachedMeta = CachedVideoMeta(
-                                        durationMs = meta.durationMs,
-                                        resolution = meta.resolution,
-                                        framerate = meta.framerate,
-                                        subtitleFormats = meta.effectiveSubtitleFormats,
-                                        hasSubtitles = meta.effectiveSubtitleFormats.isNotEmpty(),
-                                        embeddedSubtitleFormats = meta.embeddedSubtitleFormats,
-                                        externalSubtitleFormats = meta.externalSubtitleFormats,
-                                        embeddedFontCount = meta.embeddedFontCount
-                                    )
+                                } else {
+                                    val meta = try {
+                                        MediaMetadataExtractor.extractMetadata(
+                                            filePath = path,
+                                            context = context,
+                                            uri = uri,
+                                            displayName = name,
+                                            sizeBytes = size,
+                                            dateModified = date
+                                        )
+                                    } catch (_: Throwable) { null }
+                                    if (meta != null) {
+                                        cachedMeta = CachedVideoMeta(
+                                            durationMs = meta.durationMs,
+                                            resolution = meta.resolution,
+                                            framerate = meta.framerate,
+                                            subtitleFormats = meta.effectiveSubtitleFormats,
+                                            hasSubtitles = meta.effectiveSubtitleFormats.isNotEmpty(),
+                                            embeddedSubtitleFormats = meta.embeddedSubtitleFormats,
+                                            externalSubtitleFormats = meta.externalSubtitleFormats,
+                                            embeddedFontCount = meta.embeddedFontCount
+                                        )
+                                    }
                                 }
                             }
 

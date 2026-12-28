@@ -231,7 +231,9 @@ Column(modifier = modifier.fillMaxSize()) {
                     hidden = hiddenUrls,
                     emptyText = if (home.tab == "home" && home.selectedChip != null) {
                         if (home.chipLoading) null else "Nothing found for this one - try another"
-                    } else if (!(if (home.tab == "home") home.loading else home.tabLoading)) "Nothing here yet - connect to the internet or play some songs" else null
+                    } else if (!(if (home.tab == "home") home.loading else home.tabLoading)) {
+                        "Nothing here yet - pull down to refresh"
+                    } else null
                 )
             }
         }

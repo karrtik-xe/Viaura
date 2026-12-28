@@ -34,6 +34,12 @@ import java.util.Locale
 
 internal fun ViauraPlayerController.releaseSubtitleAutoSelectHoldImpl() {
     holdSubtitleAutoSelect = false
+    mainHandler.post {
+        if (!isReleased) {
+            syncActivePrimarySubtitle()
+            syncActiveSecondarySubtitle()
+        }
+    }
 }
 
 internal fun ViauraPlayerController.setSubtitleTrackImpl(trackId: Int) {

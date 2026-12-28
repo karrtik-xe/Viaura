@@ -4,12 +4,18 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.source.MediaPeriod
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.WrappingMediaSource
+import androidx.media3.exoplayer.upstream.Allocator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Discovers ExoPlayer audio & subtitle tracks (embedded + external + online audio),
@@ -48,10 +54,11 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
         var nextAudioId = 1
         var nextSubId = 1
 
+        val activeExtSelected = externalAudios.any { it.id == selectedAudioTrackIdInternal || it.id == pendingSelectExternalAudioId }
         if (onlineStreamMode && onlineAudioSources.isNotEmpty()) {
             onlineAudioSources.forEachIndexed { idx, src ->
                 val trackId = nextAudioId++
-                val selected = idx == onlineAudioSelectedIndex
+                val selected = !activeExtSelected && idx == onlineAudioSelectedIndex
                 if (selected) selectedAudioTrackIdInternal = trackId
                 audioList.add(
                     PlayerMediaTrack(
@@ -61,7 +68,7 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
                         language = src.language,
                         codec = "AAC/Opus",
                         isSelected = selected,
-                        isExternal = true,
+                        isExternal = false,
                         originalFilename = src.title
                     )
                 )
@@ -83,23 +90,39 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
                 val isAss = isAssFormat(fmt)
 
                 if (type == C.TRACK_TYPE_AUDIO) {
-                    if (onlineStreamMode && onlineAudioSources.isNotEmpty()) continue
-                    val id = nextAudioId++
+                    val matchedExtId = externalAudioGroupIds[group.mediaTrackGroup]
+                    val extEntry = matchedExtId?.let { extId -> externalAudios.firstOrNull { it.id == extId } }
+                    if (onlineStreamMode && onlineAudioSources.isNotEmpty() && extEntry == null) continue
+                    val id = extEntry?.id ?: nextAudioId++
                     val override = TrackSelectionOverride(group.mediaTrackGroup, listOf(tIdx))
                     audioOverrideMap[id] = override
                     exoTrackMapping[id] = XeTrackBinding(id, C.TRACK_TYPE_AUDIO, gIdx, tIdx, false)
-                    if (isSelectedInExo) selectedAudioTrackIdInternal = id
+                    val wantSelectExt = extEntry != null && (pendingSelectExternalAudioId == id || selectedAudioTrackIdInternal == id)
+                    if (wantSelectExt && !isSelectedInExo) {
+                        p.trackSelectionParameters = p.trackSelectionParameters
+                            .buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .addOverride(override)
+                            .build()
+                    }
+                    if (wantSelectExt) {
+                        pendingSelectExternalAudioId = 0
+                    }
+                    val finalSelected = wantSelectExt || (isSelectedInExo && !activeExtSelected)
+                    if (finalSelected) selectedAudioTrackIdInternal = id
                     val flags = fmt.selectionFlags
                     val role = fmt.roleFlags
                     audioList.add(
                         PlayerMediaTrack(
                             id = id,
                             type = "audio",
-                            title = label.ifBlank { lang.ifBlank { "Audio Track $id" } },
-                            language = lang,
+                            title = extEntry?.title ?: label.ifBlank { lang.ifBlank { "Audio Track $id" } },
+                            language = extEntry?.language?.ifBlank { lang } ?: lang,
                             codec = formatCodecLabel(mime),
-                            isSelected = isSelectedInExo,
-                            isExternal = false,
+                            isSelected = finalSelected,
+                            isExternal = extEntry != null,
+                            originalFilename = extEntry?.title.orEmpty(),
                             isDefault = (flags and C.SELECTION_FLAG_DEFAULT) != 0,
                             isForced = (flags and C.SELECTION_FLAG_FORCED) != 0,
                             isHearingImpaired = (role and C.ROLE_FLAG_CAPTION) != 0,
@@ -172,15 +195,25 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
 internal fun ViauraPlayerController.setAudioTrackImpl(trackId: Int) {
     if (onlineStreamMode && onlineAudioSources.isNotEmpty() && trackId in 1..onlineAudioSources.size) {
         val newIdx = trackId - 1
-        if (newIdx != onlineAudioSelectedIndex) {
+        val switchingBackFromExternal = externalAudios.any { it.id == selectedAudioTrackIdInternal }
+        if (newIdx != onlineAudioSelectedIndex || switchingBackFromExternal) {
             onlineAudioSelectedIndex = newIdx
+            selectedAudioTrackIdInternal = trackId
+            pendingSelectExternalAudioId = 0
             val pos = _currentPositionMs.value
             val path = currentFilePath
             if (!path.isNullOrBlank()) {
                 mainHandler.post {
                     if (!isReleased) {
+                        exoPlayer?.let { ep ->
+                            ep.trackSelectionParameters = ep.trackSelectionParameters
+                                .buildUpon()
+                                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .build()
+                        }
                         val wasPlaying = exoPlayer?.isPlaying == true
-                        loadVideoInternal(path, pos)
+                        loadVideoInternal(path, pos, keepFallbackStage = false, preserveExternalTracks = true)
                         if (wasPlaying) exoPlayer?.play()
                     }
                 }
@@ -209,10 +242,15 @@ internal fun ViauraPlayerController.addExternalAudioImpl(
     language: String?,
     select: Boolean
 ): Int? {
-    val id = nextExternalTrackId.incrementAndGet()
+    val existing = externalAudios.firstOrNull { it.path == filePath }
+    val id = existing?.id ?: nextExternalTrackId.incrementAndGet()
     val title = originalName?.ifBlank { null } ?: File(filePath).name
-    if (externalAudios.none { it.path == filePath }) {
+    if (existing == null) {
         externalAudios.add(ExternalAudioEntry(id, filePath, title, language.orEmpty()))
+    }
+    if (select) {
+        pendingSelectExternalAudioId = id
+        selectedAudioTrackIdInternal = id
     }
     if (select || externalAudios.isNotEmpty()) {
         val pos = _currentPositionMs.value
@@ -221,7 +259,7 @@ internal fun ViauraPlayerController.addExternalAudioImpl(
             mainHandler.post {
                 if (!isReleased) {
                     val wasPlaying = exoPlayer?.isPlaying == true
-                    loadVideoInternal(path, pos)
+                    loadVideoInternal(path, pos, keepFallbackStage = false, preserveExternalTracks = true)
                     if (wasPlaying) exoPlayer?.play()
                 }
             }
@@ -233,13 +271,73 @@ internal fun ViauraPlayerController.addExternalAudioImpl(
 internal fun ViauraPlayerController.removeAudioTrackImpl(trackId: Int) {
     val removed = externalAudios.removeAll { it.id == trackId }
     if (removed) {
+        if (pendingSelectExternalAudioId == trackId) pendingSelectExternalAudioId = 0
+        if (selectedAudioTrackIdInternal == trackId) selectedAudioTrackIdInternal = 0
         val pos = _currentPositionMs.value
         val path = currentFilePath
         if (!path.isNullOrBlank()) {
             mainHandler.post {
-                if (!isReleased) loadVideoInternal(path, pos)
+                if (!isReleased) {
+                    exoPlayer?.let { ep ->
+                        ep.trackSelectionParameters = ep.trackSelectionParameters
+                            .buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .build()
+                    }
+                    val wasPlaying = exoPlayer?.isPlaying == true
+                    loadVideoInternal(path, pos, keepFallbackStage = false, preserveExternalTracks = true)
+                    if (wasPlaying) exoPlayer?.play()
+                }
             }
         }
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal class TaggedExternalAudioMediaSource(
+    mediaSource: MediaSource,
+    private val externalAudioId: Int,
+    private val groupMap: ConcurrentHashMap<TrackGroup, Int>
+) : WrappingMediaSource(mediaSource) {
+    override fun createPeriod(
+        id: MediaSource.MediaPeriodId,
+        allocator: Allocator,
+        startPositionUs: Long
+    ): MediaPeriod {
+        val inner = super.createPeriod(id, allocator, startPositionUs)
+        return TaggedExternalAudioPeriod(inner, externalAudioId, groupMap)
+    }
+
+    override fun releasePeriod(mediaPeriod: MediaPeriod) {
+        super.releasePeriod((mediaPeriod as? TaggedExternalAudioPeriod)?.inner ?: mediaPeriod)
+    }
+}
+
+@OptIn(UnstableApi::class)
+private class TaggedExternalAudioPeriod(
+    val inner: MediaPeriod,
+    private val externalAudioId: Int,
+    private val groupMap: ConcurrentHashMap<TrackGroup, Int>
+) : MediaPeriod by inner {
+    override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) {
+        val outer = this
+        inner.prepare(
+            object : MediaPeriod.Callback {
+                override fun onPrepared(mediaPeriod: MediaPeriod) {
+                    val groups = mediaPeriod.trackGroups
+                    for (i in 0 until groups.length) {
+                        groupMap[groups.get(i)] = externalAudioId
+                    }
+                    callback.onPrepared(outer)
+                }
+
+                override fun onContinueLoadingRequested(source: MediaPeriod) {
+                    callback.onContinueLoadingRequested(outer)
+                }
+            },
+            positionUs
+        )
     }
 }
 

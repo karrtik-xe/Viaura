@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -473,7 +477,14 @@ internal fun HomeRootFolderView(
                     ) { folder ->
                         DeleteAnimatedBox(
                             key = folder.id,
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                                placementSpec = spring(
+                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = Spring.DampingRatioNoBouncy
+                                )
+                            )
                         ) {
                             VideoFolderGridCard(
                                 folder = folder,
@@ -516,7 +527,14 @@ internal fun HomeRootFolderView(
                     ) { idx, folder ->
                         DeleteAnimatedBox(
                             key = folder.id,
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                                placementSpec = spring(
+                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = Spring.DampingRatioNoBouncy
+                                )
+                            )
                         ) {
                             VideoFolderCard(
                                 folder = folder,

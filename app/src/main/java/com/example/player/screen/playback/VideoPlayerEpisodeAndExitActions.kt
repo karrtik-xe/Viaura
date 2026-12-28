@@ -286,7 +286,9 @@ internal fun VideoPlayerScreenState.playEpisodeAtIndex(targetIndex: Int) {
         )
         pendingSavedSubtitleRestore = savedSubtitleSelection
         pendingSavedSubtitleRestoreKey = if (savedSubtitleSelection != null) key else null
-        controller.holdSubtitleAutoSelect = savedSubtitleSelection != null
+        // Hold all automatic/embedded subtitle selection & cue pushing during buffering until
+        // restoreSubtitlesForVideo restores the exact remembered Primary/Secondary tracks (zero flash glitch).
+        controller.holdSubtitleAutoSelect = true
         // Opening a local file (demuxer probe, hwdec init, GL surface) is heavy. Doing it while the
         // slide-in animation is still running is what made the entry stutter, so on the very
         // first load of a local file the animation finishes first; online streams resolve async on IO right away.

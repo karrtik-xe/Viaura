@@ -732,16 +732,13 @@ internal fun rememberVideoPlayerScreenState(
 
                     if (tempAudioFile.exists() && tempAudioFile.length() > 0) {
                         state.hasManualAudioTrackSelection = true
-                        val addedAudioId = controller.addExternalAudio(tempAudioFile.absolutePath, originalName = audioFileName)
+                        val addedAudioId = controller.addExternalAudio(
+                            tempAudioFile.absolutePath,
+                            originalName = audioFileName,
+                            select = true
+                        )
                         if (addedAudioId != null && addedAudioId > 0) {
                             state.selectedAudioTrackId = addedAudioId
-                            controller.setAudioTrack(addedAudioId)
-                        } else {
-                            val lastTrack = controller.audioTracks.value.lastOrNull()?.id
-                            if (lastTrack != null && lastTrack > 0) {
-                                state.selectedAudioTrackId = lastTrack
-                                controller.setAudioTrack(lastTrack)
-                            }
                         }
                         state.showNotification("Loaded Audio Track: $audioFileName")
                     } else {

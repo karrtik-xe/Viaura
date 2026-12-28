@@ -2,31 +2,26 @@ package com.example.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,18 +47,20 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.example.R
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.LightGlassBorder
 import com.example.util.OnlineMusicService
@@ -74,7 +71,6 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Mini song/video preview shown when holding a folder playlist (umbrella fan-out). */
@@ -100,7 +96,6 @@ private fun extractDominantFolderTint(bmp: Bitmap?, fallback: Color): Color {
                 val r = (p shr 16) and 0xFF
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
-                // ignore extreme white/black pixels so folder picks the vibrant pigment
                 if (r + g + b in 45..700) {
                     rSum += r; gSum += g; bSum += b; n++
                 }
@@ -119,11 +114,12 @@ private fun extractDominantFolderTint(bmp: Bitmap?, fallback: Color): Color {
 }
 
 /**
- * Layered folder-style playlist card matching Viaura's folder spec:
- * - Rounded back folder tab behind top edge
- * - Slight peeking slice of the next song/video above the front pocket
- * - Front rounded pocket (pearl white + centered clock for Watch Later, or cover + dominant tint + playlist pill)
- * - Touch & Hold opens an umbrella/fan-out arc of inner tracks/videos; release smoothly folds back in; tap opens playlist.
+ * Layered folder-style playlist card:
+ * - Audio playlists use 1:1 square proportion (`folderAspectRatio = 1f`); Video playlists use landscape 16:10.
+ * - Compact back folder tab + subtle peeking slice of the next song/video above the front pocket.
+ * - Bottom-right badge uses Viaura's native playlist icon (`R.drawable.viaura_playlist_audio` / `viaura_playlist_video`).
+ * - Touch & Hold fans out inner items upward directly out of THIS folder via anchored [PopupPositionProvider],
+ *   and cleanly folds/vanishes as soon as the finger lifts.
  */
 @Composable
 internal fun OnlinePlaylistFolderCard(
@@ -134,6 +130,8 @@ internal fun OnlinePlaylistFolderCard(
     primaryText: Color,
     secondaryText: Color,
     modifier: Modifier = Modifier,
+    folderAspectRatio: Float = 1f,
+    playlistBadgeRes: Int = R.drawable.viaura_playlist_audio,
     isWatchLater: Boolean = false,
     playlistUrl: String? = null,
     previewItems: List<FolderPreviewItem> = emptyList(),
@@ -152,7 +150,6 @@ internal fun OnlinePlaylistFolderCard(
         )
     }
 
-    // Load cover bitmap to derive dominant pocket tint + primary cover
     val primaryCover = covers.firstOrNull() ?: dynamicPreviews.firstOrNull()?.thumbnailUrl
     val peekCover = covers.getOrNull(1) ?: dynamicPreviews.getOrNull(1)?.thumbnailUrl ?: primaryCover
     var primaryBmp by remember(primaryCover) { mutableStateOf<Bitmap?>(primaryCover?.let { omThumbCache.get(it) }) }
@@ -179,11 +176,7 @@ internal fun OnlinePlaylistFolderCard(
 
     val defaultPocketTint = if (isDark) Color(0xFF33262A) else Color(0xFF4B373D)
     val pocketColor = remember(primaryBmp, isWatchLater, isDark) {
-        if (isWatchLater) {
-            Color(0xFFF6F7FA)
-        } else {
-            extractDominantFolderTint(primaryBmp, defaultPocketTint)
-        }
+        if (isWatchLater) Color(0xFFF6F7FA) else extractDominantFolderTint(primaryBmp, defaultPocketTint)
     }
     val backTabColor = remember(pocketColor, isWatchLater) {
         if (isWatchLater) Color(0xFF696B70)
@@ -195,9 +188,6 @@ internal fun OnlinePlaylistFolderCard(
         )
     }
 
-    // Umbrella fan-out animation state on long-press hold
-    var cardWindowPos by remember { mutableStateOf(IntOffset.Zero) }
-    var cardSize by remember { mutableStateOf(IntSize.Zero) }
     val fanProgress = remember { Animatable(0f) }
     var showFanPopup by remember { mutableStateOf(false) }
     var holdActive by remember { mutableStateOf(false) }
@@ -208,12 +198,12 @@ internal fun OnlinePlaylistFolderCard(
             showFanPopup = true
             fanProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.64f, stiffness = 320f)
+                animationSpec = spring(dampingRatio = 0.66f, stiffness = 340f)
             )
         } else if (showFanPopup) {
             fanProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 620f)
             )
             showFanPopup = false
         }
@@ -232,11 +222,6 @@ internal fun OnlinePlaylistFolderCard(
 
     Column(
         modifier = modifier
-            .onGloballyPositioned { coords ->
-                val pos = coords.positionInWindow()
-                cardWindowPos = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
-                cardSize = coords.size
-            }
             .pointerInput(currentPlaylistUrl, fanItems.size) {
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -271,9 +256,7 @@ internal fun OnlinePlaylistFolderCard(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Main)
                         val change = event.changes.firstOrNull { it.id == downId } ?: event.changes.firstOrNull()
-                        if (change == null || !change.pressed) {
-                            break
-                        }
+                        if (change == null || !change.pressed) break
                         val delta = change.positionChange()
                         movedDist += kotlin.math.hypot(delta.x, delta.y)
                         if (!longPressed && movedDist > slop) {
@@ -294,36 +277,36 @@ internal fun OnlinePlaylistFolderCard(
                 }
             }
     ) {
-        // Folder stack: Back tab + peeking next song slice + Front liquid pocket
+        // Folder stack anchored inside Box so umbrella Popup attaches directly above this folder!
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.36f)
+                .aspectRatio(folderAspectRatio)
                 .graphicsLayer {
                     scaleX = scaleOnHold
                     scaleY = scaleOnHold
                 }
         ) {
-            // 1. Folder back tab peeking at top
+            // 1. Compact folder back tab peeking subtly above pocket
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.78f)
-                    .height(22.dp)
+                    .fillMaxWidth(0.72f)
+                    .height(14.dp)
                     .align(Alignment.TopCenter)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(backTabColor)
             )
 
-            // 2. Next song / video top slice peeking above the front pocket
+            // 2. Subtle top peek of the next song / video right behind pocket lip
             val hasNextSlice = !isWatchLater && (covers.size >= 2 || dynamicPreviews.size >= 2 || peekBmp != null)
             if (hasNextSlice) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.68f)
-                        .height(16.dp)
+                        .fillMaxWidth(0.62f)
+                        .height(11.dp)
                         .align(Alignment.TopCenter)
-                        .padding(top = 5.dp)
-                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .padding(top = 3.dp)
+                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                         .background(if (isDark) Color(0xFF28282E) else Color(0xFFE5E7EB))
                 ) {
                     peekBmp?.let { b ->
@@ -341,13 +324,13 @@ internal fun OnlinePlaylistFolderCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .padding(top = 7.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(pocketColor)
                     .border(
                         width = if (isWatchLater) 1.dp else 0.8.dp,
                         color = if (isWatchLater) Color.White.copy(alpha = 0.65f) else borderCol.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(16.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -356,10 +339,9 @@ internal fun OnlinePlaylistFolderCard(
                         imageVector = Icons.Outlined.Schedule,
                         contentDescription = title,
                         tint = Color(0xFF0E0F12),
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(40.dp)
                     )
                 } else {
-                    // Subtle glass gradient sheen over dominant folder color
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -372,12 +354,14 @@ internal fun OnlinePlaylistFolderCard(
                                 )
                             )
                     )
-                    // Centered artwork card inside pocket
+                    // Cover fills center nicely for both 1:1 Audio & 16:10 Video folders
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(4.dp))
+                            .then(
+                                if (folderAspectRatio > 1.2f) Modifier.fillMaxSize()
+                                else Modifier.fillMaxHeight().aspectRatio(1f)
+                            )
+                            .clip(RoundedCornerShape(if (folderAspectRatio > 1.2f) 16.dp else 6.dp))
                             .background(Color.Black.copy(alpha = 0.25f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -390,23 +374,88 @@ internal fun OnlinePlaylistFolderCard(
                             )
                         }
                     }
-                    // Bottom-right playlist pill badge (matching screenshot)
+                    // Bottom-right badge using Viaura's own player playlist icon
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 9.dp, bottom = 9.dp)
+                            .padding(end = 8.dp, bottom = 8.dp)
                             .size(width = 34.dp, height = 28.dp)
                             .clip(CircleShape)
-                            .background(Color(0xB818181D))
-                            .border(0.6.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                            .background(Color(0xC2141418))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        StyledIcon(
+                            drawableRes = playlistBadgeRes,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
+                    }
+                }
+            }
+
+            // Anchored Umbrella / Fan-out Popup positioned directly out of THIS folder's top edge
+            if (showFanPopup) {
+                val overlapPx = with(density) { 26.dp.roundToPx() }
+                val marginPx = with(density) { 12.dp.roundToPx() }
+                val provider = remember(overlapPx, marginPx) {
+                    object : PopupPositionProvider {
+                        override fun calculatePosition(
+                            anchorBounds: IntRect,
+                            windowSize: IntSize,
+                            layoutDirection: LayoutDirection,
+                            popupContentSize: IntSize
+                        ): IntOffset {
+                            val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+                                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                            val y = (anchorBounds.top - popupContentSize.height + overlapPx)
+                                .coerceAtLeast(marginPx)
+                            return IntOffset(x, y)
+                        }
+                    }
+                }
+                val p = fanProgress.value.coerceIn(0f, 1f)
+                Popup(
+                    popupPositionProvider = provider,
+                    properties = PopupProperties(focusable = false, clippingEnabled = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(260.dp)
+                            .height(175.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        val displayItems = fanItems.ifEmpty {
+                            listOf(FolderPreviewItem(title.ifBlank { "Playlist" }, primaryCover))
+                        }
+                        val count = displayItems.size
+                        val spreadRadiusPx = with(density) { 82.dp.toPx() }
+                        val liftHeightPx = with(density) { 84.dp.toPx() }
+
+                        displayItems.forEachIndexed { idx, item ->
+                            val fraction = if (count <= 1) 0f else (idx.toFloat() / (count - 1).toFloat()) * 2f - 1f
+                            val angleDeg = fraction * 26f
+                            val angleRad = (angleDeg * PI / 180.0).toFloat()
+                            val tx = sin(angleRad) * spreadRadiusPx * p
+                            val ty = -(liftHeightPx * (0.72f + 0.28f * cos(angleRad))) * p
+
+                            UmbrellaFanPreviewTile(
+                                item = item,
+                                isDark = isDark,
+                                modifier = Modifier
+                                    .padding(bottom = 6.dp)
+                                    .graphicsLayer {
+                                        translationX = tx
+                                        translationY = ty
+                                        rotationZ = angleDeg * p
+                                        val s = 0.42f + 0.58f * p
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = p
+                                    }
+                            )
+                        }
                     }
                 }
             }
@@ -431,58 +480,6 @@ internal fun OnlinePlaylistFolderCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-
-    // Umbrella / Fan-out Popup rendered cleanly above window bounds while touch & hold is active
-    if (showFanPopup && cardSize.width > 0) {
-        val p = fanProgress.value.coerceIn(0f, 1f)
-        val popupWidthPx = (cardSize.width * 1.95f).roundToInt().coerceAtLeast(with(density) { 260.dp.roundToPx() })
-        val popupHeightPx = with(density) { 210.dp.roundToPx() }
-        val offsetX = cardWindowPos.x + (cardSize.width - popupWidthPx) / 2
-        val offsetY = (cardWindowPos.y - with(density) { 150.dp.roundToPx() }).coerceAtLeast(with(density) { 24.dp.roundToPx() })
-
-        Popup(
-            offset = IntOffset(offsetX, offsetY),
-            properties = PopupProperties(focusable = false, clippingEnabled = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(with(density) { popupWidthPx.toDp() })
-                    .height(with(density) { popupHeightPx.toDp() }),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                val displayItems = fanItems.ifEmpty {
-                    listOf(FolderPreviewItem(title.ifBlank { "Playlist" }, primaryCover))
-                }
-                val count = displayItems.size
-                val spreadRadiusPx = with(density) { 86.dp.toPx() }
-                val liftHeightPx = with(density) { 104.dp.toPx() }
-
-                displayItems.forEachIndexed { idx, item ->
-                    val fraction = if (count <= 1) 0f else (idx.toFloat() / (count - 1).toFloat()) * 2f - 1f
-                    val angleDeg = fraction * 26f
-                    val angleRad = (angleDeg * PI / 180.0).toFloat()
-                    val tx = sin(angleRad) * spreadRadiusPx * p
-                    val ty = -(liftHeightPx * (0.72f + 0.28f * cos(angleRad))) * p
-
-                    UmbrellaFanPreviewTile(
-                        item = item,
-                        isDark = isDark,
-                        modifier = Modifier
-                            .padding(bottom = 14.dp)
-                            .graphicsLayer {
-                                translationX = tx
-                                translationY = ty
-                                rotationZ = angleDeg * p
-                                val s = 0.42f + 0.58f * p
-                                scaleX = s
-                                scaleY = s
-                                alpha = p
-                            }
-                    )
-                }
-            }
         }
     }
 }

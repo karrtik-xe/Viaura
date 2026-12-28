@@ -274,7 +274,6 @@ fun OnlineMusicPanel(
     }
     fun loadTab(tab: String) {
         if (tab == "home" || tab == "more" || tab in home.tabLoaded) return
-        home.tabLoaded.add(tab)
         home.tabLoading = true
         scope.launch {
             try {
@@ -286,7 +285,11 @@ fun OnlineMusicPanel(
                     }
                 }
                 val target = when (tab) { "albums" -> home.albums; "artists" -> home.artists; else -> home.playlists }
-                target.clear(); target.addAll(list)
+                target.clear()
+                target.addAll(list)
+                if (list.isNotEmpty()) {
+                    home.tabLoaded.add(tab)
+                }
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (_: Throwable) {

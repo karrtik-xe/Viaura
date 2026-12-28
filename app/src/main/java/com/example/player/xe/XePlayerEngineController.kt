@@ -8,6 +8,7 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.text.Cue
 import androidx.media3.exoplayer.ExoPlayer
@@ -56,6 +57,8 @@ class ViauraPlayerController {
     // ---- External / built-in track bookkeeping ----
     internal val externalSubtitles = CopyOnWriteArrayList<ExternalSubtitleEntry>()
     internal val externalAudios = CopyOnWriteArrayList<ExternalAudioEntry>()
+    internal val externalAudioGroupIds = ConcurrentHashMap<TrackGroup, Int>()
+    @Volatile internal var pendingSelectExternalAudioId: Int = 0
     internal val builtInSubtitleNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal val subtitleTrackSourcePaths = ConcurrentHashMap<Int, String>()
     internal val subtitleTrackExtractorIndices = ConcurrentHashMap<Int, Int>()
@@ -380,7 +383,11 @@ class ViauraPlayerController {
     fun captureGlassSample(dest: Bitmap, onResult: (Boolean) -> Unit) = captureGlassSampleImpl(dest, onResult)
     fun captureVideoRegion(dest: Bitmap, srcRect: Rect, onResult: (Boolean) -> Unit) = captureVideoRegionImpl(dest, srcRect, onResult)
 
-    fun setAudioDelay(delayMs: Long) { currentAudioDelayMs = delayMs }
+    fun setAudioDelay(delayMs: Long) {
+        val clamped = delayMs.coerceIn(-60000L, 60000L)
+        currentAudioDelayMs = clamped
+        smartAudioProcessor.setDelayMs(clamped)
+    }
     fun setSubtitleDelay(delayMs: Long) = setSubtitleDelayImpl(delayMs)
 
     fun setEqualizer(
