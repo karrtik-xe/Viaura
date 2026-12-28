@@ -164,8 +164,12 @@ fun DownloadsTabContent(
     var moveCopyCompletedCount by remember { mutableIntStateOf(0) }
     var moveCopyTotalCount by remember { mutableIntStateOf(0) }
 
+    val completedKey = remember(allDownloads) {
+        allDownloads.filter { it.status == DownloadStatus.COMPLETED }.map { "${it.id}:${it.filePath}:${it.fileUri}" }
+    }
+
     // Remove deleted items from selection and prune completed items whose files were deleted from their folder
-    LaunchedEffect(allDownloads) {
+    LaunchedEffect(completedKey) {
         val existingIds = allDownloads.map { it.id }.toSet()
         if (selectedIds.any { it !in existingIds }) {
             selectedIds = selectedIds.filter { it in existingIds }.toSet()
@@ -184,7 +188,7 @@ fun DownloadsTabContent(
     }
 
     // Probe subtitles (videos) and lyrics (songs) of completed downloads in the background
-    LaunchedEffect(allDownloads) {
+    LaunchedEffect(completedKey) {
         withContext(Dispatchers.IO) {
             allDownloads.forEach { item ->
                 if (item.status != DownloadStatus.COMPLETED) return@forEach
@@ -211,14 +215,15 @@ fun DownloadsTabContent(
     }
 
     // Probe duration and resolution asynchronously in background for completed files
-    LaunchedEffect(allDownloads) {
+    LaunchedEffect(completedKey) {
         withContext(Dispatchers.IO) {
             allDownloads.forEach { item ->
                 if (item.status == DownloadStatus.COMPLETED && !durationCache.containsKey(item.id)) {
                     val file = item.filePath?.let { File(it) }
                     if (file != null && file.exists()) {
+                        var retriever: MediaMetadataRetriever? = null
                         try {
-                            val retriever = MediaMetadataRetriever()
+                            retriever = MediaMetadataRetriever()
                             retriever.setDataSource(file.absolutePath)
                             val durStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                             val dur = durStr?.toLongOrNull() ?: 0L
@@ -234,10 +239,10 @@ fun DownloadsTabContent(
                             else if (height > 0) "${height}p"
                             else (Regex("""\b(\d{3,4}p|4K|8K)\b""", RegexOption.IGNORE_CASE).find(item.detail ?: "")?.value ?: "")
                             resolutionCache[item.id] = res
-
-                            retriever.release()
                         } catch (_: Throwable) {
                             durationCache[item.id] = 0L
+                        } finally {
+                            try { retriever?.release() } catch (_: Throwable) {}
                         }
                     } else {
                         durationCache[item.id] = 0L

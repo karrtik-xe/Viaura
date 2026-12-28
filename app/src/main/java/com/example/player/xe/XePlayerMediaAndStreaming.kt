@@ -206,10 +206,10 @@ internal fun ViauraPlayerController.ensureExoPlayerCreated(view: VideoPlayerEngi
 
     val loadControlBuilder = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            if (onlineStreamMode || directStreamMode) 25_000 else 15_000,
-            if (onlineStreamMode || directStreamMode) 90_000 else 45_000,
-            if (providerVodMode) 2_500 else if (onlineStreamMode || directStreamMode) 600 else 150,
-            if (providerVodMode) 5_000 else if (onlineStreamMode || directStreamMode) 1_200 else 300
+            if (onlineStreamMode || directStreamMode) 18_000 else 15_000,
+            if (onlineStreamMode || directStreamMode) 60_000 else 45_000,
+            if (providerVodMode) 2_000 else if (onlineStreamMode || directStreamMode) 300 else 150,
+            if (providerVodMode) 4_000 else if (onlineStreamMode || directStreamMode) 750 else 300
         )
     if (!onlineStreamMode && !directStreamMode) {
         loadControlBuilder.setTargetBufferBytes(64 * 1024 * 1024)

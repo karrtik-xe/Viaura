@@ -115,13 +115,16 @@ class TorrentCatalogEngine(
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val lifecycleMutex = Mutex()
   private val generation = AtomicLong(0L)
-  private val httpClient =
-    OkHttpClient
-      .Builder()
-      .connectTimeout(20L, TimeUnit.SECONDS)
-      .readTimeout(30L, TimeUnit.SECONDS)
-      .callTimeout(45L, TimeUnit.SECONDS)
-      .build()
+  private val httpClient: OkHttpClient
+    get() {
+      val builder = OkHttpClient.Builder()
+        .dns(com.example.util.network.ViauraDns)
+        .connectTimeout(20L, TimeUnit.SECONDS)
+        .readTimeout(30L, TimeUnit.SECONDS)
+        .callTimeout(45L, TimeUnit.SECONDS)
+      runCatching { com.example.util.NetworkBypass.okHttpProxy(appContext) }.getOrNull()?.let { builder.proxy(it) }
+      return builder.build()
+    }
 
   private val _phase = MutableStateFlow("Starting Torrent Engine...")
 
@@ -153,6 +156,16 @@ class TorrentCatalogEngine(
   fun discardPreparation(preparationId: String) {
     if (preparationId.isBlank()) return
     scope.launch {
+      lifecycleMutex.withLock {
+        if (prepared?.id == preparationId) cleanupPrepared()
+      }
+    }
+  }
+
+  /** Awaits full native cleanup before another torrent SessionManager starts. */
+  suspend fun discardPreparationAndAwait(preparationId: String) {
+    if (preparationId.isBlank()) return
+    withContext(Dispatchers.IO) {
       lifecycleMutex.withLock {
         if (prepared?.id == preparationId) cleanupPrepared()
       }
@@ -208,13 +221,10 @@ class TorrentCatalogEngine(
       _phase.value = "Starting Torrent Engine..."
       val startedSession = SessionManager()
       session = startedSession
-      val settings =
-        SettingsPack().apply {
-          setMaxMetadataSize(MAX_METADATA_BYTES.toInt())
-          setEnableDht(true)
-          setEnableLsd(true)
-        }
-      startedSession.start(SessionParams(settings))
+      val settings = TorrentDownloadEngine.createFastTorrentSettings(appContext, MAX_METADATA_BYTES.toInt())
+      TorrentEngineGuard.sessionLifecycleMutex.withLock {
+        startedSession.start(SessionParams(settings))
+      }
       ensureCurrent(startGeneration)
 
       val torrent =
@@ -279,7 +289,12 @@ class TorrentCatalogEngine(
       // Preserve explicit/private tracker policy. Public fallbacks are only appropriate when the
       // source supplied no tracker at all.
       if (parsed.trackers.isEmpty()) {
-        DEFAULT_TORRENT_TRACKERS.forEach { tracker -> handle.addTracker(AnnounceEntry(tracker)) }
+        TorrentDownloadEngine.resolveTrackersWithDoh(appContext, DEFAULT_TORRENT_TRACKERS)
+          .forEach { tracker -> handle.addTracker(AnnounceEntry(tracker)) }
+        handle.forceReannounce()
+      } else {
+        TorrentDownloadEngine.resolveTrackersWithDoh(appContext, parsed.trackers)
+          .forEach { tracker -> handle.addTracker(AnnounceEntry(tracker)) }
         handle.forceReannounce()
       }
       val info = waitForMetadata(handle, startGeneration, failure)
@@ -532,7 +547,11 @@ class TorrentCatalogEngine(
     if (handle?.isValid == true) {
       runCatching { session.remove(handle, SessionHandle.DELETE_FILES) }
     }
-    runCatching { session.stop() }
+    kotlinx.coroutines.runBlocking {
+      TorrentEngineGuard.sessionLifecycleMutex.withLock {
+        runCatching { session.stop() }
+      }
+    }
     if (cacheDir.exists() && !cacheDir.deleteRecursively()) {
       Log.w(TAG, "Torrent cache cleanup did not remove every file")
     }

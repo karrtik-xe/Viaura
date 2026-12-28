@@ -302,6 +302,13 @@ internal fun SelectableTrackItem(
     segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
+    val darkGlass = LocalSheetIsLowGlassOpacity.current || isAppInDarkTheme()
+    val effectiveSelectedBg = if (selectedBgColor == ActiveItemBg) {
+        if (darkGlass) AccentSkyBlue.copy(alpha = 0.20f) else AccentContainerLight.copy(alpha = 0.44f)
+    } else {
+        selectedBgColor
+    }
+    val selectedTitleColor = if (darkGlass) NormalItemColor else Neutral.D0F172A
     val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 12.dp)
     val unselectedBg = if (!expressive) {
@@ -315,7 +322,7 @@ internal fun SelectableTrackItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .background(if (isSelected) selectedBgColor else unselectedBg)
+            .background(if (isSelected) effectiveSelectedBg else unselectedBg)
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -373,7 +380,7 @@ internal fun SelectableTrackItem(
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
                             text = fullText,
-                            color = if (isSelected) Neutral.D0F172A else NormalItemColor,
+                            color = if (isSelected) selectedTitleColor else NormalItemColor,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 15.sp,
                             maxLines = 1,
@@ -397,7 +404,7 @@ internal fun SelectableTrackItem(
                                             )
                                             .padding(horizontal = 4.dp, vertical = 1.dp),
                                         color = if (isSelection) selectedColor
-                                        else if (isSelected) Neutral.D0F172A else SecondaryTextColor,
+                                        else if (isSelected) selectedTitleColor.copy(alpha = 0.82f) else SecondaryTextColor,
                                         fontSize = 9.sp,
                                         lineHeight = 10.sp,
                                         fontWeight = if (isSelection || tag == "Default" || tag == "Forced") FontWeight.Bold else FontWeight.Medium,
@@ -507,6 +514,9 @@ internal fun SelectableChapterItem(
     segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
+    val darkGlass = LocalSheetIsLowGlassOpacity.current || isAppInDarkTheme()
+    val effectiveCurrentBg = if (darkGlass) AccentSkyBlue.copy(alpha = 0.20f) else AccentContainerLight.copy(alpha = 0.44f)
+    val currentTitleColor = if (darkGlass) NormalItemColor else Neutral.D0F172A
     val expressive = com.example.ui.components.LocalMaterial3Expressive.current
     val rowShape = rememberSegmentShape(segmentPosition, outer = 20.dp, inner = 6.dp, originalCorner = 12.dp)
     val unselectedBg = if (!expressive) {
@@ -520,7 +530,7 @@ internal fun SelectableChapterItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .background(if (isCurrent) ActiveItemBg else unselectedBg)
+            .background(if (isCurrent) effectiveCurrentBg else unselectedBg)
             .cardBounceClick(scaleDown = 0.98f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
@@ -531,7 +541,7 @@ internal fun SelectableChapterItem(
         ) {
             Text(
                 text = "$indexNumber $title",
-                color = if (isCurrent) Neutral.D0F172A else NormalItemColor,
+                color = if (isCurrent) currentTitleColor else NormalItemColor,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 15.sp,
                 maxLines = 1,
@@ -543,7 +553,7 @@ internal fun SelectableChapterItem(
 
             Text(
                 text = timestamp,
-                color = if (isCurrent) AccentSkyBlueStrong else NormalItemColor.copy(alpha = 0.9f),
+                color = if (isCurrent) (if (darkGlass) AccentSkyBlue else AccentSkyBlueStrong) else NormalItemColor.copy(alpha = 0.9f),
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 14.5.sp
             )

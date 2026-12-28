@@ -271,7 +271,26 @@ internal val ActiveHighlightColor: Color
     get() = AccentSkyBlue
 
 internal val ActiveItemBg: Color
-    get() = AccentContainerLight.copy(alpha = 0.90f)
+    get() = AccentSkyBlue.copy(alpha = 0.20f)
+
+internal object TrackSectionExpandPrefs {
+    private const val PREFS_NAME = "viaura_track_section_expand_prefs"
+    private val cache = mutableMapOf<String, Boolean>()
+
+    fun isExpanded(context: Context, key: String, default: Boolean = true): Boolean {
+        cache[key]?.let { return it }
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val valNow = prefs.getBoolean(key, default)
+        cache[key] = valNow
+        return valNow
+    }
+
+    fun setExpanded(context: Context, key: String, expanded: Boolean) {
+        cache[key] = expanded
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(key, expanded).apply()
+    }
+}
 
 val LocalSheetNormalTextColor = compositionLocalOf { Neutral.D1E293B }
 

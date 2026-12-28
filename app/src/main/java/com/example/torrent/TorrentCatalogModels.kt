@@ -6,6 +6,7 @@
 
 package com.example.torrent
 
+import kotlinx.coroutines.sync.Mutex
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
@@ -56,5 +57,18 @@ val DEFAULT_TORRENT_TRACKERS =
     "udp://explodie.org:6969/announce",
     "udp://tracker.openbittorrent.com:6969/announce",
     "udp://p4p.arenabg.com:1337/announce",
+    "udp://exodus.desync.com:6969/announce",
+    "udp://tracker.tiny-vps.com:6969/announce",
+    "udp://open.demonii.com:1337/announce",
+    "udp://tracker-udp.gbitt.info:80/announce",
     "https://tracker.opentrackr.org:443/announce",
+    "https://tracker.tamersunion.org:443/announce",
   )
+
+/**
+ * Serializes libtorrent4j native SessionManager start/stop lifecycles across the picker
+ * and downloader so tearing down a preview session never races starting a download session.
+ */
+internal object TorrentEngineGuard {
+  val sessionLifecycleMutex = Mutex()
+}

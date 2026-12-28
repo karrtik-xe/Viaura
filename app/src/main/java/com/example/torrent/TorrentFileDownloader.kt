@@ -10,8 +10,13 @@ package com.example.torrent
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.example.util.NetworkBypass
+import com.example.util.network.ViauraDns
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.libtorrent4j.AnnounceEntry
@@ -23,6 +28,7 @@ import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.swig.settings_pack
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -52,12 +58,73 @@ object TorrentDownloadEngine {
         val phase: String?
     )
 
-    private val http by lazy {
-        OkHttpClient.Builder()
+    private fun createHttpClient(app: Context): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .dns(ViauraDns)
             .connectTimeout(20L, TimeUnit.SECONDS)
             .readTimeout(30L, TimeUnit.SECONDS)
             .callTimeout(45L, TimeUnit.SECONDS)
-            .build()
+        val proxy = runCatching { NetworkBypass.okHttpProxy(app) }.getOrNull()
+        if (proxy != null) builder.proxy(proxy)
+        return builder.build()
+    }
+
+    /** Builds a high-throughput libtorrent SettingsPack tuned for mobile/ISP networks with DHT, UPnP, NAT-PMP, and Cloudflare-resolved bootstrap routers. */
+    internal fun createFastTorrentSettings(app: Context, maxMetadataBytes: Int): SettingsPack =
+        SettingsPack().apply {
+            setMaxMetadataSize(maxMetadataBytes)
+            setEnableDht(true)
+            setEnableLsd(true)
+            runCatching { setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true) }
+            runCatching { setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true) }
+            runCatching { setBoolean(settings_pack.bool_types.allow_multiple_connections_per_ip.swigValue(), true) }
+            runCatching { setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true) }
+            runCatching { setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true) }
+            runCatching { setInteger(settings_pack.int_types.connections_limit.swigValue(), 250) }
+            runCatching { setInteger(settings_pack.int_types.active_downloads.swigValue(), 8) }
+            runCatching { setInteger(settings_pack.int_types.aio_threads.swigValue(), 4) }
+            runCatching { setInteger(settings_pack.int_types.request_queue_time.swigValue(), 3) }
+            runCatching {
+                val bootstrapHosts = listOf(
+                    "router.bittorrent.com" to 6881,
+                    "dht.transmissionbt.com" to 6881,
+                    "router.utorrent.com" to 6881,
+                    "dht.libtorrent.org" to 25401
+                )
+                val nodes = LinkedHashSet<String>()
+                for ((h, p) in bootstrapHosts) {
+                    nodes.add("$h:$p")
+                    ViauraDns.lookupDohExplicit(h, app).firstOrNull()?.hostAddress?.let { ip ->
+                        if (!ip.contains(':')) nodes.add("$ip:$p")
+                    }
+                }
+                setString(settings_pack.string_types.dht_bootstrap_nodes.swigValue(), nodes.joinToString(","))
+            }
+        }
+
+    /**
+     * Resolves tracker hostnames via Cloudflare (1.1.1.1) DoH (when DoH/AntiDPI is active)
+     * so ISP DNS poisoning/throttling never prevents finding torrent peers/seeds.
+     */
+    internal fun resolveTrackersWithDoh(app: Context, rawTrackers: List<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        out.addAll(rawTrackers)
+        val useDoh = runCatching { NetworkBypass.isDohEnabled(app) || NetworkBypass.isAntiDpiEnabled(app) }.getOrDefault(true)
+        if (!useDoh) return out.toList()
+        for (url in rawTrackers) {
+            val uri = runCatching { Uri.parse(url) }.getOrNull() ?: continue
+            val host = uri.host?.trim().orEmpty()
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            if (host.isEmpty() || scheme !in setOf("udp", "http", "https")) continue
+            val ips = runCatching { ViauraDns.lookupDohExplicit(host, app) }.getOrDefault(emptyList())
+            val ipv4 = ips.firstOrNull { !it.hostAddress.orEmpty().contains(':') }?.hostAddress ?: continue
+            if (ipv4 != host && scheme == "udp") {
+                val port = uri.port.takeIf { it > 0 } ?: 80
+                val path = uri.encodedPath ?: "/announce"
+                out.add("udp://$ipv4:$port$path")
+            }
+        }
+        return out.toList()
     }
 
     /** Returns the finished file (inside [saveDir]). Throws [TorrentException] for torrent problems. */
@@ -81,12 +148,13 @@ object TorrentDownloadEngine {
         var handle: TorrentHandle? = null
         try {
             onProgress(Progress(0L, 0L, 0L, 0, 0, "Starting torrent engine…"))
-            val settings = SettingsPack().apply {
-                setMaxMetadataSize(MAX_METADATA_BYTES.toInt())
-                setEnableDht(true)
-                setEnableLsd(true)
+            val (settings, initialResolvedTrackers) = withContext(Dispatchers.IO) {
+                ViauraDns.init(app)
+                createFastTorrentSettings(app, MAX_METADATA_BYTES.toInt()) to resolveTrackersWithDoh(app, DEFAULT_TORRENT_TRACKERS)
             }
-            session.start(SessionParams(settings))
+            TorrentEngineGuard.sessionLifecycleMutex.withLock {
+                session.start(SessionParams(settings))
+            }
 
             val info: TorrentInfo
             if (normalized.startsWith("magnet:?", ignoreCase = true)) {
@@ -96,10 +164,12 @@ object TorrentDownloadEngine {
                     ?: throw TorrentException("Magnet link contains an invalid v1 info hash.")
                 session.download(parsed.cleanMagnetUri, saveDir, TorrentFlags.UPLOAD_MODE)
                 handle = waitForHandle(session, hash, isCancelled)
-                if (parsed.trackers.isEmpty()) {
-                    DEFAULT_TORRENT_TRACKERS.forEach { handle.addTracker(AnnounceEntry(it)) }
-                    handle.forceReannounce()
+                val magnetTrackers = withContext(Dispatchers.IO) {
+                    if (parsed.trackers.isEmpty()) initialResolvedTrackers
+                    else resolveTrackersWithDoh(app, parsed.trackers + DEFAULT_TORRENT_TRACKERS)
                 }
+                magnetTrackers.forEach { runCatching { handle.addTracker(AnnounceEntry(it)) } }
+                runCatching { handle.forceReannounce() }
                 info = waitForMetadata(handle, isCancelled, onProgress)
             } else {
                 val payload = readMetadata(app, normalized)
@@ -114,9 +184,13 @@ object TorrentDownloadEngine {
                 val ignoreAll = Array(info.files().numFiles()) { Priority.IGNORE }
                 session.download(info, saveDir, null, ignoreAll, null, TorrentFlags.AUTO_MANAGED)
                 handle = waitForHandle(session, info.infoHash(), isCancelled)
-                endpoints.trackers.forEach { handle.addTracker(AnnounceEntry(it)) }
-                endpoints.webSeeds.forEach(handle::addUrlSeed)
-                if (endpoints.trackers.isNotEmpty()) handle.forceReannounce()
+                val trackersToAdd = withContext(Dispatchers.IO) {
+                    if (info.isPrivate) resolveTrackersWithDoh(app, endpoints.trackers)
+                    else resolveTrackersWithDoh(app, endpoints.trackers + DEFAULT_TORRENT_TRACKERS)
+                }
+                trackersToAdd.forEach { runCatching { handle.addTracker(AnnounceEntry(it)) } }
+                endpoints.webSeeds.forEach { runCatching { handle.addUrlSeed(it) } }
+                if (trackersToAdd.isNotEmpty()) runCatching { handle.forceReannounce() }
             }
 
             val storage = info.files()
@@ -148,7 +222,7 @@ object TorrentDownloadEngine {
                 if (isCancelled()) return null
                 if (!handle.isValid) throw TorrentException("Torrent session stopped unexpectedly.")
                 val (status, done) = try {
-                    handle.status() to (handle.fileProgress().getOrNull(fileIndex) ?: 0L).coerceIn(0L, size)
+                    handle.status() to (handle.fileProgress(TorrentHandle.FileProgressFlags.PIECE_GRANULARITY).getOrNull(fileIndex) ?: 0L).coerceIn(0L, size)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     // a single failed status read must never end (or crash) the download: the next tick tries again
@@ -183,7 +257,9 @@ object TorrentDownloadEngine {
             throw TorrentException("Couldn't download this torrent file.", error)
         } finally {
             // keep the partial data on disk: pause / retry continues from it, cancel deletes the folder itself
-            runCatching { session.stop() }
+            TorrentEngineGuard.sessionLifecycleMutex.withLock {
+                runCatching { session.stop() }
+            }
         }
     }
 
@@ -230,18 +306,18 @@ object TorrentDownloadEngine {
             "content" -> app.contentResolver.openInputStream(uri)
                 ?: throw TorrentException("Couldn't open the selected torrent metadata.")
             "file" -> FileInputStream(File(uri.path ?: throw TorrentException("Torrent metadata path is invalid.")))
-            "http", "https" -> return readRemote(source)
+            "http", "https" -> return readRemote(app, source)
             else -> throw TorrentException("Only magnet links and content, file, HTTP or HTTPS torrent metadata are supported.")
         }
         return input.use { readBounded(it) }
     }
 
-    private fun readRemote(source: String): ByteArray {
+    private fun readRemote(app: Context, source: String): ByteArray {
         val request = runCatching { Request.Builder().url(source).get().build() }.getOrElse {
             throw TorrentException("Torrent metadata URL is invalid.")
         }
         return try {
-            http.newCall(request).execute().use { response ->
+            createHttpClient(app).newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw TorrentException("Couldn't download torrent metadata (HTTP ${response.code}).")
                 val body = response.body ?: throw TorrentException("Couldn't download torrent metadata.")
                 if (body.contentLength() > MAX_METADATA_BYTES) throw TorrentException("Torrent metadata is too large.")

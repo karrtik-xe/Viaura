@@ -2113,6 +2113,10 @@
       "name": "seekExact"
     },
     {
+      "package": "com.example.torrent",
+      "name": "TorrentEngineGuard"
+    },
+    {
       "package": "com.example.ui.components",
       "name": "Anime4kQualitySection"
     },
@@ -2231,6 +2235,10 @@
     {
       "package": "com.example.ui.components",
       "name": "SubtitlePreferredLanguageSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "TrackSectionExpandPrefs"
     },
     {
       "package": "com.example.ui.components",

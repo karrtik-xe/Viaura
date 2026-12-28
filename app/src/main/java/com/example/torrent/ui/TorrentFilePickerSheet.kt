@@ -112,14 +112,16 @@ private fun TorrentPickerSheet(
     val fieldBg = if (isDark) Neutral.D1E293B else Neutral.F1F5F9
 
     fun launchDownload(catalog: TorrentCatalog, file: TorrentFileItem) {
-        engine.discardPreparation(catalog.preparationId)
-        val message = try {
-            DownloadManager.enqueueTorrent(context, catalog.source, file.index, file.name, file.size, catalog.torrentName)
-        } catch (t: Throwable) {
-            "Could not start the download"
+        scope.launch {
+            engine.discardPreparationAndAwait(catalog.preparationId)
+            val message = try {
+                DownloadManager.enqueueTorrent(context, catalog.source, file.index, file.name, file.size, catalog.torrentName)
+            } catch (t: Throwable) {
+                "Could not start the download"
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            TorrentPickerState.close()
         }
-        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-        TorrentPickerState.close()
     }
 
     fun launchStream(catalog: TorrentCatalog, file: TorrentFileItem) {

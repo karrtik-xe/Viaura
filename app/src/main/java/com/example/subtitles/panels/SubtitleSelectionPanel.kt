@@ -111,10 +111,16 @@ fun SubtitleSelectionPanel(
     var isSearching by remember { mutableStateOf(false) }
     var foundSubtitleFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
-    // Attached (built-in) subtitles are visible the moment the panel opens, like the uploaded ones.
-    var isEmbeddedExpanded by remember { mutableStateOf(true) }
-    var isUploadedExpanded by remember { mutableStateOf(true) }
-    var isImportantExpanded by remember { mutableStateOf(true) }
+    // Remember user's expand/collapse choice for each subtitle section across opens/restarts.
+    var isEmbeddedExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(searchPanelContext, "sub_embedded", true))
+    }
+    var isUploadedExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(searchPanelContext, "sub_uploaded", true))
+    }
+    var isImportantExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(searchPanelContext, "sub_important", true))
+    }
     var isFilesExpanded by remember { mutableStateOf(true) }
     var isOnlineExpanded by remember { mutableStateOf(false) }
 
@@ -482,7 +488,10 @@ fun SubtitleSelectionPanel(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .clickable { isImportantExpanded = !isImportantExpanded },
+                                        .clickable {
+                                            isImportantExpanded = !isImportantExpanded
+                                            TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_important", isImportantExpanded)
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     StyledIcon(
@@ -501,23 +510,15 @@ fun SubtitleSelectionPanel(
                     item {
                         AnimatedVisibility(
                             visible = isImportantExpanded,
-                            enter = fadeIn(animationSpec = tween(240)) +
-                                    slideInVertically(
-                                        initialOffsetY = { fullHeight -> fullHeight / 3 },
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                                    ) +
+                            enter = fadeIn(animationSpec = tween(220)) +
                                     expandVertically(
                                         expandFrom = Alignment.Top,
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
                                     ),
-                            exit = fadeOut(animationSpec = tween(180)) +
-                                   slideOutVertically(
-                                       targetOffsetY = { fullHeight -> -fullHeight / 4 },
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                   ) +
+                            exit = fadeOut(animationSpec = tween(160)) +
                                    shrinkVertically(
                                        shrinkTowards = Alignment.Top,
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                       animationSpec = tween(220, easing = FastOutSlowInEasing)
                                    )
                         ) {
                             Column(
@@ -551,7 +552,7 @@ fun SubtitleSelectionPanel(
                                         isLastTouched = isLastTouched,
                                         selectedColor = selectedColor,
                                         selectedBgColor = selectedBg,
-                                        selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
+                                        selectionTag = null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
                                         segmentPosition = segmentPositionFor(idx, importantTracks.size),
                                         onClick = { handleTrackToggle(track, displayTitle) }
@@ -582,7 +583,10 @@ fun SubtitleSelectionPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { isEmbeddedExpanded = !isEmbeddedExpanded }
+                                .clickable {
+                                    isEmbeddedExpanded = !isEmbeddedExpanded
+                                    TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_embedded", isEmbeddedExpanded)
+                                }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -621,7 +625,10 @@ fun SubtitleSelectionPanel(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .clickable { isEmbeddedExpanded = !isEmbeddedExpanded },
+                                        .clickable {
+                                            isEmbeddedExpanded = !isEmbeddedExpanded
+                                            TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_embedded", isEmbeddedExpanded)
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     StyledIcon(
@@ -640,23 +647,15 @@ fun SubtitleSelectionPanel(
                     item {
                         AnimatedVisibility(
                             visible = isEmbeddedExpanded,
-                            enter = fadeIn(animationSpec = tween(240)) +
-                                    slideInVertically(
-                                        initialOffsetY = { fullHeight -> fullHeight / 3 },
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                                    ) +
+                            enter = fadeIn(animationSpec = tween(220)) +
                                     expandVertically(
                                         expandFrom = Alignment.Top,
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
                                     ),
-                            exit = fadeOut(animationSpec = tween(180)) +
-                                   slideOutVertically(
-                                       targetOffsetY = { fullHeight -> -fullHeight / 4 },
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                   ) +
+                            exit = fadeOut(animationSpec = tween(160)) +
                                    shrinkVertically(
                                        shrinkTowards = Alignment.Top,
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                       animationSpec = tween(220, easing = FastOutSlowInEasing)
                                    )
                         ) {
                             Column(
@@ -693,7 +692,7 @@ fun SubtitleSelectionPanel(
                                         isLastTouched = isLastTouched,
                                         selectedColor = selectedColor,
                                         selectedBgColor = selectedBg,
-                                        selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
+                                        selectionTag = null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
                                         segmentPosition = segmentPositionFor(idx, embeddedTracks.size),
                                         onClick = {
@@ -726,7 +725,10 @@ fun SubtitleSelectionPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { isUploadedExpanded = !isUploadedExpanded }
+                                .clickable {
+                                    isUploadedExpanded = !isUploadedExpanded
+                                    TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_uploaded", isUploadedExpanded)
+                                }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -765,7 +767,10 @@ fun SubtitleSelectionPanel(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .clickable { isUploadedExpanded = !isUploadedExpanded },
+                                        .clickable {
+                                            isUploadedExpanded = !isUploadedExpanded
+                                            TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_uploaded", isUploadedExpanded)
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     StyledIcon(
@@ -784,23 +789,15 @@ fun SubtitleSelectionPanel(
                     item {
                         AnimatedVisibility(
                             visible = isUploadedExpanded,
-                            enter = fadeIn(animationSpec = tween(240)) +
-                                    slideInVertically(
-                                        initialOffsetY = { fullHeight -> fullHeight / 3 },
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                                    ) +
+                            enter = fadeIn(animationSpec = tween(220)) +
                                     expandVertically(
                                         expandFrom = Alignment.Top,
-                                        animationSpec = tween(300, easing = FastOutSlowInEasing)
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
                                     ),
-                            exit = fadeOut(animationSpec = tween(180)) +
-                                   slideOutVertically(
-                                       targetOffsetY = { fullHeight -> -fullHeight / 4 },
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
-                                   ) +
+                            exit = fadeOut(animationSpec = tween(160)) +
                                    shrinkVertically(
                                        shrinkTowards = Alignment.Top,
-                                       animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                       animationSpec = tween(220, easing = FastOutSlowInEasing)
                                    )
                         ) {
                             Column(
@@ -830,7 +827,7 @@ fun SubtitleSelectionPanel(
                                         isLastTouched = isLastTouched,
                                         selectedColor = selectedColor,
                                         selectedBgColor = selectedBg,
-                                        selectionTag = if (isSecondary) "S" else if (isPrimary) "P" else null,
+                                        selectionTag = null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
                                         segmentPosition = segmentPositionFor(idx, uploadedTracks.size),
                                         onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,

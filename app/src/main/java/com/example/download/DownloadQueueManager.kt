@@ -293,12 +293,15 @@ object DownloadManager {
             saveDir = workDir,
             isCancelled = isCancelled
         ) { progress ->
+            val remBytes = (progress.totalBytes - progress.downloadedBytes).coerceAtLeast(0L)
+            val eta = if (progress.speedBps > 0L && progress.totalBytes > 0L) remBytes / progress.speedBps else -1L
             DownloadStore.update(app, id) {
                 if (it.status == DownloadStatus.DOWNLOADING) {
                     it.copy(
                         downloadedBytes = progress.downloadedBytes,
                         totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else it.totalBytes,
                         speedBps = progress.speedBps,
+                        etaSec = eta,
                         note = progress.phase
                     )
                 } else it

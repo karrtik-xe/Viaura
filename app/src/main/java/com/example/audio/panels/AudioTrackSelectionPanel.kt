@@ -265,22 +265,8 @@ fun AudioSelectionPanel(
     onOpenEqualizer: () -> Unit = {},
     onDismissRequest: () -> Unit
 ) {
-    val actualTracks = if (!mediaReady) {
-        emptyList()
-    } else if (audioTracks.isNotEmpty()) {
-        audioTracks
-    } else {
-        listOf(
-            PlayerMediaTrack(
-                id = 1,
-                type = "audio",
-                title = "Main Audio Track",
-                language = "en",
-                codec = "",
-                isSelected = true
-            )
-        )
-    }
+    val panelContext = LocalContext.current
+    val actualTracks = if (!mediaReady) emptyList() else audioTracks
 
     // Dark sheet (dark app theme OR very transparent glass): the sheet text is light, so fields,
     // +/- buttons and separators must use the dark-glass surfaces, not the light ones. This is
@@ -289,14 +275,20 @@ fun AudioSelectionPanel(
     val isLowGlassOpacity = glassBlurTransparency < 25f || isAppInDarkTheme()
 
     val effectiveSelectedId = when {
-        !mediaReady -> -1
+        !mediaReady || actualTracks.isEmpty() -> -1
         selectedTrackId > 0 -> selectedTrackId
-        else -> actualTracks.firstOrNull { it.isSelected }?.id ?: actualTracks.firstOrNull()?.id ?: 1
+        else -> actualTracks.firstOrNull { it.isSelected }?.id ?: actualTracks.firstOrNull()?.id ?: -1
     }
     val currentActiveConfig = trackAudioConfigs[effectiveSelectedId] ?: TrackAudioConfig()
 
     val embeddedTracks = actualTracks.filter { !it.isExternal }
     val uploadedTracks = actualTracks.filter { it.isExternal }
+    var isEmbeddedExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(panelContext, "aud_embedded", true))
+    }
+    var isUploadedExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(panelContext, "aud_uploaded", true))
+    }
 
     PlayerGlassModalSheet(
         panelKey = "audio",
@@ -358,19 +350,21 @@ fun AudioSelectionPanel(
                         )
                     }
 
-                    // Time Adjust icon button (Audio Delay) - at the very end
-                    IconButton(
-                        onClick = {
-                            onOpenAudioDelay()
-                        },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        StyledIcon(
-                            imageVector = Icons.Outlined.Timelapse,
-                            contentDescription = "Audio Time Adjust",
-                            tint = NormalItemColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    // Time Adjust icon button (Audio Delay) - only shown when an audio track is present & active
+                    if (actualTracks.isNotEmpty() && effectiveSelectedId > 0) {
+                        IconButton(
+                            onClick = {
+                                onOpenAudioDelay()
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            StyledIcon(
+                                imageVector = Icons.Outlined.Timelapse,
+                                contentDescription = "Audio Time Adjust",
+                                tint = NormalItemColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -384,14 +378,19 @@ fun AudioSelectionPanel(
             verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp)),
             contentPadding = PaddingValues(top = 2.dp, bottom = 12.dp)
         ) {
-            // If user has uploaded custom audio, show Embedded Audio Tracks header
-            if (uploadedTracks.isNotEmpty()) {
+            // 1. EMBEDDED AUDIO SECTION (collapsible, state remembered)
+            if (embeddedTracks.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                isEmbeddedExpanded = !isEmbeddedExpanded
+                                TrackSectionExpandPrefs.setExpanded(panelContext, "aud_embedded", isEmbeddedExpanded)
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -404,83 +403,117 @@ fun AudioSelectionPanel(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Embedded Audio Tracks (${embeddedTracks.size})",
+                                text = if (embeddedTracks.size == 1) "Embedded Audio (1)" else "Embedded Audios (${embeddedTracks.size})",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NormalItemColor
                             )
                         }
-                        Text(
-                            text = "Built-in",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = SecondaryTextColor
-                        )
-                    }
-                }
-            }
-
-            if (embeddedTracks.isEmpty()) {
-                if (uploadedTracks.isNotEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "No embedded audio tracks in this video",
-                                fontSize = 12.5.sp,
-                                color = SecondaryTextColor,
-                                fontStyle = FontStyle.Italic
+                                text = "Built-in",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = SecondaryTextColor
                             )
+                            val arrowRotation by animateFloatAsState(
+                                targetValue = if (isEmbeddedExpanded) 180f else 0f,
+                                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                label = "embeddedAudioArrowRotation"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        isEmbeddedExpanded = !isEmbeddedExpanded
+                                        TrackSectionExpandPrefs.setExpanded(panelContext, "aud_embedded", isEmbeddedExpanded)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_list_arrow_down,
+                                    contentDescription = if (isEmbeddedExpanded) "Collapse embedded audios" else "Expand embedded audios",
+                                    tint = SecondaryTextColor,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer { rotationZ = arrowRotation }
+                                )
+                            }
                         }
                     }
                 }
-            } else {
-                itemsIndexed(embeddedTracks) { idx, track ->
-                    val isSelected = (track.id == effectiveSelectedId)
-                    val langName = if (showMediaInfo) formatLanguageName(track.language) else ""
-                    val cleanTitle = cleanTrackTitle(track.title, "Audio Track ${idx + 1}")
 
-                    val displayTitle = if (langName.isNotBlank() && !cleanTitle.contains(langName, ignoreCase = true)) {
-                        "$cleanTitle • $langName"
-                    } else {
-                        cleanTitle
-                    }
-
-                    SelectableTrackItem(
-                        indexNumber = "${idx + 1}:",
-                        primaryTitle = displayTitle,
-                        badgeTag = null,
-                        metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
-                        isSelected = isSelected,
-                        segmentPosition = segmentPositionFor(idx, embeddedTracks.size),
-                        onClick = {
-                            onSelectTrack(track.id)
+                item {
+                    AnimatedVisibility(
+                        visible = isEmbeddedExpanded,
+                        enter = fadeIn(animationSpec = tween(220)) +
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                            ),
+                        exit = fadeOut(animationSpec = tween(160)) +
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
+                        ) {
+                            embeddedTracks.forEachIndexed { idx, track ->
+                                val isSelected = (track.id == effectiveSelectedId)
+                                val langName = if (showMediaInfo) formatLanguageName(track.language) else ""
+                                val cleanTitle = cleanTrackTitle(track.title, "Audio Track ${idx + 1}")
+                                val displayTitle = if (langName.isNotBlank() && !cleanTitle.contains(langName, ignoreCase = true)) {
+                                    "$cleanTitle • $langName"
+                                } else {
+                                    cleanTitle
+                                }
+                                SelectableTrackItem(
+                                    indexNumber = "${idx + 1}:",
+                                    primaryTitle = displayTitle,
+                                    badgeTag = null,
+                                    metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
+                                    isSelected = isSelected,
+                                    segmentPosition = segmentPositionFor(idx, embeddedTracks.size),
+                                    onClick = { onSelectTrack(track.id) }
+                                )
+                            }
                         }
-                    )
+                    }
                 }
             }
 
             // Only show DIVIDER LINE and UPLOADED AUDIO if at least one audio track has been uploaded
             if (uploadedTracks.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    HorizontalDivider(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        thickness = 1.dp,
-                        color = Neutral.S94A3B8.copy(alpha = 0.35f)
-                    )
+                if (embeddedTracks.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        HorizontalDivider(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            thickness = 1.dp,
+                            color = Neutral.S94A3B8.copy(alpha = 0.35f)
+                        )
+                    }
                 }
 
                 item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                isUploadedExpanded = !isUploadedExpanded
+                                TrackSectionExpandPrefs.setExpanded(panelContext, "aud_uploaded", isUploadedExpanded)
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -493,35 +526,88 @@ fun AudioSelectionPanel(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Uploaded Audio Tracks (${uploadedTracks.size})",
+                                text = if (uploadedTracks.size == 1) "Uploaded Audio (1)" else "Uploaded Audios (${uploadedTracks.size})",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NormalItemColor
                             )
                         }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "External",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = SecondaryTextColor
+                            )
+                            val arrowRotation by animateFloatAsState(
+                                targetValue = if (isUploadedExpanded) 180f else 0f,
+                                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                label = "uploadedAudioArrowRotation"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        isUploadedExpanded = !isUploadedExpanded
+                                        TrackSectionExpandPrefs.setExpanded(panelContext, "aud_uploaded", isUploadedExpanded)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_list_arrow_down,
+                                    contentDescription = if (isUploadedExpanded) "Collapse uploaded audios" else "Expand uploaded audios",
+                                    tint = SecondaryTextColor,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .graphicsLayer { rotationZ = arrowRotation }
+                                )
+                            }
+                        }
                     }
                 }
 
-                itemsIndexed(uploadedTracks, key = { _, t -> "uploaded_audio_${t.id}_${t.originalFilename}" }) { idx, track ->
-                    val isSelected = (track.id == effectiveSelectedId)
-                    val originalName = track.originalFilename.ifBlank { track.title }
-                    val cleanName = if (originalName.matches(Regex("(?i).*\\.(m4a|mp3|aac|opus|ogg|flac|wav)$"))) {
-                        originalName.substringBeforeLast('.')
-                    } else {
-                        originalName
-                    }
-
-                    SwipeableTrackItem(
-                        primaryTitle = cleanName,
-                        badgeTag = null,
-                        metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
-                        isSelected = isSelected,
-                        segmentPosition = segmentPositionFor(idx, uploadedTracks.size),
-                        onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
-                        onClick = {
-                            onSelectTrack(track.id)
+                item {
+                    AnimatedVisibility(
+                        visible = isUploadedExpanded,
+                        enter = fadeIn(animationSpec = tween(220)) +
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                            ),
+                        exit = fadeOut(animationSpec = tween(160)) +
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing)
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
+                        ) {
+                            uploadedTracks.forEachIndexed { idx, track ->
+                                val isSelected = (track.id == effectiveSelectedId)
+                                val originalName = track.originalFilename.ifBlank { track.title }
+                                val cleanName = if (originalName.matches(Regex("(?i).*\\.(m4a|mp3|aac|opus|ogg|flac|wav|mka|ac3|eac3|dts|wma|amr)$"))) {
+                                    originalName.substringBeforeLast('.')
+                                } else {
+                                    originalName
+                                }
+                                SwipeableTrackItem(
+                                    primaryTitle = cleanName,
+                                    badgeTag = null,
+                                    metadataTags = trackMetadataTags(track = track, showMediaInfo = showMediaInfo),
+                                    isSelected = isSelected,
+                                    segmentPosition = segmentPositionFor(idx, uploadedTracks.size),
+                                    onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
+                                    onClick = { onSelectTrack(track.id) }
+                                )
+                            }
                         }
-                    )
+                    }
                 }
             }
 

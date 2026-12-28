@@ -203,6 +203,7 @@ fun AudioMusicTabContent(
         }
     }
     var isScanning by remember { mutableStateOf(false) }
+    var hasLoadedInitialTracks by remember { mutableStateOf(allTracks.isNotEmpty()) }
 
     val currentPlayingTrack by AudioPlaybackManager.currentTrack.collectAsState()
     val isPlaying by AudioPlaybackManager.isPlaying.collectAsState()
@@ -304,7 +305,23 @@ fun AudioMusicTabContent(
                 allTracks.addAll(diskCached)
             }
         }
-        scanAudioFiles()
+        hasLoadedInitialTracks = allTracks.isNotEmpty()
+        try {
+            val fresh = withContext(Dispatchers.IO) { AudioLibraryCache.getOrScanAudio(context, force = false) }
+            withContext(Dispatchers.Main) {
+                if (allTracks.toList() != fresh) {
+                    val newPaths = fresh.map { it.path }.toSet()
+                    allTracks.removeAll { it.path !in newPaths }
+                    fresh.forEachIndexed { idx, item ->
+                        val ei = allTracks.indexOfFirst { it.path == item.path }
+                        if (ei == -1) allTracks.add(idx.coerceAtMost(allTracks.size), item)
+                        else if (allTracks[ei] != item) allTracks[ei] = item
+                    }
+                }
+            }
+        } finally {
+            hasLoadedInitialTracks = true
+        }
     }
 
     DisposableEffect(context, lifecycleOwner) {
@@ -597,9 +614,18 @@ fun AudioMusicTabContent(
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
 
     Box(modifier = modifier.fillMaxSize()) {
+        val isOnlineMusicOpen = selectedFolder?.path == ONLINE_FOLDER_SENTINEL_PATH
         LiquidPullToRefresh(
-            isRefreshing = isScanning,
-            onRefresh = { scanAudioFiles(force = true, showIndicator = true) },
+            isRefreshing = if (isOnlineMusicOpen) OnlineAudioFeedState.isRefreshing else isScanning,
+            onRefresh = {
+                if (isOnlineMusicOpen) {
+                    OnlineAudioFeedState.isRefreshing = true
+                    OnlineAudioFeedState.refreshRequest++
+                } else {
+                    scanAudioFiles(force = true, showIndicator = true)
+                }
+            },
+            resetKey = isOnlineMusicOpen,
             isDark = isDark,
             modifier = Modifier.fillMaxSize()
         ) {
@@ -612,7 +638,7 @@ fun AudioMusicTabContent(
                         folderLayoutMode = folderLayoutMode,
                         folderVisibleFields = folderVisibleFields,
                         sortedFolders = sortedFolders,
-                        isScanning = isScanning,
+                        isScanning = isScanning || !hasLoadedInitialTracks,
                         searchQuery = searchQuery,
                         isSelectionMode = isSelectionMode,
                         selectedFolderPaths = selectedFolderPaths,
@@ -647,7 +673,7 @@ fun AudioMusicTabContent(
                         activeTrackList = activeTrackList,
                         currentPlayingTrack = currentPlayingTrack,
                         isPlaying = isPlaying,
-                        isScanning = isScanning,
+                        isScanning = isScanning || !hasLoadedInitialTracks,
                         searchQuery = searchQuery,
                         showAudioInlinePermissions = showAudioInlinePermissions,
                         isSelectionMode = isSelectionMode,

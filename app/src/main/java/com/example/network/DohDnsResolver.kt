@@ -61,6 +61,50 @@ object ViauraDns : Dns {
     }
 
     /**
+     * Resolves [hostname] prioritizing Cloudflare (1.1.1.1) DoH (and fallback DoH servers)
+     * when AntiDPI / DoH is active, bypassing ISP DNS filtering/throttling (used for BitTorrent
+     * trackers, DHT routers, and blocked domains).
+     */
+    fun lookupDohExplicit(hostname: String, context: Context? = null): List<InetAddress> {
+        val ctx = context?.applicationContext ?: appContext
+        val host = hostname.trim().lowercase()
+        if (host.isEmpty()) return emptyList()
+        if (isIpLiteral(host)) {
+            return runCatching { listOf(InetAddress.getByName(host)) }.getOrDefault(emptyList())
+        }
+        val now = System.currentTimeMillis()
+        memoryCache[host]?.let { (ips, expiry) ->
+            if (now < expiry && ips.isNotEmpty()) return ips
+        }
+        val useDoh = ctx?.let {
+            runCatching { NetworkBypass.isDohEnabled(it) || NetworkBypass.isAntiDpiEnabled(it) }.getOrDefault(true)
+        } ?: true
+        if (useDoh) {
+            val providers = listOf(CLOUDFLARE.url, GOOGLE.url, ADGUARD.url)
+            for (p in providers) {
+                val resolved = queryDoh(p, host)
+                if (!resolved.isNullOrEmpty()) {
+                    memoryCache[host] = Pair(resolved, now + DNS_CACHE_TTL_MS)
+                    hostPreferredDoh[host] = p
+                    return resolved
+                }
+            }
+        }
+        return runCatching { Dns.SYSTEM.lookup(host) }.getOrDefault(emptyList()).also {
+            if (it.isNotEmpty()) memoryCache[host] = Pair(it, now + DNS_CACHE_TTL_MS)
+        }
+    }
+
+    private fun isFastCdnHost(host: String): Boolean =
+        host.endsWith(".googlevideo.com") ||
+            host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "youtu.be" ||
+            host == "youtubei.googleapis.com" ||
+            host.endsWith(".ytimg.com") ||
+            host.endsWith(".ggpht.com") ||
+            host.endsWith(".googleusercontent.com")
+
+    /**
      * A connection to [hostname] failed although the name resolved (blocked / wrong address): the cached answer is dropped
      * and the next lookup asks the NEXT DoH provider first. The provider that finally works is remembered for the host.
      */
@@ -119,8 +163,9 @@ object ViauraDns : Dns {
                 } catch (_: Throwable) {}
             }
 
-            // If user disabled DoH, prefer fast system resolver first and only fall back to DoH on failure.
-            if (!dohEnabled) {
+            // If user disabled DoH OR this is a high-churn video/audio CDN shard (googlevideo/ytimg/youtube),
+            // try fast system resolver first (< 5 ms) and only fall back to DoH if it fails or is blocked.
+            if (!dohEnabled || isFastCdnHost(host)) {
                 try {
                     val sys = Dns.SYSTEM.lookup(host)
                     if (sys.isNotEmpty()) {

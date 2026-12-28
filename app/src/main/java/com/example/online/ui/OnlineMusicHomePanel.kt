@@ -296,6 +296,7 @@ fun OnlineMusicPanel(
                 home.tabLoaded.remove(tab)
             } finally {
                 home.tabLoading = false
+                OnlineAudioFeedState.isRefreshing = false
             }
         }
     }
@@ -496,7 +497,17 @@ fun OnlineMusicPanel(
     LaunchedEffect(st.refreshRequest) {
         if (st.refreshRequest != handledRefresh) {
             handledRefresh = st.refreshRequest
-            if (isFeedMode) { home.stale = false; loadHome(true) } else executeSearch(searchQuery)
+            if (isFeedMode) {
+                if (home.tab == "albums" || home.tab == "artists" || home.tab == "playlists") {
+                    home.tabLoaded.remove(home.tab)
+                    loadTab(home.tab)
+                } else {
+                    home.stale = false
+                    loadHome(true)
+                }
+            } else {
+                executeSearch(searchQuery)
+            }
         }
     }
     // Safety net: the pull-to-refresh indicator can never stay on screen for more than a few seconds.

@@ -418,7 +418,7 @@ internal fun AudioPlaybackManager.startMediaPlayer(
                 if (isOnlineTrack && !seamless) {
                     prepareTimeoutJob?.cancel()
                     prepareTimeoutJob = scope.launch {
-                        delay(10_000L)
+                        delay(5_000L)
                         if (generation != playbackGeneration || token != startToken || playbackBegan) return@launch
                         Log.w(TAG, "MediaPlayer prepareAsync timed out for ${track.title}; resetting network & retrying")
                         runCatching { player.setOnErrorListener(null); player.setOnPreparedListener(null); player.reset(); player.release() }

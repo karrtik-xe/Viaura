@@ -207,8 +207,8 @@ Column(
         }
     }
 
-    // Playlists List
-    if (sortedPlaylists.isEmpty()) {
+    // Playlists List (wait until initial load finishes so empty placeholder never flashes)
+    if (playlistsLoaded && sortedPlaylists.isEmpty()) {
         val expressiveEmpty = LocalMaterial3Expressive.current
         Box(
             modifier = Modifier

@@ -416,7 +416,14 @@ internal suspend fun VideoPlayerScreenState.startOnlinePlayback(watchUrl: String
     }
     beginResolvedPlayback(pb, startMs, emptyMap())
     attachPluginSubtitles(pb.subtitles, key)
-    coroutineScope.launch { try { addOnlineExtras(watchUrl, key) } catch (_: kotlinx.coroutines.CancellationException) {} catch (_: Throwable) {} }
+    coroutineScope.launch {
+        try {
+            withContext(Dispatchers.IO) { controller.awaitFileLoaded(8000L) }
+            delay(800L)
+            if (lastLoadedVideoKey == key) addOnlineExtras(watchUrl, key)
+        } catch (_: kotlinx.coroutines.CancellationException) {
+        } catch (_: Throwable) {}
+    }
 }
 
 /**

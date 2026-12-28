@@ -83,6 +83,7 @@ internal class CustomPlaylistsTabState(
     var onPlayVideo: (VideoItem, List<VideoItem>) -> Unit = { _, _ -> }
 
     val playlists: SnapshotStateList<CustomPlaylist> = mutableStateListOf()
+    var playlistsLoaded: Boolean by mutableStateOf(false)
     val allAudioTracks: SnapshotStateList<AudioTrackItem> = mutableStateListOf()
 
     var effectiveSelectedPlaylist: CustomPlaylist? by mutableStateOf(null)
@@ -200,6 +201,7 @@ internal class CustomPlaylistsTabState(
             withContext(Dispatchers.Main) {
                 playlists.clear()
                 playlists.addAll(list)
+                playlistsLoaded = true
                 marksVersion++
                 val sel = effectiveSelectedPlaylist
                 if (sel != null) {
@@ -281,6 +283,9 @@ internal fun rememberCustomPlaylistsTabState(
         CustomPlaylistsTabState(context, coroutineScope).apply {
             selectedMediaTab = com.example.util.MediaSideMemory.get(context, com.example.util.MediaSideMemory.PLAYLISTS)
             handledCreateRequest = createPlaylistRequest
+            val initial = runCatching { PlaylistManager.getPlaylists(context) }.getOrDefault(emptyList())
+            playlists.addAll(initial)
+            playlistsLoaded = true
         }
     }
     state.context = context
