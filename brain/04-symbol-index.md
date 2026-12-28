@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2436**
+Total top-level declarations indexed: **2431**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -741,7 +741,6 @@ Total top-level declarations indexed: **2436**
 | `FollowCursorTextField` | fun | public | `com.example.ui.components` | `widgets/LongTextInputField.kt *(in widgets-src.zip)*` | 188 |
 | `FontItemRow` | fun | private | `com.example.ui.components` | `subtitles/style/SubtitleTypographySection.kt` | 811 |
 | `forEachBurst` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
-| `forget` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
 | `formatAudioFileSize` | fun | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
 | `formatAudioFileSize` | fun | public | `com.example.ui.screens` | `audio/ui/AudioPlayerFullScreen.kt` | 440 |
 | `formatAudioScrubberTime` | fun | private | `com.example.ui.components` | `audio/ui/AudioSeekScrubber.kt` | 349 |
@@ -1343,15 +1342,15 @@ Total top-level declarations indexed: **2436**
 | `normalizeTorrentDisplayName` | fun | internal | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `normalizeTorrentSource` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `NUDGE_STEPS_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
-| `OmChip` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
+| `OmChip` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
 | `OmChipRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmCover` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmDots` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmHomeBuilder` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
+| `OmHomeBuilder` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
 | `OmHomeFeed` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmHomeSection` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
-| `OmHomeSongCard` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
-| `OmHomeTile` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
+| `OmHomeSection` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
+| `OmHomeSongCard` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
+| `OmHomeTile` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
 | `OmPlayAll` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmSectionTitle` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmSheetActions` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicActionSheet.kt` | 116 |
@@ -1360,7 +1359,7 @@ Total top-level declarations indexed: **2436**
 | `OmSpeedDialTile` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmSquareRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
 | `OmThumb` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `omThumbCache` | val | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
+| `omThumbCache` | val | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
 | `OmTrackActionSheet` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicActionSheet.kt` | 116 |
 | `ONLINE_FOLDER_ITEM` | val | public | `com.example.ui.screens` | `audio/library/AudioLibraryModels.kt` | 255 |
 | `ONLINE_FOLDER_SENTINEL_PATH` | val | public | `com.example.ui.screens` | `audio/library/AudioLibraryModels.kt` | 255 |
@@ -1392,8 +1391,8 @@ Total top-level declarations indexed: **2436**
 | `OnlineLyricsService` | object | public | `com.example.util` | `lyrics/OnlineLyricsGateway.kt` | 102 |
 | `OnlineMediaLibrary` | object | public | `com.example.util` | `online/OnlineWatchLaterAndQueueStore.kt` | 199 |
 | `OnlineMusicBrowseAndSearchContent` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicBrowseAndSearchContent.kt` | 493 |
-| `OnlineMusicHomeState` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
-| `OnlineMusicHomeStats` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
+| `OnlineMusicHomeState` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
+| `OnlineMusicHomeStats` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
 | `OnlineMusicPanel` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomePanel.kt` | 764 |
 | `OnlineMusicService` | object | public | `com.example.util` | `online/music/YouTubeMusicSearchService.kt` | 998 |
 | `OnlineMusicService.canonicalWatchUrlImpl` | fun | internal | `com.example.util` | `online/music/YouTubeMusicChannelAndPlaylistClient.kt` | 817 |
@@ -1577,7 +1576,6 @@ Total top-level declarations indexed: **2436**
 | `PlaylistOptionsSheet` | fun | public | `com.example.ui.components` | `library/playlists/PlaylistOptionsAndCreateSheets.kt` | 406 |
 | `PlaylistQuickTarget` | class | internal | `com.example.ui.screens` | `library/playlists/PlaylistQuickTargets.kt` | 202 |
 | `PlaylistRevealSwipe` | fun | public | `com.example.ui.components` | `library/playlists/PlaylistRevealSwipeRow.kt` | 309 |
-| `playlists` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
 | `PlaylistSelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerPlaylistSelectionPanel.kt` | 754 |
 | `playlistSheetContainerColor` | fun | private | `com.example.ui.components` | `library/playlists/PlaylistOptionsAndCreateSheets.kt` | 406 |
 | `PlexDiscoveredServer` | class | public | `com.example.mediaserver` | `mediaserver/MediaServerModels.kt` | 164 |
@@ -1666,7 +1664,6 @@ Total top-level declarations indexed: **2436**
 | `readExact` | fun | private | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `readMkvElementId` | fun | private | `com.example.player` | `subtitles/fonts/SubtitleEmbeddedAndTtfFontExtractor.kt` | 564 |
 | `readMkvElementSize` | fun | private | `com.example.player` | `subtitles/fonts/SubtitleEmbeddedAndTtfFontExtractor.kt` | 564 |
-| `readSongCountTotal` | fun | private | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
 | `readSystemProp` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `readTextFile` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `realDisplaySizeOrNull` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 315 |
@@ -1682,7 +1679,6 @@ Total top-level declarations indexed: **2436**
 | `RecentThumbnails` | object | public | `com.example.util` | `network/stream/RecentStreamThumbnailFrames.kt` | 55 |
 | `RecentVideoCard` | fun | public | `com.example.ui.screens` | `library/history/RecentlyPlayedCardsAndFormatters.kt` | 756 |
 | `recommendedSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
-| `recordPlaylist` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
 | `REFRESH_MORPH_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `REFRESH_PULSE_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `REFRESH_SPIN_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
@@ -2087,7 +2083,6 @@ Total top-level declarations indexed: **2436**
 | `TorrentStreamStart` | class | public | `com.example.torrent` | `torrent/TorrentLoopbackStreamServer.kt` | 852 |
 | `TorrentStreamState` | interface | public | `com.example.torrent` | `torrent/TorrentLoopbackStreamServer.kt` | 852 |
 | `toSavedSubtitleRef` | fun | internal | `com.example.ui.screens` | `player/screen/tracks/VideoPlayerTrackAndSubtitleMemory.kt` | 538 |
-| `totalPlayCount` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 576 |
 | `TOUCH_BURST_LIFE` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `tr` | fun | private | `com.example.ui.components` | `settings/advanced/AdvancedEngineSections.kt` | 514 |
 | `TrackAudioConfig` | class | public | `com.example.player` | `audio/settings/AudioChannelAndEqModels.kt` | 123 |

@@ -165,13 +165,6 @@ internal object OnlineMusicHomeStats {
         }
     }
 
-        val songs = try {
-            val raw = read(c, "songs")
-            raw.keys().asSequence().sumOf { raw.getJSONObject(it).optInt("count", 0) }
-        } catch (_: Throwable) { 0 }
-        return songs
-    }
-
     /** Total online song plays tracked across search/home/repeat plays. */
     fun totalPlayCount(c: android.content.Context): Int = readSongCountTotal(c)
 

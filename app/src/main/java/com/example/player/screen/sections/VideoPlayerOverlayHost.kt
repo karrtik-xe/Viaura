@@ -257,7 +257,7 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
             controller.setSubtitleDelay(offset)
             val activeSub = state.realSubtitleTracks.firstOrNull { it.id == state.selectedSubtitleTrackId }
             com.example.player.TrackDelayMemory.saveSubtitleDelay(
-                context = context,
+                context = state.context,
                 videoPath = state.currentVideo?.path,
                 videoId = state.currentVideo?.id ?: 0L,
                 track = activeSub,
@@ -271,7 +271,7 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
             controller.setAudioDelay(delay)
             val activeAud = state.realAudioTracks.firstOrNull { it.id == state.selectedAudioTrackId }
             com.example.player.TrackDelayMemory.saveAudioDelay(
-                context = context,
+                context = state.context,
                 videoPath = state.currentVideo?.path,
                 videoId = state.currentVideo?.id ?: 0L,
                 track = activeAud,
