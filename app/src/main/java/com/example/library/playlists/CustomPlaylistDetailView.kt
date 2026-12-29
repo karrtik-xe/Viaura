@@ -477,7 +477,7 @@ Column(
                             { revealedPath = null; quickTarget = quickTargetForVideo(video) }
                         } else null,
                         allowRightSwipe = video.isArchiveEntry || pl.isOnlineFolder,
-                        quickSelected = quickState.items.any { it.path == video.path }
+                        quickSelected = false
                     ) {
                     VideoItemCard(
                         video = video,

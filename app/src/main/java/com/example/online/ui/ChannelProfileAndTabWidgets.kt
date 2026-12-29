@@ -78,6 +78,9 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.ChannelDetailSessionState
 import com.example.ui.components.LayoutMode
 import com.example.ui.components.LocalPanelTransparency
+import com.example.ui.components.SortDirection
+import com.example.ui.components.SortField
+import com.example.ui.components.swipeLeftForActions
 import com.example.ui.components.ViauraExpressiveLoadingIndicator
 import com.example.ui.components.VitubeFeedSkeleton
 import com.example.ui.components.cardTone
@@ -525,64 +528,90 @@ internal fun EmptySectionMessage(text: String, color: Color) {
 }
 
 @Composable
-
 internal fun PlaylistExpandedList(
-    playlist: OnlineChannelPlaylist,
-    tracks: List<OnlineTrackResult>,
-    isLoading: Boolean,
-    isDark: Boolean,
-    visibleFields: VisibleFields,
-    currentPlayingTrack: AudioTrackItem?,
-    isPlaying: Boolean,
-    currentPositionMs: Long,
-    onBackToPlaylists: () -> Unit,
-    onPlayAudio: (OnlineTrackResult, List<OnlineTrackResult>) -> Unit
+    playlist: OnlineChannelPlaylist, tracks: List<OnlineTrackResult>, isLoading: Boolean, isDark: Boolean,
+    visibleFields: VisibleFields, currentPlayingTrack: AudioTrackItem?, isPlaying: Boolean, currentPositionMs: Long,
+    onBackToPlaylists: () -> Unit, onPlayAudio: (OnlineTrackResult, List<OnlineTrackResult>) -> Unit,
+    isAudioMode: Boolean = true, layoutMode: LayoutMode = LayoutMode.LIST,
+    sortField: SortField = SortField.DATE, sortDirection: SortDirection = SortDirection.DESCENDING,
+    searchQuery: String = "", hiddenUrls: Set<String> = emptySet(),
+    actionState: com.example.ui.components.SwipeActionState<OnlineTrackResult>? = null,
+    onActionTarget: ((OnlineTrackResult?) -> Unit)? = null,
+    onPlayVideo: ((VideoItem, List<VideoItem>) -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBackToPlaylists) {
-                StyledIcon(imageVector = Icons.Filled.ArrowBack, contentDescription = "Back to playlists", tint = primaryText)
+    val playAsVideo = !isAudioMode && onPlayVideo != null
+    val videoVisibleFields = remember(visibleFields) { visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false) }
+    val displayTracks = remember(tracks, searchQuery, hiddenUrls, sortField, sortDirection, isAudioMode) {
+        val filtered = tracks.filter { (searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true)) && (isAudioMode || it.videoUrl !in hiddenUrls) }
+        when (sortField) {
+            SortField.TITLE -> if (sortDirection == SortDirection.ASCENDING) filtered.sortedBy { it.title.lowercase() } else filtered.sortedByDescending { it.title.lowercase() }
+            SortField.DATE -> {
+                val eff = effectiveUploadTimes(filtered)
+                val order = if (sortDirection == SortDirection.ASCENDING) filtered.indices.sortedWith(compareBy<Int> { eff[it] }.thenByDescending { it })
+                else filtered.indices.sortedWith(compareByDescending<Int> { eff[it] }.thenBy { it })
+                order.map { filtered[it] }
             }
-            Text(
-                text = playlist.name,
-                color = primaryText,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            SortField.DURATION -> if (sortDirection == SortDirection.ASCENDING) filtered.sortedBy { it.durationSec } else filtered.sortedByDescending { it.durationSec }
+            SortField.COUNT -> if (sortDirection == SortDirection.ASCENDING) filtered.sortedBy { it.viewCount } else filtered.sortedByDescending { it.viewCount }
+            SortField.SIZE -> filtered
         }
-        if (isLoading) {
-            ChannelTracksSkeleton(isDark = isDark, isAudioMode = true, layoutMode = LayoutMode.LIST)
-        } else if (tracks.isEmpty()) {
-            EmptySectionMessage("This playlist has no playable tracks", primaryText)
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    }
+    val openVideoItem: (OnlineTrackResult) -> Unit = { item ->
+        onActionTarget?.invoke(null)
+        com.example.util.OnlineVideoRecommender.recordOpened(context, item.videoUrl, item.artist, item.title)
+        onPlayVideo?.invoke(item.toOnlineVideoItem(), displayTracks.map { it.toOnlineVideoItem() })
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBackToPlaylists) { StyledIcon(imageVector = Icons.Filled.ArrowBack, contentDescription = "Back to playlists", tint = primaryText) }
+            Text(playlist.name, color = primaryText, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        when {
+            isLoading -> ChannelTracksSkeleton(isDark = isDark, isAudioMode = !playAsVideo, layoutMode = layoutMode)
+            displayTracks.isEmpty() -> EmptySectionMessage(if (playAsVideo) "This playlist has no playable videos" else "This playlist has no playable tracks", primaryText)
+            playAsVideo && layoutMode == LayoutMode.GRID -> LazyVerticalGrid(
+                columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(items = tracks, key = { "playlist_track_${it.videoUrl}" }) { item ->
+                items(items = displayTracks, key = { "pl_vid_grid_${it.videoUrl}" }) { item ->
+                    val vItem = remember(item) { item.toOnlineVideoItem() }
+                    Box(Modifier.swipeLeftForActions(selected = false) { onActionTarget?.invoke(item) }) {
+                        com.example.ui.components.VideoItemGridCard(video = vItem, isDark = isDark, isSelected = actionState?.contains(item) == true, visibleFields = videoVisibleFields, onClick = { openVideoItem(item) })
+                    }
+                }
+            }
+            playAsVideo && layoutMode == LayoutMode.YOUTUBE -> LazyColumn(
+                modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items = displayTracks, key = { "pl_vid_feed_${it.videoUrl}" }) { item ->
+                    Box(Modifier.swipeLeftForActions(selected = actionState?.contains(item) == true, verticalInset = 4.dp, cornerRadius = 16.dp) { onActionTarget?.invoke(item) }) {
+                        com.example.ui.components.OnlineYouTubeVideoCard(video = item, isDark = isDark, onClick = { openVideoItem(item) }, onChannelClick = {})
+                    }
+                }
+            }
+            playAsVideo -> LazyColumn(
+                modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items = displayTracks, key = { "pl_vid_list_${it.videoUrl}" }) { item ->
+                    val vItem = remember(item) { item.toOnlineVideoItem() }
+                    Box(Modifier.swipeLeftForActions(selected = false) { onActionTarget?.invoke(item) }) {
+                        com.example.ui.components.VideoItemCard(video = vItem, isDark = isDark, isSelected = actionState?.contains(item) == true, visibleFields = videoVisibleFields, onClick = { openVideoItem(item) })
+                    }
+                }
+            }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items = displayTracks, key = { "playlist_track_${it.videoUrl}" }) { item ->
                     val trackItem = remember(item) { item.toAudioTrackItem() }
                     val isCurrent = currentPlayingTrack?.path == "$ONLINE_TRACK_PATH_PREFIX${item.videoUrl}"
-                    val progress = if (isCurrent && trackItem.durationMs > 0) {
-                        (currentPositionMs.toFloat() / trackItem.durationMs).coerceIn(0f, 1f)
-                    } else 0f
+                    val progress = if (isCurrent && trackItem.durationMs > 0) (currentPositionMs.toFloat() / trackItem.durationMs).coerceIn(0f, 1f) else 0f
                     val displayItem = if (progress != trackItem.playbackProgress) trackItem.copy(playbackProgress = progress) else trackItem
-
-                    AudioTrackListCard(
-                        track = displayItem,
-                        isCurrent = isCurrent,
-                        isPlaying = isCurrent && isPlaying,
-                        isDark = isDark,
-                        visibleFields = visibleFields,
-                        onClick = { onPlayAudio(item, tracks) }
-                    )
+                    Box(Modifier.swipeLeftForActions(selected = false) { onActionTarget?.invoke(item) }) {
+                        AudioTrackListCard(track = displayItem, isCurrent = isCurrent, isPlaying = isCurrent && isPlaying, isDark = isDark, isSelected = actionState?.contains(item) == true, visibleFields = visibleFields, onClick = { onActionTarget?.invoke(null); onPlayAudio(item, displayTracks) })
+                    }
                 }
             }
         }

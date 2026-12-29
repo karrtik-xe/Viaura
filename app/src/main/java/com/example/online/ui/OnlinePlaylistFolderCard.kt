@@ -290,7 +290,7 @@ internal fun OnlinePlaylistFolderCard(
             // 1. Compact folder back tab peeking subtly above pocket
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.72f)
+                    .fillMaxWidth(0.88f)
                     .height(14.dp)
                     .align(Alignment.TopCenter)
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
@@ -302,11 +302,11 @@ internal fun OnlinePlaylistFolderCard(
             if (hasNextSlice) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.62f)
+                        .fillMaxWidth(0.80f)
                         .height(11.dp)
                         .align(Alignment.TopCenter)
                         .padding(top = 3.dp)
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                        .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                         .background(if (isDark) Color(0xFF28282E) else Color(0xFFE5E7EB))
                 ) {
                     peekBmp?.let { b ->

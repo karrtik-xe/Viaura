@@ -3181,6 +3181,10 @@
     {
       "package": "com.example.util",
       "name": "TlsCaBundle"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "PlaylistCard"
     }
   ]
 }

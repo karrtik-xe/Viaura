@@ -42,7 +42,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
@@ -623,7 +622,10 @@ fun ChannelDetailScreen(
                                     "posts" to "Posts"
                                 ),
                                 selectedId = session.selectedSectionId,
-                                onSelect = { session.selectedSectionId = it },
+                                onSelect = {
+                                    actionTarget = null
+                                    session.selectedSectionId = it
+                                },
                                 isDark = isDark
                             )
 
@@ -648,8 +650,17 @@ fun ChannelDetailScreen(
                                             currentPlayingTrack = currentPlayingTrack,
                                             isPlaying = isPlaying,
                                             currentPositionMs = currentPositionMs,
-                                            onBackToPlaylists = { session.expandedPlaylist = null },
-                                            onPlayAudio = { track, all -> playChannelAudio(track, all) }
+                                            onBackToPlaylists = { actionTarget = null; session.expandedPlaylist = null },
+                                            onPlayAudio = { track, all -> playChannelAudio(track, all) },
+                                            isAudioMode = isAudioMode,
+                                            layoutMode = layoutMode,
+                                            sortField = sortField,
+                                            sortDirection = sortDirection,
+                                            searchQuery = searchQuery,
+                                            hiddenUrls = hiddenUrls,
+                                            actionState = actionState,
+                                            onActionTarget = { target -> actionTarget = target },
+                                            onPlayVideo = onPlayVideo
                                         )
                                     } else {
                                         if (filteredPlaylists.isEmpty()) {
@@ -663,11 +674,22 @@ fun ChannelDetailScreen(
                                                 columns = GridCells.Fixed(2),
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentPadding = PaddingValues(top = 10.dp, bottom = 84.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(14.dp)
                                             ) {
                                                 items(items = filteredPlaylists, key = { it.playlistUrl }) { pl ->
-                                                    PlaylistCard(pl, isDark) { openPlaylist(pl) }
+                                                    com.example.ui.components.OnlinePlaylistFolderCard(
+                                                        title = pl.name,
+                                                        subtitle = pl.trackCountText.orEmpty(),
+                                                        covers = listOfNotNull(pl.thumbnailUrl),
+                                                        isDark = isDark,
+                                                        primaryText = primaryText,
+                                                        secondaryText = secondaryText,
+                                                        folderAspectRatio = if (isAudioMode) 1f else 16f / 10f,
+                                                        playlistBadgeRes = if (isAudioMode) com.example.R.drawable.viaura_playlist_audio else com.example.R.drawable.viaura_playlist_video,
+                                                        playlistUrl = pl.playlistUrl,
+                                                        onClick = { openPlaylist(pl) }
+                                                    )
                                                 }
                                             }
                                         }
@@ -873,14 +895,6 @@ fun ChannelDetailScreen(
                         viewModel = viewModel
                     )
                 }
-
-                // Full Screen Audio Player Sheet with video-player-style rounded corners & blur-fade swipe-up transition
-                com.example.ui.components.AudioPlayerExpandHost(
-                    isOpen = isFullScreenAudioOpen,
-                    isDark = isDark,
-                    glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
-                    onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() }
-                )
             }
 
             ChannelQuickActionOverlay(
@@ -901,73 +915,15 @@ fun ChannelDetailScreen(
                 isAudioMode = isAudioMode,
             )
             }
-        }
-    }
-}
 
-
-@Composable
-private fun PlaylistCard(playlist: OnlineChannelPlaylist, isDark: Boolean, onClick: () -> Unit) {
-    val surfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
-    val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
-    val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-
-    var thumb by remember(playlist.playlistUrl) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(playlist.playlistUrl, playlist.thumbnailUrl) {
-        val url = playlist.thumbnailUrl
-        if (!url.isNullOrBlank()) {
-            thumb = loadRemoteAudioThumbnail(url, targetSizePx = 400)
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .cardSurface(shape = RoundedCornerShape(14.dp)) {
-                this
-                    .liquidGlassOr(RoundedCornerShape(14.dp), isDark, com.example.ui.components.LocalPanelTransparency.current, elevation = 4.dp, backdropBlur = false) {
-                        this
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(com.example.ui.components.cardTone(surfaceColor))
-                    }
-            }
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(bottom = 8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(90.dp)
-                .background(if (isDark) Neutral.D1E293B else Neutral.E2E8F0),
-            contentAlignment = Alignment.Center
-        ) {
-            val bmp = thumb
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = playlist.name,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                StyledIcon(
-                    imageVector = Icons.Filled.PlaylistPlay,
-                    contentDescription = null,
-                    tint = secondaryText
-                )
-            }
-        }
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(
-                text = playlist.name,
-                color = primaryText,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            // Full-screen Audio Player Sheet rendered at root Box so it overlays edge-to-edge above the channel & playlist UI
+            com.example.ui.components.AudioPlayerExpandHost(
+                isOpen = isFullScreenAudioOpen,
+                isDark = isDark,
+                glassBlurTransparency = uiState?.glassBlurTransparency ?: 75f,
+                onCollapse = { AudioPlaybackManager.collapseToMiniPlayer() },
+                clearLiquidBackdrop = true
             )
-            if (!playlist.trackCountText.isNullOrBlank()) {
-                Text(text = playlist.trackCountText, color = secondaryText, fontSize = 11.sp)
-            }
         }
     }
 }

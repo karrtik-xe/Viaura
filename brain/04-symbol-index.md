@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2433**
+Total top-level declarations indexed: **2432**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -354,21 +354,21 @@ Total top-level declarations indexed: **2433**
 | `CELLS_Y` | val | private | `com.example.ui.components` | `glass/LiquidGlassPreviewCanvas.kt` | 178 |
 | `ChannelActionChip` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelPlayerSection.kt` | 878 |
 | `channelBadgeLabel` | fun | internal | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
-| `ChannelDetailScreen` | fun | public | `com.example.ui.screens` | `online/ui/ChannelDetailPage.kt` | 973 |
+| `ChannelDetailScreen` | fun | public | `com.example.ui.screens` | `online/ui/ChannelDetailPage.kt` | 929 |
 | `ChannelDetailSessionState` | class | public | `com.example.ui.components` | `online/ui/OnlineVideoFeedHolder.kt` | 227 |
 | `ChannelDetailSessionStore` | object | public | `com.example.ui.components` | `online/ui/OnlineVideoFeedHolder.kt` | 227 |
-| `ChannelDetailSkeleton` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `ChannelDetailSkeleton` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `channelIdCache` | val | private | `com.example.util` | `online/music/YouTubeMusicChannelAndPlaylistClient.kt` | 817 |
 | `ChannelInfoCache` | object | public | `com.example.util` | `online/music/ChannelInfoCache.kt` | 68 |
 | `channelLabel` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `channelLayoutLabel` | fun | internal | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
 | `ChannelPlayerSection` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelPlayerSection.kt` | 878 |
-| `ChannelPostsSkeleton` | fun | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `ChannelPostsTab` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `ChannelProfileCard` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `ChannelQuickActionOverlay` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `ChannelTabsRow` | fun | public | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `ChannelTracksSkeleton` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `ChannelPostsSkeleton` | fun | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `ChannelPostsTab` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `ChannelProfileCard` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `ChannelQuickActionOverlay` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `ChannelTabsRow` | fun | public | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `ChannelTracksSkeleton` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `ChapterInfoCard` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
 | `ChapterPillButton` | fun | public | `com.example.ui.screens` | `player/overlay/PlayerScrubberMarkersAndChapterPill.kt` | 421 |
 | `ChapterSelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/ChapterSelectionPanel.kt` | 311 |
@@ -647,13 +647,13 @@ Total top-level declarations indexed: **2433**
 | `EbmlStreamWriter` | class | public | `com.example.util` | `library/mkv/MkvEbmlStreamWriter.kt` | 330 |
 | `EdgeToEdgeSheetWindowEffect` | fun | public | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 315 |
 | `EditableLrcLine` | class | private | `com.example.ui.screens` | `audio/ui/AudioTagAndLyricsEditors.kt` | 481 |
-| `effectiveUploadTimes` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `effectiveUploadTimes` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `EmbeddedLyricsExtractor` | object | public | `com.example.utils.media` | `lyrics/LocalLyricsSidecarReader.kt` | 88 |
 | `EMPTY_BRACKETS_RE` | val | private | `com.example.ui.screens` | `providers/detail/MediaDetailGrouping.kt` | 221 |
 | `EmptyAudioFoldersInlineView` | fun | public | `com.example.ui.screens` | `audio/library/AudioEmptyStateViews.kt` | 259 |
 | `EmptyAudioView` | fun | public | `com.example.ui.screens` | `audio/library/AudioEmptyStateViews.kt` | 259 |
 | `EmptyInfo` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
-| `EmptySectionMessage` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `EmptySectionMessage` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `encodeCustomThemeGradients` | fun | public | `com.example.ui.state` | `settings/state/ThemeAndDisplayOptionEnums.kt` | 227 |
 | `encodeUriComponent` | fun | private | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `EncodingSettingsBlock` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
@@ -1342,24 +1342,24 @@ Total top-level declarations indexed: **2433**
 | `normalizeTorrentDisplayName` | fun | internal | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `normalizeTorrentSource` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `NUDGE_STEPS_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
-| `OmChip` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OmChipRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmCover` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmDots` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmHomeBuilder` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OmHomeFeed` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmHomeSection` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OmHomeSongCard` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OmHomeTile` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OmPlayAll` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmSectionTitle` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
+| `OmChip` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OmChipRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmCover` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmDots` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmHomeBuilder` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OmHomeFeed` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmHomeSection` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OmHomeSongCard` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OmHomeTile` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OmPlayAll` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmSectionTitle` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
 | `OmSheetActions` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicActionSheet.kt` | 116 |
-| `OmSongRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmSpeedDialHeader` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmSpeedDialTile` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmSquareRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OmThumb` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `omThumbCache` | val | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
+| `OmSongRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmSpeedDialHeader` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmSpeedDialTile` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmSquareRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OmThumb` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `omThumbCache` | val | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
 | `OmTrackActionSheet` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicActionSheet.kt` | 116 |
 | `ONLINE_FOLDER_ITEM` | val | public | `com.example.ui.screens` | `audio/library/AudioLibraryModels.kt` | 255 |
 | `ONLINE_FOLDER_SENTINEL_PATH` | val | public | `com.example.ui.screens` | `audio/library/AudioLibraryModels.kt` | 255 |
@@ -1391,8 +1391,8 @@ Total top-level declarations indexed: **2433**
 | `OnlineLyricsService` | object | public | `com.example.util` | `lyrics/OnlineLyricsGateway.kt` | 102 |
 | `OnlineMediaLibrary` | object | public | `com.example.util` | `online/OnlineWatchLaterAndQueueStore.kt` | 199 |
 | `OnlineMusicBrowseAndSearchContent` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicBrowseAndSearchContent.kt` | 493 |
-| `OnlineMusicHomeState` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
-| `OnlineMusicHomeStats` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 569 |
+| `OnlineMusicHomeState` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
+| `OnlineMusicHomeStats` | object | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
 | `OnlineMusicPanel` | fun | public | `com.example.ui.components` | `online/ui/OnlineMusicHomePanel.kt` | 775 |
 | `OnlineMusicService` | object | public | `com.example.util` | `online/music/YouTubeMusicSearchService.kt` | 998 |
 | `OnlineMusicService.canonicalWatchUrlImpl` | fun | internal | `com.example.util` | `online/music/YouTubeMusicChannelAndPlaylistClient.kt` | 817 |
@@ -1470,8 +1470,8 @@ Total top-level declarations indexed: **2433**
 | `openWebLink` | fun | private | `com.example.ui.components` | `settings/about/AboutDashboardPanel.kt` | 871 |
 | `OptionSheet` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailPickers.kt` | 217 |
 | `orderedActiveBottomTabs` | fun | public | `com.example.ui.components` | `widgets/BottomNavigationTabs.kt *(in widgets-src.zip)*` | 612 |
-| `OtubeFeedSkeletonContent` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
-| `OtubeSearchSkeleton` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 662 |
+| `OtubeFeedSkeletonContent` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
+| `OtubeSearchSkeleton` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 667 |
 | `OutlinedActionButton` | fun | internal | `com.example.ui.components` | `settings/ai/AiSettingsRowWidgets.kt` | 365 |
 | `OutlinedFieldLike` | fun | internal | `com.example.ui.components` | `settings/ai/AiSettingsRowWidgets.kt` | 365 |
 | `OutputOptionChips` | fun | private | `com.example.ui.components` | `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | 502 |
@@ -1561,11 +1561,10 @@ Total top-level declarations indexed: **2433**
 | `PlayGradientLogoIcon` | fun | public | `com.example.ui.components` | `widgets/GradientPlayLogoIcon.kt *(in widgets-src.zip)*` | 75 |
 | `PlaylistBottomSheet` | fun | internal | `com.example.ui.components` | `library/playlists/PlaylistOptionsAndCreateSheets.kt` | 406 |
 | `PlaylistCard` | fun | public | `com.example.ui.screens` | `library/playlists/CustomPlaylistCard.kt` | 286 |
-| `PlaylistCard` | fun | private | `com.example.ui.screens` | `online/ui/ChannelDetailPage.kt` | 973 |
 | `PlaylistCollageHeader` | fun | private | `com.example.ui.screens` | `library/playlists/SharedPlaylistHeaderCard.kt` | 724 |
 | `PlaylistEpisodeGridCard` | fun | internal | `com.example.ui.components` | `player/panels/menu/PlayerPlaylistGridCard.kt` | 266 |
 | `PlaylistEpisodeRow` | fun | internal | `com.example.ui.components` | `player/panels/menu/PlayerPlaylistEpisodeRow.kt` | 409 |
-| `PlaylistExpandedList` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `PlaylistExpandedList` | fun | internal | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `PlaylistFilterTabs` | fun | public | `com.example.ui.components` | `library/playlists/PlaylistRevealSwipeRow.kt` | 309 |
 | `PlaylistHeaderSection` | fun | internal | `com.example.ui.screens` | `library/playlists/SharedPlaylistHeaderCard.kt` | 724 |
 | `PlaylistImporter` | object | public | `com.example.util` | `library/playlists/PlaylistFileImporter.kt` | 599 |
@@ -2030,9 +2029,9 @@ Total top-level declarations indexed: **2433**
 | `SystemTone` | class | public | `com.example.ui.state` | `settings/state/ThemeAndDisplayOptionEnums.kt` | 227 |
 | `SystemTonePalette` | object | public | `com.example.ui.theme` | `theme/SystemSurfaceTonePalette.kt` | 87 |
 | `SystemTonePanel` | fun | public | `com.example.ui.components` | `theme/picker/SystemTonePickerPanel.kt` | 111 |
-| `TAB_LABEL_SIDE_PADDING` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `TAB_STRIP_SIDE_PADDING` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
-| `TAB_UNDERLINE_OVERHANG` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 912 |
+| `TAB_LABEL_SIDE_PADDING` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `TAB_STRIP_SIDE_PADDING` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
+| `TAB_UNDERLINE_OVERHANG` | val | private | `com.example.ui.screens` | `online/ui/ChannelProfileAndTabWidgets.kt` | 941 |
 | `TabNavigationStyle` | class | public | `com.example.ui.state` | `settings/state/ThemeAndDisplayOptionEnums.kt` | 227 |
 | `TaggedExternalAudioMediaSource` | class | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |
 | `TaggedExternalAudioPeriod` | class | private | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |

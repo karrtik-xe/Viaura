@@ -279,7 +279,9 @@ internal object OmHomeBuilder {
 
     private fun listenAgain(c: android.content.Context): OmHomeSection? {
         val recent = MusicTaste.recent(c, 24).filter { it.url !in hiddenNow && it.title.isNotBlank() }.map(::playedToTrack)
-        return if (recent.size >= 4) OmHomeSection.SongColumns("om_listen_again", "Listen again", recent, "Your recent plays") else null
+        return if (recent.size >= 4) {
+            OmHomeSection.Squares("om_listen_again", "Listen again", recent.map(::trackTile), "Your recent plays", playAll = recent)
+        } else null
     }
 
     private fun forgottenFavorites(c: android.content.Context): OmHomeSection? {
@@ -364,21 +366,34 @@ internal object OmHomeBuilder {
         return if (songs.size < 3) null else OmHomeSection.SpeedDial(songs)
     }
 
+    private fun songCardsSection(key: String, title: String, subtitle: String, tracks: List<OnlineTrackResult>): OmHomeSection? {
+        val cards = tracks.chunked(3).filter { it.size == 3 }.take(4).map { ch ->
+            OmHomeSongCard("gc_${key}_${ch.first().videoUrl}", ch.first().artist.ifBlank { title }, subtitle, ch.first().thumbnailUrl, ch, null, null)
+        }
+        return if (cards.isEmpty()) null else OmHomeSection.SongCards(key, title, cards)
+    }
+
     private fun convert(feed: List<MusicFeedSection>): List<OmHomeSection> = feed.mapNotNull { s ->
         when {
-            s.id == "recommended" -> if (s.tracks.size >= 4) OmHomeSection.SongColumns("om_quick_picks", "Quick picks", s.tracks, "Start radio from a song") else null
+            s.id == "recommended" -> if (s.tracks.size >= 4) OmHomeSection.SongColumns("om_quick_picks", "Quick picks", s.tracks, "Recommended for you") else null
             s.id == "recent" && s.tracks.size >= 4 ->
                 OmHomeSection.SongColumns("om_${s.id}", s.title.removePrefix("Based on "), s.tracks, "Because you played")
             s.id == "similar" && s.tracks.size >= 4 ->
-                OmHomeSection.SongColumns("om_${s.id}", s.title.removePrefix("More like "), s.tracks, "More like")
+                OmHomeSection.Squares("om_${s.id}", s.title.removePrefix("More like "), s.tracks.map { trackTile(it) }, "More like", playAll = s.tracks)
+            s.id == "trending" && s.tracks.isNotEmpty() ->
+                OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) }, "Trending now", playAll = s.tracks)
+            s.id == "popular" && s.tracks.size >= 4 ->
+                OmHomeSection.SongColumns("om_${s.id}", s.title, s.tracks, "Top picks in your taste")
+            s.id == "new" && s.tracks.isNotEmpty() ->
+                OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) }, "Fresh drops", playAll = s.tracks)
+            s.id == "discover" && s.tracks.isNotEmpty() ->
+                songCardsSection("om_${s.id}", s.title, "Handpicked for you", s.tracks)
+                    ?: OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) }, "Handpicked for you", playAll = s.tracks)
             s.id == "artists" -> if (s.artists.isEmpty()) null else OmHomeSection.Artists("om_${s.id}", s.title, s.artists)
-            s.id.startsWith("genre_") || s.id.startsWith("more_rel_") -> {
-                val cards = s.tracks.chunked(3).filter { it.size == 3 }.take(4).map { ch ->
-                    OmHomeSongCard("gc_${ch.first().videoUrl}", ch.first().artist.ifBlank { s.title }, "Popular songs", ch.first().thumbnailUrl, ch, null, null)
-                }
-                if (cards.isEmpty()) null else OmHomeSection.SongCards("om_${s.id}", s.title, cards)
-            }
-            else -> if (s.tracks.isEmpty()) null else OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) })
+            s.id.startsWith("genre_") || s.id.startsWith("more_rel_") ->
+                songCardsSection("om_${s.id}", s.title, "Popular songs", s.tracks)
+                    ?: if (s.tracks.isEmpty()) null else OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) }, playAll = s.tracks)
+            else -> if (s.tracks.isEmpty()) null else OmHomeSection.Squares("om_${s.id}", s.title, s.tracks.map { trackTile(it) }, playAll = s.tracks)
         }
     }
 
@@ -449,7 +464,7 @@ internal object OmHomeBuilder {
         val converted = convert(feed)
         val lead = converted.filter { it.key == "om_quick_picks" || it.key == "om_recent" || it.key == "om_similar" }
         val rest = converted.filterNot { it in lead }
-        val recPlaylists = recPlaylistsJob.await()
+        val recPlaylists = recPlaylistsJob.await().take(8)
         val plSection = recPlaylists.takeIf { it.isNotEmpty() }?.let { list ->
             OmHomeSection.Squares(
                 "om_home_recommended_playlists",
@@ -458,7 +473,11 @@ internal object OmHomeBuilder {
                 "Picked from your taste"
             )
         }
-        val out = dedupe(localTop + lead + listOfNotNull(forgottenFavorites(c)) + rest + listOfNotNull(plSection), used)
+        val orbit = listOfNotNull(speedDial(c))
+        val listen = listOfNotNull(listenAgain(c))
+        val quickPicks = lead.filter { it.key == "om_quick_picks" }
+        val basedRows = lead.filterNot { it.key == "om_quick_picks" }
+        val out = dedupe(orbit + quickPicks + listen + basedRows + listOfNotNull(forgottenFavorites(c)) + rest + listOfNotNull(plSection), used)
         out.forEach { used.add(it.key) }
         out
     }
@@ -475,8 +494,9 @@ internal object OmHomeBuilder {
     }
 
     /**
-     * YouTube Music-style endless feed: primarily song recommendations & mixes matching listener's taste,
-     * with only occasional curated playlists (every 3rd batch) so Home stays song-focused.
+     * YouTube Music-style endless feed: rotates across varied song-focused layouts (4-row Quick picks,
+     * spotlight SongCards, 1:1 song rows) matched to the listener's categories, showing at most one
+     * curated playlist shelf every 4th batch instead of endless playlists.
      */
     suspend fun moreBatch(c: android.content.Context, batch: Int, used: MutableSet<String>): List<OmHomeSection> {
         refreshHidden(c)
@@ -490,17 +510,21 @@ internal object OmHomeBuilder {
             val idx = when (stage) { 0 -> n; 1 -> n - 4; else -> n - 9 }
             val cat = cats[idx % cats.size]
             val sections = ArrayList<OmHomeSection>()
-            val songs = try { MusicRecoEngine.categorySongs(c, cat, mutableSetOf(), 12) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-            if (songs.size >= 4) {
-                if (n % 2 == 0) {
-                    sections.add(OmHomeSection.SongColumns("om_more_col_${cat}_${batch}_$n", "$cat mix", songs, "Based on your listening"))
-                } else {
-                    sections.add(OmHomeSection.Squares("om_more_songs_${cat}_${batch}_$n", "$cat picks", songs.map { trackTile(it) }))
-                }
-            }
-            if (n % 3 == 1 || sections.isEmpty()) {
+            val layoutSlot = n % 4
+            if (layoutSlot == 3) {
                 val pls = try { OnlineMusicService.searchHomePlaylists(cat, albums = false, limit = 8) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
-                if (pls.isNotEmpty()) sections.add(OmHomeSection.Squares("om_more_pl_${cat}_${batch}_$n", "$cat playlists", pls.map { playlistTile(it, "Playlist") }))
+                if (pls.isNotEmpty()) sections.add(OmHomeSection.Squares("om_more_pl_${cat}_${batch}_$n", "$cat playlists", pls.map { playlistTile(it, "Playlist") }, "Curated mixes"))
+            } else {
+                val songs = try { MusicRecoEngine.categorySongs(c, cat, mutableSetOf(), 18) } catch (t: kotlinx.coroutines.CancellationException) { throw t } catch (_: Throwable) { emptyList() }
+                if (songs.size >= 4) {
+                    when (layoutSlot) {
+                        0 -> sections.add(OmHomeSection.SongColumns("om_more_col_${cat}_${batch}_$n", "$cat mix", songs, "Based on your listening"))
+                        1 -> (songCardsSection("om_more_cards_${cat}_${batch}_$n", "$cat spotlight", "$cat pick", songs)
+                            ?: OmHomeSection.Squares("om_more_sq_${cat}_${batch}_$n", "$cat picks", songs.map(::trackTile), "Picked for you", playAll = songs))
+                            .let { sections.add(it) }
+                        else -> sections.add(OmHomeSection.Squares("om_more_songs_${cat}_${batch}_$n", "$cat picks", songs.map(::trackTile), "Fresh for you", playAll = songs))
+                    }
+                }
             }
             val out = dedupe(sections, used)
             if (out.isNotEmpty()) {

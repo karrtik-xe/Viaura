@@ -412,16 +412,18 @@ internal fun OmHomeFeed(
                         }
                     }
                     is OmHomeSection.Squares -> {
+                        val visibleItems = section.items.filter { it.visible() }
+                        val playAllList = section.playAll.ifEmpty { visibleItems.mapNotNull { it.track } }.filter { it.videoUrl !in hidden }
                         Column {
                             val playAllTrailing: (@Composable () -> Unit)? =
-                                if (section.playAll.isNotEmpty()) {
-                                    @Composable { OmPlayAll(primary) { onPlayQueue(section.playAll.filter { it.videoUrl !in hidden }) } }
+                                if (playAllList.size >= 3) {
+                                    @Composable { OmPlayAll(primary) { onPlayQueue(playAllList) } }
                                 } else null
                             OmSectionTitle(
                                 section.title, primary, strapline = section.strapline, thumb = section.thumb, isDark = isDark,
                                 trailing = playAllTrailing
                             )
-                            OmSquareRow(section.items.filter { it.visible() }, isDark, primary, secondary, { t -> t.track?.let(onActionTarget) }, ::tileClick)
+                            OmSquareRow(visibleItems, isDark, primary, secondary, { t -> t.track?.let(onActionTarget) }, ::tileClick)
                         }
                     }
                     is OmHomeSection.ArtistRow -> {
@@ -466,9 +468,12 @@ internal fun OmHomeFeed(
                             OmSectionTitle(section.title, primary, trailing = { Text("\u203A", color = primary, fontSize = 28.sp) })
                             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(section.cards.filter { c -> c.tracks.any { it.videoUrl !in hidden } }.distinctBy { it.id }, key = { it.id }) { card ->
+                                    val cardShape = RoundedCornerShape(26.dp)
+                                    val cardFill = if (isDark) Color(0xFF182030).copy(alpha = 0.86f) else Color(0xFFF1F5F9).copy(alpha = 0.94f)
+                                    val cardBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFCBD5E1).copy(alpha = 0.72f)
                                     Column(
-                                        Modifier.width(screenW - 48.dp).clip(RoundedCornerShape(26.dp))
-                                            .background(if (isDark) Color(0xFF241A18) else Color(0xFFF1F5F9)).padding(18.dp)
+                                        Modifier.width(screenW - 48.dp).clip(cardShape)
+                                            .background(cardFill).border(1.dp, cardBorder, cardShape).padding(18.dp)
                                     ) {
                                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                             OmThumb(
@@ -484,7 +489,7 @@ internal fun OmHomeFeed(
                                         }
                                         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
-                                                Text(card.title, color = primary, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(card.title, color = primary, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                 Text(card.subtitle, color = secondary, fontSize = 14.sp, maxLines = 1)
                                             }
                                             Box(
