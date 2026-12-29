@@ -152,7 +152,12 @@ fun AiFeaturesSettingsPanel(
                             secondaryText = secondaryText,
                             borderColor = borderColor,
                             onChange = { key ->
-                                update { it.copy(providerId = key, selectedModelId = "", discoveredModelIds = emptyList()) }
+                                if (key == AiProvider.ANTIGRAVITY.id) {
+                                    apiConfigExpanded = true
+                                    update { it.copy(providerId = key, discoveredModelIds = emptyList()) }
+                                } else {
+                                    update { it.copy(providerId = key, selectedModelId = "", discoveredModelIds = emptyList()) }
+                                }
                                 verifyState = ApiKeyVerificationState.Idle
                                 balanceInfo = null
                                 balanceErrorMessage = null
@@ -183,16 +188,15 @@ fun AiFeaturesSettingsPanel(
                                 )
                                 Spacer(Modifier.width(12.dp))
                             }
+                            val isAgy = settings.provider == AiProvider.ANTIGRAVITY
+                            val agyStatus = if (settings.isAntigravityConnected) "Connected" else "Tap to set up & sign in"
                             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("API Configuration", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                Text(if (isAgy) "Antigravity Setup" else "API Configuration", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    when (verifyState) {
-                                        is ApiKeyVerificationState.Verified -> "Verified"
-                                        else -> "Tap to configure"
-                                    },
+                                    if (isAgy) agyStatus else when (verifyState) { is ApiKeyVerificationState.Verified -> "Verified"; else -> "Tap to configure" },
                                     fontSize = 12.sp,
-                                    color = if (verifyState is ApiKeyVerificationState.Verified) Color(0xFF10B981) else secondaryText
+                                    color = if ((isAgy && settings.isAntigravityConnected) || (!isAgy && verifyState is ApiKeyVerificationState.Verified)) Color(0xFF10B981) else secondaryText
                                 )
                             }
                             StyledIcon(
@@ -212,6 +216,12 @@ fun AiFeaturesSettingsPanel(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Spacer(Modifier.height(8.dp))
+                                if (settings.provider == AiProvider.ANTIGRAVITY) {
+                                    AntigravitySettingsCard(
+                                        settings = settings, isDark = isDark, borderColor = borderColor,
+                                        primaryText = primaryText, secondaryText = secondaryText, onUpdateSettings = ::update
+                                    )
+                                } else {
                                 Box(
                                     modifier = Modifier
                                     .fillMaxWidth()
@@ -537,7 +547,7 @@ fun AiFeaturesSettingsPanel(
                                     update { it.copy(selectedModelId = key) }
                                 }
                             )
-
+                            }
                             Spacer(Modifier.height(4.dp))
                         }
                     }
@@ -567,6 +577,7 @@ fun AiFeaturesSettingsPanel(
                                 drawableRes = R.drawable.viaura_aitranslate,
                                 title = "AI Subtitle Translate",
                                 subtitle = if (settings.hasUsableModel) "Translate the currently selected subtitle track"
+                                           else if (settings.provider == AiProvider.ANTIGRAVITY) "Connect your Antigravity account first"
                                            else "Select and verify a provider model first",
                                 checked = settings.subtitleTranslateEnabled,
                                 enabled = settings.hasUsableModel,

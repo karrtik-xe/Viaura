@@ -24,13 +24,35 @@ data class AiFeaturesSettings(
     val bulkRenameEnabled: Boolean = false,
     val sourceLanguageCode: String = "auto",
     val translateLanguageCode: String = "hi",
-    val customPrompt: String = ""
+    val customPrompt: String = "",
+
+    val antigravitySignedIn: Boolean = false,
+    val antigravityUserName: String = "",
+    val antigravityUserEmail: String = "",
+    val antigravityUserTier: String = "",
+    val antigravityCliVersion: String = "",
+    val antigravityAutoModel: Boolean = true,
+    val antigravitySelectedModelLabel: String = "",
+    val antigravityModelsJson: String = ""
 ) {
     val provider: AiProvider get() = AiProvider.fromId(providerId)
 
-    /** Translate is only allowed once a cloud model is actually selected and API key is present. */
+    /** True once Antigravity CLI version is installed and account sign-in metadata is persisted. */
+    val isAntigravityConnected: Boolean
+        get() = antigravityCliVersion.isNotBlank() &&
+            (antigravitySignedIn || antigravityUserEmail.isNotBlank() || antigravityUserName.isNotBlank())
+
+    /**
+     * Translate is allowed when:
+     * - Antigravity is selected and connected (CLI installed + signed in), even if GetUserStatus was blank/slow; OR
+     * - A cloud API provider has both a selected model and an API key.
+     */
     val hasUsableModel: Boolean
-        get() = selectedModelId.isNotBlank() && hasApiKey
+        get() = if (provider == AiProvider.ANTIGRAVITY) {
+            isAntigravityConnected
+        } else {
+            selectedModelId.isNotBlank() && hasApiKey
+        }
 }
 
 object AiFeaturesSettingsStore {
@@ -51,6 +73,15 @@ object AiFeaturesSettingsStore {
         const val SOURCE_LANG = "source_language_code"
         const val TRANSLATE_LANG = "translate_language_code"
         const val CUSTOM_PROMPT = "custom_prompt"
+
+        const val AGY_SIGNED_IN = "antigravity_signed_in"
+        const val AGY_USER_NAME = "antigravity_user_name"
+        const val AGY_USER_EMAIL = "antigravity_user_email"
+        const val AGY_USER_TIER = "antigravity_user_tier"
+        const val AGY_CLI_VERSION = "antigravity_cli_version"
+        const val AGY_AUTO_MODEL = "antigravity_auto_model"
+        const val AGY_SELECTED_LABEL = "antigravity_selected_model_label"
+        const val AGY_MODELS_JSON = "antigravity_models_json"
     }
 
     private fun prefs(context: Context): SharedPreferences =
@@ -73,7 +104,15 @@ object AiFeaturesSettingsStore {
             bulkRenameEnabled = p.getBoolean(Keys.BULK_RENAME, false),
             sourceLanguageCode = p.getString(Keys.SOURCE_LANG, "auto") ?: "auto",
             translateLanguageCode = p.getString(Keys.TRANSLATE_LANG, "hi") ?: "hi",
-            customPrompt = p.getString(Keys.CUSTOM_PROMPT, "") ?: ""
+            customPrompt = p.getString(Keys.CUSTOM_PROMPT, "") ?: "",
+            antigravitySignedIn = p.getBoolean(Keys.AGY_SIGNED_IN, false),
+            antigravityUserName = p.getString(Keys.AGY_USER_NAME, "") ?: "",
+            antigravityUserEmail = p.getString(Keys.AGY_USER_EMAIL, "") ?: "",
+            antigravityUserTier = p.getString(Keys.AGY_USER_TIER, "") ?: "",
+            antigravityCliVersion = p.getString(Keys.AGY_CLI_VERSION, "") ?: "",
+            antigravityAutoModel = p.getBoolean(Keys.AGY_AUTO_MODEL, true),
+            antigravitySelectedModelLabel = p.getString(Keys.AGY_SELECTED_LABEL, "") ?: "",
+            antigravityModelsJson = p.getString(Keys.AGY_MODELS_JSON, "") ?: ""
         )
     }
 
@@ -91,6 +130,31 @@ object AiFeaturesSettingsStore {
             putString(Keys.SOURCE_LANG, settings.sourceLanguageCode)
             putString(Keys.TRANSLATE_LANG, settings.translateLanguageCode)
             putString(Keys.CUSTOM_PROMPT, settings.customPrompt)
+            putBoolean(Keys.AGY_SIGNED_IN, settings.antigravitySignedIn)
+            putString(Keys.AGY_USER_NAME, settings.antigravityUserName)
+            putString(Keys.AGY_USER_EMAIL, settings.antigravityUserEmail)
+            putString(Keys.AGY_USER_TIER, settings.antigravityUserTier)
+            putString(Keys.AGY_CLI_VERSION, settings.antigravityCliVersion)
+            putBoolean(Keys.AGY_AUTO_MODEL, settings.antigravityAutoModel)
+            putString(Keys.AGY_SELECTED_LABEL, settings.antigravitySelectedModelLabel)
+            putString(Keys.AGY_MODELS_JSON, settings.antigravityModelsJson)
+            apply()
+        }
+    }
+
+    /** Clears persisted Antigravity auth metadata (and optionally CLI version on uninstall). */
+    fun clearAntigravityAuth(context: Context, clearVersion: Boolean = false) {
+        prefs(context).edit().apply {
+            putBoolean(Keys.AGY_SIGNED_IN, false)
+            putString(Keys.AGY_USER_NAME, "")
+            putString(Keys.AGY_USER_EMAIL, "")
+            putString(Keys.AGY_USER_TIER, "")
+            putString(Keys.AGY_MODELS_JSON, "")
+            putString(Keys.AGY_SELECTED_LABEL, "")
+            if (clearVersion) putString(Keys.AGY_CLI_VERSION, "")
+            if (prefs(context).getString(Keys.PROVIDER_ID, "") == AiProvider.ANTIGRAVITY.id) {
+                putString(Keys.SELECTED_MODEL, "")
+            }
             apply()
         }
     }

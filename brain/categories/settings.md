@@ -10,7 +10,12 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `ai/AiProviderCatalog.kt` | Supported cloud AI providers, models, and verification states | `AiProvider`, `AiModelInfo`, `BestModelSelector` | 68 |
 | `ai/AiProviderHttpGateway.kt` | HTTP client calling OpenAI/Gemini/Anthropic/Groq/etc. APIs | `AiProviderService` | 354 |
 | `ai/AiSettingsPrefsStore.kt` | Persisted preferences for Settings > Advanced > AI Features | `AiFeaturesSettings`, `AiFeaturesSettingsStore` | 107 |
-| `ai/AiSubtitleTranslator.kt` | Format-preserving AI subtitle cue translation pipeline | `SubtitleTranslationService` | 374 |
+| `ai/AiSubtitleTranslator.kt` | Format-preserving AI subtitle cue translation pipeline | `SubtitleTranslationService` | 591 |
+| `ai/AntigravityCliManager.kt` | On-demand SHA-512 verified `agy` CLI downloader & extractor | `AntigravityCliState`, `AntigravityCliManager` | 375 |
+| `ai/AntigravityForegroundService.kt` | Foreground service + WakeLock keeping OAuth & translation alive | `AntigravityForegroundService` | 177 |
+| `ai/AntigravityHubClient.kt` | Isolated `agy --hub` supervisor, Chrome OAuth & RPC client | `AntigravityAuthState`, `AntigravityHubClient` | 812 |
+| `ai/AntigravityHubModelsAndTranslate.kt` | `GetAvailableModels` discovery & headless cascade translation RPC | `ensureModelsLoaded`, `loadModels`, `pickFastestModel`, `translateStructuredWithHub` | 355 |
+| `ai/AntigravityLoopbackProxy.kt` | Loopback HTTP CONNECT proxy with activeNetwork + raw-IP DoH DNS | `AntigravityLoopbackProxy` | 350 |
 | `ai/ApiKeyKeystoreVault.kt` | Encrypts AI API keys at rest via Android Keystore AES | `ApiKeyCrypto` | 67 |
 | `ai/TranslationLanguageCatalog.kt` | Supported translation languages and per-track status | `TrackTranslationStatus`, `TranslateLanguages` | 89 |
 | `settings/SettingsXmlBackupManager.kt` | Full XML settings export and import serializer | `ViauraSettingsXmlManager` | 952 |
@@ -21,6 +26,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/advanced/AdvancedSettingsTabPanel.kt` | Advanced settings tab host | `AdvancedSettingsPanel` | 531 |
 | `settings/ai/AiFeaturesSettingsTab.kt` | AI provider, model, API key, and prompt settings tab | `AiFeaturesSettingsPanel` | 987 |
 | `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 365 |
+| `settings/ai/AntigravitySettingsCard.kt` | Full-width Antigravity CLI, Chrome OAuth & Model Selector card | `AntigravitySettingsCard` | 485 |
 | `settings/appearance/AppearanceExtraSections.kt` | Extra appearance section cards and choice chips | `SectionLabel`, `SectionCard`, `ChoiceChip` | 280 |
 | `settings/appearance/ThemeGradientEditorPanel.kt` | 3-color gradient editor for custom app themes | `ThemeGradientEditorPanel` | 418 |
 | `settings/appearance/ThemePreviewControlsCard.kt` | Live theme & slider/switch preview card with double-tap toggle | `ThemeGradientPresets`, `ThemePreviewControls` | 352 |

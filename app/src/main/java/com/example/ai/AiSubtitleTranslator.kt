@@ -2,6 +2,11 @@ package com.example.ai
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -10,6 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Format-preserving subtitle translation pipeline.
@@ -52,7 +58,8 @@ object SubtitleTranslationService {
         }
 
         val original = sourceFile.readText(Charsets.UTF_8)
-        val entries = parseEntries(original, sourceFile.extension.lowercase(Locale.US))
+        val ext = sourceFile.extension.lowercase(Locale.US)
+        val entries = parseEntries(original, ext)
         if (entries.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("No translatable subtitle dialogue was found"))
         }
@@ -60,61 +67,111 @@ object SubtitleTranslationService {
         val target = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }
             ?: return@withContext Result.failure(IllegalArgumentException("Unsupported target language"))
         val source = TranslateLanguages.ALL.firstOrNull { it.code == settings.sourceLanguageCode }
+        val sourceLabel = source?.label ?: "auto-detect"
 
         val translated = Array<String?>(entries.size) { null }
-        val batchSize = 8
-        var completed = 0
 
-        entries.chunked(batchSize).forEach { batch ->
-            currentCoroutineContext().ensureActive()
-            val protected = batch.map { protectFormatting(it.dialogue) }
-            val requestPayload = JSONArray()
-            protected.forEachIndexed { index, item ->
-                requestPayload.put(
-                    JSONObject()
-                        .put("id", batch[index].id)
-                        .put("text", item.promptText)
-                )
+        if (settings.provider == AiProvider.ANTIGRAVITY) {
+            val candidates = AntigravityHubClient.prepareForTranslation(context, settings)
+                .getOrElse { return@withContext Result.failure(it) }
+            try {
+                val batchSize = 50
+                val chunks = entries.chunked(batchSize)
+                val semaphore = Semaphore(3)
+                val completedCount = AtomicInteger(0)
+                val progressLock = Any()
+                var maxReported = 0
+
+                val chunkResults = coroutineScope {
+                    chunks.map { chunk ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                currentCoroutineContext().ensureActive()
+                                translateAntigravityBatchRecursive(
+                                    context = context,
+                                    batch = chunk,
+                                    ext = ext,
+                                    sourceLabel = sourceLabel,
+                                    targetLabel = target.label,
+                                    customPrompt = settings.customPrompt,
+                                    modelCandidates = candidates
+                                ).onSuccess { mapped ->
+                                    mapped.forEach { (id, text) -> translated[id] = text }
+                                    val done = completedCount.addAndGet(mapped.size)
+                                    synchronized(progressLock) {
+                                        if (done > maxReported) {
+                                            maxReported = done
+                                            onProgress(TranslationProgress(done, entries.size))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+                chunkResults.firstOrNull { it.isFailure }?.exceptionOrNull()?.let { err ->
+                    return@withContext Result.failure(err)
+                }
+            } finally {
+                AntigravityHubClient.finishTranslation(context)
             }
-
+        } else {
+            val batchSize = 8
+            var completed = 0
             val key = AiFeaturesSettingsStore.readApiKey(context)
-            val result = AiProviderService.translateStructured(
-                provider = settings.provider,
-                apiKey = key,
-                modelId = settings.selectedModelId,
-                customBaseUrl = settings.customBaseUrl,
-                sourceLanguageLabel = source?.label ?: "auto-detect",
-                targetLanguageLabel = target.label,
-                items = requestPayload,
-                customPrompt = settings.customPrompt
-            )
 
-            val map = result.getOrElse { return@withContext Result.failure(it) }
-            if (map.size != batch.size || batch.any { !map.containsKey(it.id) }) {
-                return@withContext Result.failure(IllegalStateException("Translation response did not preserve subtitle entry mapping"))
-            }
+            entries.chunked(batchSize).forEach { batch ->
+                currentCoroutineContext().ensureActive()
+                val protected = batch.map { protectFormatting(it.dialogue) }
+                val requestPayload = JSONArray()
+                protected.forEachIndexed { index, item ->
+                    requestPayload.put(
+                        JSONObject()
+                            .put("id", batch[index].id)
+                            .put("text", item.promptText)
+                    )
+                }
 
-            batch.forEachIndexed { localIndex, entry ->
-                val raw = map[entry.id] ?: ""
-                val restored = protected[localIndex].restore(raw)
-                if (restored.isBlank() && entry.dialogue.isNotBlank()) {
-                    return@withContext Result.failure(IllegalStateException("Translator returned an empty subtitle cue"))
+                val result = AiProviderService.translateStructured(
+                    provider = settings.provider,
+                    apiKey = key,
+                    modelId = settings.selectedModelId,
+                    customBaseUrl = settings.customBaseUrl,
+                    sourceLanguageLabel = sourceLabel,
+                    targetLanguageLabel = target.label,
+                    items = requestPayload,
+                    customPrompt = settings.customPrompt
+                )
+
+                val map = result.getOrElse { return@withContext Result.failure(it) }
+                if (map.size != batch.size || batch.any { !map.containsKey(it.id) }) {
+                    return@withContext Result.failure(IllegalStateException("Translation response did not preserve subtitle entry mapping"))
                 }
-                if (!validateProtectedTokens(protected[localIndex].promptText, raw)) {
-                    return@withContext Result.failure(IllegalStateException("Translator modified protected subtitle formatting"))
+
+                batch.forEachIndexed { localIndex, entry ->
+                    val raw = map[entry.id] ?: ""
+                    val restored = protected[localIndex].restore(raw)
+                    if (restored.isBlank() && entry.dialogue.isNotBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Translator returned an empty subtitle cue"))
+                    }
+                    if (!validateProtectedTokens(protected[localIndex].promptText, raw)) {
+                        return@withContext Result.failure(IllegalStateException("Translator modified protected subtitle formatting"))
+                    }
+                    translated[entry.id] = restored
                 }
-                translated[entry.id] = restored
+                completed += batch.size
+                onProgress(TranslationProgress(completed, entries.size))
             }
-            completed += batch.size
-            onProgress(TranslationProgress(completed, entries.size))
         }
 
         var output = original
         var cursor = 0
-        // Apply replacements in source order. This matters when two cues contain identical
-        // dialogue: a global String.replace would otherwise translate the wrong occurrence.
+        // Apply replacements in source order using entry.replace(...) so timing lines,
+        // ASS Dialogue headers, styles and metadata remain byte-for-byte intact.
         entries.forEach { entry ->
-            val replacement = translated[entry.id] ?: entry.dialogue
+            val rawPayload = translated[entry.id] ?: entry.dialogue
+            val safePayload = sanitizeTranslatedPayload(rawPayload, ext)
+            val replacement = entry.replace(safePayload)
             val at = output.indexOf(entry.original, cursor)
             if (at < 0) {
                 return@withContext Result.failure(IllegalStateException("Could not map translated subtitle entry ${entry.id} back to the source"))
@@ -135,16 +192,166 @@ object SubtitleTranslationService {
         )
     }
 
+    private suspend fun translateAntigravityBatchRecursive(
+        context: Context,
+        batch: List<Entry>,
+        ext: String,
+        sourceLabel: String,
+        targetLabel: String,
+        customPrompt: String,
+        modelCandidates: List<String>
+    ): Result<Map<Int, String>> {
+        currentCoroutineContext().ensureActive()
+        val protected = batch.map { protectFormatting(it.dialogue) }
+        val requestPayload = JSONArray()
+        protected.forEachIndexed { index, item ->
+            requestPayload.put(
+                JSONObject()
+                    .put("id", batch[index].id)
+                    .put("text", item.promptText)
+            )
+        }
+        val expectedIds = batch.map { it.id }.toSet()
+        val prompt = buildCompactAntigravityPrompt(sourceLabel, targetLabel, requestPayload, customPrompt)
+
+        val result = AntigravityHubClient.translateStructuredWithHub(
+            context = context,
+            prompt = prompt,
+            expectedIds = expectedIds,
+            initialCandidates = modelCandidates,
+            parseResponse = ::parseAntigravityJsonResponse
+        )
+
+        if (result.isSuccess) {
+            val map = result.getOrThrow()
+            val out = LinkedHashMap<Int, String>(batch.size)
+            var formatErr: String? = null
+            batch.forEachIndexed { localIndex, entry ->
+                val raw = map[entry.id] ?: ""
+                val restored = protected[localIndex].restore(raw)
+                if (restored.isBlank() && entry.dialogue.isNotBlank()) {
+                    formatErr = "Translator returned an empty subtitle cue"
+                } else if (!validateProtectedTokens(protected[localIndex].promptText, raw)) {
+                    formatErr = "Translator modified protected subtitle formatting"
+                } else {
+                    out[entry.id] = sanitizeTranslatedPayload(restored, ext)
+                }
+            }
+            if (formatErr == null && out.size == batch.size) return Result.success(out)
+            if (batch.size <= 1) return Result.failure(IllegalStateException(formatErr ?: "Translation mapping failed"))
+            // Format mismatch on batch: split in half
+        } else {
+            val err = result.exceptionOrNull() ?: IllegalStateException("Translation failed")
+            if (isFatalError(err.message) || batch.size <= 1) {
+                return Result.failure(err)
+            }
+        }
+
+        // Transient or format error: split batch (50 -> 25 -> 12 -> 6 -> 3 -> 1)
+        val mid = (batch.size / 2).coerceAtLeast(1)
+        val left = translateAntigravityBatchRecursive(
+            context, batch.subList(0, mid), ext, sourceLabel, targetLabel, customPrompt, modelCandidates
+        ).getOrElse { return Result.failure(it) }
+        val right = translateAntigravityBatchRecursive(
+            context, batch.subList(mid, batch.size), ext, sourceLabel, targetLabel, customPrompt, modelCandidates
+        ).getOrElse { return Result.failure(it) }
+        return Result.success(LinkedHashMap<Int, String>(left.size + right.size).apply {
+            putAll(left)
+            putAll(right)
+        })
+    }
+
+    private fun buildCompactAntigravityPrompt(
+        sourceLabel: String,
+        targetLabel: String,
+        items: JSONArray,
+        customPrompt: String
+    ): String = buildString {
+        append("Translate subtitle cues from ").append(sourceLabel).append(" to ").append(targetLabel).append(". ")
+        append("Return ONLY raw JSON: {\"translations\":[{\"id\":0,\"text\":\"...\"}]}. ")
+        append("One result per input id. Keep names, numbers, URLs, emojis, line breaks, and every ⟦FMT_N⟧ token verbatim. No explanations or fences.")
+        if (customPrompt.isNotBlank()) {
+            append(" Rules: ").append(customPrompt.trim())
+        }
+        append("\n").append(items)
+    }
+
+    private fun parseAntigravityJsonResponse(raw: String, expectedIds: Set<Int>): Result<Map<Int, String>> {
+        val trimmed = raw.trim()
+            .removePrefix("```json").removePrefix("```")
+            .removeSuffix("```").trim()
+        val jsonStart = trimmed.indexOf('{')
+        val jsonEnd = trimmed.lastIndexOf('}')
+        val cleaned = if (jsonStart >= 0 && jsonEnd > jsonStart) trimmed.substring(jsonStart, jsonEnd + 1) else trimmed
+        return try {
+            val root = JSONObject(cleaned)
+            val arr = root.optJSONArray("translations")
+                ?: return Result.failure(IllegalStateException("Missing translations array"))
+            val result = LinkedHashMap<Int, String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: return Result.failure(IllegalStateException("Invalid translation item"))
+                val id = item.optInt("id", -1)
+                val text = item.optString("text", "")
+                if (id !in expectedIds || id in result || text.isEmpty()) {
+                    return Result.failure(IllegalStateException("Invalid or duplicate translation id"))
+                }
+                result[id] = text
+            }
+            if (result.keys != expectedIds) {
+                return Result.failure(IllegalStateException("Missing or extra subtitle translations"))
+            }
+            Result.success(result)
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException("Malformed structured translation response", e))
+        }
+    }
+
+    private fun sanitizeTranslatedPayload(text: String, ext: String): String {
+        val normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+        return when (ext.lowercase(Locale.US)) {
+            "ass", "ssa" -> normalized.replace("\n", "\\N")
+            "srt", "vtt", "sbv" -> normalized.replace(Regex("""\n[ \t]*\n+"""), "\n").trim('\n')
+            "lrc" -> normalized.replace("\n", " ")
+            "sub" -> normalized.replace("\n", "|")
+            else -> normalized
+        }
+    }
+
+    private fun isFatalError(message: String?): Boolean {
+        val m = message?.lowercase(Locale.US).orEmpty()
+        if (m.isBlank()) return false
+        val fatalTerms = listOf(
+            "not signed in",
+            "not installed",
+            "unauthorized",
+            "http 401",
+            "http 402",
+            "http 429",
+            "quota",
+            "rate limit",
+            "resource_exhausted",
+            "resource exhausted",
+            "not eligible",
+            "verification",
+            "permission",
+            "timed out",
+            "terminated due to error",
+            "unknown model",
+            "api key"
+        )
+        return fatalTerms.any { m.contains(it) }
+    }
+
     fun validateTranslatedSubtitle(source: File, translated: File): Result<Unit> {
         if (!translated.exists() || translated.length() == 0L) {
             return Result.failure(IllegalStateException("Translated subtitle file is empty"))
         }
-        val sourceText = source.readText(Charsets.UTF_8)
-        val translatedText = translated.readText(Charsets.UTF_8)
+        val sourceText = source.readText(Charsets.UTF_8).replace("\r\n", "\n").replace("\r", "\n")
+        val translatedText = translated.readText(Charsets.UTF_8).replace("\r\n", "\n").replace("\r", "\n")
         val sourceEntries = parseEntries(sourceText, source.extension.lowercase(Locale.US))
         val translatedEntries = parseEntries(translatedText, translated.extension.lowercase(Locale.US))
         if (sourceEntries.size != translatedEntries.size) {
-            return Result.failure(IllegalStateException("Subtitle entry count changed"))
+            return Result.failure(IllegalStateException("Subtitle entry count changed (${sourceEntries.size} -> ${translatedEntries.size})"))
         }
         sourceEntries.zip(translatedEntries).forEach { (a, b) ->
             if (a.id != b.id) return Result.failure(IllegalStateException("Subtitle entry mapping changed"))
@@ -161,7 +368,16 @@ object SubtitleTranslationService {
         return when (ext) {
             "ass", "ssa" -> content.lineSequence()
                 .filter { it.trimStart().startsWith("Dialogue:", true) || it.trimStart().startsWith("Comment:", true) }
-                .map { it.substringBeforeLast(',') }
+                .map { line ->
+                    val colon = line.indexOf(':')
+                    if (colon < 0) line
+                    else {
+                        val prefix = line.substring(0, colon + 1)
+                        val payload = line.substring(colon + 1)
+                        val commas = payload.withIndex().filter { it.value == ',' }.map { it.index }
+                        if (commas.size >= 9) prefix + payload.substring(0, commas[8] + 1) else line
+                    }
+                }
                 .toList()
             "smi" -> Regex("""(?is)<SYNC\b[^>]*>""").findAll(content).map { it.value.lowercase() }.toList()
             "ttml", "dfxp", "xml" -> Regex("""(?is)<p\b[^>]*(?:begin|end|dur)=[^>]*>""").findAll(content).map { it.value.lowercase() }.toList()
@@ -192,13 +408,14 @@ object SubtitleTranslationService {
         val blocks = Regex("""(?s)(?:^|\r?\n\r?\n)(.+?)(?=\r?\n\r?\n|\z)""")
             .findAll(content).map { it.groupValues[1] }.toList()
         val result = mutableListOf<Entry>()
-        blocks.forEachIndexed { index, block ->
+        blocks.forEach { block ->
             val lines = block.split("\n", "\r\n").toMutableList()
             val timingIndex = lines.indexOfFirst { it.contains("-->") }
             if (timingIndex >= 0 && timingIndex + 1 < lines.size) {
                 val text = lines.subList(timingIndex + 1, lines.size).joinToString("\n")
                 if (text.isNotBlank()) {
-                    result += Entry(index, block, text) { translated ->
+                    val id = result.size
+                    result += Entry(id, block, text) { translated ->
                         lines.subList(timingIndex + 1, lines.size).clear()
                         lines.addAll(translated.split("\n"))
                         lines.joinToString("\n")
