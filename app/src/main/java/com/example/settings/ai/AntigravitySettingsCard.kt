@@ -75,6 +75,10 @@ import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.AntigravityCliManager
 import com.example.ai.AntigravityCliState
 import com.example.ai.AntigravityHubClient
+import com.example.ai.ensureModelsLoaded
+import com.example.ai.loadModels
+import com.example.ai.parseModelsJson
+import com.example.ai.pickFastestModel
 import com.example.ui.theme.AccentSkyBlue
 import kotlinx.coroutines.launch
 
