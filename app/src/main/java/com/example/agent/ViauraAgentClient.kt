@@ -1,0 +1,183 @@
+package com.example.agent
+
+import android.content.Context
+import android.net.Uri
+import com.example.ai.AntigravityCliManager
+import com.example.ai.AntigravityForegroundService
+import com.example.ai.AntigravityHubClient
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+/**
+ * Persistent-cascade RPC client talking exclusively to AntigravityHubClient for multi-turn agent chat.
+ * Uses structured JSON tool-calling (never grants raw shell command execution).
+ * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
+ */
+internal object ViauraAgentClient {
+
+    data class AgentReply(
+        val cascadeId: String,
+        val replyText: String,
+        val actions: JSONArray?
+    )
+
+    private const val SYSTEM_PROMPT = """
+You are Viaura AI, the built-in assistant inside the Viaura Android video/audio player.
+Reply briefly in the user's language (easy conversational Hindustani/English if user writes Hinglish/Hindi).
+Do NOT use any CLI tools or shell commands.
+ALWAYS respond with ONLY a valid JSON object (no markdown fences) in this exact format:
+{"reply":"short helpful answer","actions":[]}
+
+Available safe actions inside "actions":
+- {"type":"play_last_video"} — play the last watched video
+- {"type":"play_video","query":"name"} — play a matching library video
+- {"type":"set_setting","key":"amoled|darkMode|liquidGlass|haptics|backgroundPlayback|showRecentsTab|showMediaServersTab|showMusicTab|autoSkipIntro|autoSkipOutro|rememberBrightness|autoPip|videoMiniPlayer|pinnedLayout|deband|smoothMotion|autoFrameRate|audioPassthrough|brightnessGestures|volumeGestures|pinchToZoom|holdMultiSpeed|lockScreenSingleTapPlayPause|enableDoubleTap|anime4k","value":true}
+- {"type":"open_settings"} — open Settings Dashboard
+- {"type":"navigate_tab","tab":"HOME|MUSIC|PLAYLISTS|NETWORK|DOWNLOADS"}
+- {"type":"propose_rename","items":[{"path":"/abs/path","newName":"new.mkv"}]} — ALWAYS propose preview, never claim already renamed
+- {"type":"translate_subtitle","path":"/abs/path.srt","targetLang":"hi"} — translate subtitle file in background
+Only include actions when the user actually asked for them.
+"""
+
+    private fun send(method: String, body: JSONObject): JSONObject {
+        repeat(4) {
+            try {
+                return AntigravityHubClient.rpc(method, body)
+            } catch (e: AntigravityHubClient.RpcException) {
+                val field = Regex("""unknown field \\?"(\w+)""").find(e.message.orEmpty())?.groupValues?.get(1)
+                if (field == null || !removeField(body, field)) throw e
+            }
+        }
+        return AntigravityHubClient.rpc(method, body)
+    }
+
+    private fun removeField(node: JSONObject, field: String): Boolean {
+        if (node.remove(field) != null) return true
+        return node.keys().asSequence().toList().any { k ->
+            (node.opt(k) as? JSONObject)?.let { removeField(it, field) } == true
+        }
+    }
+
+    suspend fun sendTurn(
+        context: Context,
+        existingCascadeId: String,
+        userMessage: String,
+        hostContext: String,
+        selectedModelId: String
+    ): AgentReply {
+        if (!AntigravityCliManager.isInstalled(context)) {
+            throw IOException("Install Antigravity CLI in Settings > Advanced > AI Features first")
+        }
+        AntigravityForegroundService.acquire(context, "Viaura AI", "Thinking...")
+        try {
+            AntigravityHubClient.ensureHub(context)
+            if (AntigravityHubClient.isSignedInNow() == false) {
+                throw IOException("Sign in to Antigravity in Settings > Advanced > AI Features first")
+            }
+            val models = AntigravityHubClient.ui.value.models.ifEmpty {
+                runCatching { AntigravityHubClient.fetchModels(context, false) }.getOrDefault(emptyList())
+            }
+            val chosenModelId = selectedModelId.takeIf { id -> models.any { it.id == id } }
+                ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
+
+            val uri = Uri.fromFile(AntigravityHubClient.workspace(context)).toString()
+            var cascadeId = existingCascadeId
+            if (cascadeId.isBlank()) {
+                val started = send(
+                    "StartCascade",
+                    JSONObject().put("source", "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT")
+                        .put("workspaceUris", JSONArray().put(uri))
+                )
+                cascadeId = started.optString("cascadeId").ifBlank {
+                    throw IOException("Antigravity could not start chat session")
+                }
+            }
+
+            val fullPrompt = buildString {
+                if (existingCascadeId.isBlank()) append(SYSTEM_PROMPT.trim()).append("\n\n")
+                append("[Viaura Context]\n").append(hostContext).append("\n\n")
+                append("[User]\n").append(userMessage)
+            }
+
+            val planner = JSONObject()
+                .put("useAiCredits", false)
+                .put("supportsLatexRendering", false)
+                .put(
+                    "toolConfig", JSONObject()
+                        .put("runCommand", JSONObject().put("autoCommandConfig",
+                            JSONObject().put("autoExecutionPolicy", "CASCADE_COMMANDS_AUTO_EXECUTION_OFF")))
+                        .put("notifyUser", JSONObject())
+                )
+            if (chosenModelId.isNotBlank()) {
+                planner.put("requestedModel", JSONObject().put("model", chosenModelId))
+            }
+
+            send(
+                "SendUserCascadeMessage",
+                JSONObject().put("cascadeId", cascadeId)
+                    .put("items", JSONArray().put(JSONObject().put("text", fullPrompt)))
+                    .put("overrideWorkspaceUris", JSONArray().put(uri))
+                    .put(
+                        "cascadeConfig", JSONObject().put("plannerConfig", planner)
+                            .put("executorConfig", JSONObject().put("useCoreDirect", true))
+                            .put("conversationHistoryConfig", JSONObject())
+                    )
+            )
+
+            val begin = System.currentTimeMillis()
+            while (System.currentTimeMillis() - begin < 150_000) {
+                delay(if (System.currentTimeMillis() - begin < 3000) 150 else 250)
+                val response = AntigravityHubClient.rpc("GetCascadeTrajectory", JSONObject().put("cascadeId", cascadeId))
+                val steps = response.optJSONObject("trajectory")?.optJSONArray("steps") ?: continue
+                var answer = ""
+                for (i in 0 until steps.length()) {
+                    val step = steps.getJSONObject(i)
+                    step.optJSONObject("errorMessage")?.let { err ->
+                        val obj = err.optJSONObject("error") ?: err
+                        val text = listOf("shortError", "modelErrorMessage", "details", "message", "userErrorMessage")
+                            .firstNotNullOfOrNull { obj.optString(it).takeIf { s -> s.isNotBlank() } }
+                            ?: "Agent error"
+                        throw IOException(AntigravityHubClient.sanitize(text))
+                    }
+                    step.optJSONObject("plannerResponse")?.let {
+                        answer = it.optString("modifiedResponse").ifBlank { it.optString("response") }
+                    }
+                }
+                if (response.optString("status") == "CASCADE_RUN_STATUS_IDLE" && answer.isNotBlank()) {
+                    return parseReply(cascadeId, answer)
+                }
+            }
+            throw IOException("Antigravity response timed out")
+        } finally {
+            AntigravityForegroundService.release(context)
+        }
+    }
+
+    fun deleteCascade(cascadeId: String) {
+        if (cascadeId.isBlank()) return
+        runCatching {
+            val body = JSONObject().put("cascadeId", cascadeId)
+            AntigravityHubClient.rpc("CancelCascadeInvocation", body)
+            AntigravityHubClient.rpc("DeleteCascadeTrajectory", body)
+        }
+    }
+
+    private fun parseReply(cascadeId: String, raw: String): AgentReply {
+        val cleaned = raw.trim()
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        if (start in 0 until end) {
+            val obj = runCatching { JSONObject(cleaned.substring(start, end + 1)) }.getOrNull()
+            if (obj != null && (obj.has("reply") || obj.has("actions"))) {
+                return AgentReply(
+                    cascadeId = cascadeId,
+                    replyText = obj.optString("reply").ifBlank { "Done." },
+                    actions = obj.optJSONArray("actions")
+                )
+            }
+        }
+        return AgentReply(cascadeId = cascadeId, replyText = cleaned, actions = null)
+    }
+}

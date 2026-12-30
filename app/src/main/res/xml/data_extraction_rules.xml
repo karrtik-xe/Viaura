@@ -8,7 +8,9 @@
         <exclude domain="sharedpref" path="viaura_online_subtitles.xml" />
         <exclude domain="sharedpref" path="viaura_audio_preferences.xml" />
         <exclude domain="sharedpref" path="viaura_private_vault_secure.xml" />
+        <exclude domain="sharedpref" path="viaura_agent_prefs.xml" />
         <exclude domain="file" path="vault_registry.json" />
+        <exclude domain="file" path="agent_chats.json" />
         <exclude domain="file" path="antigravity" />
         <exclude domain="file" path="translation_memory" />
     </cloud-backup>
@@ -20,7 +22,9 @@
         <exclude domain="sharedpref" path="viaura_online_subtitles.xml" />
         <exclude domain="sharedpref" path="viaura_audio_preferences.xml" />
         <exclude domain="sharedpref" path="viaura_private_vault_secure.xml" />
+        <exclude domain="sharedpref" path="viaura_agent_prefs.xml" />
         <exclude domain="file" path="vault_registry.json" />
+        <exclude domain="file" path="agent_chats.json" />
         <exclude domain="file" path="antigravity" />
         <exclude domain="file" path="translation_memory" />
     </device-transfer>

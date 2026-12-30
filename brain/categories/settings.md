@@ -2,11 +2,20 @@
 
 ## 1. Purpose & Folders Covered
 Manages the Settings dashboard, all settings tabs (Appearance, Folders, Subtitles, Player/Gestures, Advanced, AI Features, About), central `AppViewModel` / `UiState` / `PlayerSettings`, SharedPreferences persistence, XML settings export/import, 3-language UI localization, and cloud AI translation/key vault.
-Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `settings/appearance/`, `settings/dashboard/`, `settings/folders/`, `settings/i18n/`, `settings/state/`, `settings/subtitles/`, `ai/`.
+Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `settings/appearance/`, `settings/dashboard/`, `settings/folders/`, `settings/i18n/`, `settings/state/`, `settings/subtitles/`, `ai/`, `agent/`, `agent/ui/`.
 
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
+| `agent/ViauraAgentActionExecutor.kt` | Safe action bridge (play, settings, nav, rename preview, subtitle translate) | `AgentHostHooks`, `ViauraAgentActionExecutor` | 308 |
+| `agent/ViauraAgentChatStore.kt` | Persistent local JSON store for AI chats and voice preferences | `ViauraAgentChatStore` | 154 |
+| `agent/ViauraAgentClient.kt` | Persistent-cascade Antigravity RPC client for multi-turn agent chat | `ViauraAgentClient` | 169 |
+| `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, dictation & live call loop | `ViauraAgentController` | 290 |
+| `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 88 |
+| `agent/ViauraAgentVoiceEngine.kt` | Android SpeechRecognizer & TextToSpeech engine for dictation & calls | `ViauraAgentVoiceEngine` | 206 |
+| `agent/ui/ViauraAgentFabButton.kt` | Home Liquid Glass AI FAB using `viaura_ai_icon.xml` | `ViauraAgentFabButton` | 68 |
+| `agent/ui/ViauraAgentOverlays.kt` | Glass model picker, chat history manager & live voice call panels | `AgentModelPickerPanel`, `AgentChatHistoryPanel`, `AgentLiveCallPanel` | 350 |
+| `agent/ui/ViauraAgentSheet.kt` | Main full-height Liquid Glass AI Agent sheet | `ViauraAgentSheet` | 468 |
 | `ai/AiProviderCatalog.kt` | Supported cloud AI providers, models, and verification states | `AiProvider`, `AiModelInfo`, `BestModelSelector` | 68 |
 | `ai/AiProviderHttpGateway.kt` | HTTP client calling OpenAI/Gemini/Anthropic/Groq/etc. APIs | `AiProviderService` | 354 |
 | `ai/AiSettingsPrefsStore.kt` | Persisted preferences for Settings > Advanced > AI Features | `AiFeaturesSettings`, `AiFeaturesSettingsStore` | 107 |

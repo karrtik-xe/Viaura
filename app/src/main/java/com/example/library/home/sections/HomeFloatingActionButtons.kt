@@ -8,8 +8,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.agent.AgentHostHooks
+import com.example.ui.components.ViauraAgentFabButton
+import com.example.ui.components.ViauraAgentSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +93,8 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         else -> if (miniActive) 86.dp else 22.dp
     }
 
+    var showAgentSheet by remember { mutableStateOf(false) }
+
     AnimatedVisibility(
         visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.HOME,
         enter = fadeIn() + scaleIn(),
@@ -94,6 +104,14 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
             .navigationBarsPadding()
             .padding(end = 20.dp, bottom = fabBottomPadding)
     ) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+        ViauraAgentFabButton(
+            isDark = isDark,
+            onClick = { showAgentSheet = true }
+        )
         val fabShape = RoundedCornerShape(20.dp)
         Box(
             modifier = Modifier
@@ -156,6 +174,30 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         ) {
             PlayGradientLogoIcon(size = 32.dp)
         }
+        }
+    }
+
+    if (showAgentSheet) {
+        ViauraAgentSheet(
+            isDark = isDark,
+            glassTransparency = uiState.glassBlurTransparency,
+            hostHooks = remember(state, lists) {
+                AgentHostHooks(
+                    viewModel = state.viewModel,
+                    getLibraryVideos = { lists.allLibraryVideos },
+                    playVideo = onPlayVideo,
+                    openSettingsSheet = {
+                        showAgentSheet = false
+                        state.showSettingsSheetState.value = true
+                    },
+                    switchTab = { tab ->
+                        state.currentBottomTab = tab
+                        showAgentSheet = false
+                    }
+                )
+            },
+            onDismiss = { showAgentSheet = false }
+        )
     }
 
     AnimatedVisibility(

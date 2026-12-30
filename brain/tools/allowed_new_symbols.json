@@ -3235,6 +3235,90 @@
     {
       "package": "com.example.ui.components",
       "name": "SubtitleTranslateProgressRing"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentActionChip"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentChatSession"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentHostHooks"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentMessage"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentPendingRename"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentRenamePreviewItem"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentRole"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentVoiceOption"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentVoiceStyle"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentActionExecutor"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentChatStore"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentClient"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentController"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentUiState"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentVoiceEngine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentChatHistoryPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentLiveCallPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentMessageBubble"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentModelPickerPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentFabButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentSheet"
     }
   ],
   "allowed_removed_symbols": [
