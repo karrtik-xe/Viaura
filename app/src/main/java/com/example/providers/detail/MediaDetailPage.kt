@@ -305,6 +305,32 @@ fun MediaDetailScreen(
     var mangaPages by remember { mutableStateOf<List<com.example.util.media.MediaStream>?>(null) }
     var mangaTitle by remember { mutableStateOf("") }
     var mangaChapterIdx by remember { mutableIntStateOf(0) }
+
+    fun playerTitle(v: DetailVideo): String = if (isSeries) "$title · ${v.title}" else v.title
+
+    // The name of ONE episode, exactly as the episode list shows it: used by the player and by downloads
+    // (not "Series · Episode"). With several seasons the season is kept in front so two "Episode 1" can't be mixed up.
+    fun episodeName(v: DetailVideo): String {
+        if (!isSeries) return v.title
+        val name = v.title.trim()
+        if (name.isBlank()) return playerTitle(v)
+        val seasonNo = if (groups.size > 1 && seasonNumber(name) == null) (seasonNumber(season?.label.orEmpty()) ?: (seasonIdx + 1)) else null
+        return if (seasonNo != null) "S%02d · %s".format(seasonNo, name) else name
+    }
+
+    fun runBusy(label: String, block: suspend () -> Unit) {
+        if (busyLabel != null) return
+        busyLabel = label
+        busyJob = scope.launch {
+            try {
+                block()
+            } finally {
+                busyLabel = null
+                busyJob = null
+            }
+        }
+    }
+
     mangaPages?.let { pages ->
         MangaReaderScreen(
             title = mangaTitle,
@@ -334,31 +360,6 @@ fun MediaDetailScreen(
                 }
             } else null
         )
-    }
-
-    fun playerTitle(v: DetailVideo): String = if (isSeries) "$title · ${v.title}" else v.title
-
-    // The name of ONE episode, exactly as the episode list shows it: used by the player and by downloads
-    // (not "Series · Episode"). With several seasons the season is kept in front so two "Episode 1" can't be mixed up.
-    fun episodeName(v: DetailVideo): String {
-        if (!isSeries) return v.title
-        val name = v.title.trim()
-        if (name.isBlank()) return playerTitle(v)
-        val seasonNo = if (groups.size > 1 && seasonNumber(name) == null) (seasonNumber(season?.label.orEmpty()) ?: (seasonIdx + 1)) else null
-        return if (seasonNo != null) "S%02d · %s".format(seasonNo, name) else name
-    }
-
-    fun runBusy(label: String, block: suspend () -> Unit) {
-        if (busyLabel != null) return
-        busyLabel = label
-        busyJob = scope.launch {
-            try {
-                block()
-            } finally {
-                busyLabel = null
-                busyJob = null
-            }
-        }
     }
 
     fun showResolveError(error: Throwable?, target: DetailVideo? = null) {
