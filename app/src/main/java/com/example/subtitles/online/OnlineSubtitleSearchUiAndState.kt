@@ -150,10 +150,40 @@ internal object OnlineSubPrefs {
         (prefs(c).getString("langs", "en") ?: "en").split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("en") }
     } catch (_: Throwable) { listOf("en") }
     fun setLangs(c: Context, v: List<String>) { try { prefs(c).edit().putString("langs", v.joinToString(",")).apply() } catch (_: Throwable) {} }
-    fun key(c: Context): String = try { prefs(c).getString("subdl_key", "") ?: "" } catch (_: Throwable) { "" }
-    fun setKey(c: Context, v: String) { try { prefs(c).edit().putString("subdl_key", v.trim()).apply() } catch (_: Throwable) {} }
-    fun wyzieKey(c: Context): String = try { prefs(c).getString("wyzie_key", "") ?: "" } catch (_: Throwable) { "" }
-    fun setWyzieKey(c: Context, v: String) { try { prefs(c).edit().putString("wyzie_key", v.trim()).apply() } catch (_: Throwable) {} }
+    fun key(c: Context): String = try {
+        val p = prefs(c)
+        val stored = p.getString("subdl_key", "") ?: ""
+        val plain = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (stored.isNotBlank() && !com.example.ai.ApiKeyCrypto.isEncrypted(stored) && plain.isNotBlank()) {
+            val enc = com.example.ai.ApiKeyCrypto.encryptSecret(plain)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(enc)) p.edit().putString("subdl_key", enc).apply()
+        }
+        plain
+    } catch (_: Throwable) { "" }
+    fun setKey(c: Context, v: String) {
+        try {
+            val t = v.trim()
+            val stored = if (t.isBlank()) "" else com.example.ai.ApiKeyCrypto.encryptSecret(t)
+            prefs(c).edit().putString("subdl_key", stored).apply()
+        } catch (_: Throwable) {}
+    }
+    fun wyzieKey(c: Context): String = try {
+        val p = prefs(c)
+        val stored = p.getString("wyzie_key", "") ?: ""
+        val plain = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (stored.isNotBlank() && !com.example.ai.ApiKeyCrypto.isEncrypted(stored) && plain.isNotBlank()) {
+            val enc = com.example.ai.ApiKeyCrypto.encryptSecret(plain)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(enc)) p.edit().putString("wyzie_key", enc).apply()
+        }
+        plain
+    } catch (_: Throwable) { "" }
+    fun setWyzieKey(c: Context, v: String) {
+        try {
+            val t = v.trim()
+            val stored = if (t.isBlank()) "" else com.example.ai.ApiKeyCrypto.encryptSecret(t)
+            prefs(c).edit().putString("wyzie_key", stored).apply()
+        } catch (_: Throwable) {}
+    }
 }
 
 /**

@@ -9,7 +9,7 @@ class AudioPreferences(context: Context) {
         context.applicationContext.getSharedPreferences("viaura_audio_preferences", Context.MODE_PRIVATE)
 
     val lyricsAutoFetchOnline = BooleanPreference(preferences, "lyrics_auto_fetch_online", true)
-    val paxsenixApiKey = StringPreference(preferences, "paxsenix_api_key", "")
+    val paxsenixApiKey = StringPreference(preferences, "paxsenix_api_key", "", encrypted = true)
 
     class BooleanPreference internal constructor(
         private val preferences: SharedPreferences,
@@ -23,9 +23,24 @@ class AudioPreferences(context: Context) {
     class StringPreference internal constructor(
         private val preferences: SharedPreferences,
         private val key: String,
-        private val defaultValue: String
+        private val defaultValue: String,
+        private val encrypted: Boolean = false
     ) {
-        fun get(): String = preferences.getString(key, defaultValue) ?: defaultValue
-        fun set(value: String) { preferences.edit().putString(key, value).apply() }
+        fun get(): String {
+            val stored = preferences.getString(key, defaultValue) ?: defaultValue
+            if (!encrypted || stored.isBlank()) return stored
+            val plain = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+            if (!com.example.ai.ApiKeyCrypto.isEncrypted(stored) && plain.isNotBlank()) {
+                val enc = com.example.ai.ApiKeyCrypto.encryptSecret(plain)
+                if (com.example.ai.ApiKeyCrypto.isEncrypted(enc)) {
+                    preferences.edit().putString(key, enc).apply()
+                }
+            }
+            return plain
+        }
+        fun set(value: String) {
+            val out = if (!encrypted || value.isBlank()) value else com.example.ai.ApiKeyCrypto.encryptSecret(value)
+            preferences.edit().putString(key, out).apply()
+        }
     }
 }

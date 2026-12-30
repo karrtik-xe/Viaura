@@ -121,7 +121,15 @@ object RemoteShareStore {
 
     @Synchronized
     fun getAll(context: Context): List<RemoteShareConfig> {
-        val raw = prefs(context).getString(KEY_SHARES, "[]") ?: "[]"
+        val p = prefs(context)
+        val stored = p.getString(KEY_SHARES, "[]") ?: "[]"
+        val raw = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (stored != "[]" && !com.example.ai.ApiKeyCrypto.isEncrypted(stored) && raw.isNotBlank()) {
+            val migrated = com.example.ai.ApiKeyCrypto.encryptSecret(raw)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(migrated)) {
+                p.edit().putString(KEY_SHARES, migrated).apply()
+            }
+        }
         val out = ArrayList<RemoteShareConfig>()
         runCatching {
             val arr = JSONArray(raw)
@@ -155,6 +163,6 @@ object RemoteShareStore {
     private fun write(context: Context, list: List<RemoteShareConfig>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        prefs(context).edit().putString(KEY_SHARES, arr.toString()).apply()
+        prefs(context).edit().putString(KEY_SHARES, com.example.ai.ApiKeyCrypto.encryptSecret(arr.toString())).apply()
     }
 }

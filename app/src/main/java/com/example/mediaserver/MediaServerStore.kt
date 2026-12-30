@@ -28,7 +28,15 @@ object MediaServerStore {
 
     @Synchronized
     fun getAccounts(context: Context, type: MediaServerType? = null): List<MediaServerAccount> {
-        val raw = prefs(context).getString(KEY_ACCOUNTS, "[]") ?: "[]"
+        val p = prefs(context)
+        val stored = p.getString(KEY_ACCOUNTS, "[]") ?: "[]"
+        val raw = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (stored != "[]" && !com.example.ai.ApiKeyCrypto.isEncrypted(stored) && raw.isNotBlank()) {
+            val migrated = com.example.ai.ApiKeyCrypto.encryptSecret(raw)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(migrated)) {
+                p.edit().putString(KEY_ACCOUNTS, migrated).apply()
+            }
+        }
         val list = ArrayList<MediaServerAccount>()
         runCatching {
             val arr = JSONArray(raw)
@@ -92,7 +100,7 @@ object MediaServerStore {
     private fun writeAccounts(context: Context, list: List<MediaServerAccount>) {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
-        prefs(context).edit().putString(KEY_ACCOUNTS, arr.toString()).apply()
+        prefs(context).edit().putString(KEY_ACCOUNTS, com.example.ai.ApiKeyCrypto.encryptSecret(arr.toString())).apply()
     }
 
     fun getOrCreateDeviceId(context: Context): String {
@@ -127,10 +135,18 @@ object MediaServerStore {
     fun savePendingPlexToken(context: Context, token: String?) {
         val ed = prefs(context).edit()
         if (token.isNullOrBlank()) ed.remove("pending_plex_auth_token")
-        else ed.putString("pending_plex_auth_token", token)
+        else ed.putString("pending_plex_auth_token", com.example.ai.ApiKeyCrypto.encryptSecret(token))
         ed.apply()
     }
 
-    fun loadPendingPlexToken(context: Context): String? =
-        prefs(context).getString("pending_plex_auth_token", null)?.takeIf { it.isNotBlank() }
+    fun loadPendingPlexToken(context: Context): String? {
+        val p = prefs(context)
+        val stored = p.getString("pending_plex_auth_token", null)?.takeIf { it.isNotBlank() } ?: return null
+        val plain = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (!com.example.ai.ApiKeyCrypto.isEncrypted(stored) && plain.isNotBlank()) {
+            val enc = com.example.ai.ApiKeyCrypto.encryptSecret(plain)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(enc)) p.edit().putString("pending_plex_auth_token", enc).apply()
+        }
+        return plain.takeIf { it.isNotBlank() }
+    }
 }

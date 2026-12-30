@@ -78,7 +78,7 @@ Total top-level declarations indexed: **2459**
 | `AntigravitySetupSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 349 |
 | `AntigravityTranslator` | object | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 242 |
 | `AntigravityUiState` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 585 |
-| `ApiKeyCrypto` | object | public | `com.example.ai` | `ai/ApiKeyKeystoreVault.kt` | 67 |
+| `ApiKeyCrypto` | object | public | `com.example.ai` | `ai/ApiKeyKeystoreVault.kt` | 84 |
 | `ApiKeyVerificationState` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
 | `AppConfig` | typealias | public | `com.example.ui.state` | `settings/state/AppUiState.kt` | 125 |
 | `AppCustomFontFamily` | val | public | `com.example.ui.theme` | `theme/ViauraTypography.kt` | 142 |
@@ -246,7 +246,7 @@ Total top-level declarations indexed: **2459**
 | `AudioPlayerScreenState.AudioPlayerLyricsModalSheets` | fun | internal | `com.example.ui.screens` | `audio/ui/AudioPlayerLyricsAndInfoSheets.kt` | 512 |
 | `AudioPlayerScreenState.AudioPlayerQueueSheetSection` | fun | internal | `com.example.ui.screens` | `audio/ui/AudioPlayerQueueSheet.kt` | 624 |
 | `AudioPlayerScreenState.AudioPlayerTopBarSection` | fun | internal | `com.example.ui.screens` | `audio/ui/AudioPlayerTopAndCenterSections.kt` | 630 |
-| `AudioPreferences` | class | public | `com.example.preferences` | `lyrics/LyricsPreferenceStore.kt` | 31 |
+| `AudioPreferences` | class | public | `com.example.preferences` | `lyrics/LyricsPreferenceStore.kt` | 46 |
 | `audioQualityTitle` | fun | private | `com.example.ui.components` | `download/ui/OnlineDownloadOptionsSheet.kt` | 601 |
 | `AudioQueueSnapshotStore` | object | public | `com.example.util` | `audio/AudioResumeHistoryStore.kt` | 304 |
 | `AudioReorderTwoLineHandle` | fun | private | `com.example.ui.screens` | `audio/library/AudioTrackCards.kt` | 855 |
@@ -294,7 +294,7 @@ Total top-level declarations indexed: **2459**
 | `BatchRow` | class | private | `com.example.ui.components` | `download/ui/OnlineBatchDownloadSheet.kt` | 575 |
 | `BatchSummaryItem` | fun | private | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
 | `BatchVariant` | class | internal | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
-| `BelowAnchorPositionProvider` | class | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `BelowAnchorPositionProvider` | class | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `BestModelSelector` | object | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
 | `BetterLyricsProvider` | class | internal | `com.example.data.lyrics.providers` | `lyrics/providers/BetterLyricsSource.kt *(in lyrics-providers-src.zip)*` | 47 |
 | `BindAudioPlayerTrackRuntime` | fun | internal | `com.example.ui.screens` | `audio/ui/AudioPlayerScreenState.kt` | 623 |
@@ -450,7 +450,7 @@ Total top-level declarations indexed: **2459**
 | `crackWalk` | fun | private | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
 | `CrashReportDialog` | fun | public | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
 | `CrashReporter` | object | public | `com.example.util` | `app/CrashReasonRecorder.kt` | 247 |
-| `CrashTombstoneDecoder` | object | internal | `com.example.util` | `app/CrashTombstoneDecoder.kt` | 273 |
+| `CrashTombstoneDecoder` | object | internal | `com.example.util` | `app/CrashTombstoneDecoder.kt` | 284 |
 | `createCrashReportTxtFile` | fun | private | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
 | `CreateEmptyPlaylistSheet` | fun | public | `com.example.ui.components` | `library/playlists/PlaylistOptionsAndCreateSheets.kt` | 406 |
 | `CreateFolderDialog` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeFolderAndPlaylistDialogs.kt` | 568 |
@@ -521,7 +521,7 @@ Total top-level declarations indexed: **2459**
 | `DeviceQualityCap` | object | internal | `com.example.util.media` | `providers/playback/DeviceQualityCap.kt` | 96 |
 | `DirectoryPickerAction` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `DirEntry` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
-| `DiscoveredLanHost` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
+| `DiscoveredLanHost` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
 | `DiwaliCream` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliMint` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliPalette` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
@@ -821,8 +821,8 @@ Total top-level declarations indexed: **2459**
 | `glassGradientColors` | fun | internal | `com.example.ui.components` | `glass/controls/LiquidSeekbarDrawing.kt` | 486 |
 | `GlassIconTint` | val | public | `com.example.ui.screens` | `player/overlay/PlayerGlassStyling.kt` | 386 |
 | `glassPanelColor` | fun | public | `com.example.ui.components` | `glass/GlassPanelTokens.kt` | 129 |
-| `GlassPickerPopup` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
-| `GlassPickerRow` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `GlassPickerPopup` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
+| `GlassPickerRow` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `GlassPresetChip` | fun | public | `com.example.ui.components` | `player/panels/shared/PlayerPanelChipAndLabelHelpers.kt` | 298 |
 | `GlassSectionCard` | fun | public | `com.example.ui.components` | `glass/GroupedGlassList.kt` | 754 |
 | `GlassSegment` | fun | public | `com.example.ui.components` | `glass/GroupedGlassList.kt` | 754 |
@@ -1214,7 +1214,7 @@ Total top-level declarations indexed: **2459**
 | `MediaServerLibrary` | class | public | `com.example.mediaserver` | `mediaserver/MediaServerModels.kt` | 164 |
 | `MediaServerPosterCard` | fun | private | `com.example.mediaserver` | `mediaserver/MediaServerBrowserTab.kt` | 929 |
 | `MediaServerSkeleton` | fun | private | `com.example.mediaserver` | `mediaserver/MediaServerBrowserTab.kt` | 929 |
-| `MediaServerStore` | object | public | `com.example.mediaserver` | `mediaserver/MediaServerStore.kt` | 136 |
+| `MediaServerStore` | object | public | `com.example.mediaserver` | `mediaserver/MediaServerStore.kt` | 152 |
 | `MediaServerSyncBridge` | object | public | `com.example.mediaserver` | `mediaserver/MediaServerSyncBridge.kt` | 49 |
 | `MediaServerType` | class | public | `com.example.mediaserver` | `mediaserver/MediaServerModels.kt` | 164 |
 | `MediaSideMemory` | object | public | `com.example.util` | `library/history/VideoAudioSideMemory.kt` | 32 |
@@ -1453,15 +1453,15 @@ Total top-level declarations indexed: **2459**
 | `OnlineStreamLinkRow` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `OnlineSubHttp` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubLanguage` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
-| `OnlineSubPrefs` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `OnlineSubPrefs` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `OnlineSubProvider` | interface | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubProviderStatus` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubRequest` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubResult` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubtitleEngine` | object | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineSubtitleLanguages` | object | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
-| `OnlineSubtitleSeasons` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
-| `OnlineSubtitleSectionContent` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `OnlineSubtitleSeasons` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
+| `OnlineSubtitleSectionContent` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `OnlineSubtitleTitleParser` | object | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `OnlineTrackMetadataCache` | object | public | `com.example.util` | `online/music/OnlineTrackMetaDiskCache.kt` | 139 |
 | `OnlineTrackResult` | class | public | `com.example.util` | `online/music/OnlineMusicModels.kt` | 104 |
@@ -1738,12 +1738,12 @@ Total top-level declarations indexed: **2459**
 | `REMOTE_DECODE_STALL_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `REMOTE_NET_STALL_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `RemoteAudioThumbnailDiskCache` | object | internal | `com.example.ui.components` | `audio/artwork/AudioArtworkDiskCaches.kt` | 141 |
-| `RemoteFileEntry` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
-| `RemoteShareConfig` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
+| `RemoteFileEntry` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
+| `RemoteShareConfig` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
 | `RemoteShareConfigBottomSheet` | fun | private | `com.example.network.shares` | `network/shares/LanSharesSection.kt` | 825 |
 | `RemoteShareEngine` | object | public | `com.example.network.shares` | `network/shares/RemoteShareClients.kt` | 461 |
 | `RemoteShareLoopbackServer` | object | public | `com.example.network.shares` | `network/shares/RemoteShareLoopbackServer.kt` | 179 |
-| `RemoteShareStore` | object | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
+| `RemoteShareStore` | object | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
 | `RenameDialog` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeFolderAndPlaylistDialogs.kt` | 568 |
 | `renderUpiQrBitmap` | fun | private | `com.example.ui.components` | `settings/about/AboutDashboardPanel.kt` | 871 |
 | `ReorderableControlList` | fun | private | `com.example.ui.components` | `player/layout/ControlLayoutEditorScreen.kt` | 886 |
@@ -1789,7 +1789,7 @@ Total top-level declarations indexed: **2459**
 | `ScrubberWaveSpec` | class | internal | `com.example.ui.screens` | `player/overlay/PlayerScrubberMarkersAndChapterPill.kt` | 421 |
 | `searchLocalDeviceSubtitles` | fun | public | `com.example.ui.components` | `subtitles/panels/SubtitleLocalAndOnlineSearchSection.kt` | 578 |
 | `searchSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
-| `SearchTextField` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `SearchTextField` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `SEASON_NUMBER_RE` | val | private | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
 | `SEASON_RE` | val | private | `com.example.ui.screens` | `providers/detail/MediaDetailGrouping.kt` | 221 |
 | `SeasonalEvent` | class | public | `com.example.background` | `background/SeasonalEvent.kt` | 98 |
@@ -1862,7 +1862,7 @@ Total top-level declarations indexed: **2459**
 | `SharedTrackListCard` | fun | public | `com.example.ui.screens` | `library/playlists/SharedPlaylistHeaderCard.kt` | 724 |
 | `shareOnlineLink` | fun | public | `com.example.ui.components` | `online/ui/OnlineCardSwipeToolbar.kt` | 386 |
 | `shareOnlineLinks` | fun | public | `com.example.ui.components` | `online/ui/OnlineCardSwipeToolbar.kt` | 386 |
-| `ShareProtocol` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
+| `ShareProtocol` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
 | `SheetButton` | fun | private | `com.example.ui.components` | `providers/download/ProviderDownloadSheet.kt` | 375 |
 | `SheetButtonBgColor` | val | public | `com.example.ui.components` | `player/panels/PlayerPanelGlassTokens.kt` | 349 |
 | `SheetButtonBorderColor` | val | public | `com.example.ui.components` | `player/panels/PlayerPanelGlassTokens.kt` | 349 |
@@ -2021,15 +2021,15 @@ Total top-level declarations indexed: **2459**
 | `SubtitleFormat` | class | public | `com.example.ui.screens` | `subtitles/engine/SubtitleCueModels.kt` | 68 |
 | `subtitleFormatLabel` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `subtitleKey` | fun | private | `com.example.ui.components` | `download/ui/OnlineDownloadOptionsSheet.kt` | 601 |
-| `SubtitleLanguageSheet` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `SubtitleLanguageSheet` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `subtitlePersistMutex` | val | internal | `com.example.ui.screens` | `player/screen/VideoPlayerPathResolver.kt` | 163 |
 | `subtitlePersistScope` | val | private | `com.example.ui.screens` | `player/screen/VideoPlayerPathResolver.kt` | 163 |
 | `SubtitlePickerMemory` | object | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `subtitlePositionToSlider` | fun | public | `com.example.ui.components` | `subtitles/style/SubtitleMiscAndAdvancedSections.kt` | 411 |
 | `SubtitlePreferredLanguageSection` | fun | internal | `com.example.ui.components` | `settings/subtitles/SubtitlePreferredLanguageSection.kt` | 708 |
-| `SubtitleSearchHeader` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `SubtitleSearchHeader` | fun | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `SubtitleSearchSectionHeader` | fun | internal | `com.example.ui.components` | `subtitles/panels/SubtitleLocalAndOnlineSearchSection.kt` | 578 |
-| `SubtitleSearchState` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
+| `SubtitleSearchState` | class | public | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 778 |
 | `SubtitleSelectionPanel` | fun | public | `com.example.ui.components` | `subtitles/panels/SubtitleSelectionPanel.kt` | 869 |
 | `SubtitleSessionMemory` | object | public | `com.example.util` | `subtitles/store/SubtitleSessionRecall.kt` | 105 |
 | `SubtitleSheetItemRow` | fun | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
@@ -2464,5 +2464,5 @@ Total top-level declarations indexed: **2459**
 | `YtmItem` | class | public | `com.example.util` | `online/music/YtmAccountClient.kt` | 425 |
 | `YtmLogin` | object | internal | `com.example.ui.components` | `online/ui/YtmConnectUi.kt` | 201 |
 | `YtmMoreTab` | fun | internal | `com.example.ui.components` | `online/ui/YtmConnectUi.kt` | 201 |
-| `YtmSession` | object | public | `com.example.util` | `online/music/YtmSession.kt` | 55 |
+| `YtmSession` | object | public | `com.example.util` | `online/music/YtmSession.kt` | 66 |
 | `YtmShelf` | class | public | `com.example.util` | `online/music/YtmAccountClient.kt` | 425 |

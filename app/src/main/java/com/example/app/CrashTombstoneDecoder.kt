@@ -34,8 +34,19 @@ internal object CrashTombstoneDecoder {
                 else -> sb.append(ch)
             }
         }
-        return sb.toString()
+        return redactSecrets(sb.toString())
     }
+
+    private val secretHeaderOrField = Regex(
+        """(?i)(authorization|x-api-key|x-emby-token|x-plex-token|x-codeium-csrf-token|cookie|set-cookie|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password)(\s*[:=]\s*(?:bearer\s+)?["']?)[^\s"'&,;}\]]+"""
+    )
+    private val secretTokenPrefix = Regex(
+        """\b(AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,}|gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|ya29\.[\w.\-]+|1//[\w\-]+|eyJ[\w\-]+\.[\w\-]+\.[\w\-]+)"""
+    )
+
+    private fun redactSecrets(text: String): String = text
+        .replace(secretHeaderOrField, "$1$2***")
+        .replace(secretTokenPrefix, "***")
 
     private fun looksLikeText(raw: ByteArray): Boolean {
         val n = minOf(raw.size, 4096)

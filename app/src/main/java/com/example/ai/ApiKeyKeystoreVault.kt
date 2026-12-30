@@ -19,6 +19,7 @@ object ApiKeyCrypto {
     private const val KEY_ALIAS = "viaura_ai_api_key_alias"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_LENGTH_BITS = 128
+    private const val ENC_PREFIX = "enc:v1:"
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -63,5 +64,21 @@ object ApiKeyCrypto {
         } catch (_: Throwable) {
             ""
         }
+    }
+
+    /** True if [stored] was produced by [encryptSecret]. */
+    fun isEncrypted(stored: String?): Boolean = stored?.startsWith(ENC_PREFIX) == true
+
+    /** Encrypts a credential string with a versioned prefix so legacy plaintext values remain readable. */
+    fun encryptSecret(plainText: String): String {
+        if (plainText.isBlank()) return ""
+        val enc = encrypt(plainText)
+        return if (enc != null) ENC_PREFIX + enc else plainText
+    }
+
+    /** Decrypts values produced by [encryptSecret]; returns legacy plaintext values unchanged. */
+    fun decryptSecret(stored: String?): String {
+        if (stored.isNullOrBlank()) return ""
+        return if (isEncrypted(stored)) decrypt(stored.removePrefix(ENC_PREFIX)) else stored
     }
 }

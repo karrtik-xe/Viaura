@@ -24,7 +24,18 @@ object YtmSession {
 
     private fun prefs() = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun cookie(): String? = prefs()?.getString(K_COOKIE, null)?.takeIf { it.isNotBlank() }
+    fun cookie(): String? {
+        val p = prefs() ?: return null
+        val stored = p.getString(K_COOKIE, null)?.takeIf { it.isNotBlank() } ?: return null
+        val plain = com.example.ai.ApiKeyCrypto.decryptSecret(stored)
+        if (!com.example.ai.ApiKeyCrypto.isEncrypted(stored) && plain.isNotBlank()) {
+            val migrated = com.example.ai.ApiKeyCrypto.encryptSecret(plain)
+            if (com.example.ai.ApiKeyCrypto.isEncrypted(migrated)) {
+                p.edit().putString(K_COOKIE, migrated).apply()
+            }
+        }
+        return plain.takeIf { it.isNotBlank() }
+    }
 
     fun isConnected(): Boolean = cookie() != null
 
@@ -37,7 +48,7 @@ object YtmSession {
     }
 
     fun connect(cookie: String) {
-        prefs()?.edit()?.putString(K_COOKIE, cookie)?.apply()
+        prefs()?.edit()?.putString(K_COOKIE, com.example.ai.ApiKeyCrypto.encryptSecret(cookie))?.apply()
         version++
     }
 
