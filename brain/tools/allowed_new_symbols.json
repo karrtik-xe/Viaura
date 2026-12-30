@@ -3199,6 +3199,10 @@
     {
       "package": "com.example.ui.components",
       "name": "resolveDialogStatusTopPx"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "pinDialogHierarchyToBottom"
     }
   ],
   "allowed_removed_symbols": [

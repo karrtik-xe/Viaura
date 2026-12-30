@@ -63,20 +63,6 @@ fun configureEdgeToEdgeDialogWindow(
 
         window?.let { win ->
             WindowCompat.setDecorFitsSystemWindows(win, false)
-            win.setLayout(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT
-            )
-            // Anchor the dialog to the bottom edge so on phones with hidden notches, 3-button nav, or
-            // OEM compat modes where the top area is inset or DialogLayout measures screenHeightDp < decor.height,
-            // the bottom sheet NEVER lifts off the bottom of the screen.
-            pinDialogWindowToDisplay(win, view)
-            (view.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
-                flp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                flp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                flp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
-                view.layoutParams = flp
-            }
             win.setWindowAnimations(0)
             win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             win.clearFlags(
@@ -89,7 +75,7 @@ fun configureEdgeToEdgeDialogWindow(
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             )
             // Legacy layout flags required under targetSdk = 28 so OEM skins (e.g. HyperOS/MIUI)
-            // extend floating Dialog windows behind the status bar & camera cutout from frame 0.
+            // extend floating Dialog windows behind the status bar, camera cutout, and nav bar.
             @Suppress("DEPRECATION")
             win.decorView.systemUiVisibility =
                 android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -116,6 +102,11 @@ fun configureEdgeToEdgeDialogWindow(
             win.statusBarColor = android.graphics.Color.TRANSPARENT
             win.navigationBarColor = android.graphics.Color.TRANSPARENT
             win.setDimAmount(0.0f)
+            // Always anchor the dialog window and its DialogLayout hierarchy to the bottom edge
+            // AFTER layout/cutout/systemUiVisibility flags are active, so sheets ALWAYS emerge
+            // flush from the real bottom of the screen even if an OEM caps Dialog height.
+            pinDialogWindowToDisplay(win, view)
+            pinDialogHierarchyToBottom(win, view)
             // Liquid Glass: blur the app behind every dialog / sheet window (Android 12+, no-op when OFF)
             applyLiquidWindowBlur(win)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -184,14 +175,54 @@ private fun pinDialogWindowToDisplay(win: android.view.Window, view: android.vie
             height = dm.heightPixels
         }
         if (width <= 0 || height <= 0) return
-        win.setGravity(android.view.Gravity.TOP or android.view.Gravity.START)
+        win.setGravity(android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
         val lp = win.attributes
-        if (lp.x != 0 || lp.y != 0 || lp.width != width || lp.height != height) {
+        if (lp.gravity != (android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL) ||
+            lp.x != 0 || lp.y != 0 || lp.width != width || lp.height != height
+        ) {
+            lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
             lp.x = 0
             lp.y = 0
             lp.width = width
             lp.height = height
             win.attributes = lp
+        }
+    } catch (_: Throwable) {
+    }
+}
+
+/**
+ * Walks up from Compose's AndroidComposeView through DialogLayout to decorView so no ancestor
+ * keeps OEM fitsSystemWindows padding, and pins every FrameLayout child (including DialogLayout
+ * inside android.R.id.content) to the bottom edge so sheets never float above the navigation bar.
+ */
+private fun pinDialogHierarchyToBottom(win: android.view.Window, view: android.view.View) {
+    try {
+        val decor = win.decorView
+        val targetGravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
+        var current: android.view.View? = view
+        while (current != null) {
+            current.fitsSystemWindows = false
+            if (current.paddingLeft != 0 || current.paddingTop != 0 ||
+                current.paddingRight != 0 || current.paddingBottom != 0
+            ) {
+                current.setPadding(0, 0, 0, 0)
+            }
+            if (current !== decor) {
+                (current.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
+                    if (flp.width != android.view.ViewGroup.LayoutParams.MATCH_PARENT ||
+                        flp.height != android.view.ViewGroup.LayoutParams.MATCH_PARENT ||
+                        flp.gravity != targetGravity
+                    ) {
+                        flp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        flp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        flp.gravity = targetGravity
+                        current.layoutParams = flp
+                    }
+                }
+            }
+            if (current === decor) break
+            current = current.parent as? android.view.View
         }
     } catch (_: Throwable) {
     }
@@ -314,23 +345,19 @@ private fun installDialogFrameSync(view: android.view.View) {
                 val bottomGap = display[1] - bottom
                 val dw = display[0] - decor.width
                 val dh = display[1] - decor.height
-                // Pin root DialogLayout to bottom of decorView so Compose screenHeightDp capping never leaves an empty bottom strip.
-                (view.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
-                    if (flp.gravity != (android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)) {
-                        flp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
-                        view.layoutParams = flp
-                    }
-                }
+                // Pin root DialogLayout (and any FrameLayout container up to decorView) to bottom so
+                // Compose screenHeightDp capping never leaves sheets floating above the screen bottom.
+                pinDialogHierarchyToBottom(win, view)
                 if (kotlin.math.abs(bottomGap) <= 1 && kotlin.math.abs(dw) <= 1 && kotlin.math.abs(dh) <= 1) {
                     return@OnGlobalLayoutListener
                 }
-                if (fixes >= 2) return@OnGlobalLayoutListener
+                if (fixes >= 4) return@OnGlobalLayoutListener
                 fixes++
                 val lp = win.attributes
-                lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
                 lp.x = 0
                 lp.y = 0
-                // Never expand beyond real display height or shift lp.y negatively upward.
+                // Never expand beyond real display height or shift lp.y negatively upward (that lifted the bottom edge!).
                 lp.width = display[0]
                 lp.height = display[1]
                 win.attributes = lp
