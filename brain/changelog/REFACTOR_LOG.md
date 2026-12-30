@@ -148,3 +148,7 @@ Tracks every file move, split, zip reorganization, and doc migration in `Viaura`
   - Promoted split-accessed internals (`XePlayerController.onlineStreamMode` / `isResumeSeekVerified` `internal set`, `GroupTitleAcronyms`, `omThumbCache`) and restored exact `MkvManagerEngine` / `OnlineMusicService` / `AudioPlaybackManager` delegator signatures.
   - Resolved Kotlin delegated-property smart casts and state-holder field references in `VideoPlayerOverlay*`, `FoldersSettings*`, `CustomPlaylist*`, `AudioPlayerScreenState`, and `SettingsPlayerAndSubtitleCallerTabs`.
 - **GitHub Actions Build APK**: Run `49177480759` on `durrgesh-xe/Viaura` (`main`, commit `8a63b13`) succeeded in `10m50s`, producing all 5 release APKs (`arm64-v8a`, `Universal`, `armeabi-v7a`, `x86`, `x86_64`).
+
+## AI call, screen share and on-screen agent download
+- New: agent/ViauraAgentVoiceCommands.kt, ViauraAgentCommandRunner.kt, ViauraAgentDownloadDirector.kt, ui/ViauraAgentCallButtons.kt, online/ui/OnlineVideoAgentDownload.kt
+- New icons in viaura-icons.zip: viaura_call_end.xml, viaura_screen_share.xml

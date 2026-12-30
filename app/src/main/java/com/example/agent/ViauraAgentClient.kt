@@ -57,7 +57,8 @@ Only include actions when the user actually asked for them.
                 return AntigravityHubClient.rpc(method, body)
             } catch (e: AntigravityHubClient.RpcException) {
                 val field = Regex("""unknown field \\?"(\w+)""").find(e.message.orEmpty())?.groupValues?.get(1)
-                if (field == null || !removeField(body, field)) throw e
+                // never drop the picture: an answer without it would be made up
+                if (field == null || field in setOf("media", "mimeType", "inlineData") || !removeField(body, field)) throw e
             }
         }
         return AntigravityHubClient.rpc(method, body)
@@ -75,7 +76,8 @@ Only include actions when the user actually asked for them.
         existingCascadeId: String,
         userMessage: String,
         hostContext: String,
-        selectedModelId: String
+        selectedModelId: String,
+        imageJpeg: ByteArray? = null
     ): AgentReply {
         if (!AntigravityCliManager.isInstalled(context)) {
             throw IOException("Install Antigravity CLI in Settings > Advanced > AI Features first")
@@ -106,7 +108,7 @@ Only include actions when the user actually asked for them.
             }
 
             val fullPrompt = buildString {
-                if (existingCascadeId.isBlank()) append(SYSTEM_PROMPT.trim()).append("\n\n")
+                if (existingCascadeId.isBlank()) append((if (imageJpeg != null) FRAME_PROMPT else SYSTEM_PROMPT).trim()).append("\n\n")
                 append("[Viaura Context]\n").append(hostContext).append("\n\n")
                 append("[User]\n").append(userMessage)
             }
@@ -124,9 +126,18 @@ Only include actions when the user actually asked for them.
                 planner.put("requestedModel", JSONObject().put("model", chosenModelId))
             }
 
+            val message = JSONObject()
+            if (imageJpeg != null) {
+                message.put(
+                    "media", JSONArray().put(
+                        JSONObject().put("mimeType", "image/jpeg")
+                            .put("inlineData", android.util.Base64.encodeToString(imageJpeg, android.util.Base64.NO_WRAP))
+                    )
+                )
+            }
             send(
                 "SendUserCascadeMessage",
-                JSONObject().put("cascadeId", cascadeId)
+                message.put("cascadeId", cascadeId)
                     .put("items", JSONArray().put(JSONObject().put("text", fullPrompt)))
                     .put("overrideWorkspaceUris", JSONArray().put(uri))
                     .put(
@@ -164,6 +175,20 @@ Only include actions when the user actually asked for them.
             AntigravityForegroundService.release(context)
         }
     }
+
+    /** One question about one video frame, in its own short-lived conversation. */
+    suspend fun askAboutFrame(context: Context, jpeg: ByteArray, question: String, selectedModelId: String): String {
+        val reply = sendTurn(context, "", question, "The attached picture is the current frame of the video player.", selectedModelId, jpeg)
+        deleteCascade(reply.cascadeId)
+        return reply.replyText
+    }
+
+    private const val FRAME_PROMPT = """
+You are Viaura AI. The user shares their video player with you; the attached picture is what they see now.
+Answer in the user's language (Hindi / Hinglish) in one to three short spoken sentences.
+If you cannot see the picture, say so. Do not use tools.
+Reply with ONLY a JSON object: {"reply":"your answer","actions":[]}
+"""
 
     fun deleteCascade(cascadeId: String) {
         if (cascadeId.isBlank()) return

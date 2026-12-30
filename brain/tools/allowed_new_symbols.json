@@ -3367,6 +3367,34 @@
     {
       "package": "com.example.ui.components",
       "name": "DrawScope.drawOrbSpinner"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentCommandRunner"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentDownloadDirector"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentVoiceCommands"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentOnlineVideoDownloads"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "CallButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ICON_SIZE"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentCallButtons"
     }
   ],
   "allowed_removed_symbols": [

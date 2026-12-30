@@ -29,6 +29,7 @@ Folders: `online/`, `online/model/`, `online/music/`, `online/recommend/`, `onli
 | `online/ui/ChannelSearchResultCard.kt` | Channel result card shown in search feeds | `OnlineChannelResultCard` | 214 |
 | `online/ui/OnlineAudioFeedHolder.kt` | Process-wide Online Audio state & `ONLINE_TRACK_PATH_PREFIX` bridge | `ONLINE_TRACK_PATH_PREFIX`, `toAudioTrackItem`, `OnlineAudioFeedState` | 171 |
 | `online/ui/OnlineCardSwipeToolbar.kt` | Long-press multi-select & left-swipe quick actions bar | `swipeLeftForActions`, `OnlineQuickActionBar` | 375 |
+| `online/ui/OnlineVideoAgentDownload.kt` | AI agent on-screen download driver for the Online Video list | `AgentOnlineVideoDownloads` | 60 |
 | `online/ui/OnlineMusicActionSheet.kt` | Track action bottom sheet for online music rows | `OmSheetActions`, `OmTrackActionSheet` | 116 |
 | `online/ui/OnlineMusicBrowseAndSearchContent.kt` | Online Music feed tabs, search results grid/list, inline quick actions & playlist picker | `OnlineMusicBrowseAndSearchContent` | 457 |
 | `online/ui/OnlineMusicHomeComponents.kt` | Otube home feed rows, Speed Dial tiles, mood chip row & loading skeletons | `OmHomeFeed`, `OmSpeedDialTile`, `OtubeFeedSkeletonContent`, `OtubeSearchSkeleton` | 628 |

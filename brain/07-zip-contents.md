@@ -236,11 +236,13 @@ Full file listings inside every packed zip so tools can locate files without unz
 | `test/java/com/example/settings/SettingsXmlAndAssFontSanitizeTest.kt` | `com.example` (128 lines) — SettingsXmlAndAssFontSanitizeTest |
 | `test/java/com/example/subtitles/AssCueDurationResolveTest.kt` | `com.example.util` (69 lines) — AssCueDurationResolveTest |
 
-## `app/src/packed/viaura-icons.zip` (166 files → `app/src/main/res/drawable/`)
+## `app/src/packed/viaura-icons.zip` (168 files → `app/src/main/res/drawable/`)
 
 | Entry Path | Purpose |
 |---|---|
 | `drawable/viaura_ab_loop.xml` | Vector drawable icon `R.drawable.viaura_ab_loop` |
+| `drawable/viaura_call_end.xml` | Vector drawable icon `R.drawable.viaura_call_end` |
+| `drawable/viaura_screen_share.xml` | Vector drawable icon `R.drawable.viaura_screen_share` |
 | `drawable/viaura_add_circle.xml` | Vector drawable icon `R.drawable.viaura_add_circle` |
 | `drawable/viaura_add_folder.xml` | Vector drawable icon `R.drawable.viaura_add_folder` |
 | `drawable/viaura_add_square.xml` | Vector drawable icon `R.drawable.viaura_add_square` |

@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -354,6 +355,30 @@ private fun ColumnScope.ReadyContent(
             onDismiss()
         }
     }
+
+    // AI agent download: open the quality list, pick, close it, press Download - visibly, like by hand
+    val agentJob by com.example.agent.ViauraAgentDownloadDirector.current.collectAsState()
+    var agentPress by remember { mutableStateOf(false) }
+    LaunchedEffect(agentJob?.id) {
+        val job = agentJob?.takeIf { it.url == url } ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(1200)
+        if (job.audio) {
+            audioMode = true
+        } else {
+            val want = info.videos.filter { it.height in 1..job.maxHeight }.maxByOrNull { it.height }
+                ?: info.videos.filter { it.height > 0 }.minByOrNull { it.height }
+                ?: info.videos.firstOrNull()
+            if (info.videos.size > 1) picker = Picker.VIDEO
+            kotlinx.coroutines.delay(1200)
+            want?.let { videoKey = it.key }
+            kotlinx.coroutines.delay(900)
+            picker = null
+        }
+        kotlinx.coroutines.delay(1000)
+        agentPress = true
+    }
+    // pressed from a fresh composition, so the quality picked above is the one that is downloaded
+    LaunchedEffect(agentPress) { if (agentPress) startDownload() }
 
     // ---- header + tabs ----
     DownloadSheetHeader(

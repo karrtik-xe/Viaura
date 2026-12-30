@@ -69,6 +69,11 @@ internal object ViauraAgentActionExecutor {
                 append("\nSample audio: ")
                 append(songs.take(10).joinToString(" | ") { "${it.title} [path=${it.path}]" })
             }
+            val onScreen = ViauraAgentDownloadDirector.visible
+            if (onScreen.isNotEmpty()) {
+                append("\nOnline videos on screen: ")
+                append(onScreen.take(20).joinToString(" | ") { "${it.title} [url=${it.url}]" })
+            }
             if (ui != null && ps != null) {
                 append("\nCurrent settings: themeMode=${ui.themeMode}, amoled=${ui.amoledBlackMode}, ")
                 append("liquidGlass=${ui.liquidGlassMode}, haptics=${ui.hapticFeedback}, ")
@@ -190,6 +195,15 @@ internal object ViauraAgentActionExecutor {
                     val directUrl = a.optString("url").trim()
                     val qualityRaw = a.optString("quality").trim()
                     val isAudio = type == "download_online_audio"
+                    val onScreen = ViauraAgentDownloadDirector.findVisible(directUrl.ifBlank { q })
+                    if (onScreen != null) {
+                        // the video is in the list on screen: download it there, visibly, step by step
+                        val height = Regex("""(\d{3,4})p?""").find(qualityRaw)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                        withContext(Dispatchers.Main) { com.example.agent.ViauraAgentController.setSheetVisible(false) }
+                        ViauraAgentDownloadDirector.enqueue(onScreen, height, isAudio)
+                        chips += AgentActionChip("Downloading: ${onScreen.title.take(40)}", true)
+                        continue
+                    }
                     val targetUrl: String
                     val titleHint: String
                     val channelHint: String
@@ -374,7 +388,7 @@ internal object ViauraAgentActionExecutor {
         else -> !current
     }
 
-    private fun applySetting(vm: AppViewModel?, rawKey: String, value: Any?): Pair<String, Boolean> {
+    internal fun applySetting(vm: AppViewModel?, rawKey: String, value: Any?): Pair<String, Boolean> {
         if (vm == null) return "Settings unavailable" to false
         val ui = vm.uiState.value
         val ps = ui.playerSettings

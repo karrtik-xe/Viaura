@@ -12,7 +12,11 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `agent/ViauraAgentClient.kt` | Persistent-cascade Antigravity RPC client for multi-turn agent chat | `ViauraAgentClient` | 169 |
 | `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, silent dictation & Fola live call | `ViauraAgentController` | 340 |
 | `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 115 |
-| `agent/ViauraAgentScreenShare.kt` | Viaura-only in-app Activity window capture for optional screen share | `ViauraAgentScreenShare` | 73 |
+| `agent/ViauraAgentScreenShare.kt` | Video-player-only frame capture for AI screen share | `ViauraAgentScreenShare` | 74 |
+| `agent/ViauraAgentVoiceCommands.kt` | Hindi/Hinglish command parser (screen share, settings, download) | `ViauraAgentVoiceCommands` | 126 |
+| `agent/ViauraAgentCommandRunner.kt` | Runs spoken commands and screen-share flow | `ViauraAgentCommandRunner` | 147 |
+| `agent/ViauraAgentDownloadDirector.kt` | Queue of on-screen agent downloads | `ViauraAgentDownloadDirector` | 53 |
+| `agent/ui/ViauraAgentCallButtons.kt` | Shared call buttons (mute, speaker, share, end) | `ViauraAgentCallButtons` | 74 |
 | `agent/ViauraAgentVoiceEngine.kt` | Fallback Android SpeechRecognizer & TextToSpeech engine | `ViauraAgentVoiceEngine` | 215 |
 | `agent/ViauraAgyTranscriber.kt` | Silent AGY AudioRecord PCM voice typing (no Google mic beep/popup) | `ViauraAgyTranscriber` | 185 |
 | `agent/ViauraAgyVoiceCall.kt` | Live Antigravity Fola voice call client over `/voice/ws` | `ViauraAgyVoiceCall` | 285 |

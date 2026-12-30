@@ -27,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,14 +92,21 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
     val currentAudioPlaying by AudioPlaybackManager.currentTrack.collectAsState()
     val miniVideoSession by VideoMiniPlayerManager.session.collectAsState()
     val miniActive = currentAudioPlaying != null || miniVideoSession != null
-    val fabBottomPadding = when {
+    val agentState by ViauraAgentController.state.collectAsState()
+    val showAgentSheet = agentState.showAgentSheet
+    val callBarVisible = agentState.isCallActive && !showAgentSheet
+    // height of the audio / video mini player as it is really laid out, so the call bar sits exactly above it
+    var miniPlayerHeightPx by remember { mutableIntStateOf(0) }
+    val miniPlayerHeight = with(LocalDensity.current) { miniPlayerHeightPx.toDp() }.coerceAtLeast(74.dp)
+
+    val baseFabBottomPadding = when {
         state.isSelectionMode -> 112.dp
         state.activeTabs.isNotEmpty() -> if (miniActive) 144.dp else 84.dp
         else -> if (miniActive) 86.dp else 22.dp
     }
 
-    val agentState by ViauraAgentController.state.collectAsState()
-    val showAgentSheet = agentState.showAgentSheet
+    // the floating buttons move up while the call bar is shown
+    val fabBottomPadding = baseFabBottomPadding + if (callBarVisible) 80.dp else 0.dp
 
     AnimatedVisibility(
         visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.HOME,
@@ -368,7 +378,7 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         label = "mini_player_bottom_padding"
     )
 
-    val callMiniBottomPadding = if (miniActive) miniPlayerBottomPadding + 74.dp else miniPlayerBottomPadding
+    val callMiniBottomPadding = if (miniActive) miniPlayerBottomPadding + miniPlayerHeight else miniPlayerBottomPadding
 
     ViauraAgentMiniCallBar(
         agentState = agentState,
@@ -376,6 +386,7 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         glassBlurTransparency = uiState.glassBlurTransparency,
         onExpand = { ViauraAgentController.expandCallToChat() },
         onToggleMute = { ViauraAgentController.toggleCallMute() },
+        onToggleSpeaker = { ViauraAgentController.toggleSpeaker() },
         onToggleScreenShare = { ViauraAgentController.toggleScreenShare() },
         onEndCall = { ViauraAgentController.endCall() },
         modifier = Modifier
@@ -392,6 +403,7 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
             .padding(bottom = miniPlayerBottomPadding)
+            .onSizeChanged { if (it.height > 0) miniPlayerHeightPx = it.height }
     )
 
     MinimizedVideoPlayer(
@@ -406,5 +418,6 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
             .padding(bottom = miniPlayerBottomPadding)
+            .onSizeChanged { if (it.height > 0) miniPlayerHeightPx = it.height }
     )
 }

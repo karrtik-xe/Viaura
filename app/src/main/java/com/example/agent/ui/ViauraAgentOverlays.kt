@@ -3,6 +3,14 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.StopScreenShare
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,13 +75,24 @@ internal fun AgentModelPickerPanel(
 ) {
     val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     val rowBg = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.42f)
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val listMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // side and bottom edges are pushed off screen, so no outline makes the panel look like it floats
+            .layout { measurable, constraints ->
+                val bleed = 2.dp.roundToPx()
+                val p = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + bleed * 2, maxWidth = constraints.maxWidth + bleed * 2))
+                layout(constraints.maxWidth, p.height - bleed) { p.place(-bleed, 0) }
+            }
+            .clip(shape)
+            // solid base: the chat behind must not show through the model names
+            .background(if (isDark) Color(0xF20F172A) else Color(0xF2E8EEF3))
             .glassPanelSurface(shape, isDark, glassTransparency)
             .border(0.8.dp, borderColor.copy(alpha = 0.65f), shape)
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -107,7 +119,8 @@ internal fun AgentModelPickerPanel(
             )
         }
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = listMaxHeight),
+            contentPadding = PaddingValues(bottom = navBottom + 12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             items(itemsList, key = { it.id }) { m ->
@@ -142,7 +155,6 @@ internal fun AgentModelPickerPanel(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -306,40 +318,8 @@ internal fun AgentInChatCallBar(
             color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        // 1. Mute
-        IconButton(onClick = onToggleMute, modifier = Modifier.size(34.dp)) {
-            Icon(
-                if (agentState.isCallMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                "Mute",
-                tint = if (agentState.isCallMuted) Color(0xFFF59E0B) else primaryText,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        // 2. Speaker
-        IconButton(onClick = onToggleSpeaker, modifier = Modifier.size(34.dp)) {
-            Icon(
-                if (agentState.isSpeakerOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                "Speaker",
-                tint = if (agentState.isSpeakerOn) AccentSkyBlue else secondaryText,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        // 3. Screen Share (Viaura-only, OFF by default)
-        IconButton(onClick = onToggleScreenShare, modifier = Modifier.size(34.dp)) {
-            Icon(
-                if (agentState.isScreenShareOn) Icons.Rounded.ScreenShare else Icons.Rounded.StopScreenShare,
-                "Screen share",
-                tint = if (agentState.isScreenShareOn) AccentSkyBlue else secondaryText,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(Modifier.width(2.dp))
-        // 4. End Call
-        IconButton(
-            onClick = onEndCall,
-            modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFEF4444))
-        ) {
-            Icon(Icons.Rounded.CallEnd, "End call", tint = Color.White, modifier = Modifier.size(16.dp))
-        }
+        ViauraAgentCallButtons(
+            agentState, primaryText, secondaryText, onToggleMute, onToggleSpeaker, onToggleScreenShare, onEndCall
+        )
     }
 }

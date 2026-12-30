@@ -13,25 +13,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CallEnd
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.StopScreenShare
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +39,11 @@ import com.example.ui.theme.DarkTextSecondary
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightTextPrimary
 import com.example.ui.theme.LightTextSecondary
+import com.example.ui.theme.Neutral
 
 /**
- * Floating Liquid Glass AI Call mini player matching MinimizedAudioPlayer style.
- * Left thumbnail slot renders the fluid ViauraGradientOrb vibrating to real mic/Fola levels.
- * Exact 3 buttons requested: Mute, Screen Share (Viaura-only, OFF by default), End Call.
+ * AI Call mini player with the same card as MinimizedAudioPlayer (size, 20dp corners, glass, padding).
+ * The thumbnail slot shows the voice orb; the buttons sit where Play / Next are, End Call last.
  * Documented in: brain/categories/settings.md.
  */
 @Composable
@@ -64,23 +53,33 @@ internal fun ViauraAgentMiniCallBar(
     glassBlurTransparency: Float,
     onExpand: () -> Unit,
     onToggleMute: () -> Unit,
+    onToggleSpeaker: () -> Unit,
     onToggleScreenShare: () -> Unit,
     onEndCall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visible = agentState.isCallActive && !agentState.showAgentSheet
     AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(260, easing = FastOutSlowInEasing)) +
-            scaleIn(initialScale = 0.94f, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(190)) +
-            scaleOut(targetScale = 0.94f, animationSpec = tween(190)) + fadeOut(),
+        visible = agentState.isCallActive && !agentState.showAgentSheet,
+        enter = slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(340, easing = FastOutSlowInEasing)) +
+            scaleIn(initialScale = 0.94f, animationSpec = tween(320, easing = FastOutSlowInEasing)) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(220)) +
+            scaleOut(targetScale = 0.94f, animationSpec = tween(220)) + fadeOut(),
         modifier = modifier
     ) {
-        val barShape = RoundedCornerShape(26.dp)
+        val shape = RoundedCornerShape(20.dp)
         val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
         val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
         val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+        // same card colour as the audio mini player
+        val alphaFactor = (glassBlurTransparency / 100f).coerceIn(0.15f, 1.0f)
+        val containerBg = if (isDark) {
+            if (alphaFactor >= 0.99f) Neutral.D0F172A
+            else Neutral.D0F172A.copy(alpha = (0.75f + 0.25f * alphaFactor).coerceIn(0.60f, 0.98f))
+        } else {
+            val lightBase = if (ViauraSurfaceStyle.systemMode) Neutral.FFFFFF else Neutral.DAE3E9
+            if (alphaFactor >= 0.99f) lightBase
+            else lightBase.copy(alpha = (0.80f + 0.20f * alphaFactor).coerceIn(0.65f, 0.98f))
+        }
         val phaseText = when {
             agentState.isCallMuted -> "Muted"
             agentState.callPhase == "connecting" -> "Connecting · Fola"
@@ -93,54 +92,41 @@ internal fun ViauraAgentMiniCallBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .height(64.dp)
-                .glassPanelSurface(barShape, isDark, glassBlurTransparency)
-                .border(0.9.dp, borderColor.copy(alpha = if (isDark) 0.55f else 0.7f), barShape)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .liquidGlassOr(shape, isDark, glassBlurTransparency, elevation = 14.dp) {
+                    this
+                        .shadow(
+                            elevation = 14.dp,
+                            shape = shape,
+                            ambientColor = if (isDark) AccentSkyBlue.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.12f),
+                            spotColor = if (isDark) AccentSkyBlue.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.18f)
+                        )
+                        .clip(shape)
+                        .background(containerBg)
+                        .border(1.dp, borderColor, shape)
+                }
                 .clickable(onClick = onExpand)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Exact fluid Viaura gradient orb in the thumbnail slot
             ViauraGradientOrb(
                 micLevel = if (agentState.isCallMuted) 0f else agentState.micLevel,
                 voiceLevel = agentState.voiceLevel,
                 connecting = agentState.callPhase == "connecting",
                 dimmed = agentState.isCallMuted,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(44.dp)
             )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(phaseText, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.Center) {
+                Text(phaseText, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     agentState.lastSpokenOrReply.ifBlank { "Tap to open chat" },
                     fontSize = 11.sp, color = secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            // Exact 3 buttons: Mute, Screen Share, End Call
-            IconButton(onClick = onToggleMute, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    if (agentState.isCallMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                    if (agentState.isCallMuted) "Unmute" else "Mute",
-                    tint = if (agentState.isCallMuted) Color(0xFFF59E0B) else primaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            IconButton(onClick = onToggleScreenShare, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    if (agentState.isScreenShareOn) Icons.Rounded.ScreenShare else Icons.Rounded.StopScreenShare,
-                    "Screen share",
-                    tint = if (agentState.isScreenShareOn) AccentSkyBlue else secondaryText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(Modifier.width(2.dp))
-            IconButton(
-                onClick = onEndCall,
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFEF4444))
-            ) {
-                Icon(Icons.Rounded.CallEnd, "End call", tint = Color.White, modifier = Modifier.size(18.dp))
-            }
+            ViauraAgentCallButtons(
+                agentState, primaryText, secondaryText, onToggleMute, onToggleSpeaker, onToggleScreenShare, onEndCall
+            )
         }
     }
 }

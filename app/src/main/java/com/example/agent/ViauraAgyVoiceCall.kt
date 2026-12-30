@@ -3,6 +3,7 @@ package com.example.agent
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -11,6 +12,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import com.example.ai.AntigravityForegroundService
 import com.example.ai.AntigravityHubClient
 import kotlinx.coroutines.CoroutineScope
@@ -29,9 +31,12 @@ import okio.ByteString.Companion.toByteString
 import java.net.Proxy
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * Live Antigravity "Fola" voice call client matching durrgesh-xe/Kernex's /voice/ws protocol:
@@ -57,6 +62,8 @@ internal class ViauraAgyVoiceCall(
         private const val VOICE_RATE = 24_000
         private const val PLAY_SLICE_BYTES = 960 // 20ms
         private const val PROTOCOL = "jetski-voice-proto"
+        private const val MAX_RECONNECTS = 4
+        private const val LOUD_GAIN = 2.2f
     }
 
     private val appContext = context.applicationContext
@@ -75,6 +82,13 @@ internal class ViauraAgyVoiceCall(
     @Volatile private var speakerOn = true
     @Volatile private var lastAgentChunkAt = 0L
     @Volatile private var generation = 0
+    @Volatile private var link = 0
+    @Volatile private var reconnects = 0
+    @Volatile private var appSpeaking = false
+    @Volatile private var voiceSuppressed = false
+    @Volatile private var conversation = ""
+    private var planModel = ""
+    private var prevCallVolume = -1
     private var micThread: Thread? = null
     private var playThread: Thread? = null
     private var track: AudioTrack? = null
@@ -84,21 +98,86 @@ internal class ViauraAgyVoiceCall(
 
     fun setMuted(value: Boolean) { muted = value }
 
+    fun setAppSpeaking(value: Boolean) { appSpeaking = value }
+
+    fun setVoiceSuppressed(value: Boolean) {
+        if (value && !voiceSuppressed) clearPlayback()
+        voiceSuppressed = value
+    }
+
+    /** The call always uses the loudspeaker. [on] = boosted loud sound, off = normal level. */
     fun setSpeaker(on: Boolean) {
         speakerOn = on
+        applyCallVolume()
+    }
+
+    private fun applyCallVolume() {
         runCatching {
             val am = audioManager ?: return
-            @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = on
+            val stream = AudioManager.STREAM_VOICE_CALL
+            if (prevCallVolume < 0) prevCallVolume = am.getStreamVolume(stream)
+            am.setStreamVolume(stream, if (speakerOn) am.getStreamMaxVolume(stream) else prevCallVolume, 0)
         }
+    }
+
+    private fun routeToLoudspeaker(am: AudioManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                ?.let { am.setCommunicationDevice(it) }
+        }
+        @Suppress("DEPRECATION")
+        am.isSpeakerphoneOn = true
+    }
+
+    /** Extra gain for the loud mode with a soft limiter, so peaks do not crackle. */
+    private fun amplify(pcm: ByteArray, gain: Float): ByteArray {
+        val out = ByteArray(pcm.size)
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)).toShort().toInt()
+            val x = s * gain / 32768f
+            val a = abs(x)
+            val y = if (a <= 0.8f) x else sign(x) * (0.8f + 0.2f * tanh((a - 0.8f) / 0.2f))
+            val v = (y * 32767f).toInt()
+            out[i] = (v and 0xff).toByte()
+            out[i + 1] = ((v shr 8) and 0xff).toByte()
+            i += 2
+        }
+        return out
     }
 
     fun start(conversationId: String, planModelId: String) {
         stop()
         running = true
+        reconnects = 0
+        conversation = conversationId
+        this.planModel = planModelId
         AntigravityForegroundService.acquire(appContext, "Viaura AI Call", "Connected · $VOICE_NAME")
         onState("connecting", "Connecting to $VOICE_NAME...")
+        connect(firstTime = true)
+    }
 
+    /** The link dropped while the user did not end the call: open it again. */
+    private fun reconnect(reason: String) {
+        if (!running) return
+        link++
+        runCatching { ws?.close(1000, "retry") }
+        ws = null
+        if (reconnects >= MAX_RECONNECTS) {
+            stop()
+            onFallbackNeeded(reason)
+            return
+        }
+        val wait = 700L * ++reconnects
+        val expected = link
+        onState("connecting", "Reconnecting...")
+        scope.launch {
+            delay(wait)
+            if (running && link == expected) connect(firstTime = false)
+        }
+    }
+
+    private fun connect(firstTime: Boolean) {
         scope.launch {
             try {
                 AntigravityHubClient.ensureHub(appContext)
@@ -111,18 +190,21 @@ internal class ViauraAgyVoiceCall(
                     return@launch
                 }
                 if (health !in 200..299) {
+                    if (!firstTime) { reconnect("Voice service unavailable (HTTP $health)"); return@launch }
                     stop()
                     onFallbackNeeded("Voice service unavailable (HTTP $health)")
                     return@launch
                 }
                 if (!running) return@launch
 
-                setupAudioRouting()
-                startPlayer()
+                if (firstTime) {
+                    setupAudioRouting()
+                    startPlayer()
+                }
 
-                val modelNum = ViauraVoiceProto.modelIdToEnumNumber(planModelId)
+                val modelNum = ViauraVoiceProto.modelIdToEnumNumber(planModel)
                 val url = "$base/voice/ws".toHttpUrlOrNull()?.newBuilder()
-                    ?.addQueryParameter("conversation_id", conversationId)
+                    ?.addQueryParameter("conversation_id", conversation)
                     ?.addQueryParameter("plan_model", modelNum.toString())
                     ?.addQueryParameter("sample_rate", MIC_RATE.toString())
                     ?.addQueryParameter("voice", VOICE_NAME)
@@ -134,14 +216,14 @@ internal class ViauraAgyVoiceCall(
                 }
                 val req = Request.Builder().url(url)
                     .header("Sec-WebSocket-Protocol", PROTOCOL)
-                    .header("Accept-Language", "hi-IN,en;q=0.5")
+                    .header("Accept-Language", "hi-IN,hi;q=0.9,en-IN;q=0.8")
                     .header("x-codeium-csrf-token", csrf)
                     .build()
 
                 ws = client.newWebSocket(req, object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         if (!running || ws !== webSocket) return
-                        startMic()
+                        startMic(++link)
                     }
                     override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                         if (!running || ws !== webSocket) return
@@ -150,17 +232,17 @@ internal class ViauraAgyVoiceCall(
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                         if (!running || ws !== webSocket) return
                         val code = response?.code
-                        stop()
-                        onFallbackNeeded(if (code != null) "Voice link HTTP $code" else (t.message ?: "Voice disconnected"))
+                        reconnect(if (code != null) "Voice link HTTP $code" else (t.message ?: "Voice disconnected"))
                     }
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         if (!running || ws !== webSocket) return
-                        stop()
-                        onState("idle", "")
+                        reconnect("Voice call closed by server")
                     }
                 })
             } catch (e: Exception) {
-                if (running) {
+                if (running && !firstTime) {
+                    reconnect(e.message ?: "Could not connect voice")
+                } else if (running) {
                     stop()
                     onFallbackNeeded(e.message ?: "Could not connect voice")
                 }
@@ -185,7 +267,7 @@ internal class ViauraAgyVoiceCall(
     }
 
     private fun handleFrame(m: ViauraVoiceProto.ServerMessage) {
-        m.voiceAudio?.let { playQueue.offer(it) }
+        if (!voiceSuppressed) m.voiceAudio?.let { playQueue.offer(it) }
         if (m.clearAudio) clearPlayback()
         m.userSpeech?.let { us ->
             if (us.text.isNotBlank()) onUserCaption(us.text.trim(), us.interim)
@@ -199,13 +281,16 @@ internal class ViauraAgyVoiceCall(
             }
         }
         m.status?.let { st ->
-            if (st.cascadeId.isNotBlank()) onConversationMoved(st.cascadeId)
+            if (st.cascadeId.isNotBlank()) {
+                conversation = st.cascadeId
+                onConversationMoved(st.cascadeId)
+            }
             when (st.state) {
                 1 -> onState("connecting", "Starting $VOICE_NAME...")
-                2 -> onState("listening", "Listening...")
+                2 -> { reconnects = 0; onState("listening", "Listening...") }
                 3 -> onState("connecting", "Reconnecting...")
-                4 -> { stop(); onState("idle", "") }
-                5 -> { stop(); onFallbackNeeded(st.message.ifBlank { "Voice session failed" }) }
+                4 -> reconnect("Voice session stopped")
+                5 -> reconnect(st.message.ifBlank { "Voice session failed" })
             }
         }
     }
@@ -216,8 +301,8 @@ internal class ViauraAgyVoiceCall(
             audioManager = am
             prevAudioMode = am.mode
             am.mode = AudioManager.MODE_IN_COMMUNICATION
-            @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = speakerOn
+            routeToLoudspeaker(am)
+            applyCallVolume()
         }
     }
 
@@ -276,7 +361,8 @@ internal class ViauraAgyVoiceCall(
                     level = max(raw, level * 0.85f)
                     if (!speaking) { speaking = true; onState("speaking", "Speaking...") }
                     onVoiceLevel(level)
-                    val w = t.write(chunk, off, len, AudioTrack.WRITE_BLOCKING)
+                    val slice = chunk.copyOfRange(off, off + len)
+                    val w = t.write(if (speakerOn) amplify(slice, LOUD_GAIN) else slice, 0, len, AudioTrack.WRITE_BLOCKING)
                     if (w <= 0) break
                     off += w
                 }
@@ -296,7 +382,7 @@ internal class ViauraAgyVoiceCall(
     }
 
     @SuppressLint("MissingPermission")
-    private fun startMic() {
+    private fun startMic(myLink: Int) {
         micThread = Thread({
             val minBuf = AudioRecord.getMinBufferSize(MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val rec = runCatching {
@@ -319,7 +405,7 @@ internal class ViauraAgyVoiceCall(
                 val buf = ShortArray(MIC_CHUNK_SAMPLES)
                 val out = ByteArray(MIC_CHUNK_SAMPLES * 2)
                 var level = 0f
-                while (running) {
+                while (running && link == myLink) {
                     var n = 0
                     while (n < MIC_CHUNK_SAMPLES && running) {
                         val r = rec.read(buf, n, MIC_CHUNK_SAMPLES - n)
@@ -329,14 +415,14 @@ internal class ViauraAgyVoiceCall(
                     if (!running) break
                     var sum = 0.0
                     for (i in 0 until MIC_CHUNK_SAMPLES) {
-                        val v = if (muted) 0 else buf[i].toInt()
+                        val v = if (muted || appSpeaking) 0 else buf[i].toInt()
                         sum += (v * v).toDouble()
                         out[2 * i] = (v and 0xff).toByte()
                         out[2 * i + 1] = ((v shr 8) and 0xff).toByte()
                     }
                     val raw = min(1f, (sqrt(sum / MIC_CHUNK_SAMPLES) / 32768.0 * 7.0).toFloat())
                     level = max(raw, level * 0.8f)
-                    onMicLevel(if (muted) 0f else level)
+                    onMicLevel(if (muted || appSpeaking) 0f else level)
                     ws?.send(ViauraVoiceProto.encodeMicAudio(out).toByteString())
                 }
             } finally {
@@ -353,6 +439,9 @@ internal class ViauraAgyVoiceCall(
     fun stop() {
         val wasRunning = running
         running = false
+        link++
+        appSpeaking = false
+        voiceSuppressed = false
         runCatching { ws?.close(1000, "bye") }
         ws = null
         micThread?.interrupt(); micThread = null
@@ -362,11 +451,14 @@ internal class ViauraAgyVoiceCall(
         track = null
         runCatching {
             audioManager?.let { am ->
+                if (prevCallVolume >= 0) am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, prevCallVolume, 0)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.clearCommunicationDevice()
                 @Suppress("DEPRECATION")
                 am.isSpeakerphoneOn = false
                 am.mode = prevAudioMode
             }
         }
+        prevCallVolume = -1
         onMicLevel(0f)
         onVoiceLevel(0f)
         if (wasRunning) AntigravityForegroundService.release(appContext)

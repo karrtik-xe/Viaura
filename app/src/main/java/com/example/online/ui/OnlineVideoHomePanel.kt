@@ -111,7 +111,12 @@ fun OnlineVideoPanel(
     var batchRequests by remember { mutableStateOf<List<com.example.ui.components.DownloadRequest>?>(null) }
     var lastActionTarget by remember { mutableStateOf<OnlineTrackResult?>(null) }
     var downloadRequest by remember { mutableStateOf<com.example.ui.components.DownloadRequest?>(null) }
-    com.example.ui.components.DownloadRequestHost(downloadRequest, isDark, glassBlurTransparency) { downloadRequest = null }
+    val agentJob by com.example.agent.ViauraAgentDownloadDirector.current.collectAsState()
+    val agentCall by com.example.agent.ViauraAgentController.state.collectAsState()
+    com.example.ui.components.DownloadRequestHost(downloadRequest, isDark, glassBlurTransparency) {
+        downloadRequest = null
+        agentJob?.let { com.example.agent.ViauraAgentDownloadDirector.finish(it.id) }
+    }
     com.example.ui.components.OnlineBatchDownloadHost(batchRequests, isDark, glassBlurTransparency) { batchRequests = null }
     if (actionTarget != null) lastActionTarget = actionTarget
     var playlistTargets by remember { mutableStateOf<List<OnlineTrackResult>>(emptyList()) }
@@ -504,6 +509,7 @@ fun OnlineVideoPanel(
         }
         base
     }
+    AgentOnlineVideoDownloads(st, shown, isFeedMode, layoutMode, listState, gridState, actionState, agentJob) { downloadRequest = it }
     val cardFields = visibleFields.copy(showExtension = false, showSize = false, showSubtitleIndicator = false, showNewBadge = true)
 
     // The user opened a video: a fresh block built around it (3 more of the same, 2 they may like next, 3 from other
@@ -893,7 +899,7 @@ fun OnlineVideoPanel(
             visible = actionTarget != null,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(vertical = 18.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(vertical = 18.dp).padding(bottom = if (agentCall.isCallActive) 80.dp else 0.dp)
         ) {
             val t = actionTarget ?: lastActionTarget
             if (t != null) {

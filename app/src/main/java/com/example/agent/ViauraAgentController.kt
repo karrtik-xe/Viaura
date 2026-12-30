@@ -39,10 +39,15 @@ object ViauraAgentController {
     @Volatile private var usingFallbackCall = false
     private var activeJob: Job? = null
     private val watchedDownloads = mutableSetOf<String>()
+    @Volatile private var appContext: Context? = null
+    @Volatile private var quietVoiceTurn = false
+    @Volatile private var speakingOwnText = false
+    @Volatile private var speakToken = 0
 
     fun attach(context: Context, hooks: AgentHostHooks) {
         val app = context.applicationContext
         hostHooks = hooks
+        appContext = app
         if (!initialized) {
             initialized = true
             val loaded = ViauraAgentChatStore.loadSessions(app)
@@ -125,18 +130,89 @@ object ViauraAgentController {
             if (isUser) liveUserMsgId = newId else liveAgentMsgId = newId
             nextMsgs += AgentMessage(newId, if (isUser) AgentRole.USER else AgentRole.ASSISTANT, text)
         }
-        if (!interim && isUser) {
-            liveUserMsgId = ""
-            if (_state.value.isScreenShareOn) {
-                ViauraAgentScreenShare.captureInAppWindow { /* in-app snapshot captured only inside Viaura */ }
-            }
-        }
+        if (!interim && isUser) liveUserMsgId = ""
         val title = if (current.title == "New Chat" && isUser && !interim) text.take(36).trim().ifBlank { "Voice Chat" } else current.title
         upsertSession(current.copy(title = title, messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
         if (!interim) persist(app)
+        if (isUser && !speakingOwnText) {
+            // a new sentence from the user: the live voice may talk again
+            setQuietVoice(false)
+            if (!interim && ViauraAgentCommandRunner.onSpokenSentence(app, text)) setQuietVoice(true)
+        }
+    }
+
+    private fun setQuietVoice(quiet: Boolean) {
+        quietVoiceTurn = quiet
+        agyCall?.setVoiceSuppressed(quiet)
+    }
+
+    fun host(): AgentHostHooks? = hostHooks
+
+    fun markScreenShare(on: Boolean) = _state.update { it.copy(isScreenShareOn = on) }
+
+    /** Speaks an app-made sentence; the call microphone is closed meanwhile so it is not heard back as the user. */
+    fun speakAloud(text: String) {
+        val engine = fallbackVoiceEngine ?: return
+        val token = ++speakToken
+        speakingOwnText = true
+        if (_state.value.isCallActive) {
+            setQuietVoice(true)
+            agyCall?.setAppSpeaking(true)
+        }
+        val done = {
+            if (token == speakToken && speakingOwnText) {
+                speakingOwnText = false
+                agyCall?.setAppSpeaking(false)
+            }
+        }
+        engine.speak(text, "", AgentVoiceStyle.NATURAL, done)
+        // some phones never report the end of speech: open the microphone again anyway
+        scope.launch { delay(2500L + text.length * 110L); done() }
+    }
+
+    fun addAgentNote(app: Context, text: String, chips: List<AgentActionChip> = emptyList()) {
+        val current = _state.value.activeSession ?: return
+        val msg = AgentMessage(id = UUID.randomUUID().toString(), role = AgentRole.ASSISTANT, text = text, actions = chips)
+        liveAgentMsgId = ""
+        _state.update { it.copy(lastSpokenOrReply = text) }
+        upsertSession(current.copy(updatedAtMs = System.currentTimeMillis(), messages = current.messages + msg))
+        persist(app)
+    }
+
+    /** Executes the actions of an agent reply that was requested by voice and shows the result in the chat. */
+    internal suspend fun runActions(app: Context, reply: ViauraAgentClient.AgentReply) {
+        val exec = ViauraAgentActionExecutor.executeAll(
+            context = app,
+            actions = reply.actions,
+            host = hostHooks,
+            onBackgroundUpdate = { msg -> _state.update { it.copy(statusText = msg) } },
+            onDownloadEnqueued = { _, url -> watchedDownloads.add(url) }
+        )
+        _state.update { it.copy(statusText = "") }
+        if (exec.chips.isEmpty() && exec.notes.isEmpty()) return
+        val current = _state.value.activeSession ?: return
+        val msg = AgentMessage(
+            id = UUID.randomUUID().toString(),
+            role = AgentRole.ASSISTANT,
+            text = (listOf(reply.replyText) + exec.notes).joinToString("\n"),
+            actions = exec.chips,
+            pendingRename = exec.pendingRename,
+            pendingDownload = exec.pendingDownload,
+            onlineResults = exec.onlineResults
+        )
+        liveAgentMsgId = ""
+        upsertSession(current.copy(updatedAtMs = System.currentTimeMillis(), messages = current.messages + msg))
+        persist(app)
+    }
+
+    fun onPlayerVisibilityChanged(visible: Boolean) {
+        val app = appContext
+        if (app == null) ViauraAgentScreenShare.playerVisible = visible
+        else ViauraAgentCommandRunner.onPlayerVisibility(app, visible)
     }
 
     private fun upsertLiveAgentChunk(app: Context, chunk: String, newTurn: Boolean) {
+        if (quietVoiceTurn) return
         val current = _state.value.activeSession ?: return
         val nextMsgs = current.messages.toMutableList()
         val idx = if (!newTurn && liveAgentMsgId.isNotBlank()) nextMsgs.indexOfFirst { it.id == liveAgentMsgId } else -1
@@ -219,6 +295,11 @@ object ViauraAgentController {
         val withUser = current.copy(title = newTitle, updatedAtMs = System.currentTimeMillis(), messages = current.messages + userMsg)
         upsertSession(withUser)
         persist(app)
+
+        if (ViauraAgentCommandRunner.onTypedSentence(app, text)) {
+            if (fromCall && usingFallbackCall) scope.launch { delay(3500); listenForFallbackCall(app) }
+            return
+        }
 
         _state.update {
             it.copy(
@@ -431,6 +512,8 @@ object ViauraAgentController {
         usingFallbackCall = false
         liveUserMsgId = ""; liveAgentMsgId = ""
         agyCall?.stop()
+        speakingOwnText = false
+        quietVoiceTurn = false
         fallbackVoiceEngine?.stopListening()
         fallbackVoiceEngine?.stopSpeaking()
         _state.update {
@@ -457,11 +540,8 @@ object ViauraAgentController {
     }
 
     fun toggleScreenShare() {
-        val next = !_state.value.isScreenShareOn
-        _state.update { it.copy(isScreenShareOn = next) }
-        if (next) {
-            ViauraAgentScreenShare.captureInAppWindow { /* ready; scoped strictly to Viaura */ }
-        }
+        val app = appContext ?: return
+        ViauraAgentCommandRunner.setScreenShare(app, !_state.value.isScreenShareOn)
     }
 
     private fun listenForFallbackCall(app: Context) {

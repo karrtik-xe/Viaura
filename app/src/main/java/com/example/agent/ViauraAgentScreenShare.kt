@@ -1,60 +1,62 @@
 package com.example.agent
 
-import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.example.ai.AntigravityHubClient
+import com.example.player.VideoPlayerEngineView
 import java.io.ByteArrayOutputStream
 
 /**
- * In-app-ONLY Screen Share helper for Viaura AI Agent.
- * - OFF by default; only runs when explicitly enabled by the user.
- * - Captures ONLY Viaura's own Activity window (zero MediaProjection, zero capture outside Viaura).
+ * Video-player-ONLY Screen Share for Viaura AI Agent.
+ * - Copies just the video surface of the player (never the app UI, other apps or the system).
+ * - Returns null whenever the full video player is not on screen.
  * Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentScreenShare {
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Captures a compact JPEG of Viaura's current Activity window, or null if not in foreground. */
-    fun captureInAppWindow(onResult: (ByteArray?) -> Unit) {
-        val activity: Activity = AntigravityHubClient.currentActivity() ?: run {
-            onResult(null)
-            return
-        }
-        if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) {
-            onResult(null)
-            return
-        }
-        val view = activity.window?.decorView ?: run { onResult(null); return }
-        if (view.width <= 0 || view.height <= 0) { onResult(null); return }
+    @Volatile var playerVisible: Boolean = false
 
-        val bmp = runCatching {
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        }.getOrNull() ?: run { onResult(null); return }
+    fun captureVideoFrame(onResult: (ByteArray?) -> Unit) {
+        mainHandler.post {
+            val activity = AntigravityHubClient.currentActivity()
+            val resumed = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
+            val engine = activity?.window?.decorView?.let { find(it) { v -> v is VideoPlayerEngineView } }
+            if (!playerVisible || !resumed || engine == null) { onResult(null); return@post }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching {
-                PixelCopy.request(activity.window, bmp, { status ->
-                    if (status == PixelCopy.SUCCESS) onResult(compress(bmp))
-                    else {
-                        bmp.recycle()
-                        onResult(null)
-                    }
-                }, mainHandler)
-            }.onFailure {
-                bmp.recycle()
+            val texture = find(engine) { it is TextureView && it.isShown && it.isAvailable } as? TextureView
+            if (texture != null) {
+                onResult(runCatching { texture.getBitmap(texture.width, texture.height)?.let { compress(it) } }.getOrNull())
+                return@post
+            }
+            val surface = find(engine) { it is SurfaceView && it.isShown && it.holder.surface.isValid } as? SurfaceView
+            if (surface == null || surface.width <= 0 || surface.height <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
                 onResult(null)
+                return@post
             }
-        } else {
-            mainHandler.post {
-                val ok = runCatching { view.draw(Canvas(bmp)); true }.getOrDefault(false)
-                if (ok) onResult(compress(bmp)) else { bmp.recycle(); onResult(null) }
-            }
+            runCatching {
+                val bmp = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
+                PixelCopy.request(surface, bmp, { status ->
+                    if (status == PixelCopy.SUCCESS) onResult(compress(bmp))
+                    else { bmp.recycle(); onResult(null) }
+                }, mainHandler)
+            }.onFailure { onResult(null) }
         }
+    }
+
+    private fun find(view: View, match: (View) -> Boolean): View? {
+        if (match(view)) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i), match)?.let { return it }
+        return null
     }
 
     private fun compress(src: Bitmap): ByteArray {
@@ -65,7 +67,7 @@ internal object ViauraAgentScreenShare {
                 .also { src.recycle() }
         } else src
         val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
+        scaled.compress(Bitmap.CompressFormat.JPEG, 75, out)
         scaled.recycle()
         return out.toByteArray()
     }

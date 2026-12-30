@@ -505,6 +505,16 @@ internal fun ViauraAgentSheet(
                     )
                 }
 
+                // Scrim behind the model picker (tap outside closes it)
+                AnimatedVisibility(visible = showModels, enter = fadeIn(), exit = fadeOut()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.25f))
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showModels = false }
+                    )
+                }
+
                 // Compact bottom model picker extending straight to bottom edge 0.dp (zero white bar!)
                 AnimatedVisibility(
                     visible = showModels,

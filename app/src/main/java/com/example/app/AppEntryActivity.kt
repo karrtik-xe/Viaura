@@ -554,6 +554,10 @@ class MainActivity : ComponentActivity() {
                 // Launch animation (cold start only): glass veil over the real UI + logo + app-name text animation
                 // Picture-in-Picture of the video mini player: the small window shows only the video, not the whole app.
                 com.example.ui.components.MiniPlayerPipSurface(currentScreen != Screen.PLAYER)
+                // AI screen share only works while the full video player is on screen
+                LaunchedEffect(currentScreen) {
+                    com.example.agent.ViauraAgentController.onPlayerVisibilityChanged(currentScreen == Screen.PLAYER)
+                }
 
                 if (showLaunchSplash) {
                     com.example.ui.components.AppLaunchSplash(
