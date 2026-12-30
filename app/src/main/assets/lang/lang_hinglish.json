@@ -1349,5 +1349,10 @@
   "Active — GPU frame blending smooths motion to display refresh rate": "Active — GPU frame blending video ko screen refresh rate par smooth karta hai",
   "Verify you are human": "Verify karein ki aap human hain",
   "Complete the check below, then tap Done.": "Neeche verification poora karein, phir Done tap karein.",
-  "Browser": "Browser"
+  "Browser": "Browser",
+  "Translated Subtitles": "Translated Subtitles",
+  "Upload .txt / .md": ".txt / .md upload karo",
+  "Saved translations are reused to save AI tokens": "Saved translations dobara use hoti hain, AI token bachte hain",
+  "Clear saved translations": "Saved translations clear karo",
+  "Saved translations cleared": "Saved translations clear ho gayi"
 }

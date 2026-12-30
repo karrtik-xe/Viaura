@@ -689,22 +689,31 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         state.isLandscape
     ) {
         val window = activity?.window
-        if (window != null) {
-            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-            insetsController.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            val allTypes = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
-            var showTypes = 0
-            if (uiState.playerSettings.showStatusBar) showTypes = showTypes or WindowInsetsCompat.Type.statusBars()
-            if (uiState.playerSettings.showNavigationBar) showTypes = showTypes or WindowInsetsCompat.Type.navigationBars()
-            if (channelBarsOn) showTypes = allTypes
-            if (showTypes != 0) insetsController.show(showTypes) else insetsController.hide(allTypes)
-            val landscapeBarsHidden = state.isLandscape && !uiState.playerSettings.showStatusBar && !uiState.playerSettings.showNavigationBar
-            // Android 15+ always drew edge-to-edge while targetSdk was 36; targetSdk 28 lost that, so keep it here.
-            val edgeToEdge = channelBarsOn || landscapeBarsHidden || Build.VERSION.SDK_INT >= 35
-            WindowCompat.setDecorFitsSystemWindows(window, if (edgeToEdge) false else uiState.playerSettings.safeAreaWindow)
+        val applyBars = {
+            if (window != null && ActivePlayerSession.currentId == myPlayerSessionId) {
+                val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+                insetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                val allTypes = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
+                var showTypes = 0
+                if (uiState.playerSettings.showStatusBar) showTypes = showTypes or WindowInsetsCompat.Type.statusBars()
+                if (uiState.playerSettings.showNavigationBar) showTypes = showTypes or WindowInsetsCompat.Type.navigationBars()
+                if (channelBarsOn) showTypes = allTypes
+                if (showTypes != 0) insetsController.show(showTypes) else insetsController.hide(allTypes)
+                val landscapeBarsHidden = state.isLandscape && !uiState.playerSettings.showStatusBar && !uiState.playerSettings.showNavigationBar
+                // Android 15+ always drew edge-to-edge while targetSdk was 36; targetSdk 28 lost that, so keep it here.
+                val edgeToEdge = channelBarsOn || landscapeBarsHidden || Build.VERSION.SDK_INT >= 35
+                WindowCompat.setDecorFitsSystemWindows(window, if (edgeToEdge) false else uiState.playerSettings.safeAreaWindow)
+            }
         }
-        onDispose { /* insets are re-applied above on the next key change; nothing to tear down here */ }
+        applyBars()
+        // A launch from a widget / shortcut hides the bars before the window has focus and the system
+        // shows them again afterwards, so apply once more whenever focus arrives.
+        val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { hasFocus -> if (hasFocus) applyBars() }
+        val decor = window?.decorView
+        decor?.viewTreeObserver?.addOnWindowFocusChangeListener(focusListener)
+        decor?.post { applyBars() }
+        onDispose { decor?.viewTreeObserver?.removeOnWindowFocusChangeListener(focusListener) }
     }
 
     DisposableEffect(Unit) {

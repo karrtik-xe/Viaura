@@ -99,6 +99,7 @@ internal fun VideoPlayerScreenState.persistTrackAudioConfig(
 internal fun VideoPlayerScreenState.handleRemoveSubtitleTrack(trackId: Int) {
     val trackToRemove = realSubtitleTracks.firstOrNull { it.id == trackId }
     controller.removeSubtitleTrack(trackId)
+    translationStatusByTrackId = translationStatusByTrackId - trackId
     if (trackToRemove != null) {
         CustomSubtitlePersistenceManager.removeAttachedSubtitle(
             context = context,

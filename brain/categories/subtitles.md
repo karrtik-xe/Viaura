@@ -7,6 +7,8 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
+| `ai/SubtitleTranslationMemory.kt` | Line-level AI translation memory | `SubtitleTranslationMemory` | 60 |
+| `player/panels/shared/SubtitleTranslateProgressRing.kt` | Translate icon with circular progress | `SubtitleTranslateProgressRing` | 69 |
 | `subtitles/ass/AssOverrideStores.kt` | JSON stores for per-subtitle ASS style overrides and raw text edits | `AssOverridesStore`, `AssRawTextStore` | 135 |
 | `subtitles/ass/AssStyleEditorContent.kt` | Expandable per-style ASS/SSA editor UI cards | `AdvancedAssStyleEditorContent` | 588 |
 | `subtitles/ass/AssStyleFieldWidgets.kt` | Reusable form inputs and font pickers for ASS style editing | `AssSectionTitle`, `AssFieldRow`, `AssTextField`, `AssFontField` | 435 |

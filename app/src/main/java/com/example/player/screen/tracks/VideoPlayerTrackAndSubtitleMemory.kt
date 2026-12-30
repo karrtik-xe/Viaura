@@ -526,7 +526,7 @@ internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: 
                         if (translatedTrackId != sourceTrackId) {
                             translationStatusByTrackId = translationStatusByTrackId - sourceTrackId
                         }
-                        showNotification("Translated to $targetLang")
+                        showNotification("Translated to $targetLang · ${com.example.ai.SubtitleTranslationMemory.lastRunSummary}")
                     },
                     onFailure = { error ->
                         val msg = error.localizedMessage ?: "Translation failed"

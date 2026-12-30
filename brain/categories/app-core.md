@@ -7,6 +7,9 @@ Folders: `app/`, `app/permissions/`, `app/update/`, `system/shortcuts/`, `system
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
+| `system/widgets/WidgetGlassRenderer.kt` | Bitmap drawing for glass widgets | `WidgetGlassRenderer` | 134 |
+| `system/widgets/MusicPosterAppWidgetProvider.kt` | Album poster music widget | `MusicPosterAppWidgetProvider` | 76 |
+| `system/widgets/RecentVideosAppWidgetProvider.kt` | Recent videos widget | `RecentVideosAppWidgetProvider` | 50 |
 | `app/AppEntryActivity.kt` | Root Activity, PiP setup/params, runtime permissions & `Screen` AnimatedContent host | `Screen`, `MainActivity` | 782 |
 | `app/AppStorageFolders.kt` | Resolves app-internal and public download/cache directories | `AppStorageManager` | 175 |
 | `app/CrashReasonRecorder.kt` | Captures uncaught exceptions, logcat tail, and exit reasons to `last_crash.txt` | `CrashReporter` | 237 |

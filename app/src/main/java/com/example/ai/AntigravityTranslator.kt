@@ -48,7 +48,8 @@ internal object AntigravityTranslator {
         customPrompt: String,
         selectedModelId: String,
         isValid: (original: String, translated: String) -> Boolean,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        onBatch: (Map<Int, String>) -> Unit = {}
     ): Map<Int, String> {
         AntigravityForegroundService.acquire(context, "Translating subtitles", "Antigravity → $target")
         try {
@@ -104,6 +105,7 @@ internal object AntigravityTranslator {
                     async(Dispatchers.IO) {
                         permits.withPermit {
                             val result = withSplit(batch)
+                            onBatch(result)
                             onProgress(done.addAndGet(batch.size))
                             result
                         }

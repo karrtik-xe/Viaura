@@ -23,4 +23,11 @@
                 android:color="#66FFFFFF" />
         </shape>
     </item>
+    <!-- Inner refraction rim -->
+    <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="29dp" />
+            <stroke android:width="0.8dp" android:color="#26FFFFFF" />
+        </shape>
+    </item>
 </layer-list>

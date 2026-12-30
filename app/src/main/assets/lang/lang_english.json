@@ -1198,5 +1198,10 @@
   "Active — GPU frame blending smooths motion to display refresh rate": "Active — GPU frame blending smooths motion to display refresh rate",
   "Verify you are human": "Verify you are human",
   "Complete the check below, then tap Done.": "Complete the check below, then tap Done.",
-  "Browser": "Browser"
+  "Browser": "Browser",
+  "Translated Subtitles": "Translated Subtitles",
+  "Upload .txt / .md": "Upload .txt / .md",
+  "Saved translations are reused to save AI tokens": "Saved translations are reused to save AI tokens",
+  "Clear saved translations": "Clear saved translations",
+  "Saved translations cleared": "Saved translations cleared"
 }

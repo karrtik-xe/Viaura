@@ -8,7 +8,7 @@
                 android:startColor="#540F172A"
                 android:centerColor="#401E293B"
                 android:endColor="#5226183E" />
-            <corners android:radius="26dp" />
+            <corners android:radius="22dp" />
         </shape>
     </item>
     <!-- Top specular glass sheen + crisp luminous edge stroke -->
@@ -19,10 +19,17 @@
                 android:startColor="#30FFFFFF"
                 android:centerColor="#10FFFFFF"
                 android:endColor="#06FFFFFF" />
-            <corners android:radius="26dp" />
+            <corners android:radius="22dp" />
             <stroke
                 android:width="1.25dp"
                 android:color="#66FFFFFF" />
+        </shape>
+    </item>
+    <!-- Inner refraction rim -->
+    <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="19dp" />
+            <stroke android:width="0.8dp" android:color="#22FFFFFF" />
         </shape>
     </item>
 </layer-list>

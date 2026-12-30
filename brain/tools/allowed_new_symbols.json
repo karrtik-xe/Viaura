@@ -3215,6 +3215,26 @@
     {
       "package": "com.example.ui.components",
       "name": "findHostActivity"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "SubtitleTranslationMemory"
+    },
+    {
+      "package": "com.example.system.widgets",
+      "name": "MusicPosterAppWidgetProvider"
+    },
+    {
+      "package": "com.example.system.widgets",
+      "name": "RecentVideosAppWidgetProvider"
+    },
+    {
+      "package": "com.example.system.widgets",
+      "name": "WidgetGlassRenderer"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SubtitleTranslateProgressRing"
     }
   ],
   "allowed_removed_symbols": [

@@ -330,6 +330,30 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_continue_watching_info" />
         </receiver>
+        <receiver
+            android:name="com.example.system.widgets.MusicPosterAppWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_music_poster_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_poster_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.system.widgets.RecentVideosAppWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_recent_videos_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_recent_videos_info" />
+        </receiver>
+
     </application>
 
 </manifest>

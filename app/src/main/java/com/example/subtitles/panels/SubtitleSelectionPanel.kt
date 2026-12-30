@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.key
 import com.example.ui.theme.Neutral
 
 import androidx.compose.animation.AnimatedVisibility
@@ -442,141 +443,7 @@ fun SubtitleSelectionPanel(
                     }
                 }
 
-                // 1. IMPORTANT SUBTITLE (AI-translated tracks)
-                if (importantTracks.isNotEmpty()) {
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { isImportantExpanded = !isImportantExpanded }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_aitranslate,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Important Subtitle (${importantTracks.size})",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = NormalItemColor
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Translate",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = SecondaryTextColor
-                                )
-                                val arrowRotation by animateFloatAsState(
-                                    targetValue = if (isImportantExpanded) 180f else 0f,
-                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                    label = "importantArrowRotation"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            isImportantExpanded = !isImportantExpanded
-                                            TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_important", isImportantExpanded)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    StyledIcon(
-                                        drawableRes = R.drawable.viaura_list_arrow_down,
-                                        contentDescription = if (isImportantExpanded) "Collapse translate subtitles" else "Expand translate subtitles",
-                                        tint = SecondaryTextColor,
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .graphicsLayer { rotationZ = arrowRotation }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        AnimatedVisibility(
-                            visible = isImportantExpanded,
-                            enter = fadeIn(animationSpec = tween(220)) +
-                                    expandVertically(
-                                        expandFrom = Alignment.Top,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                                    ),
-                            exit = fadeOut(animationSpec = tween(160)) +
-                                   shrinkVertically(
-                                       shrinkTowards = Alignment.Top,
-                                       animationSpec = tween(220, easing = FastOutSlowInEasing)
-                                   )
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
-                            ) {
-                                importantTracks.forEachIndexed { idx, track ->
-                                    val isPrimary = isPrimaryTrack(track.id)
-                                    val isSecondary = isSecondaryTrack(track.id)
-                                    val isSelected = isPrimary || isSecondary
-                                    val isLastTouched = isSelected && (lastTouchedTrackId == track.id)
-                                    val selectedColor = if (isSecondary) AccentSkyBlue else ActiveHighlightColor
-                                    val selectedBg = if (isSecondary) AccentSkyBlue.copy(alpha = 0.12f) else ActiveItemBg
-                                    val langName = if (showMediaInfo) formatLanguageName(track.language) else ""
-                                    val cleanTitle = cleanTrackTitle(track.title, "Track ${idx + 1}")
-                                    val displayTitle = if (langName.isNotBlank() && !cleanTitle.contains(langName, ignoreCase = true)) {
-                                        "$cleanTitle • $langName"
-                                    } else cleanTitle
-
-                                    SelectableTrackItem(
-                                        indexNumber = null,
-                                        primaryTitle = displayTitle,
-                                        badgeTag = null,
-                                        metadataTags = trackMetadataTags(
-                                            track = track,
-                                            showMediaInfo = showMediaInfo,
-                                            selectionLabel = if (isSecondary) "Secondary" else if (isPrimary) "Primary" else null
-                                        ),
-                                        isSelected = isSelected,
-                                        isSecondary = isSecondary,
-                                        isLastTouched = isLastTouched,
-                                        selectedColor = selectedColor,
-                                        selectedBgColor = selectedBg,
-                                        selectionTag = null,
-                                        translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
-                                        segmentPosition = segmentPositionFor(idx, importantTracks.size),
-                                        onClick = { handleTrackToggle(track, displayTitle) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (embeddedTracks.isNotEmpty() || uploadedTracks.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            HorizontalDivider(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp, horizontal = 4.dp),
-                                thickness = 1.dp,
-                                color = Neutral.S94A3B8.copy(alpha = 0.35f)
-                            )
-                        }
-                    }
-                }
-
-                // 2. EMBEDDED SUBTITLES
+                // 1. EMBEDDED SUBTITLES
                 if (embeddedTracks.isNotEmpty()) {
                     item {
                         Row(
@@ -705,9 +572,149 @@ fun SubtitleSelectionPanel(
                     }
                 }
 
+                // 2. TRANSLATED SUBTITLES (AI-translated tracks)
+                if (importantTracks.isNotEmpty()) {
+                    if (embeddedTracks.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            HorizontalDivider(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                thickness = 1.dp,
+                                color = Neutral.S94A3B8.copy(alpha = 0.35f)
+                            )
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    isImportantExpanded = !isImportantExpanded
+                                    TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_important", isImportantExpanded)
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_aitranslate,
+                                    contentDescription = null,
+                                    tint = AccentSkyBlue,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Translated Subtitles (${importantTracks.size})",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NormalItemColor
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Translate",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = SecondaryTextColor
+                                )
+                                val arrowRotation by animateFloatAsState(
+                                    targetValue = if (isImportantExpanded) 180f else 0f,
+                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    label = "importantArrowRotation"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            isImportantExpanded = !isImportantExpanded
+                                            TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_important", isImportantExpanded)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    StyledIcon(
+                                        drawableRes = R.drawable.viaura_list_arrow_down,
+                                        contentDescription = if (isImportantExpanded) "Collapse translated subtitles" else "Expand translated subtitles",
+                                        tint = SecondaryTextColor,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .graphicsLayer { rotationZ = arrowRotation }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        AnimatedVisibility(
+                            visible = isImportantExpanded,
+                            enter = fadeIn(animationSpec = tween(220)) +
+                                    expandVertically(
+                                        expandFrom = Alignment.Top,
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                                    ),
+                            exit = fadeOut(animationSpec = tween(160)) +
+                                   shrinkVertically(
+                                       shrinkTowards = Alignment.Top,
+                                       animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                   )
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing(original = 4.dp))
+                            ) {
+                                importantTracks.forEachIndexed { idx, track ->
+                                    val isPrimary = isPrimaryTrack(track.id)
+                                    val isSecondary = isSecondaryTrack(track.id)
+                                    val isSelected = isPrimary || isSecondary
+                                    val isLastTouched = isSelected && (lastTouchedTrackId == track.id)
+                                    val selectedColor = if (isSecondary) AccentSkyBlue else ActiveHighlightColor
+                                    val selectedBg = if (isSecondary) AccentSkyBlue.copy(alpha = 0.12f) else ActiveItemBg
+                                    val langName = if (showMediaInfo) formatLanguageName(track.language) else ""
+                                    val cleanTitle = cleanTrackTitle(track.title, "Track ${idx + 1}")
+                                    val displayTitle = if (langName.isNotBlank() && !cleanTitle.contains(langName, ignoreCase = true)) {
+                                        "$cleanTitle • $langName"
+                                    } else cleanTitle
+
+                                    key(track.id) {
+                                    SwipeableTrackItem(
+                                        primaryTitle = displayTitle,
+                                        badgeTag = null,
+                                        metadataTags = trackMetadataTags(
+                                            track = track,
+                                            showMediaInfo = showMediaInfo,
+                                            selectionLabel = if (isSecondary) "Secondary" else if (isPrimary) "Primary" else null
+                                        ),
+                                        isSelected = isSelected,
+                                        isSecondary = isSecondary,
+                                        isLastTouched = isLastTouched,
+                                        selectedColor = selectedColor,
+                                        selectedBgColor = selectedBg,
+                                        selectionTag = null,
+                                        translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
+                                        segmentPosition = segmentPositionFor(idx, importantTracks.size),
+                                        onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
+                                        swipeLeftToRightToRemove = true,
+                                        onClick = { handleTrackToggle(track, displayTitle) }
+                                    )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 3. UPLOADED SUBTITLES
                 if (uploadedTracks.isNotEmpty()) {
-                    if (embeddedTracks.isNotEmpty()) {
+                    if (embeddedTracks.isNotEmpty() || importantTracks.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(2.dp))
                             HorizontalDivider(
@@ -814,6 +821,7 @@ fun SubtitleSelectionPanel(
 
                                     val originalName = track.originalFilename.ifBlank { track.title }
                                     val cleanName = if (originalName.contains('.')) originalName.substringBeforeLast('.') else originalName
+                                    key(track.id) {
                                     SwipeableTrackItem(
                                         primaryTitle = cleanName,
                                         badgeTag = null,
@@ -836,6 +844,7 @@ fun SubtitleSelectionPanel(
                                             handleTrackToggle(track, cleanName)
                                         }
                                     )
+                                    }
                                 }
                             }
                         }

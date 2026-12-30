@@ -897,7 +897,7 @@ fun AiFeaturesSettingsPanel(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         OutlinedActionButton(
-                                            label = "Upload .txt",
+                                            label = "Upload .txt / .md",
                                             icon = Icons.Outlined.UploadFile,
                                             isDark = isDark,
                                             borderColor = borderColor,
@@ -924,6 +924,22 @@ fun AiFeaturesSettingsPanel(
                                             }
                                         }
                                     }
+
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Saved translations are reused to save AI tokens", fontSize = 11.5.sp, color = secondaryText)
+                                    Text(
+                                        "Clear saved translations",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentSkyBlue,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                com.example.ai.SubtitleTranslationMemory.clear(context)
+                                                Toast.makeText(context, "Saved translations cleared", Toast.LENGTH_SHORT).show()
+                                            }
+                                            .padding(vertical = 6.dp)
+                                    )
                                 }
                             }
                         }
@@ -955,15 +971,16 @@ fun AiFeaturesSettingsPanel(
         FloatingDirectoryPickerSheet(
             action = DirectoryPickerAction.IMPORT_SETTINGS,
             itemCount = 1,
-            itemDescription = "Prompt text file",
+            itemDescription = "Prompt text / Markdown file",
             isDark = isDark,
-            customTitle = "Select Prompt .txt File",
+            customTitle = "Select Prompt .txt / .md File",
             customActionLabel = "Select",
-            allowedFileExtensions = setOf("txt"),
+            allowedFileExtensions = setOf("txt", "md", "markdown"),
             onFileSelected = { file ->
                 showPromptFilePicker = false
                 try {
-                    customPromptText = file.readText()
+                    require(file.length() <= 64 * 1024) { "Prompt file must be under 64 KB" }
+                    customPromptText = file.readText().removePrefix("\uFEFF")
                     update { it.copy(customPrompt = customPromptText) }
                     Toast.makeText(context, "Prompt loaded from ${file.name}", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {

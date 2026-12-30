@@ -32,6 +32,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
         updateWidgets(context, appWidgetManager, appWidgetIds)
         CompactMusicWidgetProvider.updateAll(context)
         SlimMusicWidgetProvider.updateAll(context)
+        MusicPosterAppWidgetProvider.updateAll(context)
     }
 
     companion object {
@@ -51,6 +52,7 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
             }
             CompactMusicWidgetProvider.updateAll(appCtx)
             SlimMusicWidgetProvider.updateAll(appCtx)
+            MusicPosterAppWidgetProvider.updateAll(appCtx)
         }
 
         /**
@@ -60,6 +62,8 @@ class MusicPlayerAppWidgetProvider : AppWidgetProvider() {
         fun updateLyricTick(context: Context) {
             val appCtx = context.applicationContext
             SlimMusicWidgetProvider.updateTick(appCtx)
+            CompactMusicWidgetProvider.updateTick(appCtx)
+            MusicPosterAppWidgetProvider.updateTick(appCtx)
             val mgr = AppWidgetManager.getInstance(appCtx) ?: return
             val ids = mgr.getAppWidgetIds(ComponentName(appCtx, MusicPlayerAppWidgetProvider::class.java))
             if (ids.isEmpty()) return

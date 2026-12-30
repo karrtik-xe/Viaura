@@ -37,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
@@ -456,6 +455,10 @@ internal fun SelectableTrackItem(
                         }
                     }
 
+                    if (translationStatus is TrackTranslationStatus.Translating) {
+                        SubtitleTranslateProgressRing(translationStatus.progressPercent)
+                    }
+
                     if (!badgeTag.isNullOrBlank()) {
                         Text(
                             text = badgeTag,
@@ -465,42 +468,6 @@ internal fun SelectableTrackItem(
                         )
                     }
                 }
-            }
-        }
-
-        // Thin progress line while AI translation is running on this track. It is drawn as an overlay hugging the very
-        // bottom edge of the row (the row keeps exactly the same height as a normal / selected row), with the percentage
-        // sitting right next to the line's end.
-        if (translationStatus is TrackTranslationStatus.Translating) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(start = 30.dp)
-                    .offset(y = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LinearProgressIndicator(
-                    progress = { translationStatus.progressPercent / 100f },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(2.dp)
-                        .clip(RoundedCornerShape(1.dp)),
-                    color = AccentSkyBlue,
-                    trackColor = AccentSkyBlue.copy(alpha = 0.15f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (translationStatus.etaSeconds != null) {
-                        "${translationStatus.progressPercent}% • ~${translationStatus.etaSeconds}s"
-                    } else {
-                        "${translationStatus.progressPercent}%"
-                    },
-                    fontSize = 9.5.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = AccentSkyBlue
-                )
             }
         }
     }

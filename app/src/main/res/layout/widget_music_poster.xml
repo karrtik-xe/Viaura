@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_poster_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_glass_bg"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/widget_poster_art"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/app_name"
+        android:scaleType="fitCenter" />
+
+    <TextView
+        android:id="@+id/widget_poster_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:shadowColor="#80000000"
+        android:shadowDy="1"
+        android:shadowRadius="3"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@+id/widget_poster_artist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:shadowColor="#80000000"
+        android:shadowDy="1"
+        android:shadowRadius="3"
+        android:textColor="#C0FFFFFF"
+        android:textSize="11sp" />
+    <ProgressBar
+        android:id="@+id/widget_poster_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="6dp"
+        android:max="1000"
+        android:progressDrawable="@drawable/widget_progress_bar" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/widget_poster_prev"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="0dp"
+            android:background="@drawable/widget_button_bg"
+            android:contentDescription="@string/app_name"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/viaura_arrow_left_solid"
+            android:tint="#FFFFFFFF" />
+        <ImageButton
+            android:id="@+id/widget_poster_play"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="14dp"
+            android:background="@drawable/widget_play_pill_bg"
+            android:contentDescription="@string/app_name"
+            android:padding="11dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/viaura_play_solid"
+            android:tint="#FFFFFFFF" />
+        <ImageButton
+            android:id="@+id/widget_poster_next"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="14dp"
+            android:background="@drawable/widget_button_bg"
+            android:contentDescription="@string/app_name"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/viaura_arrow_right_solid"
+            android:tint="#FFFFFFFF" />
+    </LinearLayout>
+</LinearLayout>
