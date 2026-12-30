@@ -77,15 +77,24 @@ fun configureEdgeToEdgeDialogWindow(
                 flp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
                 view.layoutParams = flp
             }
+            win.setWindowAnimations(0)
             win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             win.clearFlags(
-                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-                WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND or
+                    WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                    WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
             )
             win.addFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             )
+            // Legacy layout flags required under targetSdk = 28 so OEM skins (e.g. HyperOS/MIUI)
+            // extend floating Dialog windows behind the status bar & camera cutout from frame 0.
+            @Suppress("DEPRECATION")
+            win.decorView.systemUiVisibility =
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 win.attributes = win.attributes.apply {
                     layoutInDisplayCutoutMode =
@@ -175,7 +184,7 @@ private fun pinDialogWindowToDisplay(win: android.view.Window, view: android.vie
             height = dm.heightPixels
         }
         if (width <= 0 || height <= 0) return
-        win.setGravity(android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
+        win.setGravity(android.view.Gravity.TOP or android.view.Gravity.START)
         val lp = win.attributes
         if (lp.x != 0 || lp.y != 0 || lp.width != width || lp.height != height) {
             lp.x = 0
@@ -315,13 +324,13 @@ private fun installDialogFrameSync(view: android.view.View) {
                 if (kotlin.math.abs(bottomGap) <= 1 && kotlin.math.abs(dw) <= 1 && kotlin.math.abs(dh) <= 1) {
                     return@OnGlobalLayoutListener
                 }
-                if (fixes >= 6) return@OnGlobalLayoutListener
+                if (fixes >= 2) return@OnGlobalLayoutListener
                 fixes++
                 val lp = win.attributes
-                lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL
+                lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
                 lp.x = 0
                 lp.y = 0
-                // Never expand beyond real display height or shift lp.y negatively upward (that lifted the bottom edge!).
+                // Never expand beyond real display height or shift lp.y negatively upward.
                 lp.width = display[0]
                 lp.height = display[1]
                 win.attributes = lp

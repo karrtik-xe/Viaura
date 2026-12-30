@@ -204,8 +204,8 @@ fun FloatingDirectoryPickerSheet(
     val pickerShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
     val hostView = LocalView.current
     val hostDensity = LocalDensity.current
-    // Read synchronously from Activity window so nested pickers never jump up/down on open.
-    val initialTopDp = remember(hostView, hostDensity) {
+    // Read synchronously once from Activity window — never mutate after open so the picker never jumps.
+    val pickerTopDp = remember(hostView, hostDensity) {
         with(hostDensity) { resolveDialogStatusTopPx(hostView).toDp() }
     }
 
@@ -229,15 +229,6 @@ fun FloatingDirectoryPickerSheet(
                 isLightNavBars = !isDark
             )
             onDispose {}
-        }
-        var pickerTopDp by remember { mutableStateOf(initialTopDp) }
-        LaunchedEffect(view) {
-            view.post {
-                val adjusted = with(hostDensity) { resolveDialogStatusTopPx(view).toDp() }
-                if (kotlin.math.abs((adjusted - pickerTopDp).value) > 1f) {
-                    pickerTopDp = adjusted
-                }
-            }
         }
 
         BackHandler {
@@ -265,7 +256,7 @@ fun FloatingDirectoryPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(top = (pickerTopDp + 16.dp).coerceAtLeast(12.dp))
+                    .padding(top = (pickerTopDp + 12.dp).coerceAtLeast(12.dp))
                     .navigationBarsPadding()
                     .padding(start = 14.dp, end = 14.dp, bottom = 24.dp)
                     .then(

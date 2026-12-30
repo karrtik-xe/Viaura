@@ -563,10 +563,10 @@ fun SettingsSheet(
             }
         }
 
-    // Read synchronously from the host Activity window in unscaled density so the sheet opens
-    // right below the camera cutout with zero jump, zero double-padding, and zero shadow gap.
+    // Read synchronously from the host Activity window in unscaled density once — never mutate after
+    // opening so the sheet sits right below the camera cutout with zero jump/glitch.
     val hostView = LocalView.current
-    val initialStatusTopDp = remember(hostView, currentDensity) {
+    val sheetTopDp = remember(hostView, currentDensity) {
         val px = resolveDialogStatusTopPx(hostView)
         with(currentDensity) { px.toDp() }
     }
@@ -584,6 +584,7 @@ fun SettingsSheet(
     ) {
         val view = LocalView.current
         // Keyed: window flags / attributes are IPC calls - applied once, again only when the light/dark look changes
+        // (blur-behind is also applied here synchronously so there is no post-animation window flash/relayout).
         DisposableEffect(view, isDark) {
             configureEdgeToEdgeDialogWindow(
                 view = view,
@@ -592,18 +593,6 @@ fun SettingsSheet(
             )
             onDispose { }
         }
-        var sheetTopDp by remember { mutableStateOf(initialStatusTopDp) }
-        androidx.compose.runtime.LaunchedEffect(view) {
-            view.post {
-                val adjusted = resolveDialogStatusTopPx(view)
-                val nextDp = with(currentDensity) { adjusted.toDp() }
-                if (kotlin.math.abs((nextDp - sheetTopDp).value) > 1f) {
-                    sheetTopDp = nextDp
-                }
-            }
-        }
-        // Liquid Glass: the app behind the dashboard is blurred (Android 12+), no-op when the style is OFF
-        if (windowBlurReady) LiquidDialogBlur()
 
         // Back: close the search first, then the sheet
         BackHandler(enabled = searchOpen) { searchOpen = false }
@@ -635,7 +624,7 @@ fun SettingsSheet(
                         .fillMaxHeight()
                         // draw-phase translation (no re-layout of the whole dashboard on every animation frame)
                         .graphicsLayer { translationY = sheetDragOffsetY.value }
-                        .padding(top = (sheetTopDp + 4.dp).coerceAtLeast(0.dp))
+                        .padding(top = sheetTopDp.coerceAtLeast(0.dp))
                         // same fill as before (glassPanelColor); Liquid Glass adds the sheen + specular border
                         .glassPanelSurface(
                             RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
