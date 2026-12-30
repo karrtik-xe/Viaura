@@ -11,7 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.agent.ViauraAgentUiState
@@ -42,12 +46,29 @@ internal fun ViauraAgentCallButtons(
             )
         }
         CallButton(onToggleSpeaker) {
-            StyledIcon(
-                if (agentState.isSpeakerOn) R.drawable.viaura_volume_loud else R.drawable.viaura_volume_small,
-                "Speaker",
-                tint = if (agentState.isSpeakerOn) AccentSkyBlue else primaryText,
-                modifier = Modifier.size(ICON_SIZE)
-            )
+            if (agentState.isSpeakerOn) {
+                StyledIcon(
+                    R.drawable.viaura_volume_loud,
+                    "Speaker",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(ICON_SIZE)
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithCache {
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(AccentGradient, blendMode = BlendMode.SrcIn)
+                            }
+                        }
+                )
+            } else {
+                StyledIcon(
+                    R.drawable.viaura_volume_small,
+                    "Speaker",
+                    tint = primaryText,
+                    modifier = Modifier.size(ICON_SIZE)
+                )
+            }
         }
         CallButton(onToggleScreenShare) {
             StyledIcon(

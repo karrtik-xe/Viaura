@@ -13,6 +13,7 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
+import com.example.ai.AntigravityCliManager
 import com.example.ai.AntigravityForegroundService
 import com.example.ai.AntigravityHubClient
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +76,9 @@ internal class ViauraAgyVoiceCall(
         .writeTimeout(15, TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
+    private val healthClient = client.newBuilder()
+        .callTimeout(6, TimeUnit.SECONDS)
+        .build()
 
     @Volatile private var ws: WebSocket? = null
     @Volatile private var running = false
@@ -87,6 +91,8 @@ internal class ViauraAgyVoiceCall(
     @Volatile private var appSpeaking = false
     @Volatile private var voiceSuppressed = false
     @Volatile private var conversation = ""
+    @Volatile private var cascadeCreatedFresh = false
+    @Volatile private var retriedWithFreshCascade = false
     private var planModel = ""
     private var prevCallVolume = -1
     private var micThread: Thread? = null
@@ -151,6 +157,8 @@ internal class ViauraAgyVoiceCall(
         running = true
         reconnects = 0
         conversation = conversationId
+        cascadeCreatedFresh = false
+        retriedWithFreshCascade = false
         this.planModel = planModelId
         AntigravityForegroundService.acquire(appContext, "Viaura AI Call", "Connected · $VOICE_NAME")
         onState("connecting", "Connecting to $VOICE_NAME...")
@@ -177,23 +185,60 @@ internal class ViauraAgyVoiceCall(
         }
     }
 
+    private fun failImmediately(reason: String) {
+        if (!running) return
+        stop()
+        onFallbackNeeded(reason)
+    }
+
     private fun connect(firstTime: Boolean) {
         scope.launch {
             try {
+                if (!AntigravityCliManager.isInstalled(appContext)) {
+                    failImmediately("Install Antigravity CLI in Settings > Advanced > AI Features first")
+                    return@launch
+                }
                 AntigravityHubClient.ensureHub(appContext)
-                val base = AntigravityHubClient.hubBaseUrl()
+                if (AntigravityHubClient.isSignedInNow() == false) {
+                    failImmediately("Sign in to Antigravity in Settings > Advanced > AI Features first")
+                    return@launch
+                }
+                val base = AntigravityHubClient.hubBaseUrl().trimEnd('/')
                 val csrf = AntigravityHubClient.currentCsrf()
                 val health = checkHealth(base, csrf)
                 if (health == 404) {
-                    stop()
-                    onFallbackNeeded("agy hub < 1.5 (voice endpoint unavailable)")
+                    failImmediately("agy hub < 1.5 (voice endpoint unavailable)")
                     return@launch
                 }
                 if (health !in 200..299) {
                     if (!firstTime) { reconnect("Voice service unavailable (HTTP $health)"); return@launch }
-                    stop()
-                    onFallbackNeeded("Voice service unavailable (HTTP $health)")
+                    failImmediately("Voice service unavailable (HTTP $health)")
                     return@launch
+                }
+                if (!running) return@launch
+
+                // agy /voice/ws rejects an empty conversation_id with HTTP 400!
+                // Always ensure a real cascade exists on the hub before connecting.
+                if (conversation.isBlank()) {
+                    val freshCid = ViauraAgentClient.ensureCascadeId(appContext, "")
+                    conversation = freshCid
+                    cascadeCreatedFresh = true
+                    onConversationMoved(freshCid)
+                }
+                if (!running) return@launch
+
+                // Ensure plan_model resolves to a real Model enum number when available.
+                var modelNum = ViauraVoiceProto.modelIdToEnumNumber(planModel)
+                if (modelNum <= 0) {
+                    val models = AntigravityHubClient.ui.value.models.ifEmpty {
+                        runCatching { AntigravityHubClient.fetchModels(appContext, false) }.getOrDefault(emptyList())
+                    }
+                    val picked = planModel.takeIf { id -> models.any { it.id == id } }
+                        ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
+                    if (picked.isNotBlank()) {
+                        planModel = picked
+                        modelNum = ViauraVoiceProto.modelIdToEnumNumber(picked)
+                    }
                 }
                 if (!running) return@launch
 
@@ -202,18 +247,17 @@ internal class ViauraAgyVoiceCall(
                     startPlayer()
                 }
 
-                val modelNum = ViauraVoiceProto.modelIdToEnumNumber(planModel)
-                val url = "$base/voice/ws".toHttpUrlOrNull()?.newBuilder()
+                val urlBuilder = "$base/voice/ws".toHttpUrlOrNull()?.newBuilder()
                     ?.addQueryParameter("conversation_id", conversation)
-                    ?.addQueryParameter("plan_model", modelNum.toString())
                     ?.addQueryParameter("sample_rate", MIC_RATE.toString())
                     ?.addQueryParameter("voice", VOICE_NAME)
-                    ?.build()
-                if (url == null) {
-                    stop()
-                    onFallbackNeeded("Invalid voice URL")
+                if (urlBuilder == null) {
+                    failImmediately("Invalid voice URL")
                     return@launch
                 }
+                if (modelNum > 0) urlBuilder.addQueryParameter("plan_model", modelNum.toString())
+                val url = urlBuilder.build()
+
                 val req = Request.Builder().url(url)
                     .header("Sec-WebSocket-Protocol", PROTOCOL)
                     .header("Accept-Language", "hi-IN,hi;q=0.9,en-IN;q=0.8")
@@ -229,9 +273,27 @@ internal class ViauraAgyVoiceCall(
                         if (!running || ws !== webSocket) return
                         handleFrame(ViauraVoiceProto.decodeServerMessage(bytes.toByteArray()))
                     }
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        runCatching { webSocket.close(1000, null) }
+                    }
                     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                         if (!running || ws !== webSocket) return
                         val code = response?.code
+                        val body = runCatching { response?.body?.string()?.trim()?.take(200) }.getOrNull().orEmpty()
+                        // If a saved/stale conversation_id was rejected with 400/404, try ONCE with a brand new cascade.
+                        if (code != null && (code == 400 || code == 404) && !cascadeCreatedFresh && !retriedWithFreshCascade) {
+                            retriedWithFreshCascade = true
+                            conversation = ""
+                            link++
+                            runCatching { ws?.close(1000, "new cascade") }
+                            ws = null
+                            connect(firstTime = false)
+                            return
+                        }
+                        if (code != null && code in 400..599 && code != 101) {
+                            failImmediately("Voice link HTTP $code${if (body.isNotBlank()) ": $body" else ""}")
+                            return
+                        }
                         reconnect(if (code != null) "Voice link HTTP $code" else (t.message ?: "Voice disconnected"))
                     }
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -243,19 +305,18 @@ internal class ViauraAgyVoiceCall(
                 if (running && !firstTime) {
                     reconnect(e.message ?: "Could not connect voice")
                 } else if (running) {
-                    stop()
-                    onFallbackNeeded(e.message ?: "Could not connect voice")
+                    failImmediately(e.message ?: "Could not connect voice")
                 }
             }
         }
     }
 
     private suspend fun checkHealth(base: String, csrf: String): Int {
-        repeat(8) {
+        repeat(10) {
             val code = runCatching {
                 val req = Request.Builder().url("$base/voice/health")
                     .header("x-codeium-csrf-token", csrf).get().build()
-                client.newCall(req).execute().use { it.code }
+                healthClient.newCall(req).execute().use { it.code }
             }.getOrDefault(-1)
             when (code) {
                 200, 404 -> return code

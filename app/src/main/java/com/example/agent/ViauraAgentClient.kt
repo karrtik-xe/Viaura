@@ -71,6 +71,26 @@ Only include actions when the user actually asked for them.
         }
     }
 
+    suspend fun ensureCascadeId(context: Context, existingCascadeId: String = ""): String {
+        if (!AntigravityCliManager.isInstalled(context)) {
+            throw IOException("Install Antigravity CLI in Settings > Advanced > AI Features first")
+        }
+        AntigravityHubClient.ensureHub(context)
+        if (AntigravityHubClient.isSignedInNow() == false) {
+            throw IOException("Sign in to Antigravity in Settings > Advanced > AI Features first")
+        }
+        if (existingCascadeId.isNotBlank()) return existingCascadeId
+        val uri = Uri.fromFile(AntigravityHubClient.workspace(context)).toString()
+        val started = send(
+            "StartCascade",
+            JSONObject().put("source", "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT")
+                .put("workspaceUris", JSONArray().put(uri))
+        )
+        return started.optString("cascadeId").ifBlank {
+            throw IOException("Antigravity could not start chat session")
+        }
+    }
+
     suspend fun sendTurn(
         context: Context,
         existingCascadeId: String,
@@ -84,10 +104,7 @@ Only include actions when the user actually asked for them.
         }
         AntigravityForegroundService.acquire(context, "Viaura AI", "Thinking...")
         try {
-            AntigravityHubClient.ensureHub(context)
-            if (AntigravityHubClient.isSignedInNow() == false) {
-                throw IOException("Sign in to Antigravity in Settings > Advanced > AI Features first")
-            }
+            val cascadeId = ensureCascadeId(context, existingCascadeId)
             val models = AntigravityHubClient.ui.value.models.ifEmpty {
                 runCatching { AntigravityHubClient.fetchModels(context, false) }.getOrDefault(emptyList())
             }
@@ -95,17 +112,6 @@ Only include actions when the user actually asked for them.
                 ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
 
             val uri = Uri.fromFile(AntigravityHubClient.workspace(context)).toString()
-            var cascadeId = existingCascadeId
-            if (cascadeId.isBlank()) {
-                val started = send(
-                    "StartCascade",
-                    JSONObject().put("source", "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT")
-                        .put("workspaceUris", JSONArray().put(uri))
-                )
-                cascadeId = started.optString("cascadeId").ifBlank {
-                    throw IOException("Antigravity could not start chat session")
-                }
-            }
 
             val fullPrompt = buildString {
                 if (existingCascadeId.isBlank()) append((if (imageJpeg != null) FRAME_PROMPT else SYSTEM_PROMPT).trim()).append("\n\n")
@@ -176,18 +182,45 @@ Only include actions when the user actually asked for them.
         }
     }
 
+    /** One question about the current Viaura screen (video frame or app list), with safe actions enabled. */
+    suspend fun askAboutScreen(
+        context: Context,
+        jpeg: ByteArray,
+        question: String,
+        hostContext: String,
+        selectedModelId: String
+    ): AgentReply {
+        val reply = sendTurn(context, "", question, hostContext, selectedModelId, jpeg)
+        deleteCascade(reply.cascadeId)
+        return reply
+    }
+
     /** One question about one video frame, in its own short-lived conversation. */
     suspend fun askAboutFrame(context: Context, jpeg: ByteArray, question: String, selectedModelId: String): String {
-        val reply = sendTurn(context, "", question, "The attached picture is the current frame of the video player.", selectedModelId, jpeg)
-        deleteCascade(reply.cascadeId)
-        return reply.replyText
+        return askAboutScreen(
+            context,
+            jpeg,
+            question,
+            "The attached picture is the current frame of the video player.",
+            selectedModelId
+        ).replyText
     }
 
     private const val FRAME_PROMPT = """
-You are Viaura AI. The user shares their video player with you; the attached picture is what they see now.
-Answer in the user's language (Hindi / Hinglish) in one to three short spoken sentences.
-If you cannot see the picture, say so. Do not use tools.
-Reply with ONLY a JSON object: {"reply":"your answer","actions":[]}
+You are Viaura AI, the built-in assistant inside the Viaura Android video/audio player.
+The user is sharing their Viaura screen with you; the attached picture is what they currently see inside Viaura (a video frame, Online Videos list, Online Music list, or player screen).
+Reply briefly in the user's language (easy conversational Hindustani/English, 1-3 short spoken sentences).
+If the user asks to download or play a video/song shown on screen, read its exact title/channel from the picture AND match it against "Online videos on screen" in [Viaura Context] when available, then return the matching action.
+If you cannot see the picture clearly, say so. Do not use CLI tools or shell commands.
+ALWAYS respond with ONLY a valid JSON object (no markdown fences):
+{"reply":"short helpful answer","actions":[]}
+
+Available safe actions inside "actions":
+- {"type":"download_online_video","query":"exact title","url":"https://... (if in context)","quality":"720p"} — download online video (omit "quality" to ask user)
+- {"type":"download_online_audio","query":"exact title","url":"https://... (if in context)"} — download online audio
+- {"type":"play_online_song","query":"exact song title"} — play a song online
+- {"type":"search_online_videos","query":"exact title"} — search online videos
+- {"type":"set_setting","key":"darkMode|amoled|liquidGlass|haptics|backgroundPlayback","value":"light|dark|true|false"}
 """
 
     fun deleteCascade(cascadeId: String) {

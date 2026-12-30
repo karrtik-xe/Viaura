@@ -92,11 +92,26 @@ object ViauraAgentController {
                     }
                 },
                 onFallbackNeeded = { reason ->
-                    // Old agy (< 1.5) or unavailable /voice/ws -> cleanly keep chat call alive with fallback engine
-                    _state.update { it.copy(error = reason, callPhase = "idle") }
-                    if (_state.value.isCallActive && !usingFallbackCall) {
+                    // Only fall back to SpeechRecognizer when agy < 1.5 has no /voice/ws endpoint at all.
+                    // For HTTP 4xx/5xx, auth, or mic errors, stop cleanly and show the exact reason.
+                    val missingEndpoint = reason.contains("agy hub < 1.5")
+                    if (missingEndpoint && _state.value.isCallActive && !usingFallbackCall) {
+                        _state.update { it.copy(error = reason, callPhase = "listening") }
                         usingFallbackCall = true
                         listenForFallbackCall(app)
+                    } else {
+                        _state.update {
+                            it.copy(
+                                error = reason,
+                                isCallActive = false,
+                                isCallMinimized = false,
+                                isScreenShareOn = false,
+                                callPhase = "idle",
+                                isSpeaking = false,
+                                micLevel = 0f,
+                                voiceLevel = 0f
+                            )
+                        }
                     }
                 }
             )

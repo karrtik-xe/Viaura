@@ -16,9 +16,10 @@ import com.example.player.VideoPlayerEngineView
 import java.io.ByteArrayOutputStream
 
 /**
- * Video-player-ONLY Screen Share for Viaura AI Agent.
- * - Copies just the video surface of the player (never the app UI, other apps or the system).
- * - Returns null whenever the full video player is not on screen.
+ * Viaura-app-ONLY Screen Share for Viaura AI Agent.
+ * - Captures the video surface when the full video player is visible, OR Viaura's own app window
+ *   (Online Videos / Online Music / Home / Settings) so the agent can read cards & download accurately.
+ * - NEVER captures other apps or system UI: returns null whenever Viaura is not resumed on screen.
  * Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentScreenShare {
@@ -29,28 +30,53 @@ internal object ViauraAgentScreenShare {
     fun captureVideoFrame(onResult: (ByteArray?) -> Unit) {
         mainHandler.post {
             val activity = AntigravityHubClient.currentActivity()
-            val resumed = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
-            val engine = activity?.window?.decorView?.let { find(it) { v -> v is VideoPlayerEngineView } }
-            if (!playerVisible || !resumed || engine == null) { onResult(null); return@post }
-
-            val texture = find(engine) { it is TextureView && it.isShown && it.isAvailable } as? TextureView
-            if (texture != null) {
-                onResult(runCatching { texture.getBitmap(texture.width, texture.height)?.let { compress(it) } }.getOrNull())
-                return@post
-            }
-            val surface = find(engine) { it is SurfaceView && it.isShown && it.holder.surface.isValid } as? SurfaceView
-            if (surface == null || surface.width <= 0 || surface.height <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            val resumed = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: false
+            if (activity == null || !resumed) {
                 onResult(null)
                 return@post
             }
-            runCatching {
-                val bmp = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
-                PixelCopy.request(surface, bmp, { status ->
-                    if (status == PixelCopy.SUCCESS) onResult(compress(bmp))
-                    else { bmp.recycle(); onResult(null) }
-                }, mainHandler)
-            }.onFailure { onResult(null) }
+
+            val window = activity.window
+            val engine = window?.decorView?.let { find(it) { v -> v is VideoPlayerEngineView } }
+            if (playerVisible && engine != null) {
+                val texture = find(engine) { it is TextureView && it.isShown && it.isAvailable } as? TextureView
+                if (texture != null) {
+                    val bytes = runCatching { texture.getBitmap(texture.width, texture.height)?.let { compress(it) } }.getOrNull()
+                    if (bytes != null) {
+                        onResult(bytes)
+                        return@post
+                    }
+                }
+                val surface = find(engine) { it is SurfaceView && it.isShown && it.holder.surface.isValid } as? SurfaceView
+                if (surface != null && surface.width > 0 && surface.height > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    runCatching {
+                        val bmp = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
+                        PixelCopy.request(surface, bmp, { status ->
+                            if (status == PixelCopy.SUCCESS) onResult(compress(bmp))
+                            else { bmp.recycle(); captureViauraWindow(window, onResult) }
+                        }, mainHandler)
+                    }.onFailure { captureViauraWindow(window, onResult) }
+                    return@post
+                }
+            }
+            captureViauraWindow(window, onResult)
         }
+    }
+
+    /** Captures strictly Viaura's own Activity Window (never system/other apps). */
+    private fun captureViauraWindow(window: android.view.Window?, onResult: (ByteArray?) -> Unit) {
+        val decor = window?.decorView
+        if (window == null || decor == null || decor.width <= 0 || decor.height <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            onResult(null)
+            return
+        }
+        runCatching {
+            val bmp = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(window, bmp, { status ->
+                if (status == PixelCopy.SUCCESS) onResult(compress(bmp))
+                else { bmp.recycle(); onResult(null) }
+            }, mainHandler)
+        }.onFailure { onResult(null) }
     }
 
     private fun find(view: View, match: (View) -> Boolean): View? {

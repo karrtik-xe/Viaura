@@ -15,9 +15,8 @@ import kotlinx.coroutines.withContext
  * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentCommandRunner {
-    private const val SEEING = "मैं आपका screen देख पा रहा हूँ, कुछ भी पूछना है तो पूछिए।"
-    private const val WAITING = "Screen share on है। Video player खोलिए, तभी मैं देख पाऊँगा।"
-    private const val NOT_SEEING = "अभी video की picture नहीं मिल रही, इसलिए मैं देख नहीं पा रहा।"
+    private const val SEEING = "मैं आपका Viaura screen देख पा रहा हूँ, कुछ भी पूछना या download करवाना है तो बोलिए।"
+    private const val NOT_SEEING = "अभी Viaura की screen capture नहीं हो रही। App के अंदर रहकर दोबारा try कीजिए।"
     private const val OFF = "Screen share off कर दिया है।"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -33,6 +32,7 @@ internal object ViauraAgentCommandRunner {
         if (commands.isNotEmpty() && key == lastKey && now - lastAt < 4000L) return false
         if (commands.isNotEmpty()) { lastKey = key; lastAt = now }
 
+        val shareOn = ViauraAgentController.state.value.isScreenShareOn
         var ownVoice = false
         var needsAgent = commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeAction(text)
         commands.forEach { cmd ->
@@ -42,12 +42,11 @@ internal object ViauraAgentCommandRunner {
                 is ViauraAgentVoiceCommands.Command.Download -> if (!downloadOnScreen(app, cmd)) needsAgent = true
             }
         }
-        if (needsAgent) scope.launch { runThroughAgent(app, text) }
-        else if (commands.isEmpty() && ViauraAgentController.state.value.isScreenShareOn &&
-            ViauraAgentScreenShare.playerVisible && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)
-        ) {
+        if (shareOn && (needsAgent || (commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)))) {
             answerAboutFrame(app, text)
             ownVoice = true
+        } else if (needsAgent) {
+            scope.launch { runThroughAgent(app, text) }
         }
         return ownVoice
     }
@@ -68,22 +67,14 @@ internal object ViauraAgentCommandRunner {
 
     fun setScreenShare(app: Context, on: Boolean) {
         ViauraAgentController.markScreenShare(on)
-        when {
-            !on -> say(app, OFF)
-            !ViauraAgentScreenShare.playerVisible -> say(app, WAITING)
-            else -> confirmSeeing(app)
-        }
+        if (!on) say(app, OFF) else confirmSeeing(app)
     }
 
     fun onPlayerVisibility(app: Context, visible: Boolean) {
         val was = ViauraAgentScreenShare.playerVisible
         ViauraAgentScreenShare.playerVisible = visible
         if (was == visible || !ViauraAgentController.state.value.isScreenShareOn) return
-        if (visible) confirmSeeing(app, waitMs = 1800L)
-        else {
-            ViauraAgentController.markScreenShare(false)
-            ViauraAgentController.addAgentNote(app, "Video player बंद हुआ, screen share भी off हो गया।")
-        }
+        if (visible) confirmSeeing(app, waitMs = 1500L)
     }
 
     private fun confirmSeeing(app: Context, waitMs: Long = 0L) {
@@ -105,9 +96,20 @@ internal object ViauraAgentCommandRunner {
             if (frame == null) { say(app, NOT_SEEING); return@captureVideoFrame }
             scope.launch {
                 runCatching {
-                    ViauraAgentClient.askAboutFrame(app, frame, question, ViauraAgentController.state.value.selectedModelId)
-                }.onSuccess { answer ->
-                    if (ViauraAgentController.state.value.isScreenShareOn) say(app, answer)
+                    val hostCtx = ViauraAgentActionExecutor.buildContextSnippet(app, ViauraAgentController.host())
+                    val modelId = ViauraAgentController.state.value.selectedModelId.ifBlank {
+                        AntigravityHubClient.pickFastestModel(AntigravityHubClient.ui.value.models)?.id.orEmpty()
+                    }
+                    ViauraAgentClient.askAboutScreen(app, frame, question, hostCtx, modelId)
+                }.onSuccess { reply ->
+                    if (!ViauraAgentController.state.value.isScreenShareOn) return@onSuccess
+                    val hasActions = (reply.actions?.length() ?: 0) > 0
+                    if (hasActions) {
+                        ViauraAgentController.runActions(app, reply)
+                        ViauraAgentController.speakAloud(reply.replyText)
+                    } else {
+                        say(app, reply.replyText)
+                    }
                 }.onFailure { say(app, "Screen का जवाब नहीं मिला: ${it.message.orEmpty().take(80)}") }
             }
         }
