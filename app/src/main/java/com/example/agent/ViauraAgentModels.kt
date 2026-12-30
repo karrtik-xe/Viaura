@@ -1,7 +1,7 @@
 package com.example.agent
 
 /**
- * Data models for the Viaura AI Agent (chat sessions, messages, actions, and voice settings).
+ * Data models for the Viaura AI Agent (chats, messages, actions, voice state, downloads & online cards).
  * Feature: Viaura AI Agent (Antigravity). Entry point: ViauraAgentController.
  * Documented in: brain/categories/settings.md.
  */
@@ -34,13 +34,38 @@ data class AgentVoiceOption(
 data class AgentRenamePreviewItem(
     val path: String,
     val currentName: String,
-    val newName: String
+    val newName: String,
+    val isAudio: Boolean = false
 )
 
 data class AgentPendingRename(
     val id: String,
     val items: List<AgentRenamePreviewItem>,
     val status: String = "pending" // pending | applied | cancelled | failed
+)
+
+data class AgentDownloadQualityOption(
+    val label: String,
+    val isAudio: Boolean,
+    val maxHeight: Int = 0
+)
+
+data class AgentPendingDownload(
+    val id: String,
+    val url: String,
+    val title: String,
+    val channel: String,
+    val isAudioOnly: Boolean = false,
+    val options: List<AgentDownloadQualityOption> = emptyList(),
+    val status: String = "pending" // pending | started | completed | cancelled | failed
+)
+
+data class AgentOnlineResult(
+    val title: String,
+    val subtitle: String,
+    val url: String,
+    val isAudio: Boolean,
+    val thumbnailUrl: String? = null
 )
 
 data class AgentActionChip(
@@ -54,7 +79,9 @@ data class AgentMessage(
     val text: String,
     val timestampMs: Long = System.currentTimeMillis(),
     val actions: List<AgentActionChip> = emptyList(),
-    val pendingRename: AgentPendingRename? = null
+    val pendingRename: AgentPendingRename? = null,
+    val pendingDownload: AgentPendingDownload? = null,
+    val onlineResults: List<AgentOnlineResult> = emptyList()
 )
 
 data class AgentChatSession(
@@ -78,10 +105,14 @@ data class ViauraAgentUiState(
     val availableVoices: List<AgentVoiceOption> = emptyList(),
     val isDictating: Boolean = false,
     val partialSpeechText: String = "",
+    val voiceLevel: Float = 0f,
     val isCallActive: Boolean = false,
+    val isCallMinimized: Boolean = false,
     val callPhase: String = "idle", // idle | listening | thinking | speaking
     val isCallMuted: Boolean = false,
-    val isSpeaking: Boolean = false
+    val isSpeaking: Boolean = false,
+    val lastSpokenOrReply: String = "",
+    val showAgentSheet: Boolean = false
 ) {
     val activeSession: AgentChatSession?
         get() = sessions.firstOrNull { it.id == activeSessionId } ?: sessions.firstOrNull()

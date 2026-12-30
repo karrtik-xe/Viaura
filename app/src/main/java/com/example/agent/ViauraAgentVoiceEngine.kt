@@ -15,8 +15,8 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Android SpeechRecognizer (voice typing + continuous call listening) and TextToSpeech
- * (system voice models & speech style presets) engine for the Viaura AI Agent.
+ * Reliable Android SpeechRecognizer (with RMS live amplitude + silence auto-stop + Activity fallback signal)
+ * and TextToSpeech engine for Viaura AI Agent voice typing and live call mode.
  * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
  */
 internal class ViauraAgentVoiceEngine(private val context: Context) {
@@ -28,6 +28,8 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
     private var cachedVoices: List<Voice> = emptyList()
     private var onVoicesReady: ((List<AgentVoiceOption>) -> Unit)? = null
     private var onSpeakDone: (() -> Unit)? = null
+    private var lastRecognized = ""
+    private val silenceStop = Runnable { runCatching { recognizer?.stopListening() } }
 
     fun initTts(onReady: (List<AgentVoiceOption>) -> Unit) {
         onVoicesReady = onReady
@@ -93,16 +95,16 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
                 val locale = v.locale?.toLanguageTag().orEmpty()
                 val prettyLocale = when {
                     locale.startsWith("hi", true) -> "Hindi"
-                    locale.equals("en-IN", true) -> "English (India)"
+                    locale.equals("en-IN", true) -> "English (IN)"
                     locale.equals("en-US", true) -> "English (US)"
                     locale.equals("en-GB", true) -> "English (UK)"
                     else -> locale
                 }
-                val offlineTag = if (v.isNetworkConnectionRequired) "Online" else "Offline"
+                val offlineTag = if (v.isNetworkConnectionRequired) "Offline" else "Online"
                 AgentVoiceOption(
                     id = v.name,
-                    label = "${prettyLocale} · ${shortVoiceName(v.name)}",
-                    localeTag = "$prettyLocale • $offlineTag",
+                    label = "$prettyLocale · ${shortVoiceName(v.name)}",
+                    localeTag = "$prettyLocale • ${if (v.isNetworkConnectionRequired) "Online" else offlineTag}",
                     isOffline = !v.isNetworkConnectionRequired
                 )
             }
@@ -133,18 +135,17 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
             val engine = tts ?: run { onDone(); return@initTts }
             mainHandler.post {
                 runCatching {
+                    val hasDevanagari = cleaned.any { ch -> ch in '\u0900'..'\u097F' }
                     val chosen = cachedVoices.firstOrNull { it.name == voiceId }
                         ?: cachedVoices.firstOrNull {
-                            val hasDevanagari = cleaned.any { ch -> ch in '\u0900'..'\u097F' }
                             val tag = it.locale?.toLanguageTag().orEmpty()
                             if (hasDevanagari) tag.startsWith("hi", true) else tag.equals("en-IN", true)
                         }
                     if (chosen != null) engine.voice = chosen
-                    else engine.language = if (cleaned.any { it in '\u0900'..'\u097F' }) Locale("hi", "IN") else Locale.US
+                    else engine.language = if (hasDevanagari) Locale("hi", "IN") else Locale.US
                     engine.setSpeechRate(style.rate)
                     engine.setPitch(style.pitch)
-                    val id = "viaura_agent_${UUID.randomUUID()}"
-                    engine.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, id)
+                    engine.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, "viaura_agent_${UUID.randomUUID()}")
                 }.onFailure { onDone() }
             }
         }
@@ -155,57 +156,86 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
         mainHandler.post { runCatching { tts?.stop() } }
     }
 
+    fun buildRecognizerIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+    }
+
     fun startListening(
+        hostContext: Context?,
         onPartial: (String) -> Unit,
+        onLevel: (Float) -> Unit,
         onResult: (String) -> Unit,
-        onError: (String) -> Unit
+        onError: (message: String, useActivityFallback: Boolean) -> Unit
     ) {
         mainHandler.post {
-            if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
-                onError("Voice recognition is not available on this device")
+            stopListening()
+            lastRecognized = ""
+            val ctx = hostContext ?: appContext
+            if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+                onError("", true)
                 return@post
             }
-            stopListening()
-            val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(appContext) }.getOrNull()
-                ?: run { onError("Could not start microphone"); return@post }
+            val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(ctx) }.getOrNull()
+                ?: run { onError("", true); return@post }
             recognizer = sr
+            fun textOf(b: Bundle?): String =
+                b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+
             sr.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onRmsChanged(rmsdB: Float) {
+                    val norm = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+                    onLevel(norm)
+                }
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onError(error: Int) {
-                    val msg = when (error) {
-                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> ""
-                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required"
-                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error during speech recognition"
-                        else -> "Voice input error ($error)"
+                override fun onEndOfSpeech() { onLevel(0f) }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val t = textOf(partialResults)
+                    if (t.isNotBlank()) {
+                        lastRecognized = t
+                        onPartial(t)
+                        mainHandler.removeCallbacks(silenceStop)
+                        mainHandler.postDelayed(silenceStop, 1400L)
                     }
-                    onError(msg)
                 }
                 override fun onResults(results: Bundle?) {
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (text.isNotBlank()) onResult(text) else onError("")
+                    mainHandler.removeCallbacks(silenceStop)
+                    onLevel(0f)
+                    val t = textOf(results).ifBlank { lastRecognized }
+                    stopListening()
+                    if (t.isNotBlank()) onResult(t) else onError("", false)
                 }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (text.isNotBlank()) onPartial(text)
+                override fun onError(error: Int) {
+                    mainHandler.removeCallbacks(silenceStop)
+                    onLevel(0f)
+                    val saved = lastRecognized
+                    stopListening()
+                    if (saved.isNotBlank()) {
+                        onResult(saved)
+                        return
+                    }
+                    when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> onError("", false)
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> onError("Microphone permission required", false)
+                        SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_AUDIO,
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER -> onError("", true)
+                        else -> onError("Voice input error ($error)", false)
+                    }
                 }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
             })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-            }
-            runCatching { sr.startListening(intent) }
-                .onFailure { onError("Could not start listening") }
+            runCatching { sr.startListening(buildRecognizerIntent()) }
+                .onFailure { onError("", true) }
         }
     }
 
     fun stopListening() {
+        mainHandler.removeCallbacks(silenceStop)
         mainHandler.post {
             runCatching {
                 recognizer?.cancel()

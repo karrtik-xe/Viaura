@@ -31,7 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.agent.AgentHostHooks
+import com.example.agent.ViauraAgentController
 import com.example.ui.components.ViauraAgentFabButton
+import com.example.ui.components.ViauraAgentMiniCallBar
 import com.example.ui.components.ViauraAgentSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +95,8 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         else -> if (miniActive) 86.dp else 22.dp
     }
 
-    var showAgentSheet by remember { mutableStateOf(false) }
+    val agentState by ViauraAgentController.state.collectAsState()
+    val showAgentSheet = agentState.showAgentSheet
 
     AnimatedVisibility(
         visible = !state.isSelectionMode && state.effectiveSelectedTab == NavigationTab.HOME,
@@ -110,7 +113,7 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         ) {
         ViauraAgentFabButton(
             isDark = isDark,
-            onClick = { showAgentSheet = true }
+            onClick = { ViauraAgentController.setSheetVisible(true) }
         )
         val fabShape = RoundedCornerShape(20.dp)
         Box(
@@ -187,16 +190,16 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
                     getLibraryVideos = { lists.allLibraryVideos },
                     playVideo = onPlayVideo,
                     openSettingsSheet = {
-                        showAgentSheet = false
+                        ViauraAgentController.setSheetVisible(false)
                         state.showSettingsSheetState.value = true
                     },
                     switchTab = { tab ->
                         state.currentBottomTab = tab
-                        showAgentSheet = false
+                        ViauraAgentController.setSheetVisible(false)
                     }
                 )
             },
-            onDismiss = { showAgentSheet = false }
+            onDismiss = { ViauraAgentController.setSheetVisible(false) }
         )
     }
 
@@ -363,6 +366,21 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
             stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
         ),
         label = "mini_player_bottom_padding"
+    )
+
+    val callMiniBottomPadding = if (miniActive) miniPlayerBottomPadding + 74.dp else miniPlayerBottomPadding
+
+    ViauraAgentMiniCallBar(
+        agentState = agentState,
+        isDark = isDark,
+        glassBlurTransparency = uiState.glassBlurTransparency,
+        onExpand = { ViauraAgentController.expandCallToChat() },
+        onToggleMute = { ViauraAgentController.toggleCallMute(context) },
+        onEndCall = { ViauraAgentController.endCall() },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = callMiniBottomPadding)
     )
 
     MinimizedAudioPlayer(

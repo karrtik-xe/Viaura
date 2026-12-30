@@ -1,12 +1,17 @@
 package com.example.agent
 
 import android.content.Context
+import android.content.Intent
 import com.example.ai.AntigravityHubClient
+import com.example.ui.screens.AudioTrackItem
+import com.example.util.DownloadStatus
+import com.example.util.DownloadStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,8 +20,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * State coordinator for the Viaura AI Agent (Antigravity multi-turn chats, actions, background tasks,
- * voice typing, and continuous live call mode).
+ * Coordinates Viaura AI Agent chats, safe actions, downloads monitoring, voice typing (with fallback),
+ * and live voice call mode (floating mini player + live chat transcript).
  * Documented in: brain/categories/settings.md.
  */
 object ViauraAgentController {
@@ -28,6 +33,7 @@ object ViauraAgentController {
     @Volatile private var voiceEngine: ViauraAgentVoiceEngine? = null
     @Volatile private var hostHooks: AgentHostHooks? = null
     private var activeJob: Job? = null
+    private val watchedDownloads = mutableSetOf<String>()
 
     fun attach(context: Context, hooks: AgentHostHooks) {
         val app = context.applicationContext
@@ -57,14 +63,40 @@ object ViauraAgentController {
                     }
                 }
             }
+            watchDownloads(app)
         }
         AntigravityHubClient.ensureModelsLoaded(app, force = false)
     }
 
-    private fun blankSession() = AgentChatSession(
-        id = UUID.randomUUID().toString(),
-        title = "New Chat"
-    )
+    private fun watchDownloads(app: Context) {
+        scope.launch {
+            DownloadStore.items.collect { list ->
+                val doneNow = list.filter { it.source in watchedDownloads && it.status == DownloadStatus.COMPLETED }
+                doneNow.forEach { item ->
+                    watchedDownloads.remove(item.source)
+                    appendSystemMessage(app, "Download complete: **${item.title}**!")
+                }
+            }
+        }
+    }
+
+    private fun appendSystemMessage(app: Context, text: String) {
+        val current = _state.value.activeSession ?: return
+        val msg = AgentMessage(
+            id = UUID.randomUUID().toString(),
+            role = AgentRole.ASSISTANT,
+            text = text,
+            actions = listOf(AgentActionChip("Completed", true))
+        )
+        upsertSession(current.copy(updatedAtMs = System.currentTimeMillis(), messages = current.messages + msg))
+        persist(app)
+    }
+
+    fun setSheetVisible(visible: Boolean) = _state.update { it.copy(showAgentSheet = visible) }
+
+    fun recognizerIntent(): Intent? = voiceEngine?.buildRecognizerIntent()
+
+    private fun blankSession() = AgentChatSession(id = UUID.randomUUID().toString(), title = "New Chat")
 
     private fun persist(context: Context) {
         ViauraAgentChatStore.saveSessions(context.applicationContext, _state.value.sessions)
@@ -73,9 +105,7 @@ object ViauraAgentController {
 
     fun newChat(context: Context) {
         val fresh = blankSession()
-        _state.update {
-            it.copy(sessions = listOf(fresh) + it.sessions, activeSessionId = fresh.id, error = "")
-        }
+        _state.update { it.copy(sessions = listOf(fresh) + it.sessions, activeSessionId = fresh.id, error = "") }
         persist(context)
     }
 
@@ -112,8 +142,7 @@ object ViauraAgentController {
 
     fun previewVoice(context: Context) {
         val s = _state.value
-        val sample = "नमस्ते! मैं Viaura AI हूँ। बताओ क्या help करूँ?"
-        voiceEngine?.speak(sample, s.voiceId, s.voiceStyle) {}
+        voiceEngine?.speak("नमस्ते! मैं Viaura AI हूँ। बताओ क्या help करूँ?", s.voiceId, s.voiceStyle) {}
     }
 
     fun clearError() = _state.update { it.copy(error = "") }
@@ -128,19 +157,16 @@ object ViauraAgentController {
             text.take(36).trim().ifBlank { "Chat" }
         } else current.title
         val withUser = current.copy(
-            title = newTitle,
-            updatedAtMs = System.currentTimeMillis(),
-            messages = current.messages + userMsg
+            title = newTitle, updatedAtMs = System.currentTimeMillis(), messages = current.messages + userMsg
         )
         upsertSession(withUser)
         persist(app)
 
         _state.update {
             it.copy(
-                isSending = true,
-                statusText = "Thinking...",
-                error = "",
-                callPhase = if (fromCall) "thinking" else it.callPhase
+                isSending = true, statusText = "Thinking...", error = "",
+                callPhase = if (fromCall) "thinking" else it.callPhase,
+                lastSpokenOrReply = if (fromCall) text else it.lastSpokenOrReply
             )
         }
 
@@ -157,7 +183,8 @@ object ViauraAgentController {
                     context = app,
                     actions = reply.actions,
                     host = hostHooks,
-                    onBackgroundUpdate = { msg -> _state.update { it.copy(statusText = msg) } }
+                    onBackgroundUpdate = { msg -> _state.update { it.copy(statusText = msg) } },
+                    onDownloadEnqueued = { _, url -> watchedDownloads.add(url) }
                 )
                 val fullText = buildString {
                     append(reply.replyText)
@@ -168,7 +195,9 @@ object ViauraAgentController {
                     role = AgentRole.ASSISTANT,
                     text = fullText,
                     actions = exec.chips,
-                    pendingRename = exec.pendingRename
+                    pendingRename = exec.pendingRename,
+                    pendingDownload = exec.pendingDownload,
+                    onlineResults = exec.onlineResults
                 )
                 val latest = _state.value.sessions.firstOrNull { it.id == current.id } ?: withUser
                 upsertSession(latest.copy(
@@ -177,20 +206,15 @@ object ViauraAgentController {
                     messages = latest.messages + botMsg
                 ))
                 persist(app)
-                _state.update { it.copy(isSending = false, statusText = "") }
+                _state.update { it.copy(isSending = false, statusText = "", lastSpokenOrReply = reply.replyText) }
 
-                if (_state.value.isCallActive) {
-                    speakAndContinueCall(app, reply.replyText)
-                }
+                if (_state.value.isCallActive) speakAndContinueCall(app, reply.replyText)
             } catch (e: CancellationException) {
                 _state.update { it.copy(isSending = false, statusText = "") }
             } catch (e: Exception) {
-                val msg = e.message ?: "Request failed"
                 _state.update {
                     it.copy(
-                        isSending = false,
-                        statusText = "",
-                        error = msg,
+                        isSending = false, statusText = "", error = e.message ?: "Request failed",
                         callPhase = if (it.isCallActive) "idle" else it.callPhase
                     )
                 }
@@ -204,11 +228,69 @@ object ViauraAgentController {
         _state.update { it.copy(isSending = false, statusText = "") }
     }
 
+    fun pickDownloadQuality(context: Context, sessionId: String, downloadId: String, opt: AgentDownloadQualityOption) {
+        val app = context.applicationContext
+        val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
+        val pending = session.messages.firstOrNull { it.pendingDownload?.id == downloadId }?.pendingDownload ?: return
+        scope.launch {
+            _state.update { it.copy(statusText = "Starting ${opt.label} download...") }
+            val (ok, label) = ViauraAgentActionExecutor.enqueueOnlineDownload(
+                app, pending.url, opt.isAudio, opt.maxHeight
+            ) { st -> _state.update { it.copy(statusText = st) } }
+            if (ok) watchedDownloads.add(pending.url)
+            val messages = session.messages.map { m ->
+                if (m.pendingDownload?.id == downloadId) {
+                    m.copy(
+                        pendingDownload = m.pendingDownload.copy(status = if (ok) "started" else "failed"),
+                        actions = m.actions + AgentActionChip(label, ok)
+                    )
+                } else m
+            }
+            upsertSession(session.copy(messages = messages, updatedAtMs = System.currentTimeMillis()))
+            persist(app)
+            _state.update { it.copy(statusText = "") }
+        }
+    }
+
+    fun playOnlineCard(context: Context, result: AgentOnlineResult) {
+        val app = context.applicationContext
+        scope.launch {
+            if (result.isAudio) {
+                val track = AudioTrackItem(
+                    id = -(kotlin.math.abs(result.url.hashCode().toLong())),
+                    uri = android.net.Uri.parse(result.url),
+                    title = result.title,
+                    artist = result.subtitle.ifBlank { "YouTube Music" },
+                    album = "Online Music",
+                    durationMs = 0L,
+                    path = result.url,
+                    sizeBytes = 0L,
+                    format = "M4A",
+                    thumbnailUrl = result.thumbnailUrl
+                )
+                ViauraAgentActionExecutor.playOnlineTrack(app, track, listOf(track))
+            } else {
+                val v = com.example.ui.screens.VideoItem(
+                    id = result.url.hashCode().toLong(),
+                    uri = android.net.Uri.parse(result.url),
+                    displayName = result.title,
+                    path = result.url,
+                    sizeBytes = 0L,
+                    durationMs = 0L,
+                    dateModified = System.currentTimeMillis() / 1000L,
+                    isNew = false
+                )
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    hostHooks?.playVideo?.invoke(v, listOf(v))
+                }
+            }
+        }
+    }
+
     fun confirmRename(context: Context, sessionId: String, renameId: String, approve: Boolean) {
         val app = context.applicationContext
         val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
-        val msg = session.messages.firstOrNull { it.pendingRename?.id == renameId } ?: return
-        val pending = msg.pendingRename ?: return
+        val pending = session.messages.firstOrNull { it.pendingRename?.id == renameId }?.pendingRename ?: return
         if (!approve) {
             updateRenameStatus(app, sessionId, renameId, "cancelled", AgentActionChip("Rename cancelled", false))
             return
@@ -220,19 +302,12 @@ object ViauraAgentController {
     }
 
     private fun updateRenameStatus(
-        app: Context,
-        sessionId: String,
-        renameId: String,
-        status: String,
-        chip: AgentActionChip
+        app: Context, sessionId: String, renameId: String, status: String, chip: AgentActionChip
     ) {
         val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
         val messages = session.messages.map { m ->
             if (m.pendingRename?.id == renameId) {
-                m.copy(
-                    pendingRename = m.pendingRename.copy(status = status),
-                    actions = m.actions + chip
-                )
+                m.copy(pendingRename = m.pendingRename.copy(status = status), actions = m.actions + chip)
             } else m
         }
         upsertSession(session.copy(messages = messages, updatedAtMs = System.currentTimeMillis()))
@@ -248,66 +323,85 @@ object ViauraAgentController {
         }
     }
 
-    // ---------------- Voice Typing (Dictation) ----------------
+    // ---------------- Voice Typing (with Activity Fallback) ----------------
 
-    fun toggleDictation(context: Context, onFinalText: (String) -> Unit) {
+    fun toggleDictation(
+        hostContext: Context,
+        onFinalText: (String) -> Unit,
+        onActivityFallback: () -> Unit
+    ) {
         if (_state.value.isDictating) {
             voiceEngine?.stopListening()
-            _state.update { it.copy(isDictating = false, partialSpeechText = "") }
+            _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f) }
             return
         }
         _state.update { it.copy(isDictating = true, partialSpeechText = "", error = "") }
         voiceEngine?.startListening(
+            hostContext = hostContext,
             onPartial = { p -> _state.update { it.copy(partialSpeechText = p) } },
+            onLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl) } },
             onResult = { finalText ->
-                _state.update { it.copy(isDictating = false, partialSpeechText = "") }
+                _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f) }
                 onFinalText(finalText)
             },
-            onError = { err ->
-                _state.update { it.copy(isDictating = false, partialSpeechText = "", error = err.ifBlank { it.error }) }
+            onError = { err, fallback ->
+                _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f, error = err.ifBlank { it.error }) }
+                if (fallback) onActivityFallback()
             }
         )
     }
 
     // ---------------- Live Call Mode ----------------
 
-    fun startCall(context: Context) {
-        val app = context.applicationContext
-        _state.update { it.copy(isCallActive = true, isCallMuted = false, callPhase = "listening", error = "") }
-        listenForCallTurn(app)
+    fun startCall(hostContext: Context) {
+        _state.update {
+            it.copy(
+                isCallActive = true, isCallMinimized = false, isCallMuted = false,
+                callPhase = "listening", lastSpokenOrReply = "Listening...", error = ""
+            )
+        }
+        listenForCallTurn(hostContext)
     }
+
+    fun minimizeCall() = _state.update { it.copy(isCallMinimized = true, showAgentSheet = false) }
+
+    fun expandCallToChat() = _state.update { it.copy(isCallMinimized = false, showAgentSheet = true) }
 
     fun endCall() {
         voiceEngine?.stopListening()
         voiceEngine?.stopSpeaking()
-        _state.update { it.copy(isCallActive = false, callPhase = "idle", isSpeaking = false, partialSpeechText = "") }
+        _state.update {
+            it.copy(isCallActive = false, isCallMinimized = false, callPhase = "idle", isSpeaking = false, voiceLevel = 0f, partialSpeechText = "")
+        }
     }
 
-    fun toggleCallMute(context: Context) {
+    fun toggleCallMute(hostContext: Context) {
         val next = !_state.value.isCallMuted
-        _state.update { it.copy(isCallMuted = next) }
+        _state.update { it.copy(isCallMuted = next, voiceLevel = 0f) }
         if (next) {
             voiceEngine?.stopListening()
             if (_state.value.callPhase == "listening") _state.update { it.copy(callPhase = "idle") }
         } else if (_state.value.isCallActive && !_state.value.isSpeaking && !_state.value.isSending) {
-            listenForCallTurn(context.applicationContext)
+            listenForCallTurn(hostContext)
         }
     }
 
-    private fun listenForCallTurn(app: Context) {
+    private fun listenForCallTurn(hostContext: Context) {
         if (!_state.value.isCallActive || _state.value.isCallMuted) return
         _state.update { it.copy(callPhase = "listening", partialSpeechText = "") }
         voiceEngine?.startListening(
-            onPartial = { p -> _state.update { it.copy(partialSpeechText = p) } },
+            hostContext = hostContext,
+            onPartial = { p -> _state.update { it.copy(partialSpeechText = p, lastSpokenOrReply = p) } },
+            onLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl) } },
             onResult = { spoken ->
-                _state.update { it.copy(partialSpeechText = "") }
-                sendMessage(app, spoken, fromCall = true)
+                _state.update { it.copy(partialSpeechText = "", voiceLevel = 0f) }
+                sendMessage(hostContext, spoken, fromCall = true)
             },
-            onError = { err ->
+            onError = { err, _ ->
                 if (_state.value.isCallActive && !_state.value.isCallMuted && err.isBlank()) {
-                    listenForCallTurn(app)
+                    scope.launch { delay(350); listenForCallTurn(hostContext) }
                 } else {
-                    _state.update { it.copy(error = err.ifBlank { it.error }, callPhase = "idle") }
+                    _state.update { it.copy(error = err.ifBlank { it.error }, callPhase = "idle", voiceLevel = 0f) }
                 }
             }
         )
@@ -315,14 +409,11 @@ object ViauraAgentController {
 
     private fun speakAndContinueCall(app: Context, text: String) {
         val s = _state.value
-        _state.update { it.copy(callPhase = "speaking", isSpeaking = true) }
+        _state.update { it.copy(callPhase = "speaking", isSpeaking = true, lastSpokenOrReply = text) }
         voiceEngine?.speak(text, s.voiceId, s.voiceStyle) {
-            _state.update { it.copy(isSpeaking = false) }
-            if (_state.value.isCallActive && !_state.value.isCallMuted) {
-                listenForCallTurn(app)
-            } else {
-                _state.update { it.copy(callPhase = "idle") }
-            }
+            _state.update { it.copy(isSpeaking = false, voiceLevel = 0f) }
+            if (_state.value.isCallActive && !_state.value.isCallMuted) listenForCallTurn(app)
+            else _state.update { it.copy(callPhase = "idle") }
         }
     }
 }

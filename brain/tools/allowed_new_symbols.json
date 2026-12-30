@@ -3298,14 +3298,6 @@
     },
     {
       "package": "com.example.ui.components",
-      "name": "AgentChatHistoryPanel"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentLiveCallPanel"
-    },
-    {
-      "package": "com.example.ui.components",
       "name": "AgentMessageBubble"
     },
     {
@@ -3319,6 +3311,34 @@
     {
       "package": "com.example.ui.components",
       "name": "ViauraAgentSheet"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentDownloadQualityOption"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentOnlineResult"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentPendingDownload"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentChatHistoryDrawer"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentInChatCallStrip"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "HistoryChatRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentMiniCallBar"
     }
   ],
   "allowed_removed_symbols": [

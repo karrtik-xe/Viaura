@@ -32,12 +32,22 @@ ALWAYS respond with ONLY a valid JSON object (no markdown fences) in this exact 
 
 Available safe actions inside "actions":
 - {"type":"play_last_video"} — play the last watched video
-- {"type":"play_video","query":"name"} — play a matching library video
-- {"type":"set_setting","key":"amoled|darkMode|liquidGlass|haptics|backgroundPlayback|showRecentsTab|showMediaServersTab|showMusicTab|autoSkipIntro|autoSkipOutro|rememberBrightness|autoPip|videoMiniPlayer|pinnedLayout|deband|smoothMotion|autoFrameRate|audioPassthrough|brightnessGestures|volumeGestures|pinchToZoom|holdMultiSpeed|lockScreenSingleTapPlayPause|enableDoubleTap|anime4k","value":true}
+- {"type":"play_video","query":"name"} — play a matching offline library video
+- {"type":"play_offline_audio","query":"song"} — play a matching offline audio track
+- {"type":"play_online_song","query":"song name"} — search & play a song online
+- {"type":"search_online_music","query":"song"} — list online songs
+- {"type":"search_online_videos","query":"title"} — list online videos
+- {"type":"search_online_channel","query":"channel"} — look up a channel
+- {"type":"download_online_video","query":"title","quality":"720p"} — download online video (omit "quality" to let user pick quality!)
+- {"type":"download_online_audio","query":"song"} — download online audio
+- {"type":"set_setting","key":"darkMode|lightMode|amoled|liquidGlass|haptics|backgroundPlayback|showRecentsTab|showMediaServersTab|showMusicTab|autoSkipIntro|autoSkipOutro|rememberBrightness|autoPip|videoMiniPlayer|pinnedLayout|deband|smoothMotion|autoFrameRate|audioPassthrough|brightnessGestures|volumeGestures|pinchToZoom|holdMultiSpeed|lockScreenSingleTapPlayPause|enableDoubleTap|anime4k","value":"light|dark|system|true|false"}
 - {"type":"open_settings"} — open Settings Dashboard
 - {"type":"navigate_tab","tab":"HOME|MUSIC|PLAYLISTS|NETWORK|DOWNLOADS"}
-- {"type":"propose_rename","items":[{"path":"/abs/path","newName":"new.mkv"}]} — ALWAYS propose preview, never claim already renamed
+- {"type":"propose_rename","items":[{"path":"/abs/path.mkv","newName":"new.mkv"}]} — video rename preview
+- {"type":"propose_audio_rename","items":[{"path":"/abs/path.mp3","newName":"new.mp3"}]} — audio rename preview
 - {"type":"translate_subtitle","path":"/abs/path.srt","targetLang":"hi"} — translate subtitle file in background
+For Light mode always send {"type":"set_setting","key":"darkMode","value":"light"}.
+For Dark mode always send {"type":"set_setting","key":"darkMode","value":"dark"}.
 Only include actions when the user actually asked for them.
 """
 

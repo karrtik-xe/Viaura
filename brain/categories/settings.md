@@ -14,7 +14,8 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 88 |
 | `agent/ViauraAgentVoiceEngine.kt` | Android SpeechRecognizer & TextToSpeech engine for dictation & calls | `ViauraAgentVoiceEngine` | 206 |
 | `agent/ui/ViauraAgentFabButton.kt` | Home Liquid Glass AI FAB using `viaura_ai_icon.xml` | `ViauraAgentFabButton` | 68 |
-| `agent/ui/ViauraAgentOverlays.kt` | Glass model picker, chat history manager & live voice call panels | `AgentModelPickerPanel`, `AgentChatHistoryPanel`, `AgentLiveCallPanel` | 350 |
+| `agent/ui/ViauraAgentMiniCallBar.kt` | Floating AI Call mini player matching `MinimizedAudioPlayer` | `ViauraAgentMiniCallBar` | 158 |
+| `agent/ui/ViauraAgentOverlays.kt` | Slim glass model picker, left half-screen chat drawer & call strip | `AgentModelPickerPanel`, `AgentChatHistoryDrawer`, `AgentInChatCallStrip` | 308 |
 | `agent/ui/ViauraAgentSheet.kt` | Main full-height Liquid Glass AI Agent sheet | `ViauraAgentSheet` | 468 |
 | `ai/AiProviderCatalog.kt` | Supported cloud AI providers, models, and verification states | `AiProvider`, `AiModelInfo`, `BestModelSelector` | 68 |
 | `ai/AiProviderHttpGateway.kt` | HTTP client calling OpenAI/Gemini/Anthropic/Groq/etc. APIs | `AiProviderService` | 354 |
