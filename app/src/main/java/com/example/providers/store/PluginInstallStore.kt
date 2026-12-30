@@ -37,7 +37,6 @@ object MediaPluginStore {
     private const val KEY_REPOS = "saved_repos_json"
     private const val KEY_ACTIVE_REPO_ID = "active_repo_id"
     private const val KEY_REPO_MANIFEST_PREFIX = "repo_manifest_"
-    private const val CS_FILE = "plugin.cs3"
 
     /** Bumped whenever the retained locally installed plugin list or repository list changes. */
     val changes = MutableStateFlow(0)
@@ -627,38 +626,6 @@ object MediaPluginStore {
 
     private val vegaModules = listOf("catalog", "posts", "meta", "stream", "episodes", "settings")
     private val vegaRequired = setOf("catalog", "posts")
-
-    /** True when [expectedRaw] is a hash format we can compare (anything else is skipped, like CloudStream's null hash). */
-    private fun csHashMatches(bytes: ByteArray, expectedRaw: String): Boolean {
-        var expected = expectedRaw.trim()
-        if (expected.isEmpty() || expected.equals("null", true)) return true
-        val algo = Regex("^sha-?256[-:=]", RegexOption.IGNORE_CASE).find(expected)
-        if (algo != null) expected = expected.substring(algo.value.length).trim()
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        val actualHex = digest.joinToString("") { "%02x".format(it) }
-        // CloudStream (RepositoryManager.sha256) writes "sha256-" + lowercase HEX, other tools write base64 (SRI style)
-        if (expected.length == 64 && expected.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
-            return actualHex.equals(expected, ignoreCase = true)
-        }
-        val b64 = expected.trimEnd('=')
-        if (b64.length == 43 && b64.all { it.isLetterOrDigit() || it == '+' || it == '/' || it == '-' || it == '_' }) {
-            val std = Base64.encodeToString(digest, Base64.NO_WRAP or Base64.NO_PADDING)
-            val url = Base64.encodeToString(digest, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
-            return b64 == std || b64 == url
-        }
-        return true
-    }
-
-    /** Downloads a CloudStream `.cs3`; a hash mismatch is retried once (stale CDN / half-updated repository) before failing. */
-    private fun downloadCsVerified(context: Context, plugin: MediaPluginInfo): ByteArray {
-        var attempt = 0
-        while (true) {
-            val bytes = fetchBytes(context, plugin.url)
-            if (bytes.size < 4 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'K'.code.toByte()) throw IOException("The downloaded file is not a CloudStream extension")
-            if (csHashMatches(bytes, plugin.fileHash)) return bytes
-            if (++attempt >= 2) throw IOException("Extension hash verification failed (corrupted or tampered file)")
-        }
-    }
 
     private fun installBlocking(context: Context, plugin: MediaPluginInfo) {
         val files = LinkedHashMap<String, ByteArray>()

@@ -243,8 +243,6 @@ object MediaProviderRepository {
     /** Episodes behind a quality option's episodesLink (getEpisodes). */
     suspend fun loadEpisodes(context: Context, pluginId: String, episodesLink: String, force: Boolean = false): List<MediaDirectLink> {
         val key = "$pluginId|$episodesLink"
-        // a CloudStream title lists its episodes directly in getMeta: there is no separate episode request
-        if (isCs(context, pluginId)) return emptyList()
         if (!force) {
             peekEpisodes(context, pluginId, episodesLink)?.let { cached ->
                 val age = diskRead(context, "eps", key)?.second ?: 0L
