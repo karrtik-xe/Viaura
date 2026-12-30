@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import com.example.download.HttpFetch
-import com.lagradost.viaura.CloudStreamEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -193,20 +192,19 @@ object MediaPluginStore {
         val out = ArrayList<MediaPluginInfo>()
         for (dir in dirs) {
             val meta = File(dir, "meta.json")
-            val isCs = File(dir, CS_FILE).isFile
             if (!meta.isFile) continue
-            if (!isCs && (!File(dir, "catalog.js").isFile || !File(dir, "posts.js").isFile)) continue
+            if (!File(dir, "catalog.js").isFile || !File(dir, "posts.js").isFile) continue
             try {
                 val o = JSONObject(meta.readText())
                 out.add(
                     MediaPluginInfo(
                         value = o.getString("value"),
-                        name = o.optString("name", dir.name).let { n -> if (isCs && n == o.getString("value")) cleanName(null, n) else n },
+                        name = o.optString("name", dir.name),
                         version = o.optString("version", ""),
                         icon = cleanIconUrl(o.optString("icon", "")),
                         type = o.optString("type", ""),
                         installedAt = o.optLong("installedAt", 0L),
-                        engine = if (isCs) MediaPluginInfo.ENGINE_CLOUDSTREAM else MediaPluginInfo.ENGINE_VEGA,
+                        engine = MediaPluginInfo.ENGINE_JS,
                         url = o.optString("url", ""),
                         fileHash = o.optString("hash", ""),
                         language = o.optString("language", ""),
@@ -232,22 +230,7 @@ object MediaPluginStore {
         return if (f.isFile) f.readText() else null
     }
 
-    /** True when the installed plugin [value] is a CloudStream extension (.cs3), false for a Vega JavaScript plugin. */
-    fun isCloudStream(context: Context, value: String): Boolean = File(dirFor(context, value), CS_FILE).isFile
-
-    /** Loads the installed CloudStream extension [value] into the process (once per app start). */
-    suspend fun ensureCloudStreamLoaded(context: Context, value: String) {
-        if (!com.example.BuildConfig.ENABLE_CLOUDSTREAM) throw IllegalStateException("CloudStream extensions are turned off in this build")
-        // Ensure ViauraDns, NetworkBypass, and WebView hooks are wired before loading any .cs3
-        PluginBrowserState.hashCode()
-        if (CloudStreamEngine.isLoaded(value)) return
-        val file = File(dirFor(context, value), CS_FILE)
-        if (!file.isFile) throw IllegalStateException("This provider is not installed")
-        CloudStreamEngine.load(context, value, file, force = false)
-    }
-
     fun remove(context: Context, value: String) {
-        if (com.example.BuildConfig.ENABLE_CLOUDSTREAM) CloudStreamEngine.unload(value)
         dirFor(context, value).deleteRecursively()
         PluginJsEngine.invalidate(value)
         MediaProviderRepository.clear(value)
@@ -307,11 +290,6 @@ object MediaPluginStore {
         var u = raw.trim()
         if (u.isEmpty()) return emptyList()
         val out = LinkedHashSet<String>()
-        val csPrefix = Regex("^(cloudstreamrepo://|https://cs\\.repo/\\??)", RegexOption.IGNORE_CASE)
-        if (csPrefix.containsMatchIn(u)) {
-            u = u.replace(csPrefix, "")
-            if (!u.startsWith("http://", true) && !u.startsWith("https://", true)) u = "https://$u"
-        }
         if (u.startsWith("http://", true) || u.startsWith("https://", true)) {
             u = convertRawGitUrl(u)
             val gh = Regex("^https?://github\\.com/([^/\\s]+)/([^/\\s#?]+?)(?:\\.git)?/?$", RegexOption.IGNORE_CASE).find(u)
@@ -389,11 +367,6 @@ object MediaPluginStore {
                     }
                 }
             }
-            // CloudStream short code such as "864": the shortener services redirect it to the repository file
-            val code = u.trim('/').replace(" ", "")
-            out.add("https://l.cloudstream.cf/$code")
-            out.add("https://cutt.ly/$code")
-            out.add("https://py.md/$code")
         }
         return out.toList()
     }
@@ -450,7 +423,7 @@ object MediaPluginStore {
         return out
     }
 
-    /** A Vega manifest.json entry or a CloudStream plugins.json entry -> [MediaPluginInfo]; null for entries that cannot be used. */
+    /** A JS repository manifest.json entry -> [MediaPluginInfo]; null for entries that cannot be used. */
     private fun parsePluginEntry(
         o: JSONObject,
         base: String,
@@ -459,57 +432,28 @@ object MediaPluginStore {
         repoAuthor: String
     ): MediaPluginInfo? {
         if (o.optBoolean("disabled", false)) return null
-        val vegaValue = o.optString("value", "")
-        if (vegaValue.isNotBlank()) {
-            val rawPath = o.optString("path", "").trim()
-            if (rawPath.isNotEmpty() && !isValidProviderPath(rawPath)) return null
-            val authors = jsonStringList(o.optJSONArray("authors")).ifEmpty {
-                listOfNotNull(o.optString("author", "").trim().takeIf { it.isNotEmpty() } ?: repoAuthor.takeIf { it.isNotBlank() })
-            }
-            return MediaPluginInfo(
-                value = vegaValue,
-                name = o.optString("display_name", "").ifBlank { vegaValue },
-                version = o.versionText(),
-                icon = cleanIconUrl(resolveAgainst(base, o.optString("icon", ""))),
-                type = o.optString("type", ""),
-                engine = MediaPluginInfo.ENGINE_VEGA,
-                description = o.optString("description", "").takeIf { !it.equals("null", true) }.orEmpty(),
-                authors = authors,
-                repoUrl = repoUrl,
-                repoName = repoName,
-                pluginPath = rawPath,
-                repoBase = base,
-                hasSettings = o.optBoolean("hasSettings", false),
-                adult = o.optBoolean("adult", false)
-            )
-        }
-        val rawFileUrl = o.optString("url", "").trim()
-        val fileUrl = convertRawGitUrl(resolveAgainst(base, rawFileUrl))
-        val internal = o.optString("internalName", "").ifBlank { o.optString("name", "") }
-        if (fileUrl.isBlank() || internal.isBlank()) return null
-        if (o.optInt("status", 1) == 0) return null // the repository marks this extension as down
-        val types = o.optJSONArray("tvTypes")
-        val typeText = if (types != null) (0 until types.length()).joinToString(", ") { types.optString(it) } else ""
+        val pluginValue = o.optString("value", "")
+        if (pluginValue.isBlank()) return null
+        val rawPath = o.optString("path", "").trim()
+        if (rawPath.isNotEmpty() && !isValidProviderPath(rawPath)) return null
         val authors = jsonStringList(o.optJSONArray("authors")).ifEmpty {
             listOfNotNull(o.optString("author", "").trim().takeIf { it.isNotEmpty() } ?: repoAuthor.takeIf { it.isNotBlank() })
         }
-        val srcRepo = o.optString("repositoryUrl", "").takeIf { it.isNotBlank() && !it.equals("null", true) } ?: repoUrl
         return MediaPluginInfo(
-            value = internal,
-            name = cleanName(o.optString("name", ""), internal),
+            value = pluginValue,
+            name = o.optString("display_name", "").ifBlank { pluginValue },
             version = o.versionText(),
-            icon = cleanIconUrl(resolveAgainst(base, o.optString("iconUrl", o.optString("icon", "")))),
-            type = typeText,
-            engine = MediaPluginInfo.ENGINE_CLOUDSTREAM,
-            url = fileUrl,
-            fileHash = o.optString("fileHash", o.optString("hash", "")).takeIf { !it.equals("null", true) }.orEmpty(),
-            language = o.optString("language", "").takeIf { !it.equals("null", true) }.orEmpty(),
+            icon = cleanIconUrl(resolveAgainst(base, o.optString("icon", ""))),
+            type = o.optString("type", ""),
+            engine = MediaPluginInfo.ENGINE_JS,
             description = o.optString("description", "").takeIf { !it.equals("null", true) }.orEmpty(),
-            size = o.optLong("fileSize", 0L),
             authors = authors,
-            repoUrl = srcRepo,
+            repoUrl = repoUrl,
             repoName = repoName,
-            repoBase = base
+            pluginPath = rawPath,
+            repoBase = base,
+            hasSettings = o.optBoolean("hasSettings", false),
+            adult = o.optBoolean("adult", false)
         )
     }
 
@@ -544,26 +488,10 @@ object MediaPluginStore {
         val o = JSONObject(t)
         val explicitName = o.optString("name", "").takeIf { it.isNotBlank() && !it.equals("null", true) }
         val repoName = inferRepoName(input, base, explicitName)
-        val lists = o.optJSONArray("pluginLists")
-        if (lists != null) {
-            // CloudStream repo.json: it names the plugins.json file(s)
-            val all = ArrayList<MediaPluginInfo>()
-            for (i in 0 until lists.length()) {
-                val listUrl = resolveAgainst(base, lists.optString(i, ""))
-                if (listUrl.isBlank()) continue
-                val got = fetchText(context, listUrl) ?: continue
-                val body = got.body.trim().trimStart('\uFEFF')
-                if (!body.startsWith("[")) continue
-                val listBase = got.finalUrl.substringBefore('?').substringBeforeLast('/')
-                all.addAll(parsePluginArray(JSONArray(body), listBase, finalUrl, repoName, author))
-            }
-            return Loaded(all, null, repoName, author, finalUrl, MediaPluginInfo.ENGINE_CLOUDSTREAM)
-        }
         val plugins = o.optJSONArray("plugins")
         if (plugins != null) {
             val list = parsePluginArray(plugins, base, finalUrl, repoName, author)
-            val engine = list.firstOrNull()?.engine ?: MediaPluginInfo.ENGINE_VEGA
-            return Loaded(list, if (engine == MediaPluginInfo.ENGINE_VEGA) base else null, repoName, author, finalUrl, engine)
+            return Loaded(list, base, repoName, author, finalUrl, MediaPluginInfo.ENGINE_JS)
         }
         return null
     }
@@ -591,13 +519,11 @@ object MediaPluginStore {
 
     private const val VIAURAX_KEYWORD = "viaurax"
     private const val VIAURAX_VEGA_REPO = "https://github.com/Zenda-Cross/vega-providers.git"
-    private const val VIAURAX_CLOUDSTREAM_CODE = "864"
     private val viauraxVegaNames = listOf("HdHub4u", "Kartoons", "MX Player", "VMovies", "MultiStream", "4khdHub", "UHDMovies", "MovieBox Web")
-    private val viauraxCloudStreamNames = listOf("Toonstream", "MovieBox", "Animedubhindi")
 
     private fun normalizeName(v: String): String = v.lowercase().filter { it.isLetterOrDigit() }
 
-    /** Fetches the plugins of one repository [input] (link or code); null when it cannot be reached or has none. */
+    /** Fetches the plugins of one repository [input] (link or short name); null when it cannot be reached or has none. */
     private fun fetchRepositoryPlugins(app: Context, input: String): Loaded? {
         for (candidate in candidateUrls(input)) {
             val got = fetchText(app, candidate) ?: continue
@@ -623,24 +549,20 @@ object MediaPluginStore {
     }
 
     private fun loadViauraxSet(app: Context, input: String): Int {
-        val vega = fetchRepositoryPlugins(app, VIAURAX_VEGA_REPO)
-        val cloud = fetchRepositoryPlugins(app, VIAURAX_CLOUDSTREAM_CODE)
-        if (vega == null && cloud == null) throw IOException("Could not reach the providers. Check your connection")
+        val repoLoaded = fetchRepositoryPlugins(app, VIAURAX_VEGA_REPO)
+            ?: throw IOException("Could not reach the providers. Check your connection")
         val picked = ArrayList<MediaPluginInfo>()
-        if (vega != null) picked.addAll(pickByName(vega.plugins, viauraxVegaNames))
-        if (cloud != null) {
-            for (p in pickByName(cloud.plugins, viauraxCloudStreamNames)) if (picked.none { it.value == p.value }) picked.add(p)
-        }
+        picked.addAll(pickByName(repoLoaded.plugins, viauraxVegaNames))
         if (picked.isEmpty()) throw IOException("No providers found")
-        val repoId = repoIdFor(VIAURAX_KEYWORD, vega?.base.orEmpty())
+        val repoId = repoIdFor(VIAURAX_KEYWORD, repoLoaded.base.orEmpty())
         val repo = SavedPluginRepo(
             id = repoId,
             input = input.trim(),
             name = "ViauraX Curated",
-            author = "Zenda-Cross & CloudStream",
+            author = "Zenda-Cross",
             url = VIAURAX_VEGA_REPO,
-            baseUrl = vega?.base.orEmpty(),
-            engine = MediaPluginInfo.ENGINE_VEGA,
+            baseUrl = repoLoaded.base.orEmpty(),
+            engine = MediaPluginInfo.ENGINE_JS,
             pluginCount = picked.size,
             addedAt = System.currentTimeMillis()
         )
@@ -740,26 +662,21 @@ object MediaPluginStore {
 
     private fun installBlocking(context: Context, plugin: MediaPluginInfo) {
         val files = LinkedHashMap<String, ByteArray>()
-        if (plugin.isCloudStream) {
-            if (plugin.url.isBlank()) throw IOException("This extension has no download link")
-            files[CS_FILE] = downloadCsVerified(context, plugin)
+        val base = plugin.repoBase.ifBlank { repoBase(context).orEmpty() }.ifBlank { throw IOException("Load the repository again") }
+        val folderUrl = if (plugin.pluginPath.isNotBlank() && isValidProviderPath(plugin.pluginPath)) {
+            "${base.trimEnd('/')}/${plugin.pluginPath.split('/').filter { it.isNotEmpty() }.joinToString("/")}"
         } else {
-            val base = plugin.repoBase.ifBlank { repoBase(context).orEmpty() }.ifBlank { throw IOException("Load the repository again") }
-            val folderUrl = if (plugin.pluginPath.isNotBlank() && isValidProviderPath(plugin.pluginPath)) {
-                "${base.trimEnd('/')}/${plugin.pluginPath.split('/').filter { it.isNotEmpty() }.joinToString("/")}"
-            } else {
-                "${base.trimEnd('/')}/dist/${plugin.value}"
-            }
-            for (m in vegaModules) {
-                val file = "$m.js"
-                try {
-                    val bytes = fetchBytes(context, "$folderUrl/$file")
-                    if (bytes[0] == '<'.code.toByte()) throw IOException("Not a script")
-                    files[file] = bytes
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    if (m in vegaRequired) throw IOException("Could not download ${plugin.name}: $file")
-                }
+            "${base.trimEnd('/')}/dist/${plugin.value}"
+        }
+        for (m in vegaModules) {
+            val file = "$m.js"
+            try {
+                val bytes = fetchBytes(context, "$folderUrl/$file")
+                if (bytes[0] == '<'.code.toByte()) throw IOException("Not a script")
+                files[file] = bytes
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                if (m in vegaRequired) throw IOException("Could not download ${plugin.name}: $file")
             }
         }
         val meta = JSONObject()
@@ -778,7 +695,6 @@ object MediaPluginStore {
         for ((name, bytes) in files) File(tmp, name).writeBytes(bytes)
         File(tmp, "meta.json").writeText(meta.toString())
 
-        if (com.example.BuildConfig.ENABLE_CLOUDSTREAM && plugin.isCloudStream) CloudStreamEngine.unload(plugin.value)
         PluginJsEngine.invalidate(plugin.value)
         val dest = dirFor(context, plugin.value)
         dest.deleteRecursively()
@@ -867,13 +783,11 @@ object MediaPluginStore {
             if (o.optBoolean("disabled", false)) continue
             val value = o.optString("value", "")
             if (value.isBlank()) continue
-            val engine = if (o.optString("engine", "") == MediaPluginInfo.ENGINE_CLOUDSTREAM) MediaPluginInfo.ENGINE_CLOUDSTREAM else MediaPluginInfo.ENGINE_VEGA
+            val engine = MediaPluginInfo.ENGINE_JS
             out.add(
                 MediaPluginInfo(
                     value = value,
-                    name = o.optString("display_name", value).let { dn ->
-                        if (engine == MediaPluginInfo.ENGINE_CLOUDSTREAM && dn == value) cleanName(null, value) else dn
-                    },
+                    name = o.optString("display_name", value),
                     version = o.optString("version", ""),
                     icon = cleanIconUrl(o.optString("icon", "")),
                     type = o.optString("type", ""),

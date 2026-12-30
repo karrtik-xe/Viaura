@@ -1105,7 +1105,7 @@
   "TV-compatible audio (AAC)": "TV-compatible audio (AAC)",
   "Convert Opus/Vorbis audio to AAC when finishing (slower; off keeps fast original audio).": "Convert Opus/Vorbis audio to AAC when finishing (slower; off keeps fast original audio).",
   "Repo link, author@cb, or code...": "Repo link, author@cb, or code...",
-  "Paste a Vega or CloudStream repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.": "Paste a Vega or CloudStream repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.",
+  "Paste a repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.": "Paste a repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.",
   "Refresh repository": "Refresh repository",
   "Remove repository": "Remove repository",
   "Details": "Details",

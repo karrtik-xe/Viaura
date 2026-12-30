@@ -1,6 +1,6 @@
 package com.example.util.media
 
-/** A saved repository source in Network > Media (Vega or CloudStream). */
+/** A saved repository source in Network > Media. */
 data class SavedPluginRepo(
     val id: String,
     val input: String,
@@ -8,12 +8,12 @@ data class SavedPluginRepo(
     val author: String = "",
     val url: String = "",
     val baseUrl: String = "",
-    val engine: String = MediaPluginInfo.ENGINE_VEGA,
+    val engine: String = MediaPluginInfo.ENGINE_JS,
     val pluginCount: Int = 0,
     val addedAt: Long = 0L
 )
 
-/** One provider plugin listed in a repository: a Vega manifest.json entry, or a CloudStream plugins.json entry. */
+/** One JS provider plugin listed in a repository manifest.json entry. */
 data class MediaPluginInfo(
     val value: String,
     val name: String,
@@ -21,11 +21,8 @@ data class MediaPluginInfo(
     val icon: String,
     val type: String,
     val installedAt: Long = 0L,
-    /** [MediaPluginInfo.ENGINE_VEGA] (JavaScript provider) or [MediaPluginInfo.ENGINE_CLOUDSTREAM] (a CloudStream .cs3 extension). */
-    val engine: String = ENGINE_VEGA,
-    /** CloudStream only: where the .cs3 file is downloaded from. */
+    val engine: String = ENGINE_JS,
     val url: String = "",
-    /** CloudStream only: the "sha256-..." the repository lists for the .cs3 file (empty = not checked). */
     val fileHash: String = "",
     /** Language code the repository lists ("en", "hi", "multi" ...), empty when unknown. */
     val language: String = "",
@@ -33,24 +30,22 @@ data class MediaPluginInfo(
     val description: String = "",
     /** Size of the downloadable file in bytes, 0 when unknown. */
     val size: Long = 0L,
-    /** Authors listed by the CloudStream plugin or Vega repository owner. */
+    /** Authors listed by the repository owner. */
     val authors: List<String> = emptyList(),
     /** Source repository link (or code) this plugin came from. */
     val repoUrl: String = "",
     /** Display name of the repository this plugin came from. */
     val repoName: String = "",
-    /** Vega custom folder path inside the repository (empty = dist/<value>). */
+    /** Custom folder path inside the repository (empty = dist/<value>). */
     val pluginPath: String = "",
-    /** Base URL of the Vega repository where this plugin's JS files live. */
+    /** Base URL of the repository where this plugin's JS files live. */
     val repoBase: String = "",
     val hasSettings: Boolean = false,
     val adult: Boolean = false
 ) {
-    val isCloudStream: Boolean get() = engine == ENGINE_CLOUDSTREAM
-
     companion object {
-        const val ENGINE_VEGA = "vega"
-        const val ENGINE_CLOUDSTREAM = "cloudstream"
+        const val ENGINE_JS = "js"
+        const val ENGINE_VEGA = ENGINE_JS
     }
 }
 

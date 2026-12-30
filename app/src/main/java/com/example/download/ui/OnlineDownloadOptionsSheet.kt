@@ -601,7 +601,7 @@ private fun ColumnScope.ReadyContent(
                         selected = on, primary = primary, secondary = secondary,
                         modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
                         onClick = { selectedSubKeys.value = if (on) selectedSubKeys.value - key else selectedSubKeys.value + key },
-                        trailing = SheetTrailing.None,
+                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked,
                         segmentPosition = segmentPositionFor(idx, info.subtitles.size)
                     )
                 }

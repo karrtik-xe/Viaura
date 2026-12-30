@@ -1,7 +1,6 @@
 package com.example.util.media
 
 import android.content.Context
-import com.lagradost.viaura.CloudStreamEngine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,21 +21,6 @@ object MediaProviderRepository {
     private val episodeLists = ConcurrentHashMap<String, List<MediaDirectLink>>()
     // A few requests at a time so several rows scrolling into view don't hammer one site.
     private val gate = Semaphore(3)
-
-    /** CloudStream extensions run natively ([CloudStreamEngine]); everything else is a Vega JavaScript plugin. */
-    private fun isCs(context: Context, pluginId: String) = MediaPluginStore.isCloudStream(context, pluginId)
-
-    private suspend fun csCall(context: Context, pluginId: String, block: suspend () -> String): String {
-        if (!com.example.BuildConfig.ENABLE_CLOUDSTREAM) throw PluginException("CloudStream extensions are turned off in this build")
-        try {
-            MediaPluginStore.ensureCloudStreamLoaded(context, pluginId)
-            return block()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            throw if (t is PluginException) t else PluginException(t.message ?: "The provider failed")
-        }
-    }
 
     /** Enriches [info] with Cinemeta metadata (cast, director/creator, year, rating, trailer, background) when an IMDb ID exists. */
     suspend fun enrichWithCinemeta(context: Context, info: MediaInfo): MediaInfo {
@@ -179,13 +163,10 @@ object MediaProviderRepository {
         // episode lists of a title that is not in memory (app restarted): its stored info tells which ones belong to it
     }
 
-    private suspend fun fetchInfoJson(context: Context, pluginId: String, link: String): String =
-        if (isCs(context, pluginId)) {
-            csCall(context, pluginId) { CloudStreamEngine.infoJson(context, pluginId, link) }
-        } else {
-            val args = org.json.JSONObject().put("link", link).put("provider", pluginId).toString()
-            PluginJsEngine.call(context, pluginId, "meta", "getMeta", args, timeoutMs = 120_000L)
-        }
+    private suspend fun fetchInfoJson(context: Context, pluginId: String, link: String): String {
+        val args = org.json.JSONObject().put("link", link).put("provider", pluginId).toString()
+        return PluginJsEngine.call(context, pluginId, "meta", "getMeta", args, timeoutMs = 120_000L)
+    }
 
     /** Details of one title (getMeta). */
     suspend fun loadInfo(context: Context, pluginId: String, link: String, force: Boolean = false): MediaInfo {
@@ -334,16 +315,12 @@ object MediaProviderRepository {
         forPlayback: Boolean = false,
         isDownload: Boolean = false
     ): List<MediaStream> {
-        val json = if (isCs(context, pluginId)) {
-            csCall(context, pluginId) { CloudStreamEngine.streamsJson(context, pluginId, link, forPlayback, isDownload) }
-        } else {
-            val args = org.json.JSONObject()
-                .put("link", link)
-                .put("type", type)
-                .put("isDownload", isDownload)
-                .toString()
-            PluginJsEngine.call(context, pluginId, "stream", "getStream", args, timeoutMs = 120_000L)
-        }
+        val args = org.json.JSONObject()
+            .put("link", link)
+            .put("type", type)
+            .put("isDownload", isDownload)
+            .toString()
+        val json = PluginJsEngine.call(context, pluginId, "stream", "getStream", args, timeoutMs = 120_000L)
         val arr = try { JSONArray(json) } catch (_: Throwable) { return emptyList() }
         val out = ArrayList<MediaStream>()
         for (i in 0 until arr.length()) {
@@ -362,19 +339,10 @@ object MediaProviderRepository {
                     if (k.isNotBlank() && v.isNotBlank()) headers[k] = v
                 }
             }
-            // like Vega (ProviderManager.withJarCookies): the provider's own cookies (WAF clearance, session) go to the player
-            // with the stream, unless the provider set a Cookie header itself
+            // provider's own cookies (WAF clearance, session) go to the player with the stream
             if (isHttp && !isTorrent && headers.keys.none { it.equals("Cookie", true) }) {
                 val jarCookie = try { PluginCookieJar.header(url, null) } catch (_: Throwable) { "" }
                 if (jarCookie.isNotBlank()) headers["Cookie"] = jarCookie
-            }
-            // CloudStream providers: the cookies / user agent of the in-app browser session (login, Cloudflare check) go along too
-            if (isHttp && !isTorrent && isCs(context, pluginId)) {
-                try {
-                    for ((hk, hv) in com.lagradost.cloudstream3.network.BrowserChallenge.sessionHeaders(url)) {
-                        if (headers.keys.none { it.equals(hk, true) }) headers[hk] = hv
-                    }
-                } catch (_: Throwable) {}
             }
             val subtitles = ArrayList<MediaSubtitle>()
             o.optJSONArray("subtitles")?.let { sa ->
@@ -493,12 +461,8 @@ object MediaProviderRepository {
 
     suspend fun loadCatalog(context: Context, pluginId: String, force: Boolean = false): Catalog {
         if (!force) catalogs[pluginId]?.let { return it }
-        val cs = isCs(context, pluginId)
-        val categories = parseEntries(
-            if (cs) csCall(context, pluginId) { CloudStreamEngine.catalogJson(context, pluginId) }
-            else PluginJsEngine.call(context, pluginId, "catalog", "catalog")
-        )
-        val genres = if (cs) emptyList() else try {
+        val categories = parseEntries(PluginJsEngine.call(context, pluginId, "catalog", "catalog"))
+        val genres = try {
             parseEntries(PluginJsEngine.call(context, pluginId, "catalog", "genres"))
         } catch (_: PluginException) {
             emptyList()
@@ -514,16 +478,12 @@ object MediaProviderRepository {
     suspend fun loadPosts(context: Context, pluginId: String, filter: String, page: Int, force: Boolean = false): List<MediaPost> {
         val key = "$pluginId|$filter|$page"
         if (!force) posts[key]?.let { return it }
-        val json = if (isCs(context, pluginId)) {
-            gate.withPermit { csCall(context, pluginId) { CloudStreamEngine.postsJson(context, pluginId, filter, page) } }
-        } else {
-            val args = org.json.JSONObject()
-                .put("filter", filter)
-                .put("page", page)
-                .put("providerValue", pluginId)
-                .toString()
-            gate.withPermit { PluginJsEngine.call(context, pluginId, "posts", "getPosts", args) }
-        }
+        val args = org.json.JSONObject()
+            .put("filter", filter)
+            .put("page", page)
+            .put("providerValue", pluginId)
+            .toString()
+        val json = gate.withPermit { PluginJsEngine.call(context, pluginId, "posts", "getPosts", args) }
         val list = parsePosts(json)
         // an empty answer is often a site that was busy / blocked for a moment: it is not kept, so the next look asks again
         if (list.isNotEmpty()) posts[key] = list
@@ -539,16 +499,12 @@ object MediaProviderRepository {
     /** Search inside one plugin (the plugin's own getSearchPosts). Answers are cached for a few minutes unless [force]. */
     suspend fun searchPosts(context: Context, pluginId: String, query: String, page: Int, force: Boolean = false): List<MediaPost> {
         if (!force) cachedSearch(pluginId, query, page)?.let { return it }
-        val json = if (isCs(context, pluginId)) {
-            gate.withPermit { csCall(context, pluginId) { CloudStreamEngine.searchJson(context, pluginId, query, page) } }
-        } else {
-            val args = org.json.JSONObject()
-                .put("searchQuery", query)
-                .put("page", page)
-                .put("providerValue", pluginId)
-                .toString()
-            gate.withPermit { PluginJsEngine.call(context, pluginId, "posts", "getSearchPosts", args) }
-        }
+        val args = org.json.JSONObject()
+            .put("searchQuery", query)
+            .put("page", page)
+            .put("providerValue", pluginId)
+            .toString()
+        val json = gate.withPermit { PluginJsEngine.call(context, pluginId, "posts", "getSearchPosts", args) }
         val list = parsePosts(json)
         if (list.isNotEmpty()) searches["$pluginId|search|${query.lowercase()}|$page"] = CachedSearch(System.currentTimeMillis(), list)
         return list

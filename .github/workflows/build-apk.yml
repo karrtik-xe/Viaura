@@ -14,10 +14,6 @@ on:
   # Google Play Protect dislikes. Normal pushes / releases always build with everything ON.
   workflow_dispatch:
     inputs:
-      enable_cloudstream:
-        description: "CloudStream extensions (.cs3 loaded at runtime)"
-        type: boolean
-        default: true
       enable_updater:
         description: "In-app updater (+ install-apps permission)"
         type: boolean
@@ -269,32 +265,6 @@ jobs:
             fi
           done
 
-      # settings.gradle.kts includes :cloudstream-lib with projectDir app/src/cloudstream-lib. The module sources are kept in the
-      # repo only as app/src/packed/cloudstream-lib.zip; this step unpacks them before Gradle starts (the folder is never committed).
-      - name: Prepare CloudStream runtime module (cloudstream-lib)
-        run: |
-          set -e
-          DIR=app/src/cloudstream-lib
-          ZIP=app/src/packed/cloudstream-lib.zip
-          if [ ! -f "$DIR/build.gradle.kts" ]; then
-            if [ ! -f "$ZIP" ]; then
-              echo "::error::$DIR is missing and $ZIP was not found - :cloudstream-lib cannot be configured."
-              exit 1
-            fi
-            rm -rf "$DIR" /tmp/csl-src
-            mkdir -p /tmp/csl-src
-            unzip -q -o "$ZIP" -d /tmp/csl-src
-            if [ -d /tmp/csl-src/cloudstream-lib ]; then
-              mv /tmp/csl-src/cloudstream-lib "$DIR"
-            else
-              mkdir -p "$DIR"
-              cp -r /tmp/csl-src/. "$DIR"/
-            fi
-          fi
-          test -f "$DIR/build.gradle.kts"
-          test -d "$DIR/src/main/kotlin"
-          echo "cloudstream-lib ready: $(find "$DIR/src" -type f | wc -l) source files"
-
       # ---------- 2. TOOLCHAIN SETUP ----------
       - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v6
@@ -472,7 +442,6 @@ jobs:
       # ---------- 3. BUILD ----------
       - name: Build Release APKs
         env:
-          ENABLE_CLOUDSTREAM: ${{ github.event.inputs.enable_cloudstream || 'true' }}
           ENABLE_UPDATER: ${{ github.event.inputs.enable_updater || 'true' }}
           ENABLE_YTDLP: ${{ github.event.inputs.enable_ytdlp || 'true' }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -736,7 +705,7 @@ jobs:
               echo
               echo "Automatic preview build of commit \`${GITHUB_SHA::7}\` - may be unstable."
               echo
-              echo "Build options: CloudStream=${{ github.event.inputs.enable_cloudstream || 'true' }}, Updater=${{ github.event.inputs.enable_updater || 'true' }}, yt-dlp=${{ github.event.inputs.enable_ytdlp || 'true' }}"
+              echo "Build options: Updater=${{ github.event.inputs.enable_updater || 'true' }}, yt-dlp=${{ github.event.inputs.enable_ytdlp || 'true' }}"
               echo
               echo "### Changes"
               git log -1 --pretty=%B | sed 's/^/- /' | sed '/^- $/d'

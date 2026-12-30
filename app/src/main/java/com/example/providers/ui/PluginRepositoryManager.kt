@@ -468,7 +468,7 @@ fun MediaPluginManager(
         } else if (manifest.isEmpty() && installed.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Text(
-                    text = "Paste a Vega or CloudStream repository link, author shortcut (author, author@cb, author@gl, author@bb), or code above and tap the download button.",
+                    text = "Paste a repository link or author shortcut (author, author@cb, author@gl, author@bb) above and tap the download button.",
                     fontSize = 13.sp,
                     color = secondaryText,
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 32.dp)
@@ -638,17 +638,6 @@ private fun PluginRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (plugin.isCloudStream) "CS3" else "Vega",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AccentSkyBlue,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(AccentSkyBlue.copy(alpha = 0.14f))
-                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                )
             }
             val authorRepo = listOfNotNull(
                 plugin.authors.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { "by $it" },
@@ -663,12 +652,11 @@ private fun PluginRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // language, version and size on one line (like the CloudStream repository page)
             val meta = buildList {
                 languageLabel(plugin.language)?.let { add(it) }
                 if (plugin.version.isNotBlank()) add("v${plugin.version}")
                 sizeLabel(plugin.size)?.let { add(it) }
-                if (plugin.type.isNotBlank() && !plugin.isCloudStream) add(plugin.type)
+                if (plugin.type.isNotBlank()) add(plugin.type)
             }.joinToString("  ")
             if (meta.isNotBlank()) {
                 Text(
@@ -753,7 +741,7 @@ private fun PluginInfoSheet(
                     Text(text = plugin.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryText)
                     Text(
                         text = listOfNotNull(
-                            if (plugin.isCloudStream) "CloudStream (.cs3)" else "Vega (JS)",
+                            plugin.type.takeIf { it.isNotBlank() } ?: "Plugin",
                             plugin.version.takeIf { it.isNotBlank() }?.let { "v$it" },
                             languageLabel(plugin.language)
                         ).joinToString(" · "),

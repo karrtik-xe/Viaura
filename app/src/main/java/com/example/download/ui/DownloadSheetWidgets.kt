@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -281,15 +283,31 @@ fun SheetCheckMark() {
     StyledIcon(R.drawable.viaura_check_circle, "Selected", Modifier.size(24.dp), AccentSkyBlue)
 }
 
-/** Checkbox used by the multi-select rows (audio tracks, subtitles). */
+/** Circular checkbox used by multi-select rows (audio tracks, subtitles) — no square box. */
 @Composable
 fun SheetCheckbox(checked: Boolean, secondary: Color, enabled: Boolean = true) {
-    Checkbox(
-        checked = checked,
-        onCheckedChange = null,
-        enabled = enabled,
-        colors = CheckboxDefaults.colors(checkedColor = AccentSkyBlue, uncheckedColor = secondary)
-    )
+    val alpha = if (enabled) 1f else 0.55f
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (checked) AccentSkyBlue.copy(alpha = alpha) else Color.Transparent)
+            .border(
+                width = if (checked) 0.dp else 1.8.dp,
+                color = if (checked) Color.Transparent else secondary.copy(alpha = 0.55f * alpha),
+                shape = androidx.compose.foundation.shape.CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Selected",
+                tint = Color.White.copy(alpha = alpha),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
 }
 
 /** A card with an optional leading picture, a title / sub line and an optional switch (thumbnail, lyrics, chapters). */

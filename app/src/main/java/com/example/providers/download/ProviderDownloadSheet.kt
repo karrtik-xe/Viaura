@@ -313,10 +313,16 @@ private fun ColumnScope.ProviderReady(
             working.forEachIndexed { i, c ->
                 val on = i == selectedIndex
                 SelectorRow(
-                    badge = c.ext.ifBlank { if (c.isHls) "HLS" else "VIDEO" }, title = serverName(c, i), chips = serverChips(c, qualityOf(c)), selected = on,
-                    primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
+                    badge = c.ext.ifBlank { if (c.isHls) "HLS" else "VIDEO" },
+                    title = serverName(c, i),
+                    chips = serverChips(c, qualityOf(c)),
+                    selected = on,
+                    primary = primary,
+                    secondary = secondary,
+                    modifier = Modifier.padding(top = if (i == 0) 8.dp else 3.dp),
                     onClick = { onSelect(i); picker = null },
-                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None
+                    trailing = if (on) SheetTrailing.Tick else SheetTrailing.None,
+                    segmentPosition = segmentPositionFor(i, working.size)
                 )
             }
             if (broken.isNotEmpty()) {
@@ -341,16 +347,20 @@ private fun ColumnScope.ProviderReady(
                 "Subtitles", isDark, glassBlurTransparency, primary, onDismiss = { picker = null }, showDone = true,
                 action = { SheetTextAction(if (allOn) "Clear" else "Select all") { selectedSubKeys.value = if (allOn) emptySet() else allSubKeys.toSet() } }
             ) {
-                for (sb in subs) {
+                subs.forEachIndexed { idx, sb ->
                     val key = sb.language + "|" + sb.uri
                     val on = key in selectedSubKeys.value
                     SelectorRow(
                         badge = sb.uri.substringBefore('?').substringAfterLast('.', "").lowercase().takeIf { it in setOf("vtt", "srt", "ass", "ssa") } ?: "sub",
                         title = sb.title.ifBlank { sb.language.ifBlank { "Subtitle" } },
                         chips = listOfNotNull(sb.language.takeIf { it.isNotBlank() }?.let { SheetChip(it) }),
-                        selected = on, primary = primary, secondary = secondary, modifier = Modifier.padding(top = 10.dp),
+                        selected = on,
+                        primary = primary,
+                        secondary = secondary,
+                        modifier = Modifier.padding(top = if (idx == 0) 8.dp else 3.dp),
                         onClick = { selectedSubKeys.value = if (on) selectedSubKeys.value - key else selectedSubKeys.value + key },
-                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked
+                        trailing = if (on) SheetTrailing.Checked else SheetTrailing.Unchecked,
+                        segmentPosition = segmentPositionFor(idx, subs.size)
                     )
                 }
             }

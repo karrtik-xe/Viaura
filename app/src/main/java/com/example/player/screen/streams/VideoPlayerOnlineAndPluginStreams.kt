@@ -328,9 +328,7 @@ internal suspend fun VideoPlayerScreenState.openPluginStream(
     hlsCurrentBandwidth = chosen?.bandwidth
     controller.setOnlineStream(true)
     controller.setDirectStream(true)
-    // CloudStream providers get ExoPlayer's 2.5 s / 5 s, Vega providers react-native-video's 1.5 s / 3 s
-    val vegaStream = (com.example.util.media.PluginPlaybackSessions.get(stream.link) ?: pluginSession)?.plugin?.isCloudStream == false
-    if (vegaStream) controller.setProviderVod(true, 1.5, 3.0) else controller.setProviderVod(true)
+    controller.setProviderVod(true, 1.5, 3.0)
     // quality list not readable (request failed / not a master playlist): xe would pick the HIGHEST rendition, which a
     // server that only just connects cannot deliver fast enough -> start at a rate the connection can hold
     val blindCap: Long? = if (variants.isEmpty() && com.example.util.media.HlsVariants.looksLikeHls(stream.link, stream.type)) {

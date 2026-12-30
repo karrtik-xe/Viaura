@@ -68,7 +68,7 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 ## 6. Hazards
 - **DO NOT RENAME**: `com.example.util.media.PluginJsEngine$Bridge` (`@JavascriptInterface` `"ViauraHost"`, kept in `app/proguard-rules.pro`) and `WafBridge` (`"ViauraWafHost"`).
 - **Rule R4 (`cloudstream-lib.zip`)**: Never rename any file or `package` inside `cloudstream-lib.zip`; `.cs3` plugins invoke `*Kt` facade classes by exact name.
-- `enableCloudstream` switch (`app/build.gradle.kts`) toggles `app/proguard-cloudstream.pro`.
+- Providers run through the JS plugin runtime (`PluginJsEngine`); CloudStream runtime was removed.
 
 ## 7. Zipped Parts
 - `app/src/packed/cloudstream-lib.zip` → unpacks to `app/src/cloudstream-lib/` (`:cloudstream-lib` Gradle module, 163 files — see `07-zip-contents.md`).

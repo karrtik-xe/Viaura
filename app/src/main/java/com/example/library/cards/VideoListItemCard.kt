@@ -140,7 +140,9 @@ fun VideoItemCard(
     reorderMode: Boolean = false,
     /** Provider cards request a higher-resolution remote image while keeping the standard landscape size. */
     largeThumbnail: Boolean = false,
-    segmentPosition: SegmentPosition? = null
+    segmentPosition: SegmentPosition? = null,
+    /** Optional custom placeholder icon instead of Play triangle (used for manga/comic chapters). */
+    placeholderIconRes: Int? = null
 ) {
     val surfaceColor = if (isDark) {
         DarkGlassSurface
@@ -253,6 +255,7 @@ fun VideoItemCard(
                         remoteThumbnailUrl = video.thumbnailUrl,
                         onThumbnailClick = onThumbnailClick,
                         showWholeImage = largeThumbnail,
+                        placeholderIconRes = placeholderIconRes,
                         modifier = Modifier.fillMaxSize()
                     )
                     com.example.ui.components.SelectionCheckBadge(

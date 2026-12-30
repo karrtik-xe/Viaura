@@ -3423,6 +3423,38 @@
     {
       "package": "com.example.ui.components",
       "name": "saveMangaProgress"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DISK_CACHE_MAX_BYTES"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaMenuRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaRailBtn"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "decodeSlices"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "diskFileFor"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "fetchPageBytes"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "inflightPages"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "trimDiskCache"
     }
   ],
   "allowed_removed_symbols": [

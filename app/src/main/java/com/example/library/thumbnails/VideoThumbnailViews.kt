@@ -83,7 +83,9 @@ fun VideoThumbnailCard(
     remoteThumbnailUrl: String? = null,
     onThumbnailClick: (() -> Unit)? = null,
     /** Use a higher-resolution provider thumbnail and crop it to fill the landscape card without blurred side fill. */
-    showWholeImage: Boolean = false
+    showWholeImage: Boolean = false,
+    /** Optional custom icon shown in the placeholder instead of the video Play triangle (e.g., manga chapters). */
+    placeholderIconRes: Int? = null
 ) {
     val context = LocalContext.current.applicationContext
     val remoteTargetPx = if (showWholeImage) 640 else 400
@@ -193,12 +195,21 @@ fun VideoThumbnailCard(
                     .background(if (isDark) Color(0xFF0F172A) else Color(0xFFE2E8F0)),
                 contentAlignment = Alignment.Center
             ) {
-                StyledIcon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = if (isDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.35f),
-                    modifier = Modifier.size(20.dp)
-                )
+                if (placeholderIconRes != null) {
+                    StyledIcon(
+                        drawableRes = placeholderIconRes,
+                        contentDescription = null,
+                        tint = if (isDark) Color.White.copy(alpha = 0.65f) else Color.Black.copy(alpha = 0.45f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    StyledIcon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = if (isDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 

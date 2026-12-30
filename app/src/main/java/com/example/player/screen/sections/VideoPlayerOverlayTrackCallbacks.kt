@@ -238,9 +238,9 @@ internal fun VideoPlayerScreenState.buildPluginStreamPanelData(): PluginStreamPa
             sameServerList.map { (i, st) ->
                 PlayerQualityOption("srv:$i", st.quality.orEmpty(), st.type.uppercase(), null)
             }
-        } else if (!session.plugin.isCloudStream) {
+        } else {
             session.choices.map { PlayerQualityOption(it.quality, it.quality, "", null) }
-        } else emptyList(),
+        },
         selectedQualityKey = if (hlsVariants.isNotEmpty()) hlsSelectedKey
         else if (sameServerList.isNotEmpty()) "srv:$pluginServerIndex"
         else pluginQuality
@@ -252,7 +252,6 @@ internal fun VideoPlayerScreenState.buildAvailableVideoQualities(): List<String>
     return if (session != null) {
         val sameServerList = sameServerQualities()
         if (hlsVariants.isEmpty() && sameServerList.isNotEmpty()) sameServerList.map { it.second.quality.orEmpty() }
-        else if (session.plugin.isCloudStream) emptyList()
         else session.choices.map { it.quality }
     } else {
         onlinePlayback?.qualities?.map { it.label }?.let { listOf(OnlineVideoService.AUTO_QUALITY) + it } ?: emptyList()

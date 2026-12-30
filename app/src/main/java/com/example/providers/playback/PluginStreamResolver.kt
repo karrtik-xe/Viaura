@@ -73,9 +73,7 @@ object MediaPlayback {
     ): Result<MediaStream> {
         return try {
             val streams = MediaProviderRepository.loadStreams(context, plugin.value, link, type, forPlayback = true)
-            // CloudStream lists the links best quality first (stable); Vega plays them in the order the provider gave them
             var ranked = streams.distinctBy { it.link }
-            if (plugin.isCloudStream) ranked = ranked.sortedByDescending { csPriority(it) }
 
             // Episode thumbnail frame server preference check
             val proven = EpisodeFrames.preferred(context, plugin, link)

@@ -23,7 +23,6 @@ CATEGORIES_DIR = BRAIN_DIR / "categories"
 
 MAX_LINES = 1000
 ZIP_NAMES = (
-    "cloudstream-lib.zip",
     "lyrics-providers-src.zip",
     "widgets-src.zip",
     "unit-tests-src.zip",

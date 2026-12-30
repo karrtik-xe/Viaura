@@ -21,5 +21,5 @@
 
 ## Build Switches (`app/build.gradle.kts`)
 - `enableYtdlp` (`-PenableYtdlp` / `ENABLE_YTDLP`, default `true`): bundles `libytdl.so`, `libqjs.so`, `src/ytdlp/jniLibs`, and `src/ytdlp/assets`.
-- `enableCloudstream` (`-PenableCloudstream` / `ENABLE_CLOUDSTREAM`, default `true`): applies `app/proguard-cloudstream.pro` (`-keep class com.lagradost.** { *; }`).
+- CloudStream runtime removed; providers run through the JS plugin runtime only.
 - `enableUpdater` (`-PenableUpdater` / `ENABLE_UPDATER`, default `true`): enables in-app GitHub Releases updater and `REQUEST_INSTALL_PACKAGES` permission.

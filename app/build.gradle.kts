@@ -17,12 +17,8 @@ plugins {
 val enableYtdlp: Boolean =
   (providers.gradleProperty("enableYtdlp").orNull ?: System.getenv("ENABLE_YTDLP") ?: "true").toBoolean()
 
-// Build switches (all ON by default = every feature). Turn one OFF to find out what Play Protect dislikes, e.g.
-// ./gradlew assembleRelease -PenableCloudstream=false -PenableUpdater=false   (or env ENABLE_CLOUDSTREAM / ENABLE_UPDATER = false)
-//  - enableCloudstream: CloudStream extensions (.cs3 downloaded code loaded with PathClassLoader)
+// Build switches (all ON by default = every feature).
 //  - enableUpdater: in-app GitHub updater + REQUEST_INSTALL_PACKAGES permission
-val enableCloudstream: Boolean =
-  (providers.gradleProperty("enableCloudstream").orNull ?: System.getenv("ENABLE_CLOUDSTREAM") ?: "true").toBoolean()
 val enableUpdater: Boolean =
   (providers.gradleProperty("enableUpdater").orNull ?: System.getenv("ENABLE_UPDATER") ?: "true").toBoolean()
 
@@ -53,7 +49,6 @@ android {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     }
     buildConfigField("boolean", "ENABLE_YTDLP", enableYtdlp.toString())
-    buildConfigField("boolean", "ENABLE_CLOUDSTREAM", enableCloudstream.toString())
     buildConfigField("boolean", "ENABLE_UPDATER", enableUpdater.toString())
     // with the updater OFF the "install other apps" permission is replaced by a harmless one (see AndroidManifest.xml)
     manifestPlaceholders["installPackagesPermission"] =
@@ -119,7 +114,6 @@ android {
       isShrinkResources = true
       // proguard-android-optimize.txt is required by AGP. Optimization passes can be toggled via -dontoptimize in proguard-rules.pro.
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      if (enableCloudstream) proguardFiles("proguard-cloudstream.pro")
       val hasReleaseConfig = signingConfigs.findByName("release") != null
       if (hasReleaseConfig) {
         signingConfig = signingConfigs.getByName("release")
@@ -227,8 +221,6 @@ dependencies {
   implementation(libs.libtorrent4j.android.arm)
   implementation(libs.libtorrent4j.android.x86)
   implementation(libs.libtorrent4j.android.x8664)
-  // CloudStream extension runtime (.cs3 providers, Network > Media > CloudStream repositories)
-  implementation(project(":cloudstream-lib"))
   // LAN & Remote Shares (SMB2/SMB3, SFTP, FTP/FTPS)
   implementation(libs.smbj)
   implementation(libs.jsch)

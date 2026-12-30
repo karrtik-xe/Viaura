@@ -41,28 +41,6 @@ object PluginBrowserState {
     val current = MutableStateFlow<Request?>(null)
     private val ids = AtomicLong(1L)
 
-    init {
-        // CloudStream plugins (.cs3): their WebViewResolver / CloudflareKiller use the same in-app browser
-        com.lagradost.cloudstream3.network.WebViewResolver.showBrowser = { wv, host, cancel ->
-            show(
-                wv,
-                "Verify you are human",
-                "Complete the check or sign in on $host, then tap Done. It closes by itself when a check is passed.",
-                onDone = cancel,
-                onCancel = cancel,
-                initialUrl = try { wv.url.orEmpty() } catch (_: Throwable) { "" }
-            )
-        }
-        com.lagradost.cloudstream3.network.WebViewResolver.hideBrowser = { id -> hide(id) }
-        com.lagradost.cloudstream3.network.ViauraNetworkHooks.dns = com.example.util.network.ViauraDns
-        com.lagradost.cloudstream3.network.ViauraNetworkHooks.onDnsConnectFailure = { host ->
-            com.example.util.network.ViauraDns.reportConnectFailure(host)
-        }
-        com.lagradost.cloudstream3.network.ViauraNetworkHooks.proxyProvider = { ctx ->
-            try { com.example.util.NetworkBypass.okHttpProxy(ctx) } catch (_: Throwable) { null }
-        }
-    }
-
     fun showRequest(request: Request): Long {
         request.syncFromWebView()
         current.value = request

@@ -334,10 +334,12 @@ fun MediaDetailScreen(
     mangaPages?.let { pages ->
         MangaReaderScreen(
             title = mangaTitle,
+            mangaName = title,
             pages = pages,
             onClose = { mangaPages = null },
             chapterIndex = mangaChapterIdx,
             totalChapters = allVideos.size.coerceAtLeast(1),
+            chapterTitles = allVideos.map { it.title },
             onSelectChapter = if (allVideos.size > 1) {
                 { nextIdx ->
                     val next = allVideos.getOrNull(nextIdx)
@@ -825,6 +827,11 @@ fun MediaDetailScreen(
                                 viewCountText = v.description.takeIf { it.isNotBlank() }?.take(90)
                             )
                         }
+                        val isMangaEntry = remember(plugin) {
+                            listOf("manga", "comic", "manhwa", "manhua", "webtoon").any {
+                                plugin.type.contains(it, true) || plugin.name.contains(it, true)
+                            }
+                        }
                         Box(modifier = Modifier.swipeLeftForActions(selected = false) { actionTarget = v }) {
                             VideoItemCard(
                                 video = card,
@@ -838,6 +845,7 @@ fun MediaDetailScreen(
                                     showProgressBar = false
                                 ),
                                 largeThumbnail = true,
+                                placeholderIconRes = if (isMangaEntry) R.drawable.viaura_manga_chapter else null,
                                 onClick = { play(v) }
                             )
                         }

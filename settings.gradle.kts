@@ -26,25 +26,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Viaura"
 
-// Ensure bundled archives are extracted if missing on clean build environments
-val csDir = file("app/src/cloudstream-lib")
-val csZip = file("app/src/packed/cloudstream-lib.zip")
-if (!csDir.exists() && csZip.exists()) {
-  java.util.zip.ZipFile(csZip).use { zip ->
-    for (entry in zip.entries().asSequence()) {
-      val target = file("app/src/${entry.name}")
-      if (entry.isDirectory) {
-        target.mkdirs()
-      } else {
-        target.parentFile?.mkdirs()
-        zip.getInputStream(entry).use { input ->
-          target.outputStream().use { output -> input.copyTo(output) }
-        }
-      }
-    }
-  }
-}
-
 val iconsCheck = file("app/src/main/res/drawable/viaura_video_setting.xml")
 val iconsZip = file("app/src/packed/viaura-icons.zip")
 if (!iconsCheck.exists() && iconsZip.exists()) {
@@ -88,7 +69,4 @@ for ((zipPath, checkDir) in packedSources) {
 }
 
 include(":app")
-include(":cloudstream-lib")
-// The CloudStream runtime module lives inside the app folder (app/src/cloudstream-lib) to keep the repo root clean.
-project(":cloudstream-lib").projectDir = file("app/src/cloudstream-lib")
 include(":xe")
