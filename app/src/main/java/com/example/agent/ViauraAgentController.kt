@@ -6,7 +6,6 @@ import com.example.ai.AntigravityHubClient
 import com.example.ui.screens.AudioTrackItem
 import com.example.util.DownloadStatus
 import com.example.util.DownloadStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,8 +19,9 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * Coordinates Viaura AI Agent chats, safe actions, downloads monitoring, voice typing (with fallback),
- * and live voice call mode (floating mini player + live chat transcript).
+ * Coordinates Viaura AI Agent chats, safe tool actions, silent AGY PCM voice typing
+ * (no Google mic popup/beep), and real-time Fola live voice calls (/voice/ws) with
+ * optional Viaura-only screen share.
  * Documented in: brain/categories/settings.md.
  */
 object ViauraAgentController {
@@ -30,8 +30,13 @@ object ViauraAgentController {
     val state: StateFlow<ViauraAgentUiState> = _state.asStateFlow()
 
     @Volatile private var initialized = false
-    @Volatile private var voiceEngine: ViauraAgentVoiceEngine? = null
+    @Volatile private var agyCall: ViauraAgyVoiceCall? = null
+    @Volatile private var agyTranscriber: ViauraAgyTranscriber? = null
+    @Volatile private var fallbackVoiceEngine: ViauraAgentVoiceEngine? = null
     @Volatile private var hostHooks: AgentHostHooks? = null
+    @Volatile private var liveUserMsgId: String = ""
+    @Volatile private var liveAgentMsgId: String = ""
+    @Volatile private var usingFallbackCall = false
     private var activeJob: Job? = null
     private val watchedDownloads = mutableSetOf<String>()
 
@@ -49,20 +54,47 @@ object ViauraAgentController {
                 it.copy(
                     sessions = sessions,
                     activeSessionId = activeId.ifBlank { sessions.first().id },
-                    selectedModelId = ViauraAgentChatStore.loadModelId(app),
-                    voiceId = ViauraAgentChatStore.loadVoiceId(app),
-                    voiceStyle = ViauraAgentChatStore.loadVoiceStyle(app)
+                    selectedModelId = ViauraAgentChatStore.loadModelId(app)
                 )
             }
-            voiceEngine = ViauraAgentVoiceEngine(app).also { ve ->
-                ve.initTts { voices ->
-                    _state.update { s ->
-                        val picked = s.voiceId.takeIf { id -> voices.any { it.id == id } }
-                            ?: voices.firstOrNull()?.id.orEmpty()
-                        s.copy(availableVoices = voices, voiceId = picked)
+            agyTranscriber = ViauraAgyTranscriber()
+            fallbackVoiceEngine = ViauraAgentVoiceEngine(app)
+            agyCall = ViauraAgyVoiceCall(
+                context = app,
+                onState = { phase, status ->
+                    _state.update {
+                        it.copy(
+                            callPhase = phase,
+                            statusText = status,
+                            isCallActive = phase != "idle" || it.isCallActive && status.isNotBlank()
+                        )
+                    }
+                    if (phase == "idle") {
+                        liveUserMsgId = ""
+                        liveAgentMsgId = ""
+                    }
+                },
+                onMicLevel = { lvl -> _state.update { it.copy(micLevel = lvl) } },
+                onVoiceLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl, isSpeaking = lvl > 0.02f) } },
+                onUserCaption = { text, interim -> upsertLiveCaption(app, isUser = true, text = text, interim = interim) },
+                onAgentCaption = { chunk, newTurn -> upsertLiveAgentChunk(app, chunk, newTurn) },
+                onConversationMoved = { cid ->
+                    _state.value.activeSession?.let { s ->
+                        if (s.cascadeId != cid) {
+                            upsertSession(s.copy(cascadeId = cid))
+                            persist(app)
+                        }
+                    }
+                },
+                onFallbackNeeded = { reason ->
+                    // Old agy (< 1.5) or unavailable /voice/ws -> cleanly keep chat call alive with fallback engine
+                    _state.update { it.copy(error = reason, callPhase = "idle") }
+                    if (_state.value.isCallActive && !usingFallbackCall) {
+                        usingFallbackCall = true
+                        listenForFallbackCall(app)
                     }
                 }
-            }
+            )
             watchDownloads(app)
         }
         AntigravityHubClient.ensureModelsLoaded(app, force = false)
@@ -80,6 +112,49 @@ object ViauraAgentController {
         }
     }
 
+    private fun upsertLiveCaption(app: Context, isUser: Boolean, text: String, interim: Boolean) {
+        val current = _state.value.activeSession ?: return
+        _state.update { it.copy(lastSpokenOrReply = text, partialSpeechText = if (interim) text else "") }
+        val existingId = if (isUser) liveUserMsgId else liveAgentMsgId
+        val nextMsgs = current.messages.toMutableList()
+        val idx = if (existingId.isNotBlank()) nextMsgs.indexOfFirst { it.id == existingId } else -1
+        if (idx >= 0) {
+            nextMsgs[idx] = nextMsgs[idx].copy(text = text)
+        } else {
+            val newId = UUID.randomUUID().toString()
+            if (isUser) liveUserMsgId = newId else liveAgentMsgId = newId
+            nextMsgs += AgentMessage(newId, if (isUser) AgentRole.USER else AgentRole.ASSISTANT, text)
+        }
+        if (!interim && isUser) {
+            liveUserMsgId = ""
+            if (_state.value.isScreenShareOn) {
+                ViauraAgentScreenShare.captureInAppWindow { /* in-app snapshot captured only inside Viaura */ }
+            }
+        }
+        val title = if (current.title == "New Chat" && isUser && !interim) text.take(36).trim().ifBlank { "Voice Chat" } else current.title
+        upsertSession(current.copy(title = title, messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
+        if (!interim) persist(app)
+    }
+
+    private fun upsertLiveAgentChunk(app: Context, chunk: String, newTurn: Boolean) {
+        val current = _state.value.activeSession ?: return
+        val nextMsgs = current.messages.toMutableList()
+        val idx = if (!newTurn && liveAgentMsgId.isNotBlank()) nextMsgs.indexOfFirst { it.id == liveAgentMsgId } else -1
+        val merged: String
+        if (idx >= 0) {
+            merged = nextMsgs[idx].text + chunk
+            nextMsgs[idx] = nextMsgs[idx].copy(text = merged)
+        } else {
+            val newId = UUID.randomUUID().toString()
+            liveAgentMsgId = newId
+            merged = chunk.trimStart()
+            nextMsgs += AgentMessage(newId, AgentRole.ASSISTANT, merged)
+        }
+        _state.update { it.copy(lastSpokenOrReply = merged) }
+        upsertSession(current.copy(messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
+        persist(app)
+    }
+
     private fun appendSystemMessage(app: Context, text: String) {
         val current = _state.value.activeSession ?: return
         val msg = AgentMessage(
@@ -93,9 +168,7 @@ object ViauraAgentController {
     }
 
     fun setSheetVisible(visible: Boolean) = _state.update { it.copy(showAgentSheet = visible) }
-
-    fun recognizerIntent(): Intent? = voiceEngine?.buildRecognizerIntent()
-
+    fun recognizerIntent(): Intent? = fallbackVoiceEngine?.buildRecognizerIntent()
     private fun blankSession() = AgentChatSession(id = UUID.randomUUID().toString(), title = "New Chat")
 
     private fun persist(context: Context) {
@@ -105,12 +178,14 @@ object ViauraAgentController {
 
     fun newChat(context: Context) {
         val fresh = blankSession()
+        liveUserMsgId = ""; liveAgentMsgId = ""
         _state.update { it.copy(sessions = listOf(fresh) + it.sessions, activeSessionId = fresh.id, error = "") }
         persist(context)
     }
 
     fun selectChat(context: Context, sessionId: String) {
         if (_state.value.sessions.none { it.id == sessionId }) return
+        liveUserMsgId = ""; liveAgentMsgId = ""
         _state.update { it.copy(activeSessionId = sessionId, error = "") }
         persist(context)
     }
@@ -130,21 +205,6 @@ object ViauraAgentController {
         ViauraAgentChatStore.saveModelId(context.applicationContext, modelId)
     }
 
-    fun selectVoice(context: Context, voiceId: String) {
-        _state.update { it.copy(voiceId = voiceId) }
-        ViauraAgentChatStore.saveVoiceId(context.applicationContext, voiceId)
-    }
-
-    fun selectVoiceStyle(context: Context, style: AgentVoiceStyle) {
-        _state.update { it.copy(voiceStyle = style) }
-        ViauraAgentChatStore.saveVoiceStyle(context.applicationContext, style)
-    }
-
-    fun previewVoice(context: Context) {
-        val s = _state.value
-        voiceEngine?.speak("नमस्ते! मैं Viaura AI हूँ। बताओ क्या help करूँ?", s.voiceId, s.voiceStyle) {}
-    }
-
     fun clearError() = _state.update { it.copy(error = "") }
 
     fun sendMessage(context: Context, rawText: String, fromCall: Boolean = false) {
@@ -156,9 +216,7 @@ object ViauraAgentController {
         val newTitle = if (current.messages.isEmpty() || current.title == "New Chat") {
             text.take(36).trim().ifBlank { "Chat" }
         } else current.title
-        val withUser = current.copy(
-            title = newTitle, updatedAtMs = System.currentTimeMillis(), messages = current.messages + userMsg
-        )
+        val withUser = current.copy(title = newTitle, updatedAtMs = System.currentTimeMillis(), messages = current.messages + userMsg)
         upsertSession(withUser)
         persist(app)
 
@@ -200,24 +258,21 @@ object ViauraAgentController {
                     onlineResults = exec.onlineResults
                 )
                 val latest = _state.value.sessions.firstOrNull { it.id == current.id } ?: withUser
-                upsertSession(latest.copy(
-                    cascadeId = reply.cascadeId,
-                    updatedAtMs = System.currentTimeMillis(),
-                    messages = latest.messages + botMsg
-                ))
+                upsertSession(latest.copy(cascadeId = reply.cascadeId, updatedAtMs = System.currentTimeMillis(), messages = latest.messages + botMsg))
                 persist(app)
                 _state.update { it.copy(isSending = false, statusText = "", lastSpokenOrReply = reply.replyText) }
 
-                if (_state.value.isCallActive) speakAndContinueCall(app, reply.replyText)
-            } catch (e: CancellationException) {
+                if (_state.value.isCallActive && usingFallbackCall) {
+                    _state.update { it.copy(callPhase = "speaking", isSpeaking = true) }
+                    fallbackVoiceEngine?.speak(reply.replyText, "", AgentVoiceStyle.NATURAL) {
+                        _state.update { it.copy(isSpeaking = false) }
+                        if (_state.value.isCallActive && !_state.value.isCallMuted) listenForFallbackCall(app)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 _state.update { it.copy(isSending = false, statusText = "") }
             } catch (e: Exception) {
-                _state.update {
-                    it.copy(
-                        isSending = false, statusText = "", error = e.message ?: "Request failed",
-                        callPhase = if (it.isCallActive) "idle" else it.callPhase
-                    )
-                }
+                _state.update { it.copy(isSending = false, statusText = "", error = e.message ?: "Request failed") }
             }
         }
     }
@@ -234,9 +289,9 @@ object ViauraAgentController {
         val pending = session.messages.firstOrNull { it.pendingDownload?.id == downloadId }?.pendingDownload ?: return
         scope.launch {
             _state.update { it.copy(statusText = "Starting ${opt.label} download...") }
-            val (ok, label) = ViauraAgentActionExecutor.enqueueOnlineDownload(
-                app, pending.url, opt.isAudio, opt.maxHeight
-            ) { st -> _state.update { it.copy(statusText = st) } }
+            val (ok, label) = ViauraAgentActionExecutor.enqueueOnlineDownload(app, pending.url, opt.isAudio, opt.maxHeight) { st ->
+                _state.update { it.copy(statusText = st) }
+            }
             if (ok) watchedDownloads.add(pending.url)
             val messages = session.messages.map { m ->
                 if (m.pendingDownload?.id == downloadId) {
@@ -280,9 +335,7 @@ object ViauraAgentController {
                     dateModified = System.currentTimeMillis() / 1000L,
                     isNew = false
                 )
-                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    hostHooks?.playVideo?.invoke(v, listOf(v))
-                }
+                kotlinx.coroutines.withContext(Dispatchers.Main) { hostHooks?.playVideo?.invoke(v, listOf(v)) }
             }
         }
     }
@@ -301,14 +354,10 @@ object ViauraAgentController {
         }
     }
 
-    private fun updateRenameStatus(
-        app: Context, sessionId: String, renameId: String, status: String, chip: AgentActionChip
-    ) {
+    private fun updateRenameStatus(app: Context, sessionId: String, renameId: String, status: String, chip: AgentActionChip) {
         val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
         val messages = session.messages.map { m ->
-            if (m.pendingRename?.id == renameId) {
-                m.copy(pendingRename = m.pendingRename.copy(status = status), actions = m.actions + chip)
-            } else m
+            if (m.pendingRename?.id == renameId) m.copy(pendingRename = m.pendingRename.copy(status = status), actions = m.actions + chip) else m
         }
         upsertSession(session.copy(messages = messages, updatedAtMs = System.currentTimeMillis()))
         persist(app)
@@ -323,97 +372,116 @@ object ViauraAgentController {
         }
     }
 
-    // ---------------- Voice Typing (with Activity Fallback) ----------------
+    // ---------------- Silent Voice Typing (AGY AudioRecord, NO Google beep/popup!) ----------------
 
-    fun toggleDictation(
-        hostContext: Context,
-        onFinalText: (String) -> Unit,
-        onActivityFallback: () -> Unit
-    ) {
+    fun toggleDictation(onPartialText: (String) -> Unit, onFinalText: (String) -> Unit) {
         if (_state.value.isDictating) {
-            voiceEngine?.stopListening()
-            _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f) }
+            agyTranscriber?.stop(deliverFinal = true) { finalText ->
+                _state.update { it.copy(isDictating = false, partialSpeechText = "", micLevel = 0f) }
+                if (finalText.isNotBlank()) onFinalText(finalText)
+            }
             return
         }
+        val cid = _state.value.activeSession?.cascadeId.orEmpty()
         _state.update { it.copy(isDictating = true, partialSpeechText = "", error = "") }
-        voiceEngine?.startListening(
-            hostContext = hostContext,
-            onPartial = { p -> _state.update { it.copy(partialSpeechText = p) } },
-            onLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl) } },
-            onResult = { finalText ->
-                _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f) }
-                onFinalText(finalText)
+        agyTranscriber?.start(
+            cascadeId = cid,
+            onPartial = { p ->
+                _state.update { it.copy(partialSpeechText = p) }
+                onPartialText(p)
             },
-            onError = { err, fallback ->
-                _state.update { it.copy(isDictating = false, partialSpeechText = "", voiceLevel = 0f, error = err.ifBlank { it.error }) }
-                if (fallback) onActivityFallback()
+            onLevel = { lvl -> _state.update { it.copy(micLevel = lvl) } },
+            onFinal = { t ->
+                _state.update { it.copy(isDictating = false, partialSpeechText = "", micLevel = 0f) }
+                onFinalText(t)
+            },
+            onError = { err ->
+                _state.update { it.copy(isDictating = false, partialSpeechText = "", micLevel = 0f, error = err) }
             }
         )
     }
 
-    // ---------------- Live Call Mode ----------------
+    // ---------------- Live Fola Voice Call (/voice/ws) ----------------
 
-    fun startCall(hostContext: Context) {
+    fun startCall(context: Context) {
+        val app = context.applicationContext
+        usingFallbackCall = false
+        liveUserMsgId = ""
+        liveAgentMsgId = ""
+        val current = _state.value.activeSession ?: blankSession()
         _state.update {
             it.copy(
                 isCallActive = true, isCallMinimized = false, isCallMuted = false,
-                callPhase = "listening", lastSpokenOrReply = "Listening...", error = ""
+                isSpeakerOn = true, isScreenShareOn = false,
+                callPhase = "connecting", lastSpokenOrReply = "Connecting to ${ViauraAgyVoiceCall.VOICE_NAME}...", error = ""
             )
         }
-        listenForCallTurn(hostContext)
+        val models = AntigravityHubClient.ui.value.models
+        val pickedModel = _state.value.selectedModelId.takeIf { it.isNotBlank() }
+            ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
+        agyCall?.setSpeaker(true)
+        agyCall?.setMuted(false)
+        agyCall?.start(current.cascadeId, pickedModel)
     }
 
     fun minimizeCall() = _state.update { it.copy(isCallMinimized = true, showAgentSheet = false) }
-
     fun expandCallToChat() = _state.update { it.copy(isCallMinimized = false, showAgentSheet = true) }
 
     fun endCall() {
-        voiceEngine?.stopListening()
-        voiceEngine?.stopSpeaking()
+        usingFallbackCall = false
+        liveUserMsgId = ""; liveAgentMsgId = ""
+        agyCall?.stop()
+        fallbackVoiceEngine?.stopListening()
+        fallbackVoiceEngine?.stopSpeaking()
         _state.update {
-            it.copy(isCallActive = false, isCallMinimized = false, callPhase = "idle", isSpeaking = false, voiceLevel = 0f, partialSpeechText = "")
+            it.copy(
+                isCallActive = false, isCallMinimized = false, isScreenShareOn = false,
+                callPhase = "idle", isSpeaking = false, micLevel = 0f, voiceLevel = 0f, partialSpeechText = ""
+            )
         }
     }
 
-    fun toggleCallMute(hostContext: Context) {
+    fun toggleCallMute() {
         val next = !_state.value.isCallMuted
-        _state.update { it.copy(isCallMuted = next, voiceLevel = 0f) }
-        if (next) {
-            voiceEngine?.stopListening()
-            if (_state.value.callPhase == "listening") _state.update { it.copy(callPhase = "idle") }
-        } else if (_state.value.isCallActive && !_state.value.isSpeaking && !_state.value.isSending) {
-            listenForCallTurn(hostContext)
+        _state.update { it.copy(isCallMuted = next, micLevel = 0f) }
+        agyCall?.setMuted(next)
+        if (usingFallbackCall) {
+            if (next) fallbackVoiceEngine?.stopListening()
         }
     }
 
-    private fun listenForCallTurn(hostContext: Context) {
+    fun toggleSpeaker() {
+        val next = !_state.value.isSpeakerOn
+        _state.update { it.copy(isSpeakerOn = next) }
+        agyCall?.setSpeaker(next)
+    }
+
+    fun toggleScreenShare() {
+        val next = !_state.value.isScreenShareOn
+        _state.update { it.copy(isScreenShareOn = next) }
+        if (next) {
+            ViauraAgentScreenShare.captureInAppWindow { /* ready; scoped strictly to Viaura */ }
+        }
+    }
+
+    private fun listenForFallbackCall(app: Context) {
         if (!_state.value.isCallActive || _state.value.isCallMuted) return
-        _state.update { it.copy(callPhase = "listening", partialSpeechText = "") }
-        voiceEngine?.startListening(
-            hostContext = hostContext,
+        _state.update { it.copy(callPhase = "listening") }
+        fallbackVoiceEngine?.startListening(
+            hostContext = app,
             onPartial = { p -> _state.update { it.copy(partialSpeechText = p, lastSpokenOrReply = p) } },
-            onLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl) } },
+            onLevel = { lvl -> _state.update { it.copy(micLevel = lvl) } },
             onResult = { spoken ->
-                _state.update { it.copy(partialSpeechText = "", voiceLevel = 0f) }
-                sendMessage(hostContext, spoken, fromCall = true)
+                _state.update { it.copy(partialSpeechText = "", micLevel = 0f) }
+                sendMessage(app, spoken, fromCall = true)
             },
             onError = { err, _ ->
                 if (_state.value.isCallActive && !_state.value.isCallMuted && err.isBlank()) {
-                    scope.launch { delay(350); listenForCallTurn(hostContext) }
+                    scope.launch { delay(350); listenForFallbackCall(app) }
                 } else {
-                    _state.update { it.copy(error = err.ifBlank { it.error }, callPhase = "idle", voiceLevel = 0f) }
+                    _state.update { it.copy(error = err.ifBlank { it.error }, callPhase = "idle") }
                 }
             }
         )
-    }
-
-    private fun speakAndContinueCall(app: Context, text: String) {
-        val s = _state.value
-        _state.update { it.copy(callPhase = "speaking", isSpeaking = true, lastSpokenOrReply = text) }
-        voiceEngine?.speak(text, s.voiceId, s.voiceStyle) {
-            _state.update { it.copy(isSpeaking = false, voiceLevel = 0f) }
-            if (_state.value.isCallActive && !_state.value.isCallMuted) listenForCallTurn(app)
-            else _state.update { it.copy(callPhase = "idle") }
-        }
     }
 }

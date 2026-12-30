@@ -375,7 +375,8 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         isDark = isDark,
         glassBlurTransparency = uiState.glassBlurTransparency,
         onExpand = { ViauraAgentController.expandCallToChat() },
-        onToggleMute = { ViauraAgentController.toggleCallMute(context) },
+        onToggleMute = { ViauraAgentController.toggleCallMute() },
+        onToggleScreenShare = { ViauraAgentController.toggleScreenShare() },
         onEndCall = { ViauraAgentController.endCall() },
         modifier = Modifier
             .align(Alignment.BottomCenter)

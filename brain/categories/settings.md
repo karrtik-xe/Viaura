@@ -10,13 +10,18 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `agent/ViauraAgentActionExecutor.kt` | Safe action bridge (play, settings, nav, rename preview, subtitle translate) | `AgentHostHooks`, `ViauraAgentActionExecutor` | 308 |
 | `agent/ViauraAgentChatStore.kt` | Persistent local JSON store for AI chats and voice preferences | `ViauraAgentChatStore` | 154 |
 | `agent/ViauraAgentClient.kt` | Persistent-cascade Antigravity RPC client for multi-turn agent chat | `ViauraAgentClient` | 169 |
-| `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, dictation & live call loop | `ViauraAgentController` | 290 |
-| `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 88 |
-| `agent/ViauraAgentVoiceEngine.kt` | Android SpeechRecognizer & TextToSpeech engine for dictation & calls | `ViauraAgentVoiceEngine` | 206 |
+| `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, silent dictation & Fola live call | `ViauraAgentController` | 340 |
+| `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 115 |
+| `agent/ViauraAgentScreenShare.kt` | Viaura-only in-app Activity window capture for optional screen share | `ViauraAgentScreenShare` | 73 |
+| `agent/ViauraAgentVoiceEngine.kt` | Fallback Android SpeechRecognizer & TextToSpeech engine | `ViauraAgentVoiceEngine` | 215 |
+| `agent/ViauraAgyTranscriber.kt` | Silent AGY AudioRecord PCM voice typing (no Google mic beep/popup) | `ViauraAgyTranscriber` | 185 |
+| `agent/ViauraAgyVoiceCall.kt` | Live Antigravity Fola voice call client over `/voice/ws` | `ViauraAgyVoiceCall` | 285 |
+| `agent/ViauraVoiceProto.kt` | Zero-dependency protobuf wire codec for Voice.proto | `ViauraVoiceProto` | 160 |
 | `agent/ui/ViauraAgentFabButton.kt` | Home Liquid Glass AI FAB using `viaura_ai_icon.xml` | `ViauraAgentFabButton` | 68 |
-| `agent/ui/ViauraAgentMiniCallBar.kt` | Floating AI Call mini player matching `MinimizedAudioPlayer` | `ViauraAgentMiniCallBar` | 158 |
-| `agent/ui/ViauraAgentOverlays.kt` | Slim glass model picker, left half-screen chat drawer & call strip | `AgentModelPickerPanel`, `AgentChatHistoryDrawer`, `AgentInChatCallStrip` | 308 |
-| `agent/ui/ViauraAgentSheet.kt` | Main full-height Liquid Glass AI Agent sheet | `ViauraAgentSheet` | 468 |
+| `agent/ui/ViauraAgentMiniCallBar.kt` | Floating AI Call mini player with gradient orb & 3 buttons | `ViauraAgentMiniCallBar` | 125 |
+| `agent/ui/ViauraAgentOverlays.kt` | Edge-to-edge model picker, left drawer & 4-button in-chat call bar | `AgentModelPickerPanel`, `AgentChatHistoryDrawer`, `AgentInChatCallBar` | 260 |
+| `agent/ui/ViauraAgentSheet.kt` | Main full-height edge-to-edge Liquid Glass AI Agent sheet | `ViauraAgentSheet` | 460 |
+| `agent/ui/ViauraGradientOrb.kt` | Fluid 3-layer Viaura gradient breathing voice orb | `ViauraGradientOrb` | 145 |
 | `ai/AiProviderCatalog.kt` | Supported cloud AI providers, models, and verification states | `AiProvider`, `AiModelInfo`, `BestModelSelector` | 68 |
 | `ai/AiProviderHttpGateway.kt` | HTTP client calling OpenAI/Gemini/Anthropic/Groq/etc. APIs | `AiProviderService` | 354 |
 | `ai/AiSettingsPrefsStore.kt` | Persisted preferences for Settings > Advanced > AI Features | `AiFeaturesSettings`, `AiFeaturesSettingsStore` | 107 |

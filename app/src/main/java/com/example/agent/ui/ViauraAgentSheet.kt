@@ -1,9 +1,7 @@
 package com.example.ui.components
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
-import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,10 +102,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Full-height Liquid Glass AI Agent sheet with smooth Settings-style slide animation,
- * left-side half-screen sectioned chat history drawer, no top close button, slim Liquid Glass
- * model picker, fixed-aligned Liquid Glass composer, reliable voice typing (with fallback),
- * in-chat live call strip, rename preview cards, online cards, and download quality pickers.
+ * Full-height edge-to-edge Liquid Glass AI Agent sheet:
+ * - Zero bottom gap behind nav gesture bar (glass extends to 0.dp; inner content uses navigationBarsPadding)
+ * - Smooth Settings-style slide-in/out animation
+ * - Left half-screen sectioned chat history drawer (rounded top only)
+ * - Silent AGY AudioRecord voice typing (no Google mic popup/beep!)
+ * - Minimal in-chat Fola call bar docked right above composer (Mute, Speaker, Screen Share, End)
  * Entry point: HomeFloatingActionButtonsAndMiniPlayers. Documented in: brain/categories/settings.md.
  */
 @Composable
@@ -158,29 +158,17 @@ internal fun ViauraAgentSheet(
         }
     }
 
-    val speechFallbackLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
-        }
-    }
-
-    fun launchDictation() {
+    fun launchSilentDictation() {
         ViauraAgentController.toggleDictation(
-            hostContext = context,
-            onFinalText = { spoken -> inputText = if (inputText.isBlank()) spoken else "$inputText $spoken" },
-            onActivityFallback = {
-                ViauraAgentController.recognizerIntent()?.let { intent ->
-                    runCatching { speechFallbackLauncher.launch(intent) }
-                }
-            }
+            onPartialText = { partial -> inputText = partial },
+            onFinalText = { finalText -> if (finalText.isNotBlank()) inputText = finalText }
         )
     }
 
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             when (pendingVoiceAction) {
-                "mic" -> launchDictation()
+                "mic" -> launchSilentDictation()
                 "call" -> ViauraAgentController.startCall(context)
             }
         }
@@ -195,7 +183,7 @@ internal fun ViauraAgentSheet(
     val activeSession = agentState.activeSession
     val messages = activeSession?.messages.orEmpty()
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
@@ -234,6 +222,7 @@ internal fun ViauraAgentSheet(
                 .drawBehind { drawRect(Color.Black.copy(alpha = 0.34f * scrimAlpha.value)) },
             contentAlignment = Alignment.BottomCenter
         ) {
+            // Glass panel extends ALL the way to bottom 0.dp (zero white gap behind gesture pill!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -242,10 +231,13 @@ internal fun ViauraAgentSheet(
                     .padding(top = sheetTopDp.coerceAtLeast(0.dp))
                     .clip(sheetShape)
                     .glassPanelSurface(sheetShape, isDark, glassTransparency)
-                    .imePadding()
-                    .navigationBarsPadding()
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                        .navigationBarsPadding()
+                ) {
                     SettingsSheetHandle(modifier = Modifier.clickable { dismissAnimated() }, isDark = isDark)
 
                     // Top bar: custom Hamburger Menu icon + title + custom New Chat icon (NO close X button)
@@ -258,36 +250,13 @@ internal fun ViauraAgentSheet(
                         }
                         Text(
                             text = activeSession?.title ?: "New Chat",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                         )
                         IconButton(onClick = { ViauraAgentController.newChat(context) }) {
                             StyledIcon(R.drawable.viaura_new_chat, "New Chat", tint = primaryText, modifier = Modifier.size(21.dp))
                         }
-                    }
-
-                    // Compact in-chat live call strip (shows live transcript below it!)
-                    AnimatedVisibility(visible = agentState.isCallActive) {
-                        AgentInChatCallStrip(
-                            agentState = agentState,
-                            isDark = isDark,
-                            primaryText = primaryText,
-                            secondaryText = secondaryText,
-                            borderColor = borderColor,
-                            onSelectVoice = { ViauraAgentController.selectVoice(context, it) },
-                            onSelectStyle = { ViauraAgentController.selectVoiceStyle(context, it) },
-                            onPreviewVoice = { ViauraAgentController.previewVoice(context) },
-                            onMinimize = {
-                                ViauraAgentController.minimizeCall()
-                                dismissAnimated()
-                            },
-                            onToggleMute = { ViauraAgentController.toggleCallMute(context) },
-                            onEndCall = { ViauraAgentController.endCall() }
-                        )
                     }
 
                     if (agentState.error.isNotBlank()) {
@@ -309,7 +278,7 @@ internal fun ViauraAgentSheet(
                         }
                     }
 
-                    // Messages area / hero empty state
+                    // Messages area / hero empty state (live call subtitles appear right here!)
                     Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         if (messages.isEmpty()) {
                             Column(
@@ -350,7 +319,7 @@ internal fun ViauraAgentSheet(
                             ) {
                                 items(messages, key = { it.id }) { msg ->
                                     AgentMessageBubble(
-                                        msg = msg, isDark = isDark, primaryText = primaryText,
+                                        msg = msg, primaryText = primaryText,
                                         secondaryText = secondaryText, borderColor = borderColor,
                                         glassChipFill = glassChipFill,
                                         onRenameDecision = { rid, ok ->
@@ -372,6 +341,21 @@ internal fun ViauraAgentSheet(
                                 }
                             }
                         }
+                    }
+
+                    // Minimal in-chat Fola call bar docked JUST ABOVE the chat composer (4 buttons only!)
+                    AnimatedVisibility(visible = agentState.isCallActive) {
+                        AgentInChatCallBar(
+                            agentState = agentState,
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            onToggleMute = { ViauraAgentController.toggleCallMute() },
+                            onToggleSpeaker = { ViauraAgentController.toggleSpeaker() },
+                            onToggleScreenShare = { ViauraAgentController.toggleScreenShare() },
+                            onEndCall = { ViauraAgentController.endCall() }
+                        )
                     }
 
                     // Docked Liquid Glass composer (NO opaque white box, NO + upload button, stationary arrow)
@@ -406,7 +390,6 @@ internal fun ViauraAgentSheet(
                             modifier = Modifier.fillMaxWidth().height(36.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Slim Model pill + quota %
                             Row(
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -432,7 +415,7 @@ internal fun ViauraAgentSheet(
 
                             Spacer(Modifier.weight(1f))
 
-                            // Call Mode icon (headset)
+                            // Call Mode icon (headset -> Fola live call)
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -442,33 +425,25 @@ internal fun ViauraAgentSheet(
                                     .clickable { requestAudioThen("call") { ViauraAgentController.startCall(context) } },
                                 contentAlignment = Alignment.Center
                             ) {
-                                StyledIcon(
-                                    R.drawable.viaura_headphones_round, "Voice Call",
-                                    tint = if (agentState.isCallActive) AccentSkyBlue else primaryText,
-                                    modifier = Modifier.size(17.dp)
-                                )
+                                StyledIcon(R.drawable.viaura_headphones_round, "Voice Call", tint = if (agentState.isCallActive) AccentSkyBlue else primaryText, modifier = Modifier.size(17.dp))
                             }
                             Spacer(Modifier.width(6.dp))
 
-                            // Compact outlined Mic (voice typing)
+                            // Silent AGY AudioRecord Mic (NO Google beep/popup!)
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
                                     .background(if (agentState.isDictating) AccentSkyBlue.copy(alpha = 0.22f) else Color.Transparent)
                                     .border(0.9.dp, if (agentState.isDictating) AccentSkyBlue else borderColor.copy(alpha = 0.55f), CircleShape)
-                                    .clickable { requestAudioThen("mic") { launchDictation() } },
+                                    .clickable { requestAudioThen("mic") { launchSilentDictation() } },
                                 contentAlignment = Alignment.Center
                             ) {
-                                StyledIcon(
-                                    R.drawable.viaura_microphone, "Voice type",
-                                    tint = if (agentState.isDictating) AccentSkyBlue else primaryText,
-                                    modifier = Modifier.size(17.dp)
-                                )
+                                StyledIcon(R.drawable.viaura_microphone, "Voice type", tint = if (agentState.isDictating) AccentSkyBlue else primaryText, modifier = Modifier.size(17.dp))
                             }
                             Spacer(Modifier.width(6.dp))
 
-                            // Refined Send / Stop button
+                            // Send / Stop
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
@@ -498,20 +473,17 @@ internal fun ViauraAgentSheet(
                     }
                 }
 
-                // Scrim for left history drawer (tap outside to close)
+                // Scrim for left drawer
                 AnimatedVisibility(visible = showHistory, enter = fadeIn(), exit = fadeOut()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Color.Black.copy(alpha = 0.25f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { showHistory = false }
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showHistory = false }
                     )
                 }
 
-                // Left-side half-screen sectioned chat history drawer (aligned to exact top edge of sheet!)
+                // Left half-screen drawer extending straight to bottom edge 0.dp (zero white bar!)
                 AnimatedVisibility(
                     visible = showHistory,
                     enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(250, easing = FastOutSlowInEasing)),
@@ -533,7 +505,7 @@ internal fun ViauraAgentSheet(
                     )
                 }
 
-                // Compact Liquid Glass model picker sheet
+                // Compact bottom model picker extending straight to bottom edge 0.dp (zero white bar!)
                 AnimatedVisibility(
                     visible = showModels,
                     enter = fadeIn() + slideInVertically { it / 2 },
@@ -563,7 +535,6 @@ internal fun ViauraAgentSheet(
 @Composable
 private fun AgentMessageBubble(
     msg: AgentMessage,
-    isDark: Boolean,
     primaryText: Color,
     secondaryText: Color,
     borderColor: Color,
@@ -653,9 +624,7 @@ private fun AgentMessageBubble(
                             ) { Text(opt.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AccentSkyBlue) }
                         }
                     }
-                } else {
-                    Text("Status: ${pd.status}", fontSize = 10.5.sp, color = AccentSkyBlue)
-                }
+                } else Text("Status: ${pd.status}", fontSize = 10.5.sp, color = AccentSkyBlue)
             }
         }
         msg.pendingRename?.let { pr ->

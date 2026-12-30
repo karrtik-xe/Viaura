@@ -76,6 +76,9 @@ object AntigravityHubClient {
     private var signInJob: Job? = null
 
     fun attach(value: Activity?) { activity = WeakReference(value) }
+    fun hubBaseUrl(): String = "http://127.0.0.1:$PORT"
+    fun currentCsrf(): String { if (csrf.isEmpty()) csrf = readCsrf(); return csrf }
+    fun currentActivity(): Activity? = activity.get()
     fun homeDir(context: Context) = File(AntigravityCliManager.root(context), "home")
     fun workspace(context: Context) = File(AntigravityCliManager.root(context), "workspace").apply { mkdirs() }
     private fun urlFile(context: Context) = File(context.cacheDir, "antigravity_tmp/open_url.txt")

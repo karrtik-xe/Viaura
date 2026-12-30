@@ -105,11 +105,14 @@ data class ViauraAgentUiState(
     val availableVoices: List<AgentVoiceOption> = emptyList(),
     val isDictating: Boolean = false,
     val partialSpeechText: String = "",
+    val micLevel: Float = 0f,
     val voiceLevel: Float = 0f,
     val isCallActive: Boolean = false,
     val isCallMinimized: Boolean = false,
-    val callPhase: String = "idle", // idle | listening | thinking | speaking
+    val callPhase: String = "idle", // idle | connecting | listening | thinking | speaking
     val isCallMuted: Boolean = false,
+    val isSpeakerOn: Boolean = true,
+    val isScreenShareOn: Boolean = false,
     val isSpeaking: Boolean = false,
     val lastSpokenOrReply: String = "",
     val showAgentSheet: Boolean = false

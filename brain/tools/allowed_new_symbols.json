@@ -3330,15 +3330,43 @@
     },
     {
       "package": "com.example.ui.components",
-      "name": "AgentInChatCallStrip"
-    },
-    {
-      "package": "com.example.ui.components",
       "name": "HistoryChatRow"
     },
     {
       "package": "com.example.ui.components",
       "name": "ViauraAgentMiniCallBar"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentScreenShare"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgyTranscriber"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgyVoiceCall"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraVoiceProto"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentInChatCallBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraGradientOrb"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "orbBlobPath"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DrawScope.drawOrbSpinner"
     }
   ],
   "allowed_removed_symbols": [
