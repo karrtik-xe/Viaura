@@ -209,28 +209,14 @@ fun FloatingDirectoryPickerSheet(
         with(hostDensity) { resolveDialogStatusTopPx(hostView).toDp() }
     }
 
-    Dialog(
+    FullScreenGlassDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            decorFitsSystemWindows = false
-        )
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             com.example.ui.components.LocalExpressiveShapeEpoch provides pickerShapeEpoch
         ) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            configureEdgeToEdgeDialogWindow(
-                view = view,
-                isLightStatusBars = !isDark,
-                isLightNavBars = !isDark
-            )
-            onDispose {}
-        }
-
         BackHandler {
             if (canGoUp && parentFile != null) {
                 currentDir = parentFile

@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2451**
+Total top-level declarations indexed: **2454**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -158,7 +158,7 @@ Total top-level declarations indexed: **2451**
 | `AudioFileManager` | object | public | `com.example.util` | `audio/library/AudioFileOperations.kt` | 559 |
 | `AudioFileTreeDialog` | fun | public | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
 | `AudioFolderGridCard` | fun | public | `com.example.ui.screens` | `audio/library/AudioFolderCards.kt` | 567 |
-| `AudioFolderInformationSheet` | fun | internal | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
+| `AudioFolderInformationSheet` | fun | internal | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `AudioFolderItem` | class | public | `com.example.ui.screens` | `audio/library/AudioLibraryModels.kt` | 255 |
 | `AudioFolderListCard` | fun | public | `com.example.ui.screens` | `audio/library/AudioFolderCards.kt` | 567 |
 | `AudioFolderVideoSelectorSheet` | fun | public | `com.example.ui.components` | `audio/library/AudioFolderVideoPickerSheet.kt` | 965 |
@@ -340,7 +340,7 @@ Total top-level declarations indexed: **2451**
 | `BulkRenameItem` | class | public | `com.example.util` | `library/rename/BulkRenameModels.kt` | 51 |
 | `BulkRenameMode` | class | public | `com.example.util` | `library/rename/BulkRenameModels.kt` | 51 |
 | `BulkRenamePreview` | class | public | `com.example.util` | `library/rename/BulkRenameModels.kt` | 51 |
-| `BulkRenameSheet` | fun | public | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
+| `BulkRenameSheet` | fun | public | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
 | `BulkRenameStatus` | class | public | `com.example.util` | `library/rename/BulkRenameModels.kt` | 51 |
 | `BURST_SLOTS` | val | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `ByteBudgetInputStream` | class | internal | `com.example.util` | `library/mkv/MkvSubtitleAndMuxCoordinator.kt` | 701 |
@@ -427,8 +427,9 @@ Total top-level declarations indexed: **2451**
 | `computeInnerCoreRadius` | fun | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `ConfettiExtra` | val | private | `com.example.background` | `background/NewBackdrops.kt` | 368 |
 | `configureEdgeToEdgeDialogWindow` | fun | public | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
+| `configureFullScreenSheetWindow` | fun | private | `com.example.ui.components` | `glass/FullScreenGlassDialog.kt` | 249 |
 | `ConfirmGlassDialog` | fun | private | `com.example.ui.components` | `settings/advanced/AdvancedEngineSections.kt` | 514 |
-| `ConflictRed` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
+| `ConflictRed` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
 | `connectedTabShape` | fun | public | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `CONSTELLATION_STARS` | val | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `ContainerSniffer` | object | public | `com.example.download` | `download/probe/MediaContainerDetector.kt` | 54 |
@@ -518,8 +519,8 @@ Total top-level declarations indexed: **2451**
 | `detectRam` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `detectVideoOutputCapabilities` | fun | internal | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `DeviceQualityCap` | object | internal | `com.example.util.media` | `providers/playback/DeviceQualityCap.kt` | 96 |
-| `DirectoryPickerAction` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 803 |
-| `DirEntry` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 803 |
+| `DirectoryPickerAction` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
+| `DirEntry` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `DiscoveredLanHost` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
 | `DiwaliCream` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliMint` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
@@ -532,7 +533,7 @@ Total top-level declarations indexed: **2451**
 | `DownloadFileSaver` | object | public | `com.example.util` | `download/DownloadPublicFolderSaver.kt` | 131 |
 | `DownloadForegroundService` | class | public | `com.example.util` | `download/DownloadForegroundNotificationService.kt` | 241 |
 | `DownloadFormat` | object | public | `com.example.util` | `download/model/DownloadItemModels.kt` | 83 |
-| `DownloadGlassSheet` | fun | public | `com.example.ui.components` | `download/ui/DownloadGlassSheetFrame.kt` | 276 |
+| `DownloadGlassSheet` | fun | public | `com.example.ui.components` | `download/ui/DownloadGlassSheetFrame.kt` | 272 |
 | `downloadHasLyrics` | fun | internal | `com.example.ui.screens` | `download/ui/DownloadsListEntries.kt` | 263 |
 | `DownloadingGridCard` | fun | internal | `com.example.ui.screens` | `download/ui/DownloadingItemCards.kt` | 537 |
 | `DownloadingListCard` | fun | internal | `com.example.ui.screens` | `download/ui/DownloadingItemCards.kt` | 537 |
@@ -729,17 +730,18 @@ Total top-level declarations indexed: **2451**
 | `findDialogWindow` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
 | `findDisplay` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `findFolderInTree` | fun | internal | `com.example.ui.screens` | `library/home/HomeFolderTreeHelpers.kt` | 312 |
+| `findHostActivity` | fun | private | `com.example.ui.components` | `glass/FullScreenGlassDialog.kt` | 249 |
 | `FireworkPalette` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `Flame` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `Float.sd` | fun | private | `com.example.ui.components` | `settings/appearance/ThemePreviewControlsCard.kt` | 352 |
 | `FloatingCircleButton` | fun | public | `com.example.ui.screens` | `player/overlay/PlayerOverlayButtonsAndFormatting.kt` | 538 |
-| `FloatingDirectoryPickerSheet` | fun | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 803 |
+| `FloatingDirectoryPickerSheet` | fun | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `FolderBlockListManager` | object | public | `com.example.util` | `library/folders/FolderBlockList.kt` | 66 |
 | `FolderDateUtils` | object | public | `com.example.util` | `library/folders/FolderCreationTime.kt` | 69 |
 | `FolderGlyphType` | class | public | `com.example.ui.components` | `library/folders/FolderGlyphIcon.kt` | 185 |
 | `FolderIconKind` | class | public | `com.example.ui.components` | `library/folders/FolderGlyphIcon.kt` | 185 |
-| `FolderInformationSheet` | fun | internal | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
-| `FolderMediaPreviewRow` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
+| `FolderInformationSheet` | fun | internal | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
+| `FolderMediaPreviewRow` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `FolderMetadataCard` | fun | public | `com.example.ui.components` | `settings/folders/FolderSettingsRowCards.kt` | 371 |
 | `FolderPreviewItem` | class | internal | `com.example.ui.components` | `online/ui/OnlinePlaylistFolderCard.kt` | 541 |
 | `folderPreviewMemoryCache` | val | private | `com.example.ui.components` | `online/ui/OnlinePlaylistFolderCard.kt` | 541 |
@@ -766,8 +768,8 @@ Total top-level declarations indexed: **2451**
 | `formatDuration` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
 | `FormatException` | class | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 240 |
 | `formatFileSize` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
-| `formatFolderDuration` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
-| `formatFolderSize` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
+| `formatFolderDuration` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
+| `formatFolderSize` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `formatGb` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `formatGroupHeaderTitle` | fun | internal | `com.example.ui.components` | `glass/GroupedGlassList.kt` | 754 |
 | `formatKhz` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
@@ -790,6 +792,7 @@ Total top-level declarations indexed: **2451**
 | `frameSyncedWindows` | val | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
 | `FREEZE_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `FROST_LIFE` | val | private | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
+| `FullScreenGlassDialog` | fun | public | `com.example.ui.components` | `glass/FullScreenGlassDialog.kt` | 249 |
 | `FullSliderCard` | fun | internal | `com.example.ui.components` | `subtitles/style/SubtitleTypographySection.kt` | 811 |
 | `FW_BURST` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `FW_RISE` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
@@ -916,7 +919,7 @@ Total top-level declarations indexed: **2451**
 | `InfoPillAction` | fun | internal | `com.example.ui.screens` | `library/info/AudioInfoPanels.kt` | 438 |
 | `InfoRow` | fun | private | `com.example.ui.screens` | `audio/ui/AudioPlayerLyricsAndInfoSheets.kt` | 512 |
 | `infoSectionIcon` | fun | internal | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `InfoStatGrid` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
+| `InfoStatGrid` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `InfoTileGrid` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
 | `INK_LIFE` | val | private | `com.example.background` | `background/FreshBackdrops.kt` | 244 |
 | `inlineMarkdown` | fun | private | `com.example.ui.components` | `app/update/ReleaseNotesMarkdownView.kt` | 206 |
@@ -949,7 +952,7 @@ Total top-level declarations indexed: **2451**
 | `isRecordingAnyBackdropLayer` | var | private | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
 | `isRemoteHttpUrl` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 989 |
 | `isRestrictedAudioPath` | fun | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
-| `isRestrictedDirectory` | fun | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 803 |
+| `isRestrictedDirectory` | fun | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `isRestrictedPath` | fun | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `isSoftwareDecoder` | fun | internal | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 291 |
 | `isSupSubtitleFile` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -1017,7 +1020,7 @@ Total top-level declarations indexed: **2451**
 | `liquidThumbPillDp` | fun | private | `com.example.ui.components` | `glass/controls/LiquidSeekbarDrawing.kt` | 486 |
 | `liquidWindowBlurRadius` | fun | public | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
 | `List<TimedLine>.withInstrumentalGaps` | fun | internal | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsTextParsers.kt *(in lyrics-providers-src.zip)*` | 353 |
-| `LIST_PAD_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
+| `LIST_PAD_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
 | `LIST_TOP_GAP` | val | internal | `com.example.ui.screens` | `library/home/HomeFolderTreeHelpers.kt` | 312 |
 | `ListGlideSurface` | class | private | `com.example.ui.components` | `library/LastPlayedSmoothGlide.kt` | 162 |
 | `LiveSeekRange` | class | public | `com.example.player` | `player/xe/XeTrackAndChapterModels.kt` | 38 |
@@ -1757,13 +1760,13 @@ Total top-level declarations indexed: **2451**
 | `resolveTrackLanguageName` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `REST_PITCH` | val | private | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `RESTRICTED_AUDIO_FOLDERS` | val | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
-| `RESTRICTED_DIR_NAMES` | val | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 803 |
+| `RESTRICTED_DIR_NAMES` | val | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `RESTRICTED_FOLDER_NAMES` | val | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `resyncInPlace` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `RetryPill` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `RevealActionButton` | fun | private | `com.example.ui.components` | `library/playlists/PlaylistRevealSwipeRow.kt` | 309 |
-| `ROW_GAP_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
-| `ROW_H_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
+| `ROW_GAP_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
+| `ROW_H_DP` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
 | `runCatchingQuiet` | fun | private | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsHttpClients.kt *(in lyrics-providers-src.zip)*` | 174 |
 | `SAB_TAG` | val | private | `com.example.player` | `audio/SmartAudioBoosterEngine.kt` | 598 |
 | `SakuraPetal` | val | private | `com.example.background` | `background/NatureBackdrops.kt` | 268 |
@@ -1841,7 +1844,7 @@ Total top-level declarations indexed: **2451**
 | `SettingsSearchMessage` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsSearchOverlay` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsSearchResultRow` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
-| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 847 |
+| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 831 |
 | `SettingsSheetGate` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
 | `SettingsSheetHandle` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SettingsSheetHeader` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
@@ -2419,7 +2422,7 @@ Total top-level declarations indexed: **2451**
 | `VoiceSearchButton` | fun | public | `com.example.ui.components` | `util/VoiceSearchButton.kt` | 220 |
 | `VORTEX_LIFE` | val | private | `com.example.background` | `background/ClickBackdrops.kt` | 103 |
 | `WarmLight` | val | private | `com.example.background` | `background/SceneBackdrops.kt` | 466 |
-| `WarnAmber` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 295 |
+| `WarnAmber` | val | internal | `com.example.ui.components` | `library/rename/BulkRenameSheetHost.kt` | 285 |
 | `WarnColor` | val | private | `com.example.ui.components` | `download/ui/DownloadSheetWidgets.kt` | 586 |
 | `WATCH_LATER_VIRTUAL_ID` | val | private | `com.example.ui.components` | `online/ui/OnlineVideoPlaylistsTab.kt` | 463 |
 | `wave01` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |

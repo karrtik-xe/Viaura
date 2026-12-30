@@ -216,21 +216,11 @@ fun BulkRenameSheet(
         }
     }
 
-    androidx.compose.ui.window.Dialog(
+    FullScreenGlassDialog(
         onDismissRequest = { dismissWithAnimation() },
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false
-        )
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.DisposableEffect(view, isDark) {
-            configureEdgeToEdgeDialogWindow(view = view, isLightStatusBars = !isDark, isLightNavBars = !isDark)
-            onDispose { }
-        }
-        if (windowBlurReady) LiquidDialogBlur()
-
         androidx.compose.runtime.CompositionLocalProvider(
             LocalDensity provides scaledDensity,
             LocalGlassBlurTransparency provides glassBlurTransparency

@@ -145,15 +145,11 @@ internal fun FolderInformationSheet(
     BackHandler(onBack = onDismiss)
     // Own dialog window (like the Delete / Download / Playlist sheets): Liquid Glass can blur the screen behind it and the
     // sheet reaches the real bottom edge of the display.
-    androidx.compose.ui.window.Dialog(
+    com.example.ui.components.FullScreenGlassDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false
-        )
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
-    com.example.ui.components.EdgeToEdgeSheetWindowEffect()
     androidx.compose.animation.AnimatedVisibility(
         visible = true,
         enter = slideInVertically(animationSpec = tween(340)) { it } + fadeIn(tween(220)),
@@ -310,15 +306,11 @@ internal fun AudioFolderInformationSheet(
     val border = if (isDark) DarkGlassBorder else LightGlassBorder
     val alpha = (glassBlurTransparency / 100f).coerceIn(.15f, 1f)
     BackHandler(onBack = onDismiss)
-    androidx.compose.ui.window.Dialog(
+    com.example.ui.components.FullScreenGlassDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnClickOutside = false
-        )
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
-    com.example.ui.components.EdgeToEdgeSheetWindowEffect()
     AnimatedVisibility(
         visible = true,
         enter = slideInVertically(tween(340)) { it } + fadeIn(tween(220)),

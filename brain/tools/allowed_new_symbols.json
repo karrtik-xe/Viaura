@@ -3203,6 +3203,18 @@
     {
       "package": "com.example.ui.components",
       "name": "pinDialogHierarchyToBottom"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FullScreenGlassDialog"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "configureFullScreenSheetWindow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "findHostActivity"
     }
   ],
   "allowed_removed_symbols": [

@@ -7,7 +7,8 @@ Folders: `glass/`, `glass/controls/`, `theme/`, `theme/picker/`, `util/`, plus z
 ## 2. File Table
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
-| `glass/EdgeToEdgeDialogWindow.kt` | Expands Compose Dialog windows strictly edge-to-edge | `configureEdgeToEdgeDialogWindow`, `EdgeToEdgeSheetWindowEffect` | 289 |
+| `glass/EdgeToEdgeDialogWindow.kt` | Expands Compose Dialog windows strictly edge-to-edge | `configureEdgeToEdgeDialogWindow`, `EdgeToEdgeSheetWindowEffect` | 382 |
+| `glass/FullScreenGlassDialog.kt` | Non-floating full-screen translucent `ComponentDialog` for handle-only & full-height glass sheets | `FullScreenGlassDialog` | 249 |
 | `glass/ExpressiveGlassShapes.kt` | M3 expressive segmented, grid, tab-bar and cookie/lobe shape builders | `SegmentPosition`, `segmentShape`, `expressiveIconShape`, `expressiveListSpacing` | 425 |
 | `glass/ExpressiveToggleShape.kt` | Circle-to-squircle animated expressive toggle & segment shapes | `rememberExpressiveToggleShape`, `rememberExpressiveSegmentShape` | 57 |
 | `glass/GlassPanelTokens.kt` | App scale, transparency, and liquid glass CompositionLocals | `LocalAppScale`, `LocalPanelTransparency`, `LiquidGlassParams` | 129 |

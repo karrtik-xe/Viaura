@@ -563,37 +563,21 @@ fun SettingsSheet(
             }
         }
 
-    // Read synchronously from the host Activity window in unscaled density once — never mutate after
-    // opening so the sheet sits right below the camera cutout with zero jump/glitch.
+    // Read synchronously from the host Activity window once and convert using scaledDensity so
+    // the sheet sits right below the camera cutout with a clean gap at every UI scale setting.
     val hostView = LocalView.current
-    val sheetTopDp = remember(hostView, currentDensity) {
+    val sheetTopDp = remember(hostView, scaledDensity) {
         val px = resolveDialogStatusTopPx(hostView)
-        with(currentDensity) { px.toDp() }
+        with(scaledDensity) { px.toDp() }
     }
 
-    Dialog(
+    FullScreenGlassDialog(
         onDismissRequest = {
             dismissWithAnimation()
         },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            // Outside touches never close the sheet: only Done, the top handle or Back do
-            dismissOnClickOutside = false
-        )
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
-        val view = LocalView.current
-        // Keyed: window flags / attributes are IPC calls - applied once, again only when the light/dark look changes
-        // (blur-behind is also applied here synchronously so there is no post-animation window flash/relayout).
-        DisposableEffect(view, isDark) {
-            configureEdgeToEdgeDialogWindow(
-                view = view,
-                isLightStatusBars = !isDark,
-                isLightNavBars = !isDark
-            )
-            onDispose { }
-        }
-
         // Back: close the search first, then the sheet
         BackHandler(enabled = searchOpen) { searchOpen = false }
 

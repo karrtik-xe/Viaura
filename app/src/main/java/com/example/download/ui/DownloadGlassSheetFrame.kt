@@ -154,15 +154,11 @@ fun DownloadGlassSheet(
         }
     }
 
-    Dialog(
+    FullScreenGlassDialog(
         onDismissRequest = { dismissWithAnimation() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        isLightStatusBars = !isDark,
+        isLightNavBars = !isDark
     ) {
-        val view = LocalView.current
-        DisposableEffect(view, isDark) {
-            configureEdgeToEdgeDialogWindow(view = view, isLightStatusBars = !isDark, isLightNavBars = !isDark)
-            onDispose { }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
