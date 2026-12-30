@@ -491,12 +491,7 @@ internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: 
     } else {
         val settings = AiFeaturesSettingsStore.load(context)
         if (!settings.hasUsableModel) {
-            val hint = if (settings.provider == com.example.ai.AiProvider.ANTIGRAVITY) {
-                "Connect your Antigravity account first"
-            } else {
-                "Configure a usable API model or installed offline model first"
-            }
-            showNotification(hint)
+            showNotification("Configure a usable API model or installed offline model first")
         } else {
             val targetLang = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode
             coroutineScope.launch {

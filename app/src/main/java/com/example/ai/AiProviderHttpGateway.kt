@@ -208,7 +208,6 @@ object AiProviderService {
             AiProvider.GROQ -> Result.success(AccountBalance.Unsupported("console.groq.com"))
             AiProvider.TOGETHER -> Result.success(AccountBalance.Unsupported("api.together.ai"))
             AiProvider.OPENCODE -> Result.success(AccountBalance.Unsupported("opencode.ai"))
-            AiProvider.ANTIGRAVITY -> Result.success(AccountBalance.Unsupported("antigravity.dev"))
             AiProvider.DEFAULT -> Result.success(AccountBalance.Unsupported("provider dashboard"))
         }
     }

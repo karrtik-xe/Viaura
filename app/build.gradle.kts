@@ -43,9 +43,7 @@ android {
   defaultConfig {
     applicationId = "god.kartik.viaura"
     minSdk = 26
-    // targetSdk = 28 is required so Android 10+ allows execve() of the on-demand
-    // standalone arm64-v8a Antigravity CLI (`agy`) binary inside filesDir.
-    targetSdk = 28
+    targetSdk = 36
     versionCode = ciBuildNumber
     versionName = ciVersionName
 

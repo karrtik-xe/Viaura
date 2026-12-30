@@ -237,12 +237,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Foreground Service keeping network/DNS awake for Antigravity OAuth & subtitle translation -->
-        <service
-            android:name=".ai.AntigravityForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
         <!-- Foreground Service for Background Audio Playback & MediaSession -->
         <service
             android:name=".player.AudioPlaybackService"
