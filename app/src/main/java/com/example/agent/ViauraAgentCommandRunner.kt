@@ -10,13 +10,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Carries out spoken / typed commands during the AI chat and call, and drives video-player screen share
- * (announcement, frame questions, automatic off when the player is left).
+ * Carries out spoken / typed commands during the AI chat and call, and drives real
+ * MediaProjection screen share (Android permission dialog, frame explanations & downloads).
  * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentCommandRunner {
-    private const val SEEING = "मैं आपका Viaura screen देख पा रहा हूँ, कुछ भी पूछना या download करवाना है तो बोलिए।"
-    private const val NOT_SEEING = "अभी Viaura की screen capture नहीं हो रही। App के अंदर रहकर दोबारा try कीजिए।"
+    private const val NOT_SEEING = "अभी screen capture नहीं हो रहा। Screen share बटन दबाकर permission दीजिए।"
     private const val OFF = "Screen share off कर दिया है।"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +39,7 @@ internal object ViauraAgentCommandRunner {
                 is ViauraAgentVoiceCommands.Command.ScreenShare -> { setScreenShare(app, cmd.on); ownVoice = true }
                 is ViauraAgentVoiceCommands.Command.Setting -> scope.launch { applySetting(app, cmd) }
                 is ViauraAgentVoiceCommands.Command.Download -> if (!downloadOnScreen(app, cmd)) needsAgent = true
+                else -> { scope.launch { runInstantPlayerCommand(app, cmd) }; ownVoice = true }
             }
         }
         if (shareOn && (needsAgent || (commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)))) {
@@ -51,7 +51,7 @@ internal object ViauraAgentCommandRunner {
         return ownVoice
     }
 
-    /** Typed chat: only the things the chat model has no tool for. Returns true when fully handled here. */
+    /** Typed chat: handles instant screen share & visible download without extra LLM wait. */
     fun onTypedSentence(app: Context, text: String): Boolean {
         val commands = ViauraAgentVoiceCommands.parse(text)
         if (commands.isEmpty()) return false
@@ -66,22 +66,30 @@ internal object ViauraAgentCommandRunner {
     }
 
     fun setScreenShare(app: Context, on: Boolean) {
-        ViauraAgentController.markScreenShare(on)
-        if (!on) say(app, OFF) else confirmSeeing(app)
+        if (!on) {
+            ViauraAgentScreenShare.stop(notifyController = false)
+            ViauraAgentController.markScreenShare(false)
+            say(app, OFF)
+            return
+        }
+        ViauraAgentScreenShare.requestStart(app) { started, message ->
+            ViauraAgentController.markScreenShare(started)
+            say(app, message)
+        }
     }
 
     fun onPlayerVisibility(app: Context, visible: Boolean) {
         val was = ViauraAgentScreenShare.playerVisible
         ViauraAgentScreenShare.playerVisible = visible
         if (was == visible || !ViauraAgentController.state.value.isScreenShareOn) return
-        if (visible) confirmSeeing(app, waitMs = 1500L)
-    }
-
-    private fun confirmSeeing(app: Context, waitMs: Long = 0L) {
-        scope.launch {
-            delay(waitMs)
-            ViauraAgentScreenShare.captureVideoFrame { frame ->
-                if (ViauraAgentController.state.value.isScreenShareOn) say(app, if (frame != null) SEEING else NOT_SEEING)
+        if (visible) {
+            scope.launch {
+                delay(1200L)
+                ViauraAgentScreenShare.captureVideoFrame { frame ->
+                    if (ViauraAgentController.state.value.isScreenShareOn && frame != null) {
+                        ViauraAgentController.addAgentNote(app, "अब video player भी screen share में दिख रहा है।")
+                    }
+                }
             }
         }
     }
@@ -122,6 +130,22 @@ internal object ViauraAgentCommandRunner {
         ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
     }
 
+    private suspend fun runInstantPlayerCommand(app: Context, cmd: ViauraAgentVoiceCommands.Command) {
+        val (label, ok) = withContext(Dispatchers.Main) {
+            when (cmd) {
+                is ViauraAgentVoiceCommands.Command.MediaControl -> ViauraAgentActionExecutor.applyMediaControl(app, cmd.action, cmd.target)
+                is ViauraAgentVoiceCommands.Command.Seek -> ViauraAgentActionExecutor.applySeek(cmd.deltaSeconds, cmd.absoluteSeconds, cmd.target)
+                is ViauraAgentVoiceCommands.Command.Speed -> ViauraAgentActionExecutor.applySpeed(cmd.speed, cmd.delta, cmd.target)
+                is ViauraAgentVoiceCommands.Command.SleepTimer -> ViauraAgentActionExecutor.applySleepTimer(cmd.action, cmd.minutes)
+                is ViauraAgentVoiceCommands.Command.Volume -> ViauraAgentActionExecutor.applyVolume(app, cmd.percent, cmd.delta, cmd.mute)
+                is ViauraAgentVoiceCommands.Command.Brightness -> ViauraAgentActionExecutor.applyBrightness(cmd.percent, cmd.delta, false)
+                else -> "Done" to true
+            }
+        }
+        ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
+        ViauraAgentController.speakAloud(label)
+    }
+
     private fun downloadOnScreen(app: Context, cmd: ViauraAgentVoiceCommands.Command.Download): Boolean {
         val video = ViauraAgentDownloadDirector.findVisible(cmd.utterance) ?: return false
         ViauraAgentController.setSheetVisible(false)
@@ -142,7 +166,7 @@ internal object ViauraAgentCommandRunner {
                     AntigravityHubClient.pickFastestModel(AntigravityHubClient.ui.value.models)?.id.orEmpty()
                 }
             )
-            ViauraAgentClient.deleteCascade(reply.cascadeId)
+            ViauraAgentClient.deleteCascade(reply.cascadeId, app)
             ViauraAgentController.runActions(app, reply)
         }.onFailure { ViauraAgentController.addAgentNote(app, "यह काम नहीं हो पाया: ${it.message.orEmpty().take(80)}") }
     }

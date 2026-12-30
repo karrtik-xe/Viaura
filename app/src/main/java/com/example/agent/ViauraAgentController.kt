@@ -3,9 +3,11 @@ package com.example.agent
 import android.content.Context
 import android.content.Intent
 import com.example.ai.AntigravityHubClient
+import com.example.player.ViauraPlayerController
 import com.example.ui.screens.AudioTrackItem
 import com.example.util.DownloadStatus
 import com.example.util.DownloadStore
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -161,6 +163,44 @@ object ViauraAgentController {
         agyCall?.setVoiceSuppressed(quiet)
     }
 
+    internal class VideoPlayerBridge(
+        val sessionId: Long,
+        val controllerRef: WeakReference<ViauraPlayerController>,
+        val currentTitle: () -> String,
+        val hasNext: () -> Boolean,
+        val hasPrevious: () -> Boolean,
+        val playNext: () -> Boolean,
+        val playPrevious: () -> Boolean,
+        val toggleSubtitles: () -> Unit,
+        val exitPlayer: () -> Unit
+    )
+
+    @Volatile private var videoBridge: VideoPlayerBridge? = null
+
+    fun registerVideoPlayer(
+        sessionId: Long,
+        controller: ViauraPlayerController,
+        currentTitle: () -> String,
+        hasNext: () -> Boolean,
+        hasPrevious: () -> Boolean,
+        playNext: () -> Boolean,
+        playPrevious: () -> Boolean,
+        toggleSubtitles: () -> Unit,
+        exitPlayer: () -> Unit
+    ) {
+        videoBridge = VideoPlayerBridge(
+            sessionId, WeakReference(controller), currentTitle,
+            hasNext, hasPrevious, playNext, playPrevious, toggleSubtitles, exitPlayer
+        )
+    }
+
+    fun unregisterVideoPlayer(sessionId: Long) {
+        if (videoBridge?.sessionId == sessionId) videoBridge = null
+    }
+
+    internal fun activeVideoPlayer(): VideoPlayerBridge? =
+        videoBridge?.takeIf { it.controllerRef.get()?.isAlive == true }
+
     fun host(): AgentHostHooks? = hostHooks
 
     fun markScreenShare(on: Boolean) = _state.update { it.copy(isScreenShareOn = on) }
@@ -282,13 +322,48 @@ object ViauraAgentController {
     }
 
     fun deleteChat(context: Context, sessionId: String) {
+        val app = context.applicationContext
         val target = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
-        scope.launch { ViauraAgentClient.deleteCascade(target.cascadeId) }
+        val wasActive = _state.value.activeSessionId == sessionId
+        if (wasActive) {
+            stopGenerating()
+            if (_state.value.isCallActive) endCall()
+            liveUserMsgId = ""; liveAgentMsgId = ""
+        }
         val remaining = _state.value.sessions.filterNot { it.id == sessionId }
         val updated = if (remaining.isEmpty()) listOf(blankSession()) else remaining
-        val nextActive = if (_state.value.activeSessionId == sessionId) updated.first().id else _state.value.activeSessionId
-        _state.update { it.copy(sessions = updated, activeSessionId = nextActive) }
-        persist(context)
+        val nextActive = if (wasActive) updated.first().id else _state.value.activeSessionId
+        _state.update {
+            it.copy(
+                sessions = updated,
+                activeSessionId = nextActive,
+                lastSpokenOrReply = if (wasActive) "" else it.lastSpokenOrReply,
+                partialSpeechText = if (wasActive) "" else it.partialSpeechText
+            )
+        }
+        persist(app)
+        scope.launch { ViauraAgentClient.deleteCascadePermanently(app, target.cascadeId) }
+    }
+
+    fun deleteAllChats(context: Context) {
+        val app = context.applicationContext
+        val allCascadeIds = _state.value.sessions.map { it.cascadeId }.filter { it.isNotBlank() }
+        stopGenerating()
+        if (_state.value.isCallActive) endCall()
+        liveUserMsgId = ""; liveAgentMsgId = ""
+        val fresh = blankSession()
+        _state.update {
+            it.copy(
+                sessions = listOf(fresh),
+                activeSessionId = fresh.id,
+                error = "",
+                statusText = "",
+                lastSpokenOrReply = "",
+                partialSpeechText = ""
+            )
+        }
+        ViauraAgentChatStore.deleteAllData(app)
+        scope.launch { ViauraAgentClient.deleteAllCascadesPermanently(app, allCascadeIds) }
     }
 
     fun selectModel(context: Context, modelId: String) {
@@ -527,6 +602,7 @@ object ViauraAgentController {
         usingFallbackCall = false
         liveUserMsgId = ""; liveAgentMsgId = ""
         agyCall?.stop()
+        ViauraAgentScreenShare.stop(notifyController = false)
         speakingOwnText = false
         quietVoiceTurn = false
         fallbackVoiceEngine?.stopListening()

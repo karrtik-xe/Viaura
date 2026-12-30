@@ -58,10 +58,32 @@ internal object ViauraAgentChatStore {
     @Synchronized
     fun saveSessions(context: Context, sessions: List<AgentChatSession>) {
         runCatching {
-            val trimmed = sessions.sortedByDescending { it.updatedAtMs }.take(MAX_SESSIONS)
+            val f = file(context)
+            // Avoid keeping deleted/empty placeholder history on disk.
+            val nonEmpty = sessions.filter { it.messages.isNotEmpty() || it.cascadeId.isNotBlank() }
+            if (nonEmpty.isEmpty()) {
+                if (f.exists()) f.delete()
+                return
+            }
+            val trimmed = nonEmpty.sortedByDescending { it.updatedAtMs }.take(MAX_SESSIONS)
             val arr = JSONArray()
             trimmed.forEach { arr.put(encodeSession(it)) }
-            file(context).writeText(arr.toString(), Charsets.UTF_8)
+            f.writeText(arr.toString(), Charsets.UTF_8)
+        }
+    }
+
+    /** Permanently removes all persisted chat history and active chat pointer from disk. */
+    @Synchronized
+    fun deleteAllData(context: Context) {
+        runCatching {
+            val f = file(context)
+            if (f.exists()) {
+                f.writeText("", Charsets.UTF_8)
+                f.delete()
+            }
+        }
+        runCatching {
+            prefs(context).edit().remove(K_ACTIVE).commit()
         }
     }
 

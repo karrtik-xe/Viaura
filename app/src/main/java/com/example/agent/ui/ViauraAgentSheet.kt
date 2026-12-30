@@ -501,6 +501,7 @@ internal fun ViauraAgentSheet(
                         onSelect = { ViauraAgentController.selectChat(context, it) },
                         onNewChat = { ViauraAgentController.newChat(context) },
                         onDelete = { ViauraAgentController.deleteChat(context, it) },
+                        onDeleteAll = { ViauraAgentController.deleteAllChats(context) },
                         onClose = { showHistory = false }
                     )
                 }

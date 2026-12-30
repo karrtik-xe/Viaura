@@ -61,6 +61,34 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
         }
     }
 
+    // Expose live video player controls to Viaura AI Agent while this video screen is open.
+    DisposableEffect(controller) {
+        com.example.agent.ViauraAgentController.registerVideoPlayer(
+            sessionId = myPlayerSessionId,
+            controller = controller,
+            currentTitle = { state.currentVideo?.displayName.orEmpty() },
+            hasNext = { state.currentVideoIndex in 0 until (state.currentPlaylist.size - 1) },
+            hasPrevious = { state.currentVideoIndex > 0 },
+            playNext = {
+                if (state.currentPlaylist.isNotEmpty() && state.currentVideoIndex + 1 < state.currentPlaylist.size) {
+                    state.playEpisodeAtIndex(state.currentVideoIndex + 1)
+                    true
+                } else false
+            },
+            playPrevious = {
+                if (state.currentPlaylist.isNotEmpty() && state.currentVideoIndex > 0) {
+                    state.playEpisodeAtIndex(state.currentVideoIndex - 1)
+                    true
+                } else false
+            },
+            toggleSubtitles = { state.handleToggleSubtitleVisibility() },
+            exitPlayer = { state.exitPlayerNow() }
+        )
+        onDispose {
+            com.example.agent.ViauraAgentController.unregisterVideoPlayer(myPlayerSessionId)
+        }
+    }
+
     LaunchedEffect(state.isLandscape) {
         if (state.isLandscape) {
             state.wasInLandscape = true

@@ -8,6 +8,7 @@ import com.example.ai.AntigravityHubClient
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
 /**
@@ -31,6 +32,19 @@ ALWAYS respond with ONLY a valid JSON object (no markdown fences) in this exact 
 {"reply":"short helpful answer","actions":[]}
 
 Available safe actions inside "actions":
+Playback (use target "auto", "video", or "audio"):
+- {"type":"media_control","action":"play|pause|toggle|stop|next|previous","target":"auto|video|audio"}
+- {"type":"seek_relative","seconds":10,"target":"auto|video|audio"} (negative to rewind)
+- {"type":"seek_to","seconds":90,"target":"auto|video|audio"}
+- {"type":"set_speed","speed":1.5,"target":"auto|video|audio"} OR {"type":"set_speed","delta":0.25,"target":"auto|video|audio"}
+- {"type":"sleep_timer","action":"set|add|subtract|cancel|status","minutes":30}
+- {"type":"audio_mode","action":"shuffle_toggle|repeat_cycle|open_fullscreen|mini_player|ab_loop_toggle|ab_loop_clear|search_lyrics"}
+- {"type":"video_control","action":"toggle_subtitles|subtitle_delay|audio_delay|night_mode|exit","valueMs":0,"enabled":true}
+- {"type":"set_volume","percent":50,"delta":15,"mute":false} (send only the field requested)
+- {"type":"set_brightness","percent":50,"delta":15,"auto":false} (send only the field requested)
+- {"type":"screen_share","enabled":true} — start/stop Android screen sharing so you can see the screen
+
+Library & Online:
 - {"type":"play_last_video"} — play the last watched video
 - {"type":"play_video","query":"name"} — play a matching offline library video
 - {"type":"play_offline_audio","query":"song"} — play a matching offline audio track
@@ -38,8 +52,10 @@ Available safe actions inside "actions":
 - {"type":"search_online_music","query":"song"} — list online songs
 - {"type":"search_online_videos","query":"title"} — list online videos
 - {"type":"search_online_channel","query":"channel"} — look up a channel
-- {"type":"download_online_video","query":"title","quality":"720p"} — download online video (omit "quality" to let user pick quality!)
+- {"type":"download_online_video","query":"title","quality":"720p"} — download online video (omit "quality" to let user pick!)
 - {"type":"download_online_audio","query":"song"} — download online audio
+
+Settings, Navigation & Files:
 - {"type":"set_setting","key":"darkMode|lightMode|amoled|liquidGlass|haptics|backgroundPlayback|showRecentsTab|showMediaServersTab|showMusicTab|autoSkipIntro|autoSkipOutro|rememberBrightness|autoPip|videoMiniPlayer|pinnedLayout|deband|smoothMotion|autoFrameRate|audioPassthrough|brightnessGestures|volumeGestures|pinchToZoom|holdMultiSpeed|lockScreenSingleTapPlayPause|enableDoubleTap|anime4k","value":"light|dark|system|true|false"}
 - {"type":"open_settings"} — open Settings Dashboard
 - {"type":"navigate_tab","tab":"HOME|MUSIC|PLAYLISTS|NETWORK|DOWNLOADS"}
@@ -208,27 +224,72 @@ Only include actions when the user actually asked for them.
 
     private const val FRAME_PROMPT = """
 You are Viaura AI, the built-in assistant inside the Viaura Android video/audio player.
-The user is sharing their Viaura screen with you; the attached picture is what they currently see inside Viaura (a video frame, Online Videos list, Online Music list, or player screen).
-Reply briefly in the user's language (easy conversational Hindustani/English, 1-3 short spoken sentences).
+The user is sharing their screen with you; the attached picture is what they currently see (video frame, Online Videos list, Online Music list, settings, or any shared screen).
+Explain clearly and briefly in the user's language (easy conversational Hindustani/English, 1-3 short spoken sentences).
 If the user asks to download or play a video/song shown on screen, read its exact title/channel from the picture AND match it against "Online videos on screen" in [Viaura Context] when available, then return the matching action.
 If you cannot see the picture clearly, say so. Do not use CLI tools or shell commands.
 ALWAYS respond with ONLY a valid JSON object (no markdown fences):
 {"reply":"short helpful answer","actions":[]}
 
 Available safe actions inside "actions":
-- {"type":"download_online_video","query":"exact title","url":"https://... (if in context)","quality":"720p"} — download online video (omit "quality" to ask user)
-- {"type":"download_online_audio","query":"exact title","url":"https://... (if in context)"} — download online audio
-- {"type":"play_online_song","query":"exact song title"} — play a song online
-- {"type":"search_online_videos","query":"exact title"} — search online videos
+- {"type":"download_online_video","query":"exact title","url":"https://... (if in context)","quality":"720p"}
+- {"type":"download_online_audio","query":"exact title","url":"https://... (if in context)"}
+- {"type":"play_online_song","query":"exact song title"}
+- {"type":"play_video","query":"exact title"}
+- {"type":"search_online_videos","query":"exact title"}
+- {"type":"media_control","action":"play|pause|toggle|stop|next|previous","target":"auto|video|audio"}
+- {"type":"seek_relative","seconds":10,"target":"auto|video|audio"}
+- {"type":"set_speed","speed":1.5,"target":"auto|video|audio"}
+- {"type":"sleep_timer","action":"set|add|subtract|cancel|status","minutes":30}
+- {"type":"set_volume","percent":50,"delta":15,"mute":false}
+- {"type":"set_brightness","percent":50,"delta":15}
 - {"type":"set_setting","key":"darkMode|amoled|liquidGlass|haptics|backgroundPlayback","value":"light|dark|true|false"}
 """
 
-    fun deleteCascade(cascadeId: String) {
+    fun deleteCascade(cascadeId: String, context: Context? = null) {
         if (cascadeId.isBlank()) return
         runCatching {
             val body = JSONObject().put("cascadeId", cascadeId)
             AntigravityHubClient.rpc("CancelCascadeInvocation", body)
             AntigravityHubClient.rpc("DeleteCascadeTrajectory", body)
+        }
+        if (context != null) deleteLocalCascadeFiles(context, cascadeId)
+    }
+
+    /**
+     * Permanently removes a cascade from both the agy hub backend and any local
+     * trajectory/brain/conversation directories inside agy's home folder.
+     * Never touches OAuth tokens or settings.
+     */
+    suspend fun deleteCascadePermanently(context: Context, cascadeId: String) {
+        if (cascadeId.isBlank()) return
+        val app = context.applicationContext
+        if (AntigravityCliManager.isInstalled(app)) {
+            runCatching { AntigravityHubClient.ensureHub(app) }
+        }
+        deleteCascade(cascadeId, app)
+    }
+
+    suspend fun deleteAllCascadesPermanently(context: Context, cascadeIds: List<String>) {
+        val unique = cascadeIds.filter { it.isNotBlank() }.distinct()
+        val app = context.applicationContext
+        if (unique.isNotEmpty() && AntigravityCliManager.isInstalled(app)) {
+            runCatching { AntigravityHubClient.ensureHub(app) }
+        }
+        unique.forEach { deleteCascade(it, app) }
+    }
+
+    private fun deleteLocalCascadeFiles(context: Context, cascadeId: String) {
+        if (cascadeId.length < 8 || cascadeId.contains('/') || cascadeId.contains("..")) return
+        val base = File(AntigravityHubClient.homeDir(context), ".gemini/antigravity-cli")
+        listOf("conversations", "brain", "trajectories", "annotations", "implicit").forEach { sub ->
+            val dir = File(base, sub)
+            if (!dir.isDirectory) return@forEach
+            dir.listFiles()?.forEach { child ->
+                if (child.name == cascadeId || child.name.startsWith("$cascadeId.") || child.name.contains(cascadeId)) {
+                    runCatching { child.deleteRecursively() }
+                }
+            }
         }
     }
 

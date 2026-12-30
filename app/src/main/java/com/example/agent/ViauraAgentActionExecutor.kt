@@ -1,11 +1,15 @@
 package com.example.agent
 
 import android.content.Context
+import android.media.AudioManager
 import android.net.Uri
+import android.view.WindowManager
 import com.example.ai.AiFeaturesSettingsStore
+import com.example.ai.AntigravityHubClient
 import com.example.ai.SubtitleTranslationService
 import com.example.download.MediaProbe
 import com.example.player.AudioPlaybackManager
+import com.example.player.VideoMiniPlayerManager
 import com.example.ui.components.NavigationTab
 import com.example.ui.components.toAudioTrackItem
 import com.example.ui.screens.AudioTrackItem
@@ -18,6 +22,7 @@ import com.example.util.DownloadManager
 import com.example.util.DownloadSourceType
 import com.example.util.OnlineMusicService
 import com.example.util.PlaybackHistoryManager
+import com.example.util.SleepTimerManager
 import com.example.util.VideoFileManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -74,6 +79,29 @@ internal object ViauraAgentActionExecutor {
                 append("\nOnline videos on screen: ")
                 append(onScreen.take(20).joinToString(" | ") { "${it.title} [url=${it.url}]" })
             }
+            val videoBridge = ViauraAgentController.activeVideoPlayer()
+            val miniVideo = VideoMiniPlayerManager.session.value
+            if (videoBridge != null) {
+                val vc = videoBridge.controllerRef.get()
+                append("\nActive video player (fullscreen): title=${videoBridge.currentTitle()}, playing=${vc?.isPlaying?.value}, speed=${vc?.playbackSpeed?.value}x, pos=${(vc?.currentPositionMs?.value ?: 0L) / 1000}s/${(vc?.durationMs?.value ?: 0L) / 1000}s, hasNext=${videoBridge.hasNext()}, hasPrev=${videoBridge.hasPrevious()}")
+            } else if (miniVideo != null) {
+                val vc = miniVideo.controller
+                append("\nActive video player (mini): title=${miniVideo.video.displayName}, playing=${vc.isPlaying.value}, speed=${vc.playbackSpeed.value}x, pos=${vc.currentPositionMs.value / 1000}s/${vc.durationMs.value / 1000}s")
+            }
+            val audioTrack = AudioPlaybackManager.currentTrack.value
+            if (audioTrack != null) {
+                append("\nActive audio player: title=${audioTrack.title}, artist=${audioTrack.artist}, playing=${AudioPlaybackManager.isPlaying.value}, speed=${AudioPlaybackManager.playbackSpeed.value}x, shuffle=${AudioPlaybackManager.isShuffle.value}, repeat=${AudioPlaybackManager.repeatMode.value}, pos=${AudioPlaybackManager.currentPositionMs.value / 1000}s/${AudioPlaybackManager.durationMs.value / 1000}s")
+            }
+            if (SleepTimerManager.isActive.value) {
+                append("\nSleep timer: active (${SleepTimerManager.formatCountdown(SleepTimerManager.remainingMs.value)} remaining)")
+            }
+            runCatching {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val pct = (am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100) / max
+                append("\nMusic volume: $pct%")
+            }
+            append("\nScreen share active: ${ViauraAgentScreenShare.isActive()}")
             if (ui != null && ps != null) {
                 append("\nCurrent settings: themeMode=${ui.themeMode}, amoled=${ui.amoledBlackMode}, ")
                 append("liquidGlass=${ui.liquidGlassMode}, haptics=${ui.hapticFeedback}, ")
@@ -109,6 +137,68 @@ internal object ViauraAgentActionExecutor {
             val a = actions.optJSONObject(i) ?: continue
             val type = a.optString("type").lowercase()
             when (type) {
+                "media_control" -> {
+                    val action = a.optString("action").lowercase()
+                    val target = a.optString("target", "auto").lowercase()
+                    val (label, ok) = withContext(Dispatchers.Main) { applyMediaControl(context, action, target) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "seek_relative" -> {
+                    val sec = a.optInt("seconds", 10)
+                    val target = a.optString("target", "auto").lowercase()
+                    val (label, ok) = withContext(Dispatchers.Main) { applySeek(sec, null, target) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "seek_to" -> {
+                    val sec = a.optInt("seconds", 0)
+                    val target = a.optString("target", "auto").lowercase()
+                    val (label, ok) = withContext(Dispatchers.Main) { applySeek(0, sec, target) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "set_speed" -> {
+                    val spd = if (a.has("speed")) a.optDouble("speed").toFloat() else null
+                    val delta = if (a.has("delta")) a.optDouble("delta").toFloat() else null
+                    val target = a.optString("target", "auto").lowercase()
+                    val (label, ok) = withContext(Dispatchers.Main) { applySpeed(spd, delta, target) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "sleep_timer" -> {
+                    val action = a.optString("action", "set").lowercase()
+                    val mins = a.optInt("minutes", 0)
+                    val (label, ok) = withContext(Dispatchers.Main) { applySleepTimer(action, mins) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "audio_mode" -> {
+                    val action = a.optString("action").lowercase()
+                    val (label, ok) = withContext(Dispatchers.Main) { applyAudioMode(context, action) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "video_control" -> {
+                    val action = a.optString("action").lowercase()
+                    val valueMs = a.optLong("valueMs", 0L)
+                    val enabled = if (a.has("enabled")) a.optBoolean("enabled", true) else null
+                    val (label, ok) = withContext(Dispatchers.Main) { applyVideoControl(action, valueMs, enabled) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "set_volume" -> {
+                    val pct = if (a.has("percent")) a.optInt("percent") else null
+                    val delta = if (a.has("delta")) a.optInt("delta") else null
+                    val mute = if (a.has("mute")) a.optBoolean("mute") else null
+                    val (label, ok) = withContext(Dispatchers.Main) { applyVolume(context, pct, delta, mute) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "set_brightness" -> {
+                    val pct = if (a.has("percent")) a.optInt("percent") else null
+                    val delta = if (a.has("delta")) a.optInt("delta") else null
+                    val auto = a.optBoolean("auto", false)
+                    val (label, ok) = withContext(Dispatchers.Main) { applyBrightness(pct, delta, auto) }
+                    chips += AgentActionChip(label, ok)
+                }
+                "screen_share" -> {
+                    val enabled = a.optBoolean("enabled", true)
+                    withContext(Dispatchers.Main) { ViauraAgentCommandRunner.setScreenShare(context, enabled) }
+                    chips += AgentActionChip(if (enabled) "Requesting screen share..." else "Screen share OFF", true)
+                }
                 "play_last_video" -> {
                     val last = PlaybackHistoryManager.getLastWatchedRecord(context)
                     if (last == null) chips += AgentActionChip("No recent video", false)
@@ -486,6 +576,206 @@ internal object ViauraAgentActionExecutor {
             }
             else -> "Unknown setting: $rawKey" to false
         }
+    }
+
+    internal fun applyMediaControl(context: Context, action: String, target: String): Pair<String, Boolean> {
+        val vb = ViauraAgentController.activeVideoPlayer()
+        val mini = VideoMiniPlayerManager.session.value
+        val hasAudio = AudioPlaybackManager.currentTrack.value != null
+        val useVideo = when (target) {
+            "video" -> vb != null || mini != null
+            "audio" -> false
+            else -> vb != null || mini != null
+        }
+        if (useVideo) {
+            val vc = vb?.controllerRef?.get() ?: mini?.controller
+            return when (action) {
+                "play", "resume" -> { vc?.play(); "Video playing" to true }
+                "pause" -> { vc?.pause(); "Video paused" to true }
+                "toggle" -> { vc?.togglePlayPause(); "Video toggled" to true }
+                "stop", "close" -> {
+                    if (vb != null) vb.exitPlayer() else VideoMiniPlayerManager.close()
+                    "Video stopped" to true
+                }
+                "next" -> {
+                    val ok = if (vb != null) vb.playNext() else VideoMiniPlayerManager.skipNext()
+                    (if (ok) "Next video" else "No next video") to ok
+                }
+                "previous", "prev" -> {
+                    val ok = vb?.playPrevious() ?: false
+                    (if (ok) "Previous video" else "No previous video") to ok
+                }
+                else -> "Unknown video action" to false
+            }
+        }
+        if (target == "audio" || hasAudio) {
+            if (!hasAudio && action != "play") return "No audio track loaded" to false
+            return when (action) {
+                "play", "resume" -> { AudioPlaybackManager.resume(context); "Audio playing" to true }
+                "pause" -> { AudioPlaybackManager.pause(context); "Audio paused" to true }
+                "toggle" -> { AudioPlaybackManager.togglePlayPause(context); "Audio toggled" to true }
+                "stop", "close" -> { AudioPlaybackManager.closeAndStop(context); "Audio stopped" to true }
+                "next" -> { AudioPlaybackManager.skipNext(context); "Next track" to true }
+                "previous", "prev" -> { AudioPlaybackManager.skipPrevious(context); "Previous track" to true }
+                else -> "Unknown audio action" to false
+            }
+        }
+        return "No active video or audio player" to false
+    }
+
+    internal fun applySeek(deltaSeconds: Int, absoluteSeconds: Int?, target: String): Pair<String, Boolean> {
+        val vb = ViauraAgentController.activeVideoPlayer()
+        val mini = VideoMiniPlayerManager.session.value
+        val hasAudio = AudioPlaybackManager.currentTrack.value != null
+        val useVideo = when (target) {
+            "video" -> vb != null || mini != null
+            "audio" -> false
+            else -> vb != null || mini != null
+        }
+        if (useVideo) {
+            val vc = vb?.controllerRef?.get() ?: mini?.controller ?: return "No active video" to false
+            val cur = vc.currentPositionMs.value
+            val dur = vc.durationMs.value.takeIf { it > 0L } ?: Long.MAX_VALUE
+            val dest = (if (absoluteSeconds != null) absoluteSeconds * 1000L else cur + deltaSeconds * 1000L).coerceIn(0L, dur)
+            vc.seekTo(dest)
+            val label = if (absoluteSeconds != null) "Video seek → ${absoluteSeconds}s" else "Video ${if (deltaSeconds >= 0) "+" else ""}${deltaSeconds}s"
+            return label to true
+        }
+        if (hasAudio) {
+            if (absoluteSeconds != null) {
+                AudioPlaybackManager.seekTo(absoluteSeconds * 1000L)
+                return "Audio seek → ${absoluteSeconds}s" to true
+            }
+            AudioPlaybackManager.seekRelative(deltaSeconds * 1000L)
+            return "Audio ${if (deltaSeconds >= 0) "+" else ""}${deltaSeconds}s" to true
+        }
+        return "No active media to seek" to false
+    }
+
+    internal fun applySpeed(speed: Float?, delta: Float?, target: String): Pair<String, Boolean> {
+        val vb = ViauraAgentController.activeVideoPlayer()
+        val mini = VideoMiniPlayerManager.session.value
+        val hasAudio = AudioPlaybackManager.currentTrack.value != null
+        val useVideo = when (target) {
+            "video" -> vb != null || mini != null
+            "audio" -> false
+            else -> vb != null || mini != null
+        }
+        if (useVideo) {
+            val vc = vb?.controllerRef?.get() ?: mini?.controller ?: return "No active video" to false
+            val cur = vc.playbackSpeed.value.toFloat()
+            val next = (speed ?: (cur + (delta ?: 0f))).coerceIn(0.25f, 4.0f)
+            vc.setPlaybackSpeed(next.toDouble())
+            return String.format(java.util.Locale.US, "Video speed → %.2gx", next) to true
+        }
+        if (hasAudio) {
+            val cur = AudioPlaybackManager.playbackSpeed.value
+            val next = (speed ?: (cur + (delta ?: 0f))).coerceIn(0.25f, 3.0f)
+            AudioPlaybackManager.setPlaybackSpeed(next)
+            return String.format(java.util.Locale.US, "Audio speed → %.2gx", next) to true
+        }
+        return "No active media for speed" to false
+    }
+
+    internal fun applySleepTimer(action: String, minutes: Int): Pair<String, Boolean> = when (action) {
+        "cancel", "off", "stop" -> { SleepTimerManager.cancel(); "Sleep timer OFF" to true }
+        "status" -> {
+            if (SleepTimerManager.isActive.value) "Sleep timer: ${SleepTimerManager.formatCountdown(SleepTimerManager.remainingMs.value)} left" to true
+            else "Sleep timer is OFF" to true
+        }
+        "add" -> {
+            val ms = minutes.coerceAtLeast(1) * 60_000L
+            if (SleepTimerManager.isActive.value) {
+                SleepTimerManager.adjust(ms)
+                "Sleep timer +${minutes}m (${SleepTimerManager.formatCountdown(SleepTimerManager.remainingMs.value)})" to true
+            } else {
+                SleepTimerManager.start(ms)
+                "Sleep timer → ${SleepTimerManager.formatDuration(ms)}" to true
+            }
+        }
+        "subtract" -> {
+            SleepTimerManager.adjust(-(minutes.coerceAtLeast(1) * 60_000L))
+            if (SleepTimerManager.isActive.value) "Sleep timer -${minutes}m (${SleepTimerManager.formatCountdown(SleepTimerManager.remainingMs.value)})" to true
+            else "Sleep timer cancelled" to true
+        }
+        else -> {
+            val ms = minutes.coerceAtLeast(1) * 60_000L
+            SleepTimerManager.start(ms)
+            "Sleep timer → ${SleepTimerManager.formatDuration(ms)}" to true
+        }
+    }
+
+    internal fun applyAudioMode(context: Context, action: String): Pair<String, Boolean> = when (action) {
+        "shuffle_toggle", "shuffle" -> { AudioPlaybackManager.toggleShuffle(); "Shuffle → ${onOff(AudioPlaybackManager.isShuffle.value)}" to true }
+        "repeat_cycle", "repeat" -> { AudioPlaybackManager.toggleRepeat(); "Repeat → ${AudioPlaybackManager.repeatMode.value.name}" to true }
+        "open_fullscreen" -> { AudioPlaybackManager.openFullScreen(); "Audio player opened" to true }
+        "mini_player" -> { AudioPlaybackManager.collapseToMiniPlayer(); "Audio minimized" to true }
+        "ab_loop_toggle" -> { AudioPlaybackManager.toggleABLoop(); "A-B Loop toggled" to true }
+        "ab_loop_clear" -> { AudioPlaybackManager.clearABLoop(); "A-B Loop cleared" to true }
+        "search_lyrics" -> { AudioPlaybackManager.searchLyricsOnline(context); "Searching lyrics..." to true }
+        else -> "Unknown audio mode" to false
+    }
+
+    internal fun applyVideoControl(action: String, valueMs: Long, enabled: Boolean?): Pair<String, Boolean> {
+        val vb = ViauraAgentController.activeVideoPlayer()
+        val vc = vb?.controllerRef?.get() ?: VideoMiniPlayerManager.session.value?.controller
+            ?: return "No active video player" to false
+        return when (action) {
+            "toggle_subtitles" -> {
+                if (vb != null) { vb.toggleSubtitles(); "Subtitles toggled" to true }
+                else "Open fullscreen video for subtitles" to false
+            }
+            "subtitle_delay" -> { vc.setSubtitleDelay(valueMs); "Subtitle delay → ${valueMs}ms" to true }
+            "audio_delay" -> { vc.setAudioDelay(valueMs); "Audio delay → ${valueMs}ms" to true }
+            "night_mode" -> {
+                val on = enabled ?: true
+                vc.setNightMode(on)
+                "Night Mode → ${onOff(on)}" to true
+            }
+            "exit" -> {
+                if (vb != null) vb.exitPlayer() else VideoMiniPlayerManager.close()
+                "Video closed" to true
+            }
+            else -> "Unknown video control" to false
+        }
+    }
+
+    internal fun applyVolume(context: Context, percent: Int?, delta: Int?, mute: Boolean?): Pair<String, Boolean> {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        if (mute == true) {
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
+            return "Volume muted" to true
+        }
+        val targetPct = when {
+            percent != null -> percent.coerceIn(0, 100)
+            delta != null -> (((cur * 100) / max) + delta).coerceIn(0, 100)
+            mute == false -> if (cur == 0) 40 else (cur * 100) / max
+            else -> (cur * 100) / max
+        }
+        val vol = ((targetPct * max) / 100f).toInt().coerceIn(0, max)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, vol, AudioManager.FLAG_SHOW_UI)
+        return "Volume → $targetPct%" to true
+    }
+
+    internal fun applyBrightness(percent: Int?, delta: Int?, auto: Boolean): Pair<String, Boolean> {
+        val window = AntigravityHubClient.currentActivity()?.window ?: return "Brightness unavailable" to false
+        val lp = window.attributes
+        if (auto) {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+            return "Brightness → Auto" to true
+        }
+        val curPct = if (lp.screenBrightness in 0f..1f) (lp.screenBrightness * 100).toInt() else 50
+        val nextPct = when {
+            percent != null -> percent.coerceIn(5, 100)
+            delta != null -> (curPct + delta).coerceIn(5, 100)
+            else -> curPct
+        }
+        lp.screenBrightness = nextPct / 100f
+        window.attributes = lp
+        return "Brightness → $nextPct%" to true
     }
 
     private fun onOff(v: Boolean) = if (v) "ON" else "OFF"

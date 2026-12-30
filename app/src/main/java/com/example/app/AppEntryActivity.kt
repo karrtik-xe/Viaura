@@ -111,6 +111,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    val screenSharePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        com.example.agent.ViauraAgentScreenShare.onPermissionResult(
+            this,
+            result.resultCode,
+            result.data
+        )
+    }
+
+    fun requestScreenSharePermission(): Boolean {
+        return runCatching {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForUserChoice())
+            } else {
+                mpm.createScreenCaptureIntent()
+            }
+            screenSharePermissionLauncher.launch(intent)
+            true
+        }.getOrDefault(false)
+    }
+
     val mediaPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _: Map<String, Boolean> ->
@@ -644,8 +667,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.example.agent.ViauraAgentScreenShare.appInForeground = true
+    }
+
+    override fun onStop() {
+        com.example.agent.ViauraAgentScreenShare.appInForeground = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        com.example.agent.ViauraAgentScreenShare.appInForeground = true
         val hasPerm = hasVideoPermission(this)
         val permissionJustChanged = hasPerm != viewModel.hasMediaPermission.value
         viewModel.setHasMediaPermission(hasPerm)

@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Arrangement
@@ -174,6 +177,7 @@ internal fun AgentChatHistoryDrawer(
     onSelect: (String) -> Unit,
     onNewChat: () -> Unit,
     onDelete: (String) -> Unit,
+    onDeleteAll: () -> Unit,
     onClose: () -> Unit
 ) {
     // Rounded TOP corners only so the drawer emerges seamlessly from the bottom edge of the screen
@@ -183,6 +187,7 @@ internal fun AgentChatHistoryDrawer(
     val dayMs = 24L * 60L * 60L * 1000L
     val today = sessions.filter { nowMs - it.updatedAtMs < dayMs }
     val earlier = sessions.filter { nowMs - it.updatedAtMs >= dayMs }
+    var confirmClearAll by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -199,17 +204,54 @@ internal fun AgentChatHistoryDrawer(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Chats", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
-            Box(
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444).copy(alpha = 0.14f))
+                        .clickable { confirmClearAll = !confirmClearAll },
+                    contentAlignment = Alignment.Center
+                ) {
+                    StyledIcon(R.drawable.viaura_trash_bin_2, "Delete all chats", tint = Color(0xFFEF4444), modifier = Modifier.size(14.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(AccentGradient)
+                        .clickable { onNewChat(); onClose() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StyledIcon(R.drawable.viaura_new_chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+            }
+        }
+        if (confirmClearAll) {
+            Spacer(Modifier.height(8.dp))
+            Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(AccentGradient)
-                    .clickable { onNewChat(); onClose() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFEF4444).copy(alpha = 0.12f))
+                    .border(0.7.dp, Color(0xFFEF4444).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StyledIcon(R.drawable.viaura_new_chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text("Delete all permanently?", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFEF4444))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "No", fontSize = 11.sp, color = secondaryText,
+                        modifier = Modifier.clickable { confirmClearAll = false }
+                    )
+                    Text(
+                        "Yes", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444),
+                        modifier = Modifier.clickable { confirmClearAll = false; onDeleteAll(); onClose() }
+                    )
                 }
             }
         }
