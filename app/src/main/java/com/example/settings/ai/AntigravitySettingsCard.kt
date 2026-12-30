@@ -227,10 +227,10 @@ internal fun AntigravitySetupSection(
                         }
                     }
                 }
-                settings.isAntigravityConnected -> Action("Sign Out", R.drawable.viaura_leave) {
+                settings.isAntigravityConnected -> Action("Sign Out", R.drawable.viaura_logout) {
                     AntigravityHubClient.signOut(context)
                 }
-                else -> Action("Sign in with Google", R.drawable.viaura_user) {
+                else -> Action("Sign in with Google", R.drawable.viaura_login) {
                     AntigravityHubClient.attach(context.findActivity())
                     AntigravityHubClient.signIn(context)
                 }

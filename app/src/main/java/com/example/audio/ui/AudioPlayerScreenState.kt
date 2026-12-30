@@ -425,8 +425,8 @@ internal fun rememberAudioPlayerScreenState(
     }
 
     LaunchedEffect(loopPointA, loopPointB) {
-        if (loopPointA != null || loopPointB != null) {
-            state.showABControlsBar = true
+        if ((loopPointA != null && loopPointB != null) || (loopPointA == null && loopPointB == null)) {
+            state.showABControlsBar = false
         }
     }
 

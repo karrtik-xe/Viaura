@@ -497,7 +497,14 @@ internal fun OmHomeFeed(
                                                     .background(if (isDark) Color(0x33FFFFFF) else Color(0x22000000))
                                                     .clickable { onPlayQueue(card.tracks) },
                                                 contentAlignment = Alignment.Center
-                                            ) { Text("\u25B6", color = primary, fontSize = 22.sp) }
+                                            ) {
+                                                StyledIcon(
+                                                    drawableRes = com.example.R.drawable.viaura_play_solid,
+                                                    contentDescription = "Play",
+                                                    tint = primary,
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
                                         }
                                         card.tracks.filter { it.videoUrl !in hidden }.forEach { t ->
                                             OmSongRow(t, isDark, primary, secondary, actionState.contains(t), onSwipe = { onActionTarget(t) }, onClick = {

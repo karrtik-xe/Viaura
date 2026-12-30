@@ -263,9 +263,14 @@ object AudioNotificationManager {
             track.format
         }
 
+        val useCenterSpacer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         val mediaStyle = MediaStyle()
             .setMediaSession(session.sessionToken)
-            .setShowActionsInCompactView(0, 1, 2)
+            .setShowActionsInCompactView(
+                if (useCenterSpacer) 1 else 0,
+                if (useCenterSpacer) 2 else 1,
+                if (useCenterSpacer) 3 else 2
+            )
 
         val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setStyle(mediaStyle)
@@ -279,6 +284,14 @@ object AudioNotificationManager {
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .apply {
+                if (useCenterSpacer) {
+                    // Android 13+ / HyperOS renders notification actions left-to-right across a 5-slot row.
+                    // A non-clickable transparent spacer in slot 0 puts Prev in slot 1, Play/Pause dead-center
+                    // in slot 2, and Next in slot 3.
+                    addAction(R.drawable.viaura_notif_spacer, " ", null)
+                }
+            }
             .addAction(
                 R.drawable.viaura_arrow_left_solid,
                 "Previous",

@@ -8,6 +8,16 @@ import com.example.ui.components.liquidGlassOr
 import com.example.ui.components.liquidGlassBorderBrush
 import com.example.ui.components.liquidGlassSheenBrush
 import com.example.ui.components.ViauraExpressiveLoadingIndicator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,12 +25,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FastForward
@@ -249,35 +265,58 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
     }
     val islandBorder = if (isDark) AccentSkyBlue.copy(alpha = 0.20f) else AccentSkyBlueStrong.copy(alpha = 0.18f)
 
+    val abExpanded = showABControlsBar && !(isABLoopActive && loopPointA != null && loopPointB != null)
+    val abPillWidth by animateDpAsState(
+        targetValue = if (abExpanded) 132.dp else 36.dp,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+        label = "AudioAbInlinePillWidth"
+    )
+    val capsuleItemGap by animateDpAsState(
+        targetValue = if (abExpanded) 6.dp else 10.dp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+        label = "AudioCapsuleGap"
+    )
+    val capsuleHPad by animateDpAsState(
+        targetValue = if (abExpanded) 8.dp else 12.dp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+        label = "AudioCapsulePad"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(bottom = 12.dp)
+            .animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)),
+        horizontalArrangement = if (abExpanded) Arrangement.Center else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Island 1 (Left): Equalizer Button in a 52dp circular container
-        // (Material 3 UI style: ON = rounded square, Original UI style: always a circle)
-        val eqShape = rememberExpressiveToggleShape(equalizerEnabled, 52.dp, 18.dp)
-        Box(
-            modifier = Modifier
-                .testTag("audio_player_eq_button")
-                .size(52.dp)
-                .liquidGlassOr(eqShape, isDark, elevation = 8.dp) {
-                    this
-                        .clip(eqShape)
-                        .background(islandBg)
-                        .border(1.dp, islandBorder, eqShape)
-                }
-                .clickable { showEqualizerSheet = true },
-            contentAlignment = Alignment.Center
+        // Island 1 (Left): Equalizer Button — smoothly hides while inline A-B pill is expanded
+        AnimatedVisibility(
+            visible = !abExpanded,
+            enter = fadeIn(tween(200)) + expandHorizontally(animationSpec = tween(240), expandFrom = Alignment.Start),
+            exit = fadeOut(tween(150)) + shrinkHorizontally(animationSpec = tween(200), shrinkTowards = Alignment.Start)
         ) {
-            StyledIcon(
-                drawableRes = R.drawable.viaura_equalizer,
-                contentDescription = "Equalizer",
-                tint = if (equalizerEnabled) Color.White else primaryText,
-                modifier = Modifier.size(25.dp).activeGradientIcon(equalizerEnabled)
-            )
+            val eqShape = rememberExpressiveToggleShape(equalizerEnabled, 52.dp, 18.dp)
+            Box(
+                modifier = Modifier
+                    .testTag("audio_player_eq_button")
+                    .size(52.dp)
+                    .liquidGlassOr(eqShape, isDark, elevation = 8.dp) {
+                        this
+                            .clip(eqShape)
+                            .background(islandBg)
+                            .border(1.dp, islandBorder, eqShape)
+                    }
+                    .clickable { showEqualizerSheet = true },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    drawableRes = R.drawable.viaura_equalizer,
+                    contentDescription = "Equalizer",
+                    tint = if (equalizerEnabled) Color.White else primaryText,
+                    modifier = Modifier.size(25.dp).activeGradientIcon(equalizerEnabled)
+                )
+            }
         }
 
         // Island 2 (Center): ONE single capsule for both UI styles (Original + Material 3)
@@ -289,10 +328,10 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                         .background(islandBg)
                         .border(1.dp, islandBorder, RoundedCornerShape(26.dp))
                 }
-                .padding(horizontal = 12.dp, vertical = 7.dp)
+                .padding(horizontal = capsuleHPad, vertical = 7.dp)
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(capsuleItemGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Shuffle Button
@@ -300,7 +339,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_shuffle_button")
-                        .size(36.dp)
+                        .size(if (abExpanded) 32.dp else 36.dp)
                         .clip(shuffleShape)
                         .clickable { AudioPlaybackManager.toggleShuffle() },
                     contentAlignment = Alignment.Center
@@ -309,7 +348,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                         imageVector = Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (isShuffle) Color.White else secondaryText,
-                        modifier = Modifier.size(23.dp).activeGradientIcon(isShuffle)
+                        modifier = Modifier.size(if (abExpanded) 20.dp else 23.dp).activeGradientIcon(isShuffle)
                     )
                 }
 
@@ -318,7 +357,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_repeat_button")
-                        .size(36.dp)
+                        .size(if (abExpanded) 32.dp else 36.dp)
                         .clip(repeatShape)
                         .clickable { AudioPlaybackManager.toggleRepeat() },
                     contentAlignment = Alignment.Center
@@ -327,29 +366,141 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                         imageVector = if (repeatMode == AudioRepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                         contentDescription = repeatMode.label,
                         tint = if (repeatMode != AudioRepeatMode.OFF) Color.White else secondaryText,
-                        modifier = Modifier.size(23.dp).activeGradientIcon(repeatMode != AudioRepeatMode.OFF)
+                        modifier = Modifier.size(if (abExpanded) 20.dp else 23.dp).activeGradientIcon(repeatMode != AudioRepeatMode.OFF)
                     )
                 }
 
-                // A-B Loop Control Button (Vector ic_ab_loop)
-                val abLoopShape = rememberExpressiveToggleShape(isABLoopActive || loopPointA != null, 36.dp, 12.dp)
+                // Inline A-B Loop Pill (Video Player style [ A | × | B ] when expanded)
+                val abLoopHighlighted = isABLoopActive || loopPointA != null
+                val abLoopShape = rememberExpressiveToggleShape(abLoopHighlighted && !abExpanded, 36.dp, 12.dp)
+                val pillShape = if (abExpanded) RoundedCornerShape(18.dp) else abLoopShape
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_ab_loop_button")
-                        .size(36.dp)
-                        .clip(abLoopShape)
-                        .clickable {
-                            AudioPlaybackManager.toggleABLoop(effectivePosition)
-                            showABControlsBar = true
-                        },
+                        .height(36.dp)
+                        .width(abPillWidth)
+                        .then(
+                            if (abExpanded) {
+                                Modifier
+                                    .clip(pillShape)
+                                    .background(if (isDark) Color(0x33FFFFFF) else Color(0x18000000))
+                                    .border(
+                                        1.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.14f),
+                                        pillShape
+                                    )
+                            } else {
+                                Modifier.clip(pillShape)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.viaura_ab_loop),
-                        contentDescription = "A-B Loop",
-                        tint = if (isABLoopActive || loopPointA != null) Color.White else secondaryText,
-                        modifier = Modifier.size(23.dp).activeGradientIcon(isABLoopActive || loopPointA != null)
-                    )
+                    if (!abExpanded) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                .clickable {
+                                    if (isABLoopActive && loopPointA != null && loopPointB != null) {
+                                        AudioPlaybackManager.clearABLoop()
+                                        showABControlsBar = false
+                                    } else {
+                                        AudioPlaybackManager.setLoopPointA(effectivePosition)
+                                        showABControlsBar = true
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.viaura_ab_loop),
+                                contentDescription = "A-B Loop",
+                                tint = if (abLoopHighlighted) Color.White else secondaryText,
+                                modifier = Modifier.size(23.dp).activeGradientIcon(abLoopHighlighted)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                .padding(horizontal = 3.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val isASet = loopPointA != null
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isASet) AccentGradient
+                                        else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                                    )
+                                    .clickable { AudioPlaybackManager.setLoopPointA(effectivePosition) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "A",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isASet) Color.White else primaryText
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(3.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE5E7EB))
+                                    .border(
+                                        1.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.25f) else Color(0x33000000),
+                                        CircleShape
+                                    )
+                                    .clickable {
+                                        AudioPlaybackManager.clearABLoop()
+                                        showABControlsBar = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "✕",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color.White else Color(0xFF1E293B)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(3.dp))
+
+                            val isBSet = loopPointB != null
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isBSet) AccentGradient
+                                        else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                                    )
+                                    .clickable {
+                                        AudioPlaybackManager.setLoopPointB(effectivePosition)
+                                        showABControlsBar = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "B",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isBSet) Color.White else primaryText
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Lyrics Viewer Button
@@ -357,7 +508,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_lyrics_button")
-                        .size(36.dp)
+                        .size(if (abExpanded) 32.dp else 36.dp)
                         .clip(lyricsShape)
                         .clickable {
                             isLyricsViewExpanded = !isLyricsViewExpanded
@@ -368,7 +519,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                         drawableRes = R.drawable.viaura_lyrice,
                         contentDescription = "Lyrics",
                         tint = if (isLyricsViewExpanded || track.hasLyrics) Color.White else secondaryText,
-                        modifier = Modifier.size(23.dp).activeGradientIcon(isLyricsViewExpanded || track.hasLyrics)
+                        modifier = Modifier.size(if (abExpanded) 20.dp else 23.dp).activeGradientIcon(isLyricsViewExpanded || track.hasLyrics)
                     )
                 }
 
@@ -377,7 +528,7 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                 Box(
                     modifier = Modifier
                         .testTag("audio_player_headphone_button")
-                        .size(36.dp)
+                        .size(if (abExpanded) 32.dp else 36.dp)
                         .clip(headphoneShape)
                         .clickable {
                             isHeadphoneSurroundActive = !isHeadphoneSurroundActive
@@ -389,32 +540,38 @@ internal fun AudioPlayerScreenState.AudioPlayerControlsSection() {
                         imageVector = Icons.Outlined.Headphones,
                         contentDescription = "Headphone Surround",
                         tint = if (isHeadphoneSurroundActive) Color.White else secondaryText,
-                        modifier = Modifier.size(23.dp).activeGradientIcon(isHeadphoneSurroundActive)
+                        modifier = Modifier.size(if (abExpanded) 20.dp else 23.dp).activeGradientIcon(isHeadphoneSurroundActive)
                     )
                 }
             }
         }
 
-        // Island 3 (Right): Queue / Playlist Button in a 52dp circular container
-        Box(
-            modifier = Modifier
-                .testTag("audio_player_queue_button")
-                .size(52.dp)
-                .liquidGlassOr(CircleShape, isDark, elevation = 8.dp) {
-                    this
-                        .clip(CircleShape)
-                        .background(islandBg)
-                        .border(1.dp, islandBorder, CircleShape)
-                }
-                .clickable { showQueueSheet = true },
-            contentAlignment = Alignment.Center
+        // Island 3 (Right): Queue / Playlist Button — smoothly hides while inline A-B pill is expanded
+        AnimatedVisibility(
+            visible = !abExpanded,
+            enter = fadeIn(tween(200)) + expandHorizontally(animationSpec = tween(240), expandFrom = Alignment.End),
+            exit = fadeOut(tween(150)) + shrinkHorizontally(animationSpec = tween(200), shrinkTowards = Alignment.End)
         ) {
-            StyledIcon(
-                drawableRes = R.drawable.viaura_audio_track,
-                contentDescription = "Queue",
-                tint = primaryText,
-                modifier = Modifier.size(25.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .testTag("audio_player_queue_button")
+                    .size(52.dp)
+                    .liquidGlassOr(CircleShape, isDark, elevation = 8.dp) {
+                        this
+                            .clip(CircleShape)
+                            .background(islandBg)
+                            .border(1.dp, islandBorder, CircleShape)
+                    }
+                    .clickable { showQueueSheet = true },
+                contentAlignment = Alignment.Center
+            ) {
+                StyledIcon(
+                    drawableRes = R.drawable.viaura_audio_track,
+                    contentDescription = "Queue",
+                    tint = primaryText,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
         }
     }
 }
