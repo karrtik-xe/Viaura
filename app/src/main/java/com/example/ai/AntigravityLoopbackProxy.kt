@@ -107,15 +107,25 @@ internal class AntigravityLoopbackProxy(
     }
 
     fun preWarmHosts(hosts: List<String>) {
-        hosts.forEach { host ->
+        val threads = hosts.mapNotNull { host ->
             val clean = host.trim().lowercase()
-            if (clean.isBlank()) return@forEach
-            val resolved = resolveHost(clean)
-            if (resolved.isNotEmpty()) {
-                onDiagnostic("DNS warm OK: $clean -> ${resolved.first().hostAddress}")
-            } else {
-                onDiagnostic("DNS warm MISS: $clean")
+            if (clean.isBlank()) return@mapNotNull null
+            Thread({
+                val resolved = resolveHost(clean)
+                if (resolved.isNotEmpty()) {
+                    onDiagnostic("DNS warm OK: $clean -> ${resolved.first().hostAddress}")
+                } else {
+                    onDiagnostic("DNS warm MISS: $clean")
+                }
+            }, "agy-dns-$clean").apply {
+                isDaemon = true
+                start()
             }
+        }
+        val deadline = System.currentTimeMillis() + 2500L
+        threads.forEach { t ->
+            val wait = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+            runCatching { t.join(wait) }
         }
     }
 

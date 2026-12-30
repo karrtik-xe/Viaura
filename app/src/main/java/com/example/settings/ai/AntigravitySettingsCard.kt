@@ -363,6 +363,27 @@ internal fun AntigravitySettingsCard(
                             color = AccentSkyBlue,
                             trackColor = if (isDark) Color(0x26FFFFFF) else Color(0x1A000000)
                         )
+                        if (!authState.signInUrl.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AccentSkyBlue)
+                                    .clickable {
+                                        if (!AntigravityHubClient.openSignInUrlInBrowser(context)) {
+                                            Toast.makeText(context, "Could not open browser. Use Copy Link.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    StyledIcon(Icons.Outlined.OpenInBrowser, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Open Browser", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!authState.signInUrl.isNullOrBlank()) {
                                 OutlinedActionButton(

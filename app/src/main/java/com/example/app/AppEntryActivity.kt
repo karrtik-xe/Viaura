@@ -164,6 +164,43 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Paints the window with the app's own background colour (from the saved theme) before anything else is drawn. */
+    /**
+     * Explicit edge-to-edge + display cutout setup required because `targetSdk = 28`
+     * (needed for on-demand `agy` execve()) disables Android 15/16's automatic edge-to-edge
+     * and reverts `layoutInDisplayCutoutMode` to `DEFAULT`, which otherwise paints a black bar
+     * over the status bar/cutout and shifts dialogs and the player top bar downward.
+     */
+    private fun applyModernEdgeToEdgeCutout() {
+        try {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.clearFlags(
+                android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                    android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+            )
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isStatusBarContrastEnforced = false
+                window.isNavigationBarContrastEnforced = false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val lp = window.attributes
+                val desiredCutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+                if (lp.layoutInDisplayCutoutMode != desiredCutout) {
+                    lp.layoutInDisplayCutoutMode = desiredCutout
+                    window.attributes = lp
+                }
+            }
+        } catch (_: Throwable) {}
+    }
+
     private fun applyLaunchWindowBackground() {
         try {
             val prefs = getSharedPreferences("video_player_settings_prefs", MODE_PRIVATE)
@@ -212,6 +249,7 @@ class MainActivity : ComponentActivity() {
         com.example.background.BackgroundAnimationSettings.init(applicationContext)
         com.example.ui.components.CardStyleSettings.init(applicationContext)
         enableEdgeToEdge()
+        applyModernEdgeToEdgeCutout()
         val initiallyGranted = hasVideoPermission(this)
         viewModel.setHasMediaPermission(initiallyGranted)
         // HomeScreen performs the initial silent/cache scan. Do not start a second
@@ -278,6 +316,16 @@ class MainActivity : ComponentActivity() {
                     updatePipParams(isPlaying = false, autoPipEnabled = false)
                     kotlinx.coroutines.delay(700)
                     viewModel.isPlayerInLandscape = false
+                }
+            }
+            val appIsDark = uiState.themeMode == ThemeMode.DARK ||
+                (uiState.themeMode == ThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
+            LaunchedEffect(appIsDark, currentScreen) {
+                if (currentScreen != Screen.PLAYER) {
+                    applyModernEdgeToEdgeCutout()
+                    val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = !appIsDark
+                    controller.isAppearanceLightNavigationBars = !appIsDark
                 }
             }
 

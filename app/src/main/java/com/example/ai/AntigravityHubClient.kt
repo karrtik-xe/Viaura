@@ -120,10 +120,23 @@ object AntigravityHubClient {
     @Volatile private var hubProcess: Process? = null
     @Volatile private var proxy: AntigravityLoopbackProxy? = null
     @Volatile private var lastAppContext: Context? = null
+    @Volatile private var activeActivityRef: java.lang.ref.WeakReference<android.app.Activity>? = null
     @Volatile private var signInJob: Job? = null
     @Volatile internal var modelsLoadedOnce: Boolean = false
     @Volatile private var chromeOpenedDuringSignIn: Boolean = false
     @Volatile private var lastSignInUrl: String? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun openUrlFile(app: Context): File = File(AntigravityCliManager.tmpDir(app), "open_url.txt")
+
+    private fun findActivity(context: Context): android.app.Activity? {
+        var c: Context? = context
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
 
     private val recentStdoutLines = ArrayDeque<String>(MAX_LOG_LINES)
     private val _diagnosticLogs = MutableStateFlow<List<String>>(emptyList())
@@ -240,7 +253,7 @@ object AntigravityHubClient {
                 val binDir = AntigravityCliManager.binDir(app)
                 home.mkdirs(); workspace.mkdirs(); etc.mkdirs(); tmp.mkdirs(); binDir.mkdirs()
 
-                val shimFile = installBrowserShims(binDir)
+                val shimFile = installBrowserShims(app, binDir)
                 writeHostsAndResolv(app, etc)
                 val caFile = ensureCaBundle(app, etc)
                 val caDir = resolveCaDir()
@@ -364,42 +377,90 @@ object AntigravityHubClient {
     }
 
     private fun handleAuthUrlFromHub(app: Context, rawUrl: String) {
-        val url = rawUrl.trim()
+        val url = rawUrl
+            .replace("\\u0026", "&")
+            .replace("\\u003d", "=")
+            .trim()
+            .trimEnd('"', '\'', ')', ',', ';')
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         if (url == lastSignInUrl && chromeOpenedDuringSignIn) return
         lastSignInUrl = url
         mutableAuthState.value = mutableAuthState.value.copy(
             signInUrl = url,
-            statusMessage = "Waiting for Chrome sign-in…"
+            statusMessage = "Opening Chrome for sign-in…"
         )
         logDiag("Auth URL detected — opening Chrome")
-        if (openInChrome(app, url)) {
-            chromeOpenedDuringSignIn = true
+        val launchCtx = activeActivityRef?.get()?.takeUnless { it.isFinishing || it.isDestroyed } ?: app
+        mainHandler.post {
+            val ok = openInChrome(launchCtx, url)
+            if (ok) {
+                chromeOpenedDuringSignIn = true
+                mutableAuthState.value = mutableAuthState.value.copy(
+                    statusMessage = "Waiting for Chrome sign-in…"
+                )
+            } else {
+                logDiag("Could not auto-launch Chrome; tap Open Browser")
+                mutableAuthState.value = mutableAuthState.value.copy(
+                    statusMessage = "Tap 'Open Browser' below to finish sign-in"
+                )
+            }
         }
+    }
+
+    /** Public helper for the foreground "Open Browser" button when auto-launch is blocked by OEM. */
+    fun openSignInUrlInBrowser(context: Context): Boolean {
+        val url = mutableAuthState.value.signInUrl ?: lastSignInUrl ?: return false
+        val launchCtx = findActivity(context)?.takeUnless { it.isFinishing || it.isDestroyed } ?: context
+        val ok = openInChrome(launchCtx, url)
+        if (ok) {
+            chromeOpenedDuringSignIn = true
+            mutableAuthState.value = mutableAuthState.value.copy(statusMessage = "Waiting for Chrome sign-in…")
+        }
+        return ok
     }
 
     private fun openInChrome(context: Context, url: String): Boolean {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        val needsNewTask = context !is android.app.Activity
         val chromeIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             setPackage("com.android.chrome")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (needsNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return runCatching {
             context.startActivity(chromeIntent)
             true
         }.getOrElse {
             val fallback = Intent(Intent.ACTION_VIEW, uri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (needsNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching {
                 context.startActivity(fallback)
                 true
-            }.getOrDefault(false)
+            }.getOrElse { e ->
+                logDiag("openInChrome failed: ${e.message ?: e.javaClass.simpleName}")
+                false
+            }
         }
     }
 
-    private fun installBrowserShims(binDir: File): File {
-        val shimScript = "#!/system/bin/sh\nfor a in \"\$@\"; do\n  case \"\$a\" in\n    http://*|https://*) echo \"${OPEN_URL_MARKER}\$a\"; exit 0 ;;\n  esac\ndone\nexit 0\n"
+    private fun installBrowserShims(app: Context, binDir: File): File {
+        // Write URL directly to a watched file AND echo to stdout + stderr so Go exec.Command
+        // redirecting/swallowing child stdout can NEVER prevent Viaura from seeing the OAuth URL.
+        val urlFile = openUrlFile(app).absolutePath
+        val shimScript = buildString {
+            append("#!/system/bin/sh\n")
+            append("for a in \"\$@\"; do\n")
+            append("  case \"\$a\" in\n")
+            append("    http://*|https://*)\n")
+            append("      printf '%s\\n' \"\$a\" > \"").append(urlFile).append("\"\n")
+            append("      echo \"").append(OPEN_URL_MARKER).append("\$a\"\n")
+            append("      echo \"").append(OPEN_URL_MARKER).append("\$a\" >&2\n")
+            append("      exit 0\n")
+            append("      ;;\n")
+            append("  esac\n")
+            append("done\n")
+            append("exit 0\n")
+        }
         val names = listOf("xdg-open", "termux-open-url", "termux-open", "open", "viaura-open-url", "am")
         var primary = File(binDir, "xdg-open")
         names.forEach { name ->
@@ -411,6 +472,30 @@ object AntigravityHubClient {
             if (name == "xdg-open") primary = f
         }
         return primary
+    }
+
+    private fun checkWatchedAuthUrl(app: Context) {
+        if (chromeOpenedDuringSignIn && !mutableAuthState.value.signInUrl.isNullOrBlank()) return
+        // 1. File written by browser shim (immune to Go swallowing stdout/stderr)
+        val urlFile = openUrlFile(app)
+        if (urlFile.isFile && urlFile.length() > 8L) {
+            val fromFile = runCatching { urlFile.readText(Charsets.UTF_8).lineSequence().firstOrNull { it.startsWith("http") }?.trim() }.getOrNull()
+            if (!fromFile.isNullOrBlank()) {
+                handleAuthUrlFromHub(app, fromFile)
+                return
+            }
+        }
+        // 2. Fallback scan of newest cli-*.log for an OAuth URL
+        val fromLog = runCatching {
+            val logDir = File(AntigravityCliManager.homeDir(app), ".gemini/antigravity-cli/log")
+            val newest = logDir.listFiles { f -> f.isFile && f.name.startsWith("cli-") && f.name.endsWith(".log") }
+                ?.maxByOrNull { it.lastModified() } ?: return@runCatching null
+            newest.readLines(Charsets.UTF_8).takeLast(80).asReversed()
+                .firstNotNullOfOrNull { line -> URL_EXTRACT_REGEX.find(line)?.value }
+        }.getOrNull()
+        if (!fromLog.isNullOrBlank()) {
+            handleAuthUrlFromHub(app, fromLog)
+        }
     }
 
     private fun ensureCaBundle(app: Context, etcDir: File): File? {
@@ -526,9 +611,11 @@ object AntigravityHubClient {
     fun startSignIn(context: Context) {
         val app = context.applicationContext
         lastAppContext = app
+        findActivity(context)?.let { activeActivityRef = java.lang.ref.WeakReference(it) }
         if (mutableAuthState.value.isSigningIn) return
         chromeOpenedDuringSignIn = false
         lastSignInUrl = null
+        runCatching { openUrlFile(app).delete() }
 
         mutableAuthState.value = mutableAuthState.value.copy(
             isSigningIn = true,
@@ -547,9 +634,11 @@ object AntigravityHubClient {
                     return@launch
                 }
 
-                // Pre-warm DNS while Viaura is still in foreground before Chrome takes focus
+                // Pre-warm DNS in parallel with a tight timeout so it never stalls before Chrome opens
                 mutableAuthState.value = mutableAuthState.value.copy(statusMessage = "Warming up DNS…")
-                proxy?.preWarmHosts(PREWARM_HOSTS)
+                kotlinx.coroutines.withTimeoutOrNull(2500L) {
+                    proxy?.preWarmHosts(PREWARM_HOSTS)
+                }
 
                 // Check if already validly signed in
                 if (checkHasValidAuth()) {
@@ -561,15 +650,26 @@ object AntigravityHubClient {
                 val loginDone = AtomicBoolean(false)
                 var loginRpcResp: Result<JSONObject>? = null
                 val loginThread = launch(Dispatchers.IO) {
-                    loginRpcResp = rpcCall("Login", JSONObject(), loginHttp)
+                    val res = rpcCall("Login", JSONObject(), loginHttp)
+                    res.onSuccess { obj ->
+                        val maybeUrl = obj.optString("authUrl").ifBlank { obj.optString("url").ifBlank { obj.optString("loginUrl") } }
+                        if (maybeUrl.startsWith("http")) handleAuthUrlFromHub(app, maybeUrl)
+                        else URL_EXTRACT_REGEX.find(obj.toString())?.value?.let { handleAuthUrlFromHub(app, it) }
+                    }
+                    loginRpcResp = res
                     loginDone.set(true)
                 }
 
-                // Poll GetAuthStatus every 500ms while Chrome OAuth runs
+                // Poll GetAuthStatus AND watched shim URL file / cli-*.log every 250ms–500ms
                 val deadline = System.currentTimeMillis() + 5L * 60L * 1000L
+                var tick = 0
                 while (System.currentTimeMillis() < deadline) {
-                    delay(500L)
-                    if (checkHasValidAuth()) {
+                    delay(250L)
+                    tick++
+                    if (!chromeOpenedDuringSignIn) {
+                        checkWatchedAuthUrl(app)
+                    }
+                    if (tick % 2 == 0 && checkHasValidAuth()) {
                         loginThread.cancel()
                         completeSignedIn(app, bringToFront = true)
                         return@launch
