@@ -40,6 +40,7 @@ internal fun BoxScope.PlayerOverlayPanelsHost(
         // =============================================================
         // GLASSMORPHIC SELECTION PANELS & SHEETS (STRICT HIERARCHY / CLEAN LAYERING)
         // =============================================================
+        CompositionLocalProvider(com.example.ui.components.LocalForcePanelDialog provides state.inChannelCard) {
         if (state.showCastSheet) {
             CastDeviceSheet(
                 mediaPath = props.castMediaPath,
@@ -52,7 +53,6 @@ internal fun BoxScope.PlayerOverlayPanelsHost(
                 onDismiss = { state.showCastSheet = false }
             )
         }
-        CompositionLocalProvider(com.example.ui.components.LocalForcePanelDialog provides state.inChannelCard) {
         when (state.activePanel) {
             PlayerPanelType.SUBTITLE_TRACK -> {
                 SubtitleSelectionPanel(

@@ -206,4 +206,13 @@ internal fun BoxScope.ChannelModeLayer(
             )
         }
     }
+
+    // Full-screen in-tree portal for player bottom sheets in Pinned Video Layout.
+    // Renders ABOVE the pinned video, details, search layer, and channel page with zero Dialog resize/glitch.
+    val portalContent = com.example.ui.components.PinnedPanelPortal.content
+    if (portalContent != null) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            portalContent(this)
+        }
+    }
 }

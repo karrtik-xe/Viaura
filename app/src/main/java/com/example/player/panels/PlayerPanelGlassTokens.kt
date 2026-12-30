@@ -345,5 +345,27 @@ val SheetButtonBorderColor: Color
  * Tapping outside the sheet card cancels and closes the panel.
  * Tapping inside the sheet card is completely consumed and never leaks to video controls underneath.
  */
-/** Channel-style portrait player: the controls live in a small card, so every panel opens in its own full-screen dialog window. */
+/** Channel-style portrait player: the controls live in a small card, so every panel opens in the full-screen root portal instead of a glitchy Dialog. */
 val LocalForcePanelDialog = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * In-tree full-screen portal used by Pinned Video Layout so player sheets render directly inside
+ * VideoPlayerScreen's root full-screen Box (0.dp bottom edge, zero OEM Dialog resize/jump glitches).
+ */
+internal object PinnedPanelPortal {
+    private var activeToken by androidx.compose.runtime.mutableStateOf<Any?>(null)
+    var content by androidx.compose.runtime.mutableStateOf<(@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)?>(null)
+        private set
+
+    fun set(token: Any, block: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+        activeToken = token
+        content = block
+    }
+
+    fun clear(token: Any) {
+        if (activeToken === token) {
+            activeToken = null
+            content = null
+        }
+    }
+}

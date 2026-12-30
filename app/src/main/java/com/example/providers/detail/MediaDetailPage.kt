@@ -304,7 +304,37 @@ fun MediaDetailScreen(
 
     var mangaPages by remember { mutableStateOf<List<com.example.util.media.MediaStream>?>(null) }
     var mangaTitle by remember { mutableStateOf("") }
-    mangaPages?.let { pages -> MangaReaderScreen(title = mangaTitle, pages = pages, onClose = { mangaPages = null }) }
+    var mangaChapterIdx by remember { mutableIntStateOf(0) }
+    mangaPages?.let { pages ->
+        MangaReaderScreen(
+            title = mangaTitle,
+            pages = pages,
+            onClose = { mangaPages = null },
+            chapterIndex = mangaChapterIdx,
+            totalChapters = allVideos.size.coerceAtLeast(1),
+            onSelectChapter = if (allVideos.size > 1) {
+                { nextIdx ->
+                    val next = allVideos.getOrNull(nextIdx)
+                    if (next != null) {
+                        runBusy("Loading chapter…") {
+                            val nextPages = try {
+                                com.example.util.media.MangaDetect.pagesOf(
+                                    com.example.util.media.MediaProviderRepository.loadStreams(
+                                        context, plugin.value, next.link, next.type, forPlayback = true
+                                    )
+                                )
+                            } catch (_: Throwable) { null }
+                            if (nextPages != null) {
+                                mangaChapterIdx = nextIdx
+                                mangaTitle = playerTitle(next)
+                                mangaPages = nextPages
+                            }
+                        }
+                    }
+                }
+            } else null
+        )
+    }
 
     fun playerTitle(v: DetailVideo): String = if (isSeries) "$title · ${v.title}" else v.title
 
@@ -400,6 +430,7 @@ fun MediaDetailScreen(
                 )
             } catch (_: Throwable) { null }
             if (mangaChapter != null) {
+                mangaChapterIdx = tappedIndex
                 mangaTitle = playerTitle(v)
                 mangaPages = mangaChapter
                 return@runBusy

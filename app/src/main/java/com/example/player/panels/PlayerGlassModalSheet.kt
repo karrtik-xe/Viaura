@@ -270,7 +270,34 @@ fun PlayerGlassModalSheet(
             title, icon, badgeText, heightFraction, glassBlurTransparency,
             onDismissRequest, headerStartContent, headerEndContent, headerCustomRow, content
         )
-    } else if (appPanelGlass || LocalForcePanelDialog.current) {
+    } else if (LocalForcePanelDialog.current && !appPanelGlass) {
+        // Pinned video layout (portrait): render directly inside VideoPlayerScreen's full-screen root Box
+        // via PinnedPanelPortal so the sheet emerges flush from 0.dp bottom with zero Dialog resize/jump glitches.
+        val token = remember { Any() }
+        val latestState = rememberUpdatedState(
+            TupleSheetArgs(
+                panelKey, title, icon, badgeText, isLandscape, openOnRightSide, openOnLeftSide,
+                fullWidth, heightFraction, glassBlurTransparency, onDismissRequest,
+                headerStartContent, headerEndContent, headerCustomRow, content
+            )
+        )
+        androidx.compose.runtime.DisposableEffect(token) {
+            PinnedPanelPortal.set(token) {
+                val a = latestState.value
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalExpressiveShapeEpoch provides sheetShapeEpoch
+                ) {
+                    PlayerGlassModalSheetContent(
+                        a.panelKey, a.title, a.icon, a.badgeText, a.isLandscape, a.openOnRightSide,
+                        a.openOnLeftSide, a.fullWidth, a.heightFraction, a.glassBlurTransparency,
+                        true, a.onDismissRequest, a.headerStartContent, a.headerEndContent,
+                        a.headerCustomRow, a.content
+                    )
+                }
+            }
+            onDispose { PinnedPanelPortal.clear(token) }
+        }
+    } else if (appPanelGlass) {
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = DialogProperties(
@@ -295,6 +322,24 @@ fun PlayerGlassModalSheet(
     }
     }
 }
+
+private class TupleSheetArgs(
+    val panelKey: String,
+    val title: String?,
+    val icon: ImageVector?,
+    val badgeText: String?,
+    val isLandscape: Boolean,
+    val openOnRightSide: Boolean,
+    val openOnLeftSide: Boolean,
+    val fullWidth: Boolean,
+    val heightFraction: Float?,
+    val glassBlurTransparency: Float,
+    val onDismissRequest: () -> Unit,
+    val headerStartContent: (@Composable () -> Unit)?,
+    val headerEndContent: (@Composable () -> Unit)?,
+    val headerCustomRow: (@Composable () -> Unit)?,
+    val content: @Composable ColumnScope.() -> Unit
+)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -442,9 +487,18 @@ private fun PlayerGlassModalSheetContent(
 
     val animatedHeightFraction by animateFloatAsState(
         targetValue = currentHeightFraction.coerceIn(0.35f, 0.95f),
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
+        animationSpec = spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
         label = "SheetHeightFraction"
     )
+    // Smooth enter animation from the exact bottom edge of the screen (works reliably both in-tree and in portal).
+    val slideProgress = remember(effectiveKey) { androidx.compose.animation.core.Animatable(1f) }
+    var containerHeightPx by remember { mutableFloatStateOf(1600f) }
+    LaunchedEffect(effectiveKey) {
+        slideProgress.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        )
+    }
 
     val isDark = isAppInDarkTheme()
     val liquidGlass = LocalLiquidGlass.current
@@ -508,11 +562,13 @@ private fun PlayerGlassModalSheetContent(
     val latestDismiss by rememberUpdatedState(onDismissRequest)
 
     // Direct in-tree overlay - backdrop consumes touches and dismisses when tapped outside
+    val scrimBaseAlpha = if (appPanelGlass) 0.32f else ScrimColor.alpha
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { if (it.height > 0) containerHeightPx = it.height.toFloat() }
             .onGloballyPositioned { backdropOrigin = it.positionInWindow() }
-            .background(if (appPanelGlass) Color.Black.copy(alpha = 0.35f) else ScrimColor)
+            .background(Color.Black.copy(alpha = scrimBaseAlpha * (1f - slideProgress.value)))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { tapOffset ->
@@ -557,34 +613,26 @@ private fun PlayerGlassModalSheetContent(
             )
         }
 
-        AnimatedVisibility(
-            visible = true,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(180)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(150))
-        ) {
-            Box(
-                modifier = if (fullWidth) {
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(animatedHeightFraction)
-                } else if (openOnRightSide || openOnLeftSide) {
-                    Modifier
-                        .fillMaxWidth(if (isLandscape) 0.45f else 0.82f)
-                        .widthIn(max = if (isLandscape) 380.dp else 330.dp)
-                        .fillMaxHeight(animatedHeightFraction)
-                } else {
-                    Modifier
-                        .fillMaxWidth(if (isLandscape) 0.60f else 1.0f)
-                        .widthIn(max = if (isLandscape) 520.dp else 600.dp)
-                        .fillMaxHeight(animatedHeightFraction)
+        Box(
+            modifier = (if (fullWidth) {
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(animatedHeightFraction)
+            } else if (openOnRightSide || openOnLeftSide) {
+                Modifier
+                    .fillMaxWidth(if (isLandscape) 0.45f else 0.82f)
+                    .widthIn(max = if (isLandscape) 380.dp else 330.dp)
+                    .fillMaxHeight(animatedHeightFraction)
+            } else {
+                Modifier
+                    .fillMaxWidth(if (isLandscape) 0.60f else 1.0f)
+                    .widthIn(max = if (isLandscape) 520.dp else 600.dp)
+                    .fillMaxHeight(animatedHeightFraction)
+            })
+                .graphicsLayer {
+                    translationY = containerHeightPx * animatedHeightFraction * slideProgress.value
                 }
-                    .onGloballyPositioned { sheetWindowBounds = it.boundsInWindow() }
+                .onGloballyPositioned { sheetWindowBounds = it.boundsInWindow() }
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { /* Consume clicks completely inside sheet so they never bleed into backdrop or video controls */ }
@@ -633,7 +681,7 @@ private fun PlayerGlassModalSheetContent(
 
                                     if (isResizing) {
                                         change.consume()
-                                        val deltaFraction = -dragY / 500f
+                                        val deltaFraction = -dragY / containerHeightPx.coerceAtLeast(800f)
                                         val newFraction = (currentHeightFraction + deltaFraction).coerceIn(0.35f, 0.95f)
                                         currentHeightFraction = newFraction
                                     }
@@ -644,13 +692,11 @@ private fun PlayerGlassModalSheetContent(
                             }
                         }
                     }
-                    .then(
-                        if (appPanelGlass) Modifier else Modifier.shadow(
-                            elevation = 24.dp,
-                            shape = sheetShape,
-                            ambientColor = Color.Black.copy(alpha = 0.45f),
-                            spotColor = AccentSkyBlueStrong.copy(alpha = 0.15f)
-                        )
+                    .shadow(
+                        elevation = if (appPanelGlass) 16.dp else 24.dp,
+                        shape = sheetShape,
+                        ambientColor = Color.Black.copy(alpha = if (appPanelGlass) (if (isDark) 0.35f else 0.14f) else 0.45f),
+                        spotColor = if (appPanelGlass) Color.Black.copy(alpha = if (isDark) 0.40f else 0.16f) else AccentSkyBlueStrong.copy(alpha = 0.15f)
                     )
                     .clip(sheetShape)
                     .then(if (liquidGlass && !appPanelGlass) Modifier.videoGlassBackdrop(sheetShape) else Modifier)
@@ -761,6 +807,5 @@ private fun PlayerGlassModalSheetContent(
                     }
                 }
             }
-        }
     }
 }

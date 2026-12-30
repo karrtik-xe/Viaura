@@ -3395,6 +3395,34 @@
     {
       "package": "com.example.ui.components",
       "name": "ViauraAgentCallButtons"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterFooter"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaPageItem"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PREFS_NAME"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PinnedPanelPortal"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "TupleSheetArgs"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadSavedPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "saveMangaProgress"
     }
   ],
   "allowed_removed_symbols": [
