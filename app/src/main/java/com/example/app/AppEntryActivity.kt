@@ -212,6 +212,19 @@ class MainActivity : ComponentActivity() {
         com.example.background.BackgroundAnimationSettings.init(applicationContext)
         com.example.ui.components.CardStyleSettings.init(applicationContext)
         enableEdgeToEdge()
+        // targetSdk 28: keep transparent bars and draw into the cutout, as before.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         val initiallyGranted = hasVideoPermission(this)
         viewModel.setHasMediaPermission(initiallyGranted)
         // HomeScreen performs the initial silent/cache scan. Do not start a second

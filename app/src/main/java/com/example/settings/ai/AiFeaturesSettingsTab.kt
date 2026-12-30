@@ -69,6 +69,12 @@ fun AiFeaturesSettingsPanel(
         AiFeaturesSettingsStore.save(context, settings)
     }
 
+    val antigravityUi by AntigravityHubClient.ui.collectAsState()
+    val antigravityCli by AntigravityCliManager.state.collectAsState()
+    LaunchedEffect(antigravityUi.revision, antigravityCli) {
+        settings = AiFeaturesSettingsStore.load(context)
+    }
+
     var apiKeyText by remember(settings.providerId) {
         mutableStateOf(if (settings.hasApiKey) AiFeaturesSettingsStore.readApiKey(context) else "")
     }
@@ -161,46 +167,27 @@ fun AiFeaturesSettingsPanel(
                     }
                 }
 
+                if (settings.provider == AiProvider.ANTIGRAVITY) {
+                    segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { AntigravitySetupSection(settings, isDark, borderColor, primaryText, secondaryText) } }
+                    if (settings.isAntigravityConnected) segment { pos -> GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) { AntigravityModelSection(settings, isDark, primaryText, secondaryText) { id -> update { it.copy(selectedModelId = id) } } } }
+                } else {
                 // 4. API Configuration (expandable with smooth animation)
                 segment { pos ->
                     GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { apiConfigExpanded = !apiConfigExpanded }
-                                .padding(horizontal = if (expressive) 4.dp else 6.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { apiConfigExpanded = !apiConfigExpanded }.padding(horizontal = if (expressive) 4.dp else 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (expressive) {
-                                ExpressiveIconBadge(
-                                    icon = Icons.Outlined.Key,
-                                    isDark = isDark,
-                                    size = 38.dp,
-                                    iconSize = 19.dp,
-                                    selected = verifyState is ApiKeyVerificationState.Verified,
-                                    tint = if (verifyState is ApiKeyVerificationState.Verified) Color.White else AccentSkyBlue
-                                )
+                                ExpressiveIconBadge(icon = Icons.Outlined.Key, isDark = isDark, size = 38.dp, iconSize = 19.dp, selected = verifyState is ApiKeyVerificationState.Verified, tint = if (verifyState is ApiKeyVerificationState.Verified) Color.White else AccentSkyBlue)
                                 Spacer(Modifier.width(12.dp))
                             }
                             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                                 Text("API Configuration", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
                                 Spacer(Modifier.height(3.dp))
-                                Text(
-                                    when (verifyState) {
-                                        is ApiKeyVerificationState.Verified -> "Verified"
-                                        else -> "Tap to configure"
-                                    },
-                                    fontSize = 12.sp,
-                                    color = if (verifyState is ApiKeyVerificationState.Verified) Color(0xFF10B981) else secondaryText
-                                )
+                                Text(if (verifyState is ApiKeyVerificationState.Verified) "Verified" else "Tap to configure", fontSize = 12.sp, color = if (verifyState is ApiKeyVerificationState.Verified) Color(0xFF10B981) else secondaryText)
                             }
-                            StyledIcon(
-                                imageVector = if (apiConfigExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                tint = secondaryText,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            StyledIcon(imageVector = if (apiConfigExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = secondaryText, modifier = Modifier.size(20.dp))
                         }
 
                         AnimatedVisibility(
@@ -543,6 +530,7 @@ fun AiFeaturesSettingsPanel(
                     }
                     }
                 }
+                }
 
                 // 5. AI Features sub-toggle
                 segment { pos ->
@@ -567,6 +555,7 @@ fun AiFeaturesSettingsPanel(
                                 drawableRes = R.drawable.viaura_aitranslate,
                                 title = "AI Subtitle Translate",
                                 subtitle = if (settings.hasUsableModel) "Translate the currently selected subtitle track"
+                                           else if (settings.provider == AiProvider.ANTIGRAVITY) "Install and sign in to Antigravity first"
                                            else "Select and verify a provider model first",
                                 checked = settings.subtitleTranslateEnabled,
                                 enabled = settings.hasUsableModel,

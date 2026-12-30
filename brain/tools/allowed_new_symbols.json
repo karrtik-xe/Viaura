@@ -3127,6 +3127,70 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityCliManager"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityCliState"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityForegroundService"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityHubClient"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityModel"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityNetProxy"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityTranslator"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityUiState"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "FormatException"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "isAccountError"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "isFatalAiError"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AntigravityModelSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AntigravitySetupSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Context.findActivity"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "HeaderRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "megabytes"
     }
   ],
   "allowed_removed_symbols": [

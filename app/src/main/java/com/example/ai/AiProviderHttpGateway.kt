@@ -209,6 +209,7 @@ object AiProviderService {
             AiProvider.TOGETHER -> Result.success(AccountBalance.Unsupported("api.together.ai"))
             AiProvider.OPENCODE -> Result.success(AccountBalance.Unsupported("opencode.ai"))
             AiProvider.DEFAULT -> Result.success(AccountBalance.Unsupported("provider dashboard"))
+            AiProvider.ANTIGRAVITY -> Result.success(AccountBalance.Unsupported("antigravity.google"))
         }
     }
 

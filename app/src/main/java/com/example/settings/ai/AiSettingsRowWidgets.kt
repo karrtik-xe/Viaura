@@ -341,11 +341,12 @@ internal fun OutlinedFieldLike(
 @Composable
 internal fun OutlinedActionButton(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     isDark: Boolean,
     borderColor: Color,
     primaryText: Color,
     modifier: Modifier = Modifier,
+    drawableRes: Int? = null,
     onClick: () -> Unit
 ) {
     Box(
@@ -357,7 +358,11 @@ internal fun OutlinedActionButton(
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StyledIcon(icon, null, tint = primaryText, modifier = Modifier.size(16.dp))
+            if (drawableRes != null) {
+                StyledIcon(drawableRes = drawableRes, contentDescription = null, tint = primaryText, modifier = Modifier.size(16.dp))
+            } else if (icon != null) {
+                StyledIcon(icon, null, tint = primaryText, modifier = Modifier.size(16.dp))
+            }
             Spacer(Modifier.width(6.dp))
             Text(label, color = primaryText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }

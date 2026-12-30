@@ -10,7 +10,12 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `ai/AiProviderCatalog.kt` | Supported cloud AI providers, models, and verification states | `AiProvider`, `AiModelInfo`, `BestModelSelector` | 68 |
 | `ai/AiProviderHttpGateway.kt` | HTTP client calling OpenAI/Gemini/Anthropic/Groq/etc. APIs | `AiProviderService` | 354 |
 | `ai/AiSettingsPrefsStore.kt` | Persisted preferences for Settings > Advanced > AI Features | `AiFeaturesSettings`, `AiFeaturesSettingsStore` | 107 |
-| `ai/AiSubtitleTranslator.kt` | Format-preserving AI subtitle cue translation pipeline | `SubtitleTranslationService` | 374 |
+| `ai/AiSubtitleTranslator.kt` | Format-preserving AI subtitle cue translation pipeline | `SubtitleTranslationService` | 412 |
+| `ai/AntigravityCliManager.kt` | On-demand SHA-512 verified `agy` CLI downloader & extractor | `AntigravityCliState`, `AntigravityCliManager` | 234 |
+| `ai/AntigravityForegroundService.kt` | Foreground service keeping OAuth & translation alive | `AntigravityForegroundService` | 91 |
+| `ai/AntigravityHubClient.kt` | Isolated `agy --hub` supervisor, Chrome OAuth & RPC client | `AntigravityUiState`, `AntigravityHubClient` | 555 |
+| `ai/AntigravityNetProxy.kt` | Loopback HTTP CONNECT proxy with activeNetwork + DoH DNS | `AntigravityNetProxy` | 157 |
+| `ai/AntigravityTranslator.kt` | Parallel batch subtitle translator & error classifier for `agy` | `AntigravityTranslator`, `FormatException` | 239 |
 | `ai/ApiKeyKeystoreVault.kt` | Encrypts AI API keys at rest via Android Keystore AES | `ApiKeyCrypto` | 67 |
 | `ai/TranslationLanguageCatalog.kt` | Supported translation languages and per-track status | `TrackTranslationStatus`, `TranslateLanguages` | 89 |
 | `settings/SettingsXmlBackupManager.kt` | Full XML settings export and import serializer | `ViauraSettingsXmlManager` | 952 |
@@ -20,7 +25,8 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/advanced/AdvancedEngineSettings.kt` | Persists advanced xe/engine overrides and custom conf files | `AdvancedEngineSettings` | 264 |
 | `settings/advanced/AdvancedSettingsTabPanel.kt` | Advanced settings tab host | `AdvancedSettingsPanel` | 531 |
 | `settings/ai/AiFeaturesSettingsTab.kt` | AI provider, model, API key, and prompt settings tab | `AiFeaturesSettingsPanel` | 987 |
-| `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 365 |
+| `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 370 |
+| `settings/ai/AntigravitySettingsCard.kt` | Full-width Antigravity CLI setup, sign-in & model selector sections | `AntigravitySetupSection`, `AntigravityModelSection` | 312 |
 | `settings/appearance/AppearanceExtraSections.kt` | Extra appearance section cards and choice chips | `SectionLabel`, `SectionCard`, `ChoiceChip` | 280 |
 | `settings/appearance/ThemeGradientEditorPanel.kt` | 3-color gradient editor for custom app themes | `ThemeGradientEditorPanel` | 418 |
 | `settings/appearance/ThemePreviewControlsCard.kt` | Live theme & slider/switch preview card with double-tap toggle | `ThemeGradientPresets`, `ThemePreviewControls` | 352 |

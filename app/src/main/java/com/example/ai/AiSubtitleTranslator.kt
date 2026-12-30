@@ -1,6 +1,7 @@
 package com.example.ai
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -52,7 +53,8 @@ object SubtitleTranslationService {
         }
 
         val original = sourceFile.readText(Charsets.UTF_8)
-        val entries = parseEntries(original, sourceFile.extension.lowercase(Locale.US))
+        val ext = sourceFile.extension.lowercase(Locale.US)
+        val entries = parseEntries(original, ext)
         if (entries.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("No translatable subtitle dialogue was found"))
         }
@@ -62,6 +64,26 @@ object SubtitleTranslationService {
         val source = TranslateLanguages.ALL.firstOrNull { it.code == settings.sourceLanguageCode }
 
         val translated = Array<String?>(entries.size) { null }
+        if (settings.provider == AiProvider.ANTIGRAVITY) {
+            try {
+                val protected = entries.map { protectFormatting(it.dialogue) }
+                val map = AntigravityTranslator.translate(
+                    context = context,
+                    items = entries.indices.map { entries[it].id to protected[it].promptText },
+                    source = source?.label ?: "auto-detect",
+                    target = target.label,
+                    customPrompt = settings.customPrompt,
+                    selectedModelId = settings.selectedModelId,
+                    isValid = { before, after -> after.isNotBlank() && validateProtectedTokens(before, after) },
+                    onProgress = { onProgress(TranslationProgress(it, entries.size)) }
+                )
+                entries.forEachIndexed { i, entry -> translated[entry.id] = protected[i].restore(map.getValue(entry.id)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@withContext Result.failure(e)
+            }
+        } else {
         val batchSize = 8
         var completed = 0
 
@@ -89,6 +111,7 @@ object SubtitleTranslationService {
                 customPrompt = settings.customPrompt
             )
 
+            // Fatal or not, API providers stop at the first failed batch (no splitting).
             val map = result.getOrElse { return@withContext Result.failure(it) }
             if (map.size != batch.size || batch.any { !map.containsKey(it.id) }) {
                 return@withContext Result.failure(IllegalStateException("Translation response did not preserve subtitle entry mapping"))
@@ -108,13 +131,16 @@ object SubtitleTranslationService {
             completed += batch.size
             onProgress(TranslationProgress(completed, entries.size))
         }
+        }
 
         var output = original
         var cursor = 0
         // Apply replacements in source order. This matters when two cues contain identical
         // dialogue: a global String.replace would otherwise translate the wrong occurrence.
         entries.forEach { entry ->
-            val replacement = translated[entry.id] ?: entry.dialogue
+            // Always rebuild the whole cue (timing/style prefix + text) through entry.replace.
+            val replacement = translated[entry.id]
+                ?.let { entry.replace(sanitizeTranslatedPayload(it, ext)) } ?: entry.original
             val at = output.indexOf(entry.original, cursor)
             if (at < 0) {
                 return@withContext Result.failure(IllegalStateException("Could not map translated subtitle entry ${entry.id} back to the source"))
@@ -139,8 +165,8 @@ object SubtitleTranslationService {
         if (!translated.exists() || translated.length() == 0L) {
             return Result.failure(IllegalStateException("Translated subtitle file is empty"))
         }
-        val sourceText = source.readText(Charsets.UTF_8)
-        val translatedText = translated.readText(Charsets.UTF_8)
+        val sourceText = source.readText(Charsets.UTF_8).replace("\r\n", "\n")
+        val translatedText = translated.readText(Charsets.UTF_8).replace("\r\n", "\n")
         val sourceEntries = parseEntries(sourceText, source.extension.lowercase(Locale.US))
         val translatedEntries = parseEntries(translatedText, translated.extension.lowercase(Locale.US))
         if (sourceEntries.size != translatedEntries.size) {
@@ -161,7 +187,7 @@ object SubtitleTranslationService {
         return when (ext) {
             "ass", "ssa" -> content.lineSequence()
                 .filter { it.trimStart().startsWith("Dialogue:", true) || it.trimStart().startsWith("Comment:", true) }
-                .map { it.substringBeforeLast(',') }
+                .map { it.substringAfter(':').split(',', limit = 10).take(9).joinToString(",") }
                 .toList()
             "smi" -> Regex("""(?is)<SYNC\b[^>]*>""").findAll(content).map { it.value.lowercase() }.toList()
             "ttml", "dfxp", "xml" -> Regex("""(?is)<p\b[^>]*(?:begin|end|dur)=[^>]*>""").findAll(content).map { it.value.lowercase() }.toList()
@@ -173,6 +199,17 @@ object SubtitleTranslationService {
             }.toList()
             else -> Regex("""\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}""")
                 .findAll(content).map { it.value.replace(Regex("""\s+"""), " ").trim() }.toList()
+        }
+    }
+
+    private fun sanitizeTranslatedPayload(text: String, extension: String): String {
+        val t = text.replace("\r\n", "\n").replace('\r', '\n')
+        return when (extension) {
+            "ass", "ssa" -> t.replace("\n", "\\N")
+            "srt", "vtt", "sbv" -> t.replace(Regex("\n[ \t]*\n+"), "\n").trim('\n')
+            "lrc" -> t.replace('\n', ' ')
+            "sub" -> t.replace('\n', '|')
+            else -> t
         }
     }
 
@@ -198,7 +235,8 @@ object SubtitleTranslationService {
             if (timingIndex >= 0 && timingIndex + 1 < lines.size) {
                 val text = lines.subList(timingIndex + 1, lines.size).joinToString("\n")
                 if (text.isNotBlank()) {
-                    result += Entry(index, block, text) { translated ->
+                    val id = result.size
+                    result += Entry(id, block, text) { translated ->
                         lines.subList(timingIndex + 1, lines.size).clear()
                         lines.addAll(translated.split("\n"))
                         lines.joinToString("\n")

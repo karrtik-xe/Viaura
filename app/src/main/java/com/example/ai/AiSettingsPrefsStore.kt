@@ -24,13 +24,26 @@ data class AiFeaturesSettings(
     val bulkRenameEnabled: Boolean = false,
     val sourceLanguageCode: String = "auto",
     val translateLanguageCode: String = "hi",
-    val customPrompt: String = ""
+    val customPrompt: String = "",
+
+    // Read-only here: written by the dedicated functions below, never by save().
+    val hasAntigravityCli: Boolean = false,
+    val antigravitySignedIn: Boolean = false,
+    val antigravityCliVersion: String = "",
+    val antigravityName: String = "",
+    val antigravityEmail: String = "",
+    val antigravityTier: String = ""
 ) {
     val provider: AiProvider get() = AiProvider.fromId(providerId)
 
     /** Translate is only allowed once a cloud model is actually selected and API key is present. */
     val hasUsableModel: Boolean
-        get() = selectedModelId.isNotBlank() && hasApiKey
+        get() = if (provider == AiProvider.ANTIGRAVITY) isAntigravityConnected
+        else selectedModelId.isNotBlank() && hasApiKey
+
+    val isAntigravityConnected: Boolean
+        get() = hasAntigravityCli &&
+            (antigravitySignedIn || antigravityEmail.isNotBlank() || antigravityName.isNotBlank())
 }
 
 object AiFeaturesSettingsStore {
@@ -73,7 +86,13 @@ object AiFeaturesSettingsStore {
             bulkRenameEnabled = p.getBoolean(Keys.BULK_RENAME, false),
             sourceLanguageCode = p.getString(Keys.SOURCE_LANG, "auto") ?: "auto",
             translateLanguageCode = p.getString(Keys.TRANSLATE_LANG, "hi") ?: "hi",
-            customPrompt = p.getString(Keys.CUSTOM_PROMPT, "") ?: ""
+            customPrompt = p.getString(Keys.CUSTOM_PROMPT, "") ?: "",
+            hasAntigravityCli = AntigravityCliManager.isInstalled(context),
+            antigravitySignedIn = p.getBoolean("antigravity_signed_in", false),
+            antigravityCliVersion = p.getString("antigravity_cli_version", "") ?: "",
+            antigravityName = p.getString("antigravity_name", "") ?: "",
+            antigravityEmail = p.getString("antigravity_email", "") ?: "",
+            antigravityTier = p.getString("antigravity_tier", "") ?: ""
         )
     }
 
@@ -93,6 +112,25 @@ object AiFeaturesSettingsStore {
             putString(Keys.CUSTOM_PROMPT, settings.customPrompt)
             apply()
         }
+    }
+
+    fun saveAntigravityAuth(context: Context, signedIn: Boolean, name: String, email: String, tier: String) {
+        prefs(context).edit()
+            .putBoolean("antigravity_signed_in", signedIn)
+            .putString("antigravity_name", name)
+            .putString("antigravity_email", email)
+            .putString("antigravity_tier", tier)
+            .apply()
+    }
+
+    fun saveAntigravityCliVersion(context: Context, version: String) {
+        prefs(context).edit().putString("antigravity_cli_version", version).apply()
+    }
+
+    fun clearAntigravity(context: Context) {
+        val edit = prefs(context).edit()
+        listOf("signed_in", "cli_version", "name", "email", "tier").forEach { edit.remove("antigravity_$it") }
+        edit.apply()
     }
 
     /** API key is stored separately (encrypted) so callers can update it without re-saving everything. */

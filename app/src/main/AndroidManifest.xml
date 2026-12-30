@@ -261,6 +261,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Antigravity (agy): Google sign-in and background subtitle translation -->
+        <service
+            android:name=".ai.AntigravityForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- FileProvider for the video/audio share feature (VideoFileOperations.kt / AudioFileOperations.kt
              build share Uris via FileProvider.getUriForFile(context, "${applicationId}.provider", file)).
              Registering this at the matching authority is required for that call to succeed instead

@@ -43,7 +43,8 @@ android {
   defaultConfig {
     applicationId = "god.kartik.viaura"
     minSdk = 26
-    targetSdk = 36
+    // 28 so the downloaded agy binary can be executed from filesDir (Android 10+ blocks it for 29+).
+    targetSdk = 28
     versionCode = ciBuildNumber
     versionName = ciVersionName
 

@@ -19,7 +19,9 @@ enum class AiProvider(
     OPENAI("openai", "OpenAI", "https://api.openai.com/v1"),
     ANTHROPIC("anthropic", "Anthropic", "https://api.anthropic.com/v1"),
     OPENROUTER("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
-    TOGETHER("together", "Together", "https://api.together.xyz/v1");
+    TOGETHER("together", "Together", "https://api.together.xyz/v1"),
+    /** Built-in agy CLI with Google sign-in; no base URL or API key. */
+    ANTIGRAVITY("antigravity", "Antigravity", "");
 
     companion object {
         fun fromId(id: String?): AiProvider = entries.firstOrNull { it.id == id } ?: DEFAULT
