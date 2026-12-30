@@ -21,6 +21,7 @@ Folders: `glass/`, `glass/controls/`, `theme/`, `theme/picker/`, `util/`, plus z
 | `glass/LiquidSearchSurface.kt` | Shared liquid glass search bar surface modifier | `liquidSearchSurface` | 30 |
 | `glass/ViauraGlassSheetAndFields.kt` | Edge-to-edge `ViauraGlassBottomSheet`, headers, outlined text fields | `ViauraGlassBottomSheet`, `ViauraSheetHeader`, `ViauraOutlinedTextField` | 422 |
 | `glass/VideoFrameGlassBackdrop.kt` | Samples video frames for real-time player HUD liquid glass blur | `VideoGlassSource`, `VideoGlassSampler`, `buildLiquidGlassRenderEffect` | 417 |
+| `glass/PageGlassBackdrop.kt` | Player-style glass blur over normal Compose screens (manga reader) | `LocalPageGlassBackdrop` | 90 |
 | `glass/controls/LiquidSeekbarDrawing.kt` | Custom seekbar track, thumb, gradient, and alpha math | `glassGradientColors`, `seekbarStyleHasThumb`, `liquidSeekTrackHeightDp` | 486 |
 | `glass/controls/ViauraSlidersAndSwitches.kt` | Canonical `ViauraSlider`, `ViauraSwitch`, and `LiquidGlassVerticalBar` | `ViauraSlider`, `ViauraSwitch`, `LiquidGlassSlider`, `LiquidGlassSwitch` | 502 |
 | `theme/AccentGradientColors.kt` | Global Sky-Blue-to-Pink accent gradient state | `AccentSkyBlue`, `AccentPink`, `AccentMid`, `AccentContainerLight` | 62 |

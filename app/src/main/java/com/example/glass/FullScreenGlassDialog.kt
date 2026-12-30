@@ -22,6 +22,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -29,6 +30,9 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.findViewTreeViewModelStoreOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import com.example.R
+
+/** Window of the surrounding [FullScreenGlassDialog] (needed to hide the system bars of that window). */
+val LocalGlassDialogWindow = staticCompositionLocalOf<Window?> { null }
 
 /**
  * Full-screen non-floating translucent glass sheet dialog.
@@ -115,7 +119,8 @@ fun FullScreenGlassDialog(
                         }
                     }
                     CompositionLocalProvider(
-                        LocalOnBackPressedDispatcherOwner provides dialogRef
+                        LocalOnBackPressedDispatcherOwner provides dialogRef,
+                        LocalGlassDialogWindow provides dialogRef.window
                     ) {
                         currentContent.value()
                     }

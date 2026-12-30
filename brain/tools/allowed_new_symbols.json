@@ -3455,6 +3455,162 @@
     {
       "package": "com.example.ui.components",
       "name": "trimDiskCache"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "CONTROL"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Choice"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Choices"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FittedPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "LocalGlassDialogWindow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "LocalPageGlassBackdrop"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBackground"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBottomControls"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChaptersSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaCircle"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaCommentsSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaDirection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaIconButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaProgressBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaProgressLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaReaderContent"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaReaderSettings"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaSettingsSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaTopBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Modifier.mangaGlass"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Modifier.pageGlassBackdrop"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PROGRESS_PREFS"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SETTINGS_PREFS"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SectionLabel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Stepper"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SwitchRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "downloadMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "greyFilter"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadMangaSettings"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadSavedMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loaderScope"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "mangaChaptersDescending"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "mangaPageRatio"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "pageRatios"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "peekMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "saveMangaSettings"
     }
   ],
   "allowed_removed_symbols": [
@@ -3513,6 +3669,18 @@
     {
       "package": "com.example.ui.screens",
       "name": "PlaylistCard"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PageState"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "fetchPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadPage"
     }
   ]
 }

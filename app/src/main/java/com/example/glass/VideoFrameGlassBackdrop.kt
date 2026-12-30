@@ -277,6 +277,9 @@ internal fun buildLiquidGlassRenderEffect(
  */
 @Composable
 fun Modifier.videoGlassBackdrop(shape: Shape): Modifier {
+    // screens without a video (manga reader) blur their own Compose content with the same glass
+    val page = LocalPageGlassBackdrop.current
+    if (page != null) return pageGlassBackdrop(page, shape)
     val source = LocalVideoGlassSource.current ?: return this
     if (!LocalLiquidGlass.current || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val params = LocalLiquidGlassParams.current

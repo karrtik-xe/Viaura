@@ -23,7 +23,12 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/hls/HlsMasterPlaylistParser.kt` | Parses HLS master playlists into quality renditions | `HlsVariants` | 241 |
 | `providers/hls/HlsPlaylistModels.kt` | HLS variant, audio/sub rendition, and playlist models | `HlsVariant`, `HlsRendition`, `HlsMediaPlaylist` | 58 |
 | `providers/manga/MangaChapterDetector.kt` | Detects image-based manga/comic chapter streams | `MangaDetect` | 37 |
-| `providers/manga/MangaChapterReader.kt` | Vertical-scrolling cached manga chapter page reader | `MangaReaderScreen` | 239 |
+| `providers/manga/MangaChapterReader.kt` | Manga reader screen: gestures, paging, auto play, immersive mode | `MangaReaderScreen` | 578 |
+| `providers/manga/MangaPageLoader.kt` | Page download/decode, RAM + disk cache | `loadMangaPage` | 153 |
+| `providers/manga/MangaPageViews.kt` | Page rendering and chapter footer | `MangaPageItem` | 146 |
+| `providers/manga/MangaReaderControls.kt` | Player-glass top bar, bottom controls, progress line | `MangaTopBar` | 196 |
+| `providers/manga/MangaReaderPrefs.kt` | Reader settings and reading progress | `MangaReaderSettings` | 116 |
+| `providers/manga/MangaReaderSheets.kt` | Settings / chapters / comments sheets | `MangaSettingsSheet` | 244 |
 | `providers/model/PluginCatalogModels.kt` | Repo, plugin, catalog, metadata, skip interval, failure models | `SavedPluginRepo`, `MediaPluginInfo`, `MediaPost`, `PlaybackFailureInfo` | 166 |
 | `providers/playback/DeviceQualityCap.kt` | Holds back streams beyond the phone's hardware decoder limit (e.g. 4K on a 1080p chip) behind smooth ones | `DeviceQualityCap` | 91 |
 | `providers/playback/ParallelServerRaceProbe.kt` | Races candidate servers in parallel to pick fastest playable stream | `StreamProbe` | 378 |
@@ -73,3 +78,5 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 ## 7. Zipped Parts
 - `app/src/packed/cloudstream-lib.zip` → unpacks to `app/src/cloudstream-lib/` (`:cloudstream-lib` Gradle module, 163 files — see `07-zip-contents.md`).
 - Unit test in `app/src/packed/unit-tests-src.zip`: `providers/HlsMasterPlaylistParsingTest.kt`.
+
+- **Glass over normal content**: `glass/PageGlassBackdrop.kt` (`LocalPageGlassBackdrop`) lets `videoGlassBackdrop` blur a Compose screen (manga reader).
