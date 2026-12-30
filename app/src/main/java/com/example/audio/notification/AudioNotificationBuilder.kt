@@ -255,17 +255,6 @@ object AudioNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Action: Stop / Close
-        val stopIntent = Intent(appContext, AudioNotificationReceiver::class.java).apply {
-            action = AudioNotificationReceiver.ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getBroadcast(
-            appContext,
-            104,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val subText = if (isBuffering) {
             "Buffering • ${track.format}"
         } else if (track.artist.isNotBlank() && track.artist != "<unknown>") {
@@ -277,8 +266,6 @@ object AudioNotificationManager {
         val mediaStyle = MediaStyle()
             .setMediaSession(session.sessionToken)
             .setShowActionsInCompactView(0, 1, 2)
-            .setShowCancelButton(true)
-            .setCancelButtonIntent(stopPendingIntent)
 
         val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setStyle(mediaStyle)
@@ -306,11 +293,6 @@ object AudioNotificationManager {
                 R.drawable.viaura_arrow_right_solid,
                 "Next",
                 nextPendingIntent
-            )
-            .addAction(
-                R.drawable.viaura_close_circle,
-                "Close",
-                stopPendingIntent
             )
 
         val art = artworkBitmap ?: getCachedAudioArtwork(track)

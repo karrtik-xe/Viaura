@@ -189,6 +189,37 @@ private fun pinDialogWindowToDisplay(win: android.view.Window, view: android.vie
 }
 
 /**
+ * Returns the top inset in pixels needed to sit just below the camera cutout / status bar
+ * without double-padding or jumping on open (reads synchronously from the Activity window
+ * and subtracts the dialog window's own Y offset on screen).
+ */
+internal fun resolveDialogStatusTopPx(view: android.view.View): Int {
+    return try {
+        val actDecor = findActivity(view.context)?.window?.decorView
+        val actInsets = actDecor?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it) }
+        val rootInsets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+        val cutoutTop = maxOf(
+            actInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())?.top ?: 0,
+            rootInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout())?.top ?: 0
+        )
+        val statusTop = maxOf(
+            actInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0,
+            rootInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+        )
+        val targetTop = if (cutoutTop > 0) cutoutTop else statusTop
+        val win = findDialogWindow(view)
+        val decorLoc = IntArray(2)
+        val alreadyOffsetY = if (win != null && win.decorView.isAttachedToWindow) {
+            win.decorView.getLocationOnScreen(decorLoc)
+            decorLoc[1].coerceAtLeast(0)
+        } else 0
+        (targetTop - alreadyOffsetY).coerceAtLeast(0)
+    } catch (_: Throwable) {
+        0
+    }
+}
+
+/**
  * Returns the bottom inset in pixels reliably even inside a Dialog where fitInsetsTypes = 0 zeroes
  * Jetpack Compose's WindowInsets.navigationBars on some phones.
  */

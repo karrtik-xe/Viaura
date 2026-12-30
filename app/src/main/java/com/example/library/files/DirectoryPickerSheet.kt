@@ -202,8 +202,12 @@ fun FloatingDirectoryPickerSheet(
             currentDir.absolutePath != "/storage/emulated/0"
 
     val pickerShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
-    // App window insets (stable), not the dialog's late ones, so the picker doesn't jump on open.
-    val statusTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val hostView = LocalView.current
+    val hostDensity = LocalDensity.current
+    // Read synchronously from Activity window so nested pickers never jump up/down on open.
+    val initialTopDp = remember(hostView, hostDensity) {
+        with(hostDensity) { resolveDialogStatusTopPx(hostView).toDp() }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -226,6 +230,15 @@ fun FloatingDirectoryPickerSheet(
             )
             onDispose {}
         }
+        var pickerTopDp by remember { mutableStateOf(initialTopDp) }
+        LaunchedEffect(view) {
+            view.post {
+                val adjusted = with(hostDensity) { resolveDialogStatusTopPx(view).toDp() }
+                if (kotlin.math.abs((adjusted - pickerTopDp).value) > 1f) {
+                    pickerTopDp = adjusted
+                }
+            }
+        }
 
         BackHandler {
             if (canGoUp && parentFile != null) {
@@ -247,15 +260,14 @@ fun FloatingDirectoryPickerSheet(
                 ),
             contentAlignment = Alignment.TopCenter
         ) {
-            // Floating Island Sheet Card (floats between top selection bar and bottom bar)
+            // Floating Island Sheet Card (floats cleanly below camera cutout without jumping)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .padding(top = with(LocalDensity.current) { statusTopPx.toDp() })
-                    .padding(top = 68.dp)
+                    .padding(top = (pickerTopDp + 16.dp).coerceAtLeast(12.dp))
                     .navigationBarsPadding()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 76.dp)
+                    .padding(start = 14.dp, end = 14.dp, bottom = 24.dp)
                     .then(
                         if (alphaRatio > 0.35f) {
                             Modifier.shadow(

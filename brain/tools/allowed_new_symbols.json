@@ -3195,6 +3195,10 @@
     {
       "package": "com.example.ui.components",
       "name": "UsageLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "resolveDialogStatusTopPx"
     }
   ],
   "allowed_removed_symbols": [

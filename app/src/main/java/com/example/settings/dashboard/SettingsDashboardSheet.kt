@@ -563,8 +563,13 @@ fun SettingsSheet(
             }
         }
 
-    // Read from the app window, outside the dialog: the dialog's own insets arrive late and made the sheet jump.
-    val statusTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+    // Read synchronously from the host Activity window in unscaled density so the sheet opens
+    // right below the camera cutout with zero jump, zero double-padding, and zero shadow gap.
+    val hostView = LocalView.current
+    val initialStatusTopDp = remember(hostView, currentDensity) {
+        val px = resolveDialogStatusTopPx(hostView)
+        with(currentDensity) { px.toDp() }
+    }
 
     Dialog(
         onDismissRequest = {
@@ -585,8 +590,17 @@ fun SettingsSheet(
                 isLightStatusBars = !isDark,
                 isLightNavBars = !isDark
             )
-        
             onDispose { }
+        }
+        var sheetTopDp by remember { mutableStateOf(initialStatusTopDp) }
+        androidx.compose.runtime.LaunchedEffect(view) {
+            view.post {
+                val adjusted = resolveDialogStatusTopPx(view)
+                val nextDp = with(currentDensity) { adjusted.toDp() }
+                if (kotlin.math.abs((nextDp - sheetTopDp).value) > 1f) {
+                    sheetTopDp = nextDp
+                }
+            }
         }
         // Liquid Glass: the app behind the dashboard is blurred (Android 12+), no-op when the style is OFF
         if (windowBlurReady) LiquidDialogBlur()
@@ -621,8 +635,7 @@ fun SettingsSheet(
                         .fillMaxHeight()
                         // draw-phase translation (no re-layout of the whole dashboard on every animation frame)
                         .graphicsLayer { translationY = sheetDragOffsetY.value }
-                        .padding(top = with(LocalDensity.current) { statusTopPx.toDp() })
-                        .padding(top = 8.dp)
+                        .padding(top = (sheetTopDp + 4.dp).coerceAtLeast(0.dp))
                         // same fill as before (glassPanelColor); Liquid Glass adds the sheen + specular border
                         .glassPanelSurface(
                             RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
