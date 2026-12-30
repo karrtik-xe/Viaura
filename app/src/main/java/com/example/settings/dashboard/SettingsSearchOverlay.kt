@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
 import com.example.R
 import com.example.ui.theme.*
 import androidx.compose.animation.AnimatedVisibility
@@ -183,11 +185,10 @@ internal fun SettingsShineSpinIcon(
         tint = Color.Black,
         modifier = modifier
             .size(iconSize)
-            .graphicsLayer {
-                rotationZ = rotation.value
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
+            .graphicsLayer { rotationZ = rotation.value }
             .drawWithContent {
+                // temporary layer only while drawing (no cached offscreen layer behind the icon)
+                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
                 drawContent()
                 val w = size.width
                 val h = size.height
@@ -210,6 +211,7 @@ internal fun SettingsShineSpinIcon(
                     ),
                     blendMode = BlendMode.SrcAtop
                 )
+                drawContext.canvas.restore()
             }
     )
 }

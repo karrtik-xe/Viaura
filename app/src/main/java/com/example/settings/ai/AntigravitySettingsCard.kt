@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import kotlin.math.roundToInt
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
+import androidx.compose.foundation.shape.CircleShape
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -245,6 +250,31 @@ internal fun AntigravitySetupSection(
     }
 }
 
+/** Thin "how much of the quota is used" line. */
+@Composable
+private fun UsageLine(model: AntigravityModel, textColor: Color, showReset: Boolean = false) {
+    val used = model.used ?: return
+    val reset = remember(model.resetTime) {
+        runCatching {
+            DateTimeFormatter.ofPattern("d MMM, h:mm a").withZone(ZoneId.systemDefault())
+                .format(Instant.parse(model.resetTime))
+        }.getOrNull()
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(textColor.copy(alpha = 0.18f))) {
+            Box(
+                Modifier.fillMaxWidth(used).fillMaxHeight()
+                    .background(if (used > 0.9f) Color(0xFFEF4444) else AccentSkyBlue)
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "${(used * 100).roundToInt()}% used" + if (showReset && reset != null) " · resets $reset" else "",
+            fontSize = 10.5.sp, color = textColor
+        )
+    }
+}
+
 /** Full-width expandable model list. */
 @Composable
 internal fun AntigravityModelSection(
@@ -257,7 +287,8 @@ internal fun AntigravityModelSection(
     val context = LocalContext.current
     val ui by AntigravityHubClient.ui.collectAsState()
     var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { AntigravityHubClient.ensureModelsLoaded(context) }
+    // force on every open so the usage line is current
+    LaunchedEffect(Unit) { AntigravityHubClient.ensureModelsLoaded(context, force = true) }
 
     val chosen = ui.models.firstOrNull { it.id == settings.selectedModelId }
     val auto = "Auto (Fastest)" + (AntigravityHubClient.pickFastestModel(ui.models)?.let { " - ${it.label}" } ?: "")
@@ -271,11 +302,13 @@ internal fun AntigravityModelSection(
             trailing = if (expanded) R.drawable.viaura_list_arrow_up else R.drawable.viaura_list_arrow_down,
             onClick = { expanded = !expanded }
         )
+        (chosen ?: AntigravityHubClient.pickFastestModel(ui.models))?.let { UsageLine(it, secondaryText, showReset = true) }
         AnimatedVisibility(visible = expanded) {
             Column {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
                     items(listOf(AntigravityModel("", auto)) + ui.models, key = { it.id }) { model ->
                         val selected = model.id == (chosen?.id ?: "")
+                        Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -296,6 +329,8 @@ internal fun AntigravityModelSection(
                                     tint = AccentSkyBlue, modifier = Modifier.size(18.dp)
                                 )
                             }
+                        }
+                        if (model.id.isNotEmpty()) UsageLine(model, secondaryText)
                         }
                     }
                 }

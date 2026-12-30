@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2448**
+Total top-level declarations indexed: **2449**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -71,13 +71,13 @@ Total top-level declarations indexed: **2448**
 | `AntigravityCliManager` | object | public | `com.example.ai` | `ai/AntigravityCliManager.kt` | 234 |
 | `AntigravityCliState` | class | public | `com.example.ai` | `ai/AntigravityCliManager.kt` | 234 |
 | `AntigravityForegroundService` | class | public | `com.example.ai` | `ai/AntigravityForegroundService.kt` | 91 |
-| `AntigravityHubClient` | object | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 555 |
-| `AntigravityModel` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 555 |
-| `AntigravityModelSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 312 |
+| `AntigravityHubClient` | object | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 585 |
+| `AntigravityModel` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 585 |
+| `AntigravityModelSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
 | `AntigravityNetProxy` | class | internal | `com.example.ai` | `ai/AntigravityNetProxy.kt` | 157 |
-| `AntigravitySetupSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 312 |
-| `AntigravityTranslator` | object | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 239 |
-| `AntigravityUiState` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 555 |
+| `AntigravitySetupSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
+| `AntigravityTranslator` | object | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 240 |
+| `AntigravityUiState` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 585 |
 | `ApiKeyCrypto` | object | public | `com.example.ai` | `ai/ApiKeyKeystoreVault.kt` | 67 |
 | `ApiKeyVerificationState` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
 | `AppConfig` | typealias | public | `com.example.ui.state` | `settings/state/AppUiState.kt` | 125 |
@@ -435,7 +435,7 @@ Total top-level declarations indexed: **2448**
 | `CONTENT_KEYS` | val | private | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsTextParsers.kt *(in lyrics-providers-src.zip)*` | 353 |
 | `Context.findActivity` | fun | private | `com.example.ui.screens` | `player/screen/PinnedHeaderPanels.kt` | 376 |
 | `Context.findActivity` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 239 |
-| `Context.findActivity` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 312 |
+| `Context.findActivity` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
 | `ContinueWatchingAppWidgetProvider` | class | public | `com.example.system.widgets` | `system/widgets/ContinueWatchingAppWidgetProvider.kt` | 116 |
 | `ControlArea` | class | public | `com.example.ui.state` | `player/layout/PlayerControlLayoutModels.kt` | 533 |
 | `ControlLayoutEditor` | fun | public | `com.example.ui.components` | `player/layout/ControlLayoutEditorScreen.kt` | 886 |
@@ -518,8 +518,8 @@ Total top-level declarations indexed: **2448**
 | `detectRam` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `detectVideoOutputCapabilities` | fun | internal | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `DeviceQualityCap` | object | internal | `com.example.util.media` | `providers/playback/DeviceQualityCap.kt` | 96 |
-| `DirectoryPickerAction` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
-| `DirEntry` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
+| `DirectoryPickerAction` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 800 |
+| `DirEntry` | class | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 800 |
 | `DiscoveredLanHost` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 160 |
 | `DiwaliCream` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliMint` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
@@ -733,7 +733,7 @@ Total top-level declarations indexed: **2448**
 | `Flame` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `Float.sd` | fun | private | `com.example.ui.components` | `settings/appearance/ThemePreviewControlsCard.kt` | 352 |
 | `FloatingCircleButton` | fun | public | `com.example.ui.screens` | `player/overlay/PlayerOverlayButtonsAndFormatting.kt` | 538 |
-| `FloatingDirectoryPickerSheet` | fun | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
+| `FloatingDirectoryPickerSheet` | fun | public | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 800 |
 | `FolderBlockListManager` | object | public | `com.example.util` | `library/folders/FolderBlockList.kt` | 66 |
 | `FolderDateUtils` | object | public | `com.example.util` | `library/folders/FolderCreationTime.kt` | 69 |
 | `FolderGlyphType` | class | public | `com.example.ui.components` | `library/folders/FolderGlyphIcon.kt` | 185 |
@@ -764,7 +764,7 @@ Total top-level declarations indexed: **2448**
 | `formatCodecLabel` | fun | private | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |
 | `formatDuration` | fun | public | `com.example.ui.components` | `library/cards/VideoListItemCard.kt` | 493 |
 | `formatDuration` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
-| `FormatException` | class | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 239 |
+| `FormatException` | class | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 240 |
 | `formatFileSize` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
 | `formatFolderDuration` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
 | `formatFolderSize` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 476 |
@@ -866,13 +866,13 @@ Total top-level declarations indexed: **2448**
 | `HeaderBar` | fun | public | `com.example.ui.components` | `widgets/TopHeaderBar.kt *(in widgets-src.zip)*` | 326 |
 | `HeaderIconAction` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
 | `HeaderPillAction` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
-| `HeaderRow` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 312 |
+| `HeaderRow` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
 | `HeadInfo` | class | public | `com.example.download` | `download/http/FetchExceptionsAndTokens.kt` | 62 |
 | `heightLabel` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `heroEntry` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `hevcLevelAndTier` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
 | `hevcProfileName` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `highlighted` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `highlighted` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `HighResImage` | fun | public | `com.example.ui.components` | `widgets/FullWidthHdImage.kt *(in widgets-src.zip)*` | 163 |
 | `HighResImageLoader` | object | public | `com.example.ui.components` | `widgets/FullWidthHdImage.kt *(in widgets-src.zip)*` | 163 |
 | `hlsKey` | fun | internal | `com.example.ui.screens` | `player/screen/streams/VideoPlayerOnlineAndPluginStreams.kt` | 656 |
@@ -924,7 +924,7 @@ Total top-level declarations indexed: **2448**
 | `InlineSteppedPermissionsCard` | fun | public | `com.example.ui.components` | `app/permissions/StoragePermissionHelper.kt` | 825 |
 | `installDialogFrameSync` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 315 |
 | `InteractiveAudioScrubber` | fun | public | `com.example.ui.components` | `audio/ui/AudioSeekScrubber.kt` | 349 |
-| `isAccountError` | fun | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 239 |
+| `isAccountError` | fun | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 240 |
 | `isAppInDarkTheme` | fun | public | `com.example.ui.theme` | `theme/ViauraAppTheme.kt` | 285 |
 | `isAssFormat` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |
 | `isAtmosTrack` | fun | internal | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
@@ -932,7 +932,7 @@ Total top-level declarations indexed: **2448**
 | `isDashStream` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `isDedicatedPlaylistUrl` | fun | internal | `com.example.ui.components` | `download/ui/OnlineBatchDownloadSheet.kt` | 575 |
 | `isExtractorSubtitleMime` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `isFatalAiError` | fun | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 239 |
+| `isFatalAiError` | fun | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 240 |
 | `isHlsStream` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `isImageBasedSubtitleTrack` | fun | public | `com.example.ui.components` | `subtitles/style/SubtitleTrackKindChecks.kt` | 140 |
 | `isImageSubtitleCodec` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -949,7 +949,7 @@ Total top-level declarations indexed: **2448**
 | `isRecordingAnyBackdropLayer` | var | private | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
 | `isRemoteHttpUrl` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 989 |
 | `isRestrictedAudioPath` | fun | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
-| `isRestrictedDirectory` | fun | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
+| `isRestrictedDirectory` | fun | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 800 |
 | `isRestrictedPath` | fun | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `isSoftwareDecoder` | fun | internal | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 291 |
 | `isSupSubtitleFile` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -1220,7 +1220,7 @@ Total top-level declarations indexed: **2448**
 | `MediaWatchedTitle` | class | public | `com.example.util.media` | `providers/store/WatchedTitleHistoryStore.kt` | 81 |
 | `MediaWatchLaterRow` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderPostCards.kt` | 582 |
 | `megabytes` | fun | private | `com.example.ui.components` | `settings/advanced/AdvancedEngineSections.kt` | 514 |
-| `megabytes` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 312 |
+| `megabytes` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
 | `MegalobizProvider` | object | internal | `com.example.data.lyrics.providers` | `lyrics/providers/MegalobizLyricsScraper.kt *(in lyrics-providers-src.zip)*` | 42 |
 | `MenuActionItem` | fun | internal | `com.example.ui.components` | `player/panels/menu/PlayerMoreMenuOverflowPanel.kt` | 451 |
 | `mergeNormalSubtitleStyleFields` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -1693,7 +1693,7 @@ Total top-level declarations indexed: **2448**
 | `RecentStreamStore` | object | public | `com.example.util` | `network/stream/RecentStreamHistory.kt` | 112 |
 | `RecentThumbnails` | object | public | `com.example.util` | `network/stream/RecentStreamThumbnailFrames.kt` | 55 |
 | `RecentVideoCard` | fun | public | `com.example.ui.screens` | `library/history/RecentlyPlayedCardsAndFormatters.kt` | 756 |
-| `recommendedSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `recommendedSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `REFRESH_MORPH_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `REFRESH_PULSE_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `REFRESH_SPIN_MS` | val | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
@@ -1755,7 +1755,7 @@ Total top-level declarations indexed: **2448**
 | `resolveTrackLanguageName` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `REST_PITCH` | val | private | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `RESTRICTED_AUDIO_FOLDERS` | val | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
-| `RESTRICTED_DIR_NAMES` | val | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 795 |
+| `RESTRICTED_DIR_NAMES` | val | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 800 |
 | `RESTRICTED_FOLDER_NAMES` | val | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
 | `resyncInPlace` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `RetryPill` | fun | internal | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
@@ -1781,7 +1781,7 @@ Total top-level declarations indexed: **2448**
 | `ScrimColor` | val | internal | `com.example.ui.components` | `player/panels/PlayerPanelGlassTokens.kt` | 349 |
 | `ScrubberWaveSpec` | class | internal | `com.example.ui.screens` | `player/overlay/PlayerScrubberMarkersAndChapterPill.kt` | 421 |
 | `searchLocalDeviceSubtitles` | fun | public | `com.example.ui.components` | `subtitles/panels/SubtitleLocalAndOnlineSearchSection.kt` | 578 |
-| `searchSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `searchSettings` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SearchTextField` | fun | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | 748 |
 | `SEASON_NUMBER_RE` | val | private | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
 | `SEASON_RE` | val | private | `com.example.ui.screens` | `providers/detail/MediaDetailGrouping.kt` | 221 |
@@ -1828,23 +1828,23 @@ Total top-level declarations indexed: **2448**
 | `SettingRow` | fun | private | `com.example.ui.components` | `network/ui/NetworkBypassSettingsCard.kt` | 274 |
 | `SettingsActionCardRow` | fun | private | `com.example.ui.components` | `settings/advanced/AdvancedSettingsTabPanel.kt` | 531 |
 | `SettingsCategoryTab` | class | public | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
-| `SettingsCategoryTab.subtitle` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `SettingsCategoryTab.subtitle` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsChunkReveal` | class | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
 | `SettingsDivider` | fun | internal | `com.example.ui.components` | `settings/ai/AiSettingsRowWidgets.kt` | 370 |
 | `SettingsPageTitlePanel` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SettingsPreferencesManager` | object | public | `com.example.ui.state` | `settings/state/SettingsPreferencesStore.kt` | 847 |
-| `SettingsSearchEntry` | class | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `SettingsSearchEntry` | class | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsSearchFocus` | class | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchFocus.kt` | 94 |
-| `SettingsSearchIndex` | val | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
-| `SettingsSearchMessage` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
-| `SettingsSearchOverlay` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
-| `SettingsSearchResultRow` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
-| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 841 |
+| `SettingsSearchIndex` | val | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
+| `SettingsSearchMessage` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
+| `SettingsSearchOverlay` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
+| `SettingsSearchResultRow` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
+| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 845 |
 | `SettingsSheetGate` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
 | `SettingsSheetHandle` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SettingsSheetHeader` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SettingsSheetHostState` | class | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
-| `SettingsShineSpinIcon` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 868 |
+| `SettingsShineSpinIcon` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsTabRow` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SHARD_LIFE` | val | private | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
 | `shareCrashTxtToGitHub` | fun | private | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
@@ -2140,6 +2140,7 @@ Total top-level declarations indexed: **2448**
 | `UPLOADER_TOPIC` | val | private | `com.example.util` | `online/music/YouTubeMusicSearchService.kt` | 998 |
 | `UPLOADER_VEVO` | val | private | `com.example.util` | `online/music/YouTubeMusicSearchService.kt` | 998 |
 | `UriArchiveSource` | class | public | `com.example.util.archive` | `library/archive/ArchiveByteSources.kt` | 177 |
+| `UsageLine` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 347 |
 | `v1Base32Hash` | val | private | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `v1HexHash` | val | private | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `v2HexHash` | val | private | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
@@ -2335,7 +2336,7 @@ Total top-level declarations indexed: **2448**
 | `VideoOutputOptionsSection` | fun | private | `com.example.ui.components` | `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | 502 |
 | `VideoPlaybackRecord` | class | public | `com.example.util` | `library/history/VideoPlaybackRecordModel.kt` | 45 |
 | `VideoPlayerEngineView` | class | public | `com.example.player` | `player/xe/XeVideoEngineView.kt` | 679 |
-| `VideoPlayerLifecycleEffects` | fun | internal | `com.example.ui.screens` | `player/screen/effects/VideoPlayerLifecycleEffects.kt` | 765 |
+| `VideoPlayerLifecycleEffects` | fun | internal | `com.example.ui.screens` | `player/screen/effects/VideoPlayerLifecycleEffects.kt` | 769 |
 | `VideoPlayerOverlay` | fun | public | `com.example.ui.screens` | `player/overlay/VideoPlayerControlsOverlay.kt` | 511 |
 | `VideoPlayerOverlayHost` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerOverlayHost.kt` | 509 |
 | `VideoPlayerOverlayProps` | class | internal | `com.example.ui.screens` | `player/overlay/VideoPlayerOverlayModels.kt` | 447 |

@@ -33,7 +33,13 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-data class AntigravityModel(val id: String, val label: String)
+data class AntigravityModel(
+    val id: String,
+    val label: String,
+    /** Fraction of the current quota window already used; null when agy reports none. */
+    val used: Float? = null,
+    val resetTime: String = ""
+)
 
 data class AntigravityUiState(
     val signingIn: Boolean = false,
@@ -493,21 +499,45 @@ object AntigravityHubClient {
             }
         }
         collect(find(response, "agentModelSorts"))
-        return (order + entries.keys).distinct().mapNotNull { key ->
+        // agentModelSorts is Google's recommended list; the raw map also holds old and internal entries.
+        val curated = order.filter { it in entries }.ifEmpty { entries.keys.toList() }
+        return latestOnly(curated.distinct().mapNotNull { key ->
             val e = entries[key] ?: return@mapNotNull null
             if (e.optBoolean("disabled") || e.optBoolean("isInternal")) return@mapNotNull null
             val id = e.optString("model").ifBlank { key }
-            AntigravityModel(id, e.optString("displayName").ifBlank { e.optString("label", key) })
-        }.distinctBy { it.id }
+            val quota = e.optJSONObject("quotaInfo")
+            // proto3 omits zero, so quota info without a fraction means nothing is left
+            val used = quota?.let { (1.0 - it.optDouble("remainingFraction", 0.0)).toFloat().coerceIn(0f, 1f) }
+            AntigravityModel(
+                id, e.optString("displayName").ifBlank { e.optString("label", key) },
+                used, quota?.optString("resetTime").orEmpty()
+            )
+        }.distinctBy { it.id })
+    }
+
+    /** Keeps only the newest version of each model family (all its effort variants). */
+    private fun latestOnly(models: List<AntigravityModel>): List<AntigravityModel> {
+        val version = Regex("""(?<![\w.])\d+(\.\d+)?(?![\w.])""")
+        fun family(m: AntigravityModel) =
+            version.replace(m.label.lowercase().substringBefore('('), "").replace(Regex("""\s+"""), " ").trim()
+        fun number(m: AntigravityModel): Int {
+            val parts = version.find(m.label)?.value?.split('.') ?: return 0
+            return parts[0].toInt() * 1000 + (parts.getOrNull(1)?.toInt() ?: 0)
+        }
+        val newest = models.groupBy(::family).mapValues { (_, list) -> list.maxOf(::number) }
+        return models.filter { number(it) == newest[family(it)] }
     }
 
     private fun parseCascadeConfigs(response: JSONObject): List<AntigravityModel> {
         val configs = find(response, "clientModelConfigs") as? JSONArray ?: return emptyList()
-        return (0 until configs.length()).mapNotNull { i ->
+        return latestOnly((0 until configs.length()).mapNotNull { i ->
             val c = configs.optJSONObject(i) ?: return@mapNotNull null
             val id = c.optJSONObject("modelOrAlias")?.optString("model").orEmpty()
-            if (id.isBlank() || c.optBoolean("disabled")) null else AntigravityModel(id, c.optString("label", id))
-        }
+            if (id.isBlank() || c.optBoolean("disabled")) return@mapNotNull null
+            val quota = c.optJSONObject("quotaInfo")
+            val used = quota?.let { (1.0 - it.optDouble("remainingFraction", 0.0)).toFloat().coerceIn(0f, 1f) }
+            AntigravityModel(id, c.optString("label", id), used, quota?.optString("resetTime").orEmpty())
+        })
     }
 
     suspend fun fetchModels(context: Context, force: Boolean): List<AntigravityModel> = withContext(Dispatchers.IO) {

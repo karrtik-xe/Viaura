@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.statusBars
 import com.example.ui.theme.Neutral
 import com.example.ui.theme.*
 import android.content.Intent
@@ -562,6 +563,9 @@ fun SettingsSheet(
             }
         }
 
+    // Read from the app window, outside the dialog: the dialog's own insets arrive late and made the sheet jump.
+    val statusTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+
     Dialog(
         onDismissRequest = {
             dismissWithAnimation()
@@ -617,7 +621,7 @@ fun SettingsSheet(
                         .fillMaxHeight()
                         // draw-phase translation (no re-layout of the whole dashboard on every animation frame)
                         .graphicsLayer { translationY = sheetDragOffsetY.value }
-                        .statusBarsPadding()
+                        .padding(top = with(LocalDensity.current) { statusTopPx.toDp() })
                         .padding(top = 8.dp)
                         // same fill as before (glassPanelColor); Liquid Glass adds the sheen + specular border
                         .glassPanelSurface(

@@ -700,7 +700,9 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
             if (channelBarsOn) showTypes = allTypes
             if (showTypes != 0) insetsController.show(showTypes) else insetsController.hide(allTypes)
             val landscapeBarsHidden = state.isLandscape && !uiState.playerSettings.showStatusBar && !uiState.playerSettings.showNavigationBar
-            WindowCompat.setDecorFitsSystemWindows(window, if (channelBarsOn || landscapeBarsHidden) false else uiState.playerSettings.safeAreaWindow)
+            // Android 15+ always drew edge-to-edge while targetSdk was 36; targetSdk 28 lost that, so keep it here.
+            val edgeToEdge = channelBarsOn || landscapeBarsHidden || Build.VERSION.SDK_INT >= 35
+            WindowCompat.setDecorFitsSystemWindows(window, if (edgeToEdge) false else uiState.playerSettings.safeAreaWindow)
         }
         onDispose { /* insets are re-applied above on the next key change; nothing to tear down here */ }
     }
@@ -720,6 +722,8 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
                 if (win != null) {
                     val insetsController = WindowCompat.getInsetsController(win, win.decorView)
                     insetsController.show(WindowInsetsCompat.Type.systemBars())
+                    // the rest of the app always draws behind the status / navigation bars
+                    WindowCompat.setDecorFitsSystemWindows(win, false)
                     val lp = win.attributes
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                     win.attributes = lp

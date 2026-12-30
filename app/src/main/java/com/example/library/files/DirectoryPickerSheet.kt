@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import com.example.ui.theme.Neutral
 
 import android.content.Context
@@ -200,6 +202,9 @@ fun FloatingDirectoryPickerSheet(
             currentDir.absolutePath != "/storage/emulated/0"
 
     val pickerShapeEpoch = remember { com.example.ui.components.ExpressiveShapeClock.next() }
+    // App window insets (stable), not the dialog's late ones, so the picker doesn't jump on open.
+    val statusTopPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -247,7 +252,7 @@ fun FloatingDirectoryPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight()
-                    .statusBarsPadding()
+                    .padding(top = with(LocalDensity.current) { statusTopPx.toDp() })
                     .padding(top = 68.dp)
                     .navigationBarsPadding()
                     .padding(start = 14.dp, end = 14.dp, bottom = 76.dp)

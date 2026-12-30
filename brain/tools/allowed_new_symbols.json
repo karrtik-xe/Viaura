@@ -3191,6 +3191,10 @@
     {
       "package": "com.example.ui.components",
       "name": "megabytes"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "UsageLine"
     }
   ],
   "allowed_removed_symbols": [

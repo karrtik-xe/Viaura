@@ -112,6 +112,7 @@ internal object AntigravityTranslator {
             }
         } finally {
             AntigravityForegroundService.release(context)
+            AntigravityHubClient.ensureModelsLoaded(context, force = true) // refresh the usage line
         }
     }
 
