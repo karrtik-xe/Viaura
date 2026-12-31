@@ -49,7 +49,7 @@ data class MangaBubble(
 
 object MangaPageTranslator {
     private const val CACHE_DIR = "manga_translations"
-    private const val MAX_IMAGE_DIM = 1280
+    private const val MAX_IMAGE_DIM = 1600
     private const val JPEG_QUALITY = 82
     private const val CHUNK_MAX_HEIGHT_RATIO = 2.4f
     private const val CHUNK_OVERLAP_PX = 140
@@ -57,7 +57,7 @@ object MangaPageTranslator {
     private const val MAX_CHUNKS_PER_PAGE = 8
     private const val PAGES_PER_REQUEST = 3
     private const val PARALLEL_REQUESTS = 2
-    private const val CACHE_VERSION = "v3"
+    private const val CACHE_VERSION = "v4"
     private const val MAX_CACHE_BYTES = 24L * 1024L * 1024L
 
     private val ramCache = ConcurrentHashMap<String, List<MangaBubble>>()
@@ -150,7 +150,12 @@ object MangaPageTranslator {
         runCatching { File(context.filesDir, CACHE_DIR).deleteRecursively() }
     }
 
-    private class ScannedPage(val url: String, val bytes: ByteArray, val ocr: OcrPage?)
+    private class ScannedPage(val url: String, val bytes: ByteArray, val ocr: OcrPage?) {
+        /** On-device OCR misses much vertical Japanese / Chinese lettering, so the AI reads those pages itself. */
+        val needsImage: Boolean
+            get() = ocr == null || ocr.bubbles.isEmpty() ||
+                ocr.script == MangaScript.JAPANESE || ocr.script == MangaScript.CHINESE
+    }
 
     /**
      * Translates [pageUrls] in the given order. Reading and OCR run ahead of the AI requests; the first page is sent
@@ -224,7 +229,7 @@ object MangaPageTranslator {
             }
         }
         for (page in scanned) {
-            if (page.ocr == null || page.ocr.bubbles.isEmpty()) {
+            if (page.needsImage) {
                 flush()
                 batch.add(page)
                 flush()
@@ -244,7 +249,7 @@ object MangaPageTranslator {
         val langCode = settings.mangaTargetLanguageCode
         val language = TranslateLanguages.ALL.firstOrNull { it.code == langCode }?.label ?: langCode
         val single = pages.singleOrNull()
-        if (single != null && (single.ocr == null || single.ocr.bubbles.isEmpty())) {
+        if (single != null && single.needsImage) {
             return@withContext listOf(single.url to translateAsImage(context, single.bytes, language, settings))
         }
         val bubbles = pages.flatMap { it.ocr?.bubbles.orEmpty() }
@@ -329,12 +334,17 @@ object MangaPageTranslator {
     private fun buildPrompt(targetLanguageLabel: String, customPrompt: String): String = buildString {
         append("You are an expert manga/manhwa/comic translator. ")
         append("Auto-detect the source language on this page (Japanese, Korean, Chinese, English, or any other language). ")
-        append("Find EVERY readable speech bubble, thought bubble, narration box, and dialogue caption containing text. ")
-        append("Skip tiny watermarks, page numbers, and pure artwork without text. ")
+        append("Find EVERY piece of dialogue and narration and do not skip any: speech and thought bubbles, narration boxes, ")
+        append("small handwritten asides, text outside bubbles, and very short lines of one or two characters. ")
+        append("Japanese and Chinese are usually written vertically, read right to left. Furigana belongs to its text: ")
+        append("include it inside the box and do not translate it separately. ")
+        append("Skip watermarks, page numbers and drawn sound effects. ")
         append("Translate each bubble naturally into $targetLanguageLabel while preserving tone, pronouns, and character voice. ")
         if (customPrompt.isNotBlank()) {
             append("User translation rules: ${customPrompt.trim()} ")
         }
+        append("No source-language text may remain in a translation. Write every word, including names, honorifics and ")
+        append("loan words, in the native script of $targetLanguageLabel unless the user rules say otherwise. ")
         append("Return bounding boxes as integer coordinates normalized to 0..1000 relative to THIS image: [ymin, xmin, ymax, xmax]. ")
         append("Place each box tightly INSIDE the speech bubble text area (not covering the bubble border). ")
         append("Do not use any tools. Reply with ONLY valid JSON (no markdown, no explanation): ")

@@ -146,7 +146,7 @@ internal object MangaPageOcr {
         val latin = read(MangaScript.LATIN).count { it in 'a'..'z' || it in 'A'..'Z' }
         val japanese = read(MangaScript.JAPANESE)
         val kana = japanese.count { it.code in 0x3040..0x30FF }
-        if (kana >= 6 && kana > latin / 2) return MangaScript.JAPANESE
+        if ((kana >= 6 && kana > latin / 2) || (kana >= 3 && kana > latin)) return MangaScript.JAPANESE
         if (latin >= 40) return MangaScript.LATIN
         val hangul = read(MangaScript.KOREAN).count { it.code in 0xAC00..0xD7A3 }
         if (hangul >= 6) return MangaScript.KOREAN

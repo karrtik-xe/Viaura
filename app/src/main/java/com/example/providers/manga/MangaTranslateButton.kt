@@ -22,13 +22,11 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,10 +46,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.screens.GlassIconTint
 import com.example.ui.screens.getEffectiveGlassBg
@@ -120,13 +116,17 @@ internal fun MangaFloatingTranslateButton(
         }
 
         val scale by animateFloatAsState(if (dragging) 1.1f else 1f, tween(140), label = "mangaTransBtnScale")
-        val progress = if (totalPages > 0) (donePages.toFloat() / totalPages).coerceIn(0f, 1f) else 0f
-        val smoothProgress by animateFloatAsState(progress, tween(450), label = "mangaTransProg")
+        // one slow turn of the page ring, and a breathing glow on the segment being translated
         val spinTransition = rememberInfiniteTransition(label = "mangaTransSpin")
         val spin by spinTransition.animateFloat(
             initialValue = 0f, targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart),
             label = "spin"
+        )
+        val pulse by spinTransition.animateFloat(
+            initialValue = 0.25f, targetValue = 0.75f,
+            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            label = "pulse"
         )
 
         AnimatedVisibility(
@@ -171,13 +171,22 @@ internal fun MangaFloatingTranslateButton(
                 ) {
                     if (translating) {
                         Canvas(modifier = Modifier.size(btnSize - 4.dp)) {
-                            val strokeW = 2.4.dp.toPx()
+                            val strokeW = 2.6.dp.toPx()
                             val arcSize = Size(size.width - strokeW, size.height - strokeW)
                             val topLeft = Offset(strokeW / 2f, strokeW / 2f)
-                            val stroke = Stroke(strokeW, cap = StrokeCap.Round)
-                            drawArc(AccentSkyBlue.copy(alpha = 0.2f), 0f, 360f, false, topLeft, arcSize, style = stroke)
-                            drawArc(AccentSkyBlue, -90f, 360f * smoothProgress, false, topLeft, arcSize, style = stroke)
-                            drawArc(AccentSkyBlue.copy(alpha = 0.55f), spin - 90f, 32f, false, topLeft, arcSize, style = stroke)
+                            // one segment per page; it lights up when that page is done
+                            val segments = totalPages.coerceAtLeast(1)
+                            val step = 360f / segments
+                            val gap = if (segments == 1) 0f else minOf(6f, step * 0.3f)
+                            val stroke = Stroke(strokeW, cap = StrokeCap.Butt)
+                            repeat(segments) { i ->
+                                val color = when {
+                                    i < donePages -> AccentSkyBlue
+                                    i == donePages -> AccentSkyBlue.copy(alpha = pulse)
+                                    else -> AccentSkyBlue.copy(alpha = 0.18f)
+                                }
+                                drawArc(color, spin - 90f + i * step + gap / 2f, step - gap, false, topLeft, arcSize, style = stroke)
+                            }
                         }
                     }
                     StyledIcon(
@@ -188,17 +197,6 @@ internal fun MangaFloatingTranslateButton(
                     )
                 }
 
-                if (translating && totalPages > 0) {
-                    Text(
-                        text = "$donePages/$totalPages",
-                        color = AccentSkyBlue,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .offset(y = 14.dp)
-                            .padding(horizontal = 4.dp)
-                    )
-                }
             }
         }
     }

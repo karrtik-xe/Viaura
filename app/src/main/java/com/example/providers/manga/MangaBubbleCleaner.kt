@@ -251,7 +251,7 @@ private fun findLettering(slices: List<Bitmap>, pageW: Int, pageH: Int, guess: R
     for (i in count.indices) if (count[i] > count[best]) best = i
     val bg = pixels.first { bucket(it) == best }
     // letters are measured against the page width, so a bad guess height does not matter
-    val maxLetter = max(24, pageW / 18)
+    val maxLetter = max(24, pageW / 12)
     val seen = BooleanArray(w * h)
     val queue = IntArray(w * h)
     val shapes = ArrayList<Rect>()
@@ -284,7 +284,11 @@ private fun findLettering(slices: List<Bitmap>, pageW: Int, pageH: Int, guess: R
     if (picked.isEmpty()) return null
     val heights = picked.map { it.height() }.sorted()
     val letterH = heights[heights.size * 3 / 4].coerceAtLeast(max(6, pageW / 70))
-    val rest = (shapes - picked.toSet()).toMutableList()
+    // never wander far from the guess, or dotted shading would be taken for lettering
+    val limit = Rect(guess).apply { inset(-(guess.width() * 3 / 10), -(guess.height() * 3 / 10)) }
+    val rest = (shapes - picked.toSet())
+        .filter { limit.contains((it.left + it.right) / 2, (it.top + it.bottom) / 2) }
+        .toMutableList()
     var index = 0
     while (index < picked.size) {
         val near = Rect(picked[index]).apply { inset(-(letterH * 3 / 4), -(letterH * 3 / 4)) }
