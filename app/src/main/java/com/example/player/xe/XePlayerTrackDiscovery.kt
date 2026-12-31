@@ -97,7 +97,9 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
                     val override = TrackSelectionOverride(group.mediaTrackGroup, listOf(tIdx))
                     audioOverrideMap[id] = override
                     exoTrackMapping[id] = XeTrackBinding(id, C.TRACK_TYPE_AUDIO, gIdx, tIdx, false)
-                    val wantSelectExt = extEntry != null && (pendingSelectExternalAudioId == id || selectedAudioTrackIdInternal == id)
+                    val wantSelectExt = extEntry != null &&
+                        !decoderPolicy.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO) &&
+                        (pendingSelectExternalAudioId == id || selectedAudioTrackIdInternal == id)
                     if (wantSelectExt && !isSelectedInExo) {
                         p.trackSelectionParameters = p.trackSelectionParameters
                             .buildUpon()
@@ -192,8 +194,12 @@ private fun ViauraPlayerController.refreshTracksAndChaptersNow() {
         }
 }
 
-internal fun ViauraPlayerController.setAudioTrackImpl(trackId: Int) {
+internal fun ViauraPlayerController.setAudioTrackImpl(trackId: Int, userInitiated: Boolean = true) {
+    if (!userInitiated && decoderPolicy.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)) {
+        return
+    }
     if (onlineStreamMode && onlineAudioSources.isNotEmpty() && trackId in 1..onlineAudioSources.size) {
+        if (userInitiated) decoderPolicy.disabledTrackTypes.remove(C.TRACK_TYPE_AUDIO)
         val newIdx = trackId - 1
         val switchingBackFromExternal = externalAudios.any { it.id == selectedAudioTrackIdInternal }
         if (newIdx != onlineAudioSelectedIndex || switchingBackFromExternal) {
@@ -223,6 +229,18 @@ internal fun ViauraPlayerController.setAudioTrackImpl(trackId: Int) {
     }
 
     val override = audioOverrideMap[trackId] ?: return
+    if (!userInitiated) {
+        val candidateFmt = override.mediaTrackGroup.let { g ->
+            override.trackIndices.firstOrNull()?.let { g.getFormat(it) }
+        }
+        val key = audioFormatIdentityKey(candidateFmt)
+        if (key != null && decoderPolicy.failedAudioFormatKeys.contains(key)) {
+            return
+        }
+    } else {
+        decoderPolicy.disabledTrackTypes.remove(C.TRACK_TYPE_AUDIO)
+        decoderPolicy.failedAudioFormatKeys.clear()
+    }
     selectedAudioTrackIdInternal = trackId
     mainHandler.post {
         val p = exoPlayer ?: return@post
@@ -374,8 +392,18 @@ private fun formatCodecLabel(mime: String): String = when (mime.lowercase()) {
     MimeTypes.AUDIO_VORBIS.lowercase() -> "Vorbis"
     MimeTypes.AUDIO_AC3.lowercase() -> "AC3"
     MimeTypes.AUDIO_E_AC3.lowercase() -> "EAC3"
+    MimeTypes.AUDIO_E_AC3_JOC.lowercase() -> "EAC3 Atmos"
+    MimeTypes.AUDIO_TRUEHD.lowercase() -> "TrueHD"
     MimeTypes.AUDIO_DTS.lowercase() -> "DTS"
+    MimeTypes.AUDIO_DTS_HD.lowercase() -> "DTS-HD"
+    MimeTypes.AUDIO_DTS_X.lowercase() -> "DTS:X"
     MimeTypes.AUDIO_FLAC.lowercase() -> "FLAC"
+    MimeTypes.AUDIO_ALAC.lowercase() -> "ALAC"
+    MimeTypes.AUDIO_AMR_NB.lowercase() -> "AMR"
+    MimeTypes.AUDIO_AMR_WB.lowercase() -> "AMR-WB"
+    MimeTypes.AUDIO_MLAW.lowercase(), MimeTypes.AUDIO_ALAW.lowercase() -> "G.711"
     MimeTypes.AUDIO_MPEG.lowercase() -> "MP3"
+    MimeTypes.AUDIO_MPEG_L2.lowercase() -> "MP2"
+    MimeTypes.AUDIO_MPEG_L1.lowercase() -> "MP1"
     else -> mime.substringAfter('/').uppercase()
 }

@@ -412,7 +412,7 @@ class ViauraPlayerController {
     fun setVideoFilterAndAdjustments(preset: VideoFilterPreset, manual: ManualVideoAdjustments, immediate: Boolean = false) =
         setVideoFilterAndAdjustmentsImpl(preset, manual, immediate)
 
-    fun setAudioTrack(trackId: Int) = setAudioTrackImpl(trackId)
+    fun setAudioTrack(trackId: Int, userInitiated: Boolean = true) = setAudioTrackImpl(trackId, userInitiated)
     fun setSubtitleTrack(trackId: Int) = setSubtitleTrackImpl(trackId)
     fun selectSubtitleTracksAtomic(primaryTrackId: Int, secondaryTrackId: Int) =
         selectSubtitleTracksAtomicImpl(primaryTrackId, secondaryTrackId)

@@ -35,7 +35,13 @@ internal class DecoderPolicy {
     val blacklist: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val triedNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val disabledTrackTypes: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    /** Audio tracks that failed decoding during this media item (skipped by automatic selection). */
+    val failedAudioFormatKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile var preferSoftware: Boolean = false
+    /** True after a system MediaCodec audio decoder fails so FFmpeg runs before MediaCodec. */
+    @Volatile var preferFfmpegAudio: Boolean = false
+    /** True after AudioTrack rejects multichannel (>2ch) PCM so stereo downmix is enabled. */
+    @Volatile var forceStereoDownmix: Boolean = false
     @Volatile var syncCodecQueueing: Boolean = false
     @Volatile var retries: Int = 0
     /** Chunk jumps (ms) past a damaged spot of a local file when a chunk/container can't be read there; small steps first. */
@@ -44,12 +50,16 @@ internal class DecoderPolicy {
     @Volatile var skipAheadCount: Int = 0
 
     fun isDirty(): Boolean =
-        retries > 0 || skipAheadCount > 0 || syncCodecQueueing || blacklist.isNotEmpty() || disabledTrackTypes.isNotEmpty()
+        retries > 0 || skipAheadCount > 0 || syncCodecQueueing || preferFfmpegAudio || forceStereoDownmix ||
+            blacklist.isNotEmpty() || disabledTrackTypes.isNotEmpty() || failedAudioFormatKeys.isNotEmpty()
 
     fun reset() {
         blacklist.clear()
         triedNames.clear()
         disabledTrackTypes.clear()
+        failedAudioFormatKeys.clear()
+        preferFfmpegAudio = false
+        forceStereoDownmix = false
         syncCodecQueueing = false
         retries = 0
         skipAheadCount = 0
@@ -80,13 +90,18 @@ internal class DecoderFailure(
     val codecNames: List<String>,
     val trackType: Int,
     val mimeType: String?,
-    val isDecoderError: Boolean
+    val isDecoderError: Boolean,
+    val isFormatUnsupported: Boolean = false,
+    val isAudioTrackError: Boolean = false,
+    val rendererFormat: androidx.media3.common.Format? = null
 )
 
 @OptIn(UnstableApi::class)
 internal fun analyzeDecoderFailure(error: PlaybackException): DecoderFailure {
     val names = LinkedHashSet<String>()
     var mime: String? = null
+    val isAudioTrack = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+        error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
     var isDecoder = when (error.errorCode) {
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FAILED,
@@ -114,10 +129,28 @@ internal fun analyzeDecoderFailure(error: PlaybackException): DecoderFailure {
         t = if (next === cur) null else next
         depth++
     }
-    val rendererMime = (error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType
+    val exoErr = error as? ExoPlaybackException
+    val rendererFmt = exoErr?.rendererFormat
+    val rendererMime = rendererFmt?.sampleMimeType
     val finalMime = rendererMime ?: mime
-    val type = if (finalMime != null) MimeTypes.getTrackType(finalMime) else C.TRACK_TYPE_UNKNOWN
-    return DecoderFailure(names.toList(), type, finalMime, isDecoder)
+    val type = when {
+        isAudioTrack -> C.TRACK_TYPE_AUDIO
+        finalMime != null -> MimeTypes.getTrackType(finalMime)
+        else -> C.TRACK_TYPE_UNKNOWN
+    }
+    val fmtUnsupported = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+        (exoErr != null && exoErr.type == ExoPlaybackException.TYPE_RENDERER &&
+            exoErr.rendererFormatSupport != C.FORMAT_HANDLED &&
+            exoErr.rendererFormatSupport != C.FORMAT_EXCEEDS_CAPABILITIES)
+    return DecoderFailure(
+        codecNames = names.toList(),
+        trackType = type,
+        mimeType = finalMime,
+        isDecoderError = isDecoder,
+        isFormatUnsupported = fmtUnsupported,
+        isAudioTrackError = isAudioTrack,
+        rendererFormat = rendererFmt
+    )
 }
 
 /** True for container/parser/chunk errors including IllegalStateException ("No valid ..."), EOF, or out-of-range reads. */
@@ -213,7 +246,84 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
     // continue at the next clean key frame. Only when that does not apply the decoder ladder below runs.
     if (trySkipDamagedSpot(error, player, f, resumeAt)) return true
 
-    if (f.isDecoderError) {
+    if (f.isAudioTrackError || (f.isDecoderError && f.trackType == C.TRACK_TYPE_AUDIO)) {
+        val failedFmt = f.rendererFormat ?: player.audioFormat
+        val ctx = view.context.applicationContext
+        if (f.isAudioTrackError && !policy.forceStereoDownmix && (failedFmt?.channelCount ?: 0) > 2) {
+            policy.forceStereoDownmix = true
+            Log.w(FB_TAG, "AudioTrack failed on ${failedFmt?.channelCount}ch PCM (${f.mimeType}); retrying with stereo downmix")
+        } else if (f.isDecoderError) {
+            var progress = false
+            for (n in f.codecNames) {
+                policy.triedNames.add(n)
+                if (policy.blacklist.add(n)) progress = true
+            }
+            val remaining = remainingDecoders(f.mimeType, policy)
+            val canTryAnotherSystem = progress && (remaining == null || remaining > 0)
+            val canTryFfmpeg = !policy.preferFfmpegAudio && isFfmpegAudioFormatSupported(f.mimeType)
+            if (canTryAnotherSystem) {
+                localFallbackStage = maxOf(localFallbackStage, 1)
+                Log.w(FB_TAG, "Audio decoder ${f.codecNames} failed for ${f.mimeType}; trying next system decoder ($remaining left)")
+            } else if (canTryFfmpeg) {
+                policy.preferFfmpegAudio = true
+                policy.blacklist.clear()
+                localFallbackStage = maxOf(localFallbackStage, 1)
+                Log.w(FB_TAG, "System audio decoder unavailable/failed for ${f.mimeType}; switching to built-in FFmpeg audio decoder")
+            } else if (!policy.syncCodecQueueing && f.codecNames.isNotEmpty()) {
+                policy.syncCodecQueueing = true
+                policy.blacklist.clear()
+                localFallbackStage = 2
+                Log.w(FB_TAG, "All audio decoders failed for ${f.mimeType}; retrying in MediaCodec synchronous mode")
+            } else {
+                audioFormatIdentityKey(failedFmt)?.let { policy.failedAudioFormatKeys.add(it) }
+                val alt = findAlternativePlayableAudioTrack(player, policy, failedFmt)
+                if (alt != null) {
+                    val (override, altLabel) = alt
+                    policy.retries++
+                    Log.w(FB_TAG, "Audio track ${f.mimeType} unusable; switching to '$altLabel'")
+                    try {
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .addOverride(override)
+                            .build()
+                        player.seekTo(resumeAt)
+                        player.prepare()
+                        if (_playWhenReady.value) player.play()
+                    } catch (_: Throwable) {}
+                    mainHandler.post {
+                        try {
+                            Toast.makeText(ctx, "Audio format not supported - switched to $altLabel", Toast.LENGTH_SHORT).show()
+                        } catch (_: Throwable) {}
+                    }
+                    return true
+                } else if (policy.disabledTrackTypes.add(C.TRACK_TYPE_AUDIO)) {
+                    localFallbackStage = 3
+                    Log.w(FB_TAG, "Audio decoder unusable on this device (${f.mimeType}); playing without sound")
+                    mainHandler.post {
+                        try {
+                            Toast.makeText(ctx, "Audio format not supported by this device's decoders - playing without sound", Toast.LENGTH_LONG).show()
+                        } catch (_: Throwable) {}
+                    }
+                } else {
+                    return false
+                }
+            }
+        } else {
+            audioFormatIdentityKey(failedFmt)?.let { policy.failedAudioFormatKeys.add(it) }
+            if (policy.disabledTrackTypes.add(C.TRACK_TYPE_AUDIO)) {
+                localFallbackStage = 3
+                Log.w(FB_TAG, "AudioTrack unusable (${error.errorCodeName}); playing without sound")
+                mainHandler.post {
+                    try {
+                        Toast.makeText(ctx, "Audio output unavailable for this format - playing without sound", Toast.LENGTH_LONG).show()
+                    } catch (_: Throwable) {}
+                }
+            } else {
+                return false
+            }
+        }
+    } else if (f.isDecoderError) {
         var progress = false
         for (n in f.codecNames) {
             policy.triedNames.add(n)
@@ -229,10 +339,11 @@ internal fun ViauraPlayerController.tryLocalPlaybackFallback(
             policy.blacklist.clear()
             localFallbackStage = 2
             Log.w(FB_TAG, "All decoders failed for ${f.mimeType}; retrying in MediaCodec synchronous mode")
-        } else if (recovery.frameCounter.get() > recovery.framesAtMedia &&
+        } else if (!f.isFormatUnsupported &&
+            recovery.frameCounter.get() > recovery.framesAtMedia &&
             trySkipDamagedSpot(error, player, f, resumeAt, force = true)
         ) {
-            // frames of this file were already shown: it is damaged data, never switch the track off for it
+            // frames of this file were already shown: it is damaged video data, never switch the video track off for it
             policy.blacklist.clear()
             return true
         } else if ((f.trackType == C.TRACK_TYPE_VIDEO || f.trackType == C.TRACK_TYPE_AUDIO) &&

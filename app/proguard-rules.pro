@@ -92,6 +92,9 @@
 # yt-dlp bridge: driven by name for child processes, never reflectively renamed.
 -keep class com.example.ytdlp.** { *; }
 
+# Built-in FFmpeg software audio decoder (org.jellyfin.media3:media3-ffmpeg-decoder)
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+
 # ML Kit text recognition (manga translation): its components are created by reflection. AGP 9 (strict full mode) no
 # longer keeps default constructors implicitly, so without these the release build cannot start the recognizer.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

@@ -482,7 +482,7 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
             if (rememberedTrack != null) {
                 if (!rememberedTrack.isSelected || rememberedTrack.id != state.selectedAudioTrackId) {
                     state.selectedAudioTrackId = rememberedTrack.id
-                    controller.setAudioTrack(rememberedTrack.id)
+                    controller.setAudioTrack(rememberedTrack.id, userInitiated = false)
                 }
                 return@LaunchedEffect
             }
@@ -490,7 +490,7 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
             if (sessionTrack != null) {
                 if (!sessionTrack.isSelected || sessionTrack.id != state.selectedAudioTrackId) {
                     state.selectedAudioTrackId = sessionTrack.id
-                    controller.setAudioTrack(sessionTrack.id)
+                    controller.setAudioTrack(sessionTrack.id, userInitiated = false)
                 }
                 return@LaunchedEffect
             }
@@ -522,7 +522,7 @@ internal fun VideoPlayerLifecycleEffects(state: VideoPlayerScreenState) {
             }
             if (bestTrack != null && (bestTrack.id != state.selectedAudioTrackId || !bestTrack.isSelected)) {
                 state.selectedAudioTrackId = bestTrack.id
-                controller.setAudioTrack(bestTrack.id)
+                controller.setAudioTrack(bestTrack.id, userInitiated = false)
             }
         }
     }

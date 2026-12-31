@@ -209,6 +209,15 @@ internal fun ViauraPlayerController.installSmartPlaybackHooks(player: ExoPlayer,
             s.decoderName = decoderName
         }
 
+        override fun onAudioDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long
+        ) {
+            Log.i(SR_TAG, "Audio decoder initialized: $decoderName")
+        }
+
         override fun onAudioSinkError(
             eventTime: AnalyticsListener.EventTime,
             audioSinkError: Exception
@@ -554,7 +563,8 @@ internal fun ViauraPlayerController.smartRecoverFromPlayerError(
     path: String
 ): Boolean {
     if (!isNetworkSource() || path.isBlank()) return false
-    if (analyzeDecoderFailure(error).isDecoderError) {
+    val f = analyzeDecoderFailure(error)
+    if (f.isDecoderError || f.isAudioTrackError) {
         return tryLocalPlaybackFallback(error, player, path)
     }
     when (error.errorCode) {
@@ -607,12 +617,16 @@ internal fun ViauraPlayerController.trySkipDamagedSpot(
     if (isReleased) return false
     val s = recovery
     val code = error.errorCode
+    // Audio decoder / AudioTrack / unsupported format errors can never be fixed by skipping video timestamps.
+    if (failure.isAudioTrackError || (failure.isDecoderError && failure.trackType == C.TRACK_TYPE_AUDIO)) return false
     val incompatible = code == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
         code == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
-        code == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+        code == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+        failure.isFormatUnsupported
+    if (incompatible) return false
     val playedBefore = s.frameCounter.get() - s.framesAtLoad >= 12L ||
         (mediaReady && resumeAt - lastLoadStartMs >= 1_500L)
-    val corruptDecode = failure.isDecoderError && !incompatible && (playedBefore || s.damageSkipsTotal < 12 || force)
+    val corruptDecode = failure.isDecoderError && (playedBefore || s.damageSkipsTotal < 12 || force)
     val damagedContainer = !failure.isDecoderError && isChunkOrContainerError(error)
     if (!force && !corruptDecode && !damagedContainer) return false
 

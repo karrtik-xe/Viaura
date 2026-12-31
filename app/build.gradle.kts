@@ -220,6 +220,8 @@ dependencies {
   implementation(libs.androidx.media3.common)
   implementation(libs.androidx.media3.ui)
   implementation(libs.androidx.media3.datasource.okhttp)
+  // Built-in FFmpeg software audio decoder (E-AC-3, AC-3, DTS, DTS-HD, TrueHD, ALAC, FLAC, Opus, Vorbis, etc.)
+  implementation(libs.jellyfin.media3.ffmpeg.decoder)
   // Torrent DOWNLOAD only (no playback / streaming): libtorrent4j session + one native lib per ABI.
   implementation(libs.libtorrent4j)
   implementation(libs.libtorrent4j.android.arm64)

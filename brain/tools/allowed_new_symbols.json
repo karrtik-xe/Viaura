@@ -3823,6 +3823,38 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
+    },
+    {
+      "package": "com.example.player",
+      "name": "AUDIO_DEC_TAG"
+    },
+    {
+      "package": "com.example.player",
+      "name": "ViauraStereoDownmixProcessor"
+    },
+    {
+      "package": "com.example.player",
+      "name": "arrangeViauraAudioRenderers"
+    },
+    {
+      "package": "com.example.player",
+      "name": "audioFormatIdentityKey"
+    },
+    {
+      "package": "com.example.player",
+      "name": "findAlternativePlayableAudioTrack"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isAudioFormatDecoderSupported"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isFfmpegAudioAvailable"
+    },
+    {
+      "package": "com.example.player",
+      "name": "isFfmpegAudioFormatSupported"
     }
   ],
   "allowed_removed_symbols": [

@@ -10,7 +10,6 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -25,9 +24,6 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -37,7 +33,6 @@ import com.example.util.NetworkBypass
 import com.example.util.StreamRequestOptions
 import io.github.xe.AssExtractorsFactory
 import io.github.xe.AssHandler
-import io.github.xe.AssRenderersFactory
 import io.github.xe.AssSubtitleParserFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,71 +52,6 @@ private const val XE_TAG = "ViauraXeEngine"
  * Feature: Media3 Xe Engine. Entry point: ViauraPlayerController (player/xe/XePlayerEngineController.kt).
  * Documented in: brain/categories/player-xe-engine.md.
  */
-
-@OptIn(UnstableApi::class)
-private class PassthroughGuardedAudioSink(
-    private val delegate: AudioSink,
-    private val passthroughEnabled: Boolean,
-    private val allowedFormats: Set<String>
-) : ForwardingAudioSink(delegate) {
-    private fun isFormatAllowed(format: Format): Boolean {
-        val mime = format.sampleMimeType.orEmpty().lowercase()
-        if (mime.isBlank() || mime == MimeTypes.AUDIO_RAW.lowercase()) return true
-        if (!passthroughEnabled) return false
-        val key = when (mime) {
-            MimeTypes.AUDIO_AC3.lowercase() -> "ac3"
-            MimeTypes.AUDIO_E_AC3.lowercase(), MimeTypes.AUDIO_E_AC3_JOC.lowercase() -> "eac3"
-            MimeTypes.AUDIO_DTS.lowercase() -> "dts"
-            MimeTypes.AUDIO_DTS_HD.lowercase(), MimeTypes.AUDIO_DTS_X.lowercase() -> "dts-hd"
-            MimeTypes.AUDIO_TRUEHD.lowercase() -> "truehd"
-            else -> return false
-        }
-        return allowedFormats.contains(key) || (key == "dts-hd" && allowedFormats.contains("dts"))
-    }
-
-    override fun supportsFormat(format: Format): Boolean =
-        isFormatAllowed(format) && delegate.supportsFormat(format)
-
-    override fun getFormatSupport(format: Format): Int =
-        if (!isFormatAllowed(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else delegate.getFormatSupport(format)
-}
-
-@OptIn(UnstableApi::class)
-private class ViauraRenderersFactory(
-    context: Context,
-    handler: AssHandler,
-    policy: DecoderPolicy,
-    private val audioProcessor: SmartAudioBoosterProcessor,
-    private val passthroughEnabled: Boolean,
-    passthroughFormats: String
-) : AssRenderersFactory(context, handler) {
-    private val allowedFormats: Set<String> = passthroughFormats
-        .split(',')
-        .map { it.trim().lowercase() }
-        .filter { it.isNotBlank() }
-        .toSet()
-
-    init {
-        setEnableDecoderFallback(true)
-        // all device decoders (HW first, SW first if the user chose so); decoders that already failed are skipped
-        setMediaCodecSelector(buildViauraCodecSelector(policy))
-        if (policy.syncCodecQueueing) forceDisableMediaCodecAsynchronousQueueing()
-    }
-
-    override fun buildAudioSink(
-        context: Context,
-        enableFloatOutput: Boolean,
-        enableAudioTrackPlaybackParams: Boolean
-    ): AudioSink {
-        val builder = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-        if (!passthroughEnabled) {
-            builder.setAudioProcessors(arrayOf(audioProcessor))
-        }
-        return PassthroughGuardedAudioSink(builder.build(), passthroughEnabled, allowedFormats)
-    }
-}
 
 @OptIn(UnstableApi::class)
 private class FdDataSource : BaseDataSource(false) {
