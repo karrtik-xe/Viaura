@@ -307,53 +307,18 @@ jobs:
           fi
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
 
-      # Xe native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) are kept outside git
-      # in release tag Xe-prebuilts-v1 so the repository ZIP stays lightweight (~4-5 MB).
-      - name: Fetch Xe prebuilts (arm64-v8a, armeabi-v7a, x86, x86_64)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Xe native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) are bundled in xe/packed/
+      # so builds never download from external releases and stay fully self-contained.
+      - name: Unpack Xe prebuilts (arm64-v8a, armeabi-v7a, x86, x86_64)
         run: |
           set -e
-          TAG="Xe-prebuilts-v1"
-          fetch_asset() {
-            local asset="$1" dest="$2"
-            rm -f "$dest"
-            for REPO in "${GITHUB_REPOSITORY}" "karrtik-xe/Viaura"; do
-              local URL="https://github.com/${REPO}/releases/download/${TAG}/${asset}"
-              if curl -fL --retry 3 --retry-delay 2 -H "Authorization: Bearer $GH_TOKEN" -o "$dest" "$URL" 2>/dev/null; then
-                return 0
-              fi
-              if curl -fL --retry 3 --retry-delay 2 -o "$dest" "$URL" 2>/dev/null; then
-                return 0
-              fi
-            done
-            return 1
-          }
-
-          if [ ! -s xe/src/main/jniLibs/arm64-v8a/libass.so ] || [ ! -s xe/src/main/jniLibs/armeabi-v7a/libass.so ]; then
-            fetch_asset "Xe-prebuilts-arm.tar.gz" /tmp/xe-arm.tar.gz || {
-              echo "::error::Missing Xe-prebuilts-arm.tar.gz in release $TAG"; exit 1;
-            }
-            tar -xzf /tmp/xe-arm.tar.gz -C .
-            rm -f /tmp/xe-arm.tar.gz
-          fi
-
-          if [ ! -s xe/src/main/jniLibs/x86/libass.so ] || [ ! -s xe/src/main/jniLibs/x86_64/libass.so ]; then
-            if fetch_asset "Xe-prebuilts-x86.tar.gz" /tmp/xe-x86.tar.gz; then
-              tar -xzf /tmp/xe-x86.tar.gz -C .
-              rm -f /tmp/xe-x86.tar.gz
-            else
-              echo "Xe-prebuilts-x86.tar.gz not cached yet - building x86 and x86_64 native libs once..."
-              export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/27.3.13750724"
-              chmod +x .github/scripts/build_xe_x86.sh
-              bash .github/scripts/build_xe_x86.sh
-              tar -czf /tmp/Xe-prebuilts-x86.tar.gz \
-                xe/src/main/jniLibs/x86 xe/src/main/jniLibs/x86_64 \
-                xe/prebuilt/x86 xe/prebuilt/x86_64
-              gh release upload "$TAG" /tmp/Xe-prebuilts-x86.tar.gz --clobber || true
-              rm -f /tmp/Xe-prebuilts-x86.tar.gz
+          for ARCHIVE in xe/packed/Xe-prebuilts-arm.tar.gz xe/packed/Xe-prebuilts-x86.tar.gz; do
+            if [ ! -s "$ARCHIVE" ]; then
+              echo "::error::Missing bundled archive $ARCHIVE"
+              exit 1
             fi
-          fi
+            tar -xzf "$ARCHIVE" -C .
+          done
 
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             test -s "xe/src/main/jniLibs/$ABI/libass.so"

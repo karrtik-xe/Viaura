@@ -68,5 +68,28 @@ for ((zipPath, checkDir) in packedSources) {
   }
 }
 
+// Bundled Xe native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) kept as tar.gz archives in xe/packed/.
+// The .github/workflows/build-apk.yml step "Unpack Xe prebuilts" does the same in CI; this block is for local / Android Studio builds.
+val xePrebuiltArchives = listOf(
+  "xe/packed/Xe-prebuilts-arm.tar.gz" to listOf("arm64-v8a", "armeabi-v7a"),
+  "xe/packed/Xe-prebuilts-x86.tar.gz" to listOf("x86", "x86_64")
+)
+for ((archivePath, abis) in xePrebuiltArchives) {
+  val archiveFile = file(archivePath)
+  val ready = abis.all { abi ->
+    file("xe/src/main/jniLibs/$abi/libass.so").exists() &&
+      file("xe/prebuilt/$abi/include/ass/ass.h").exists()
+  }
+  if (!ready && archiveFile.exists()) {
+    val process = ProcessBuilder("tar", "-xzf", archiveFile.absolutePath, "-C", rootDir.absolutePath)
+      .inheritIO()
+      .start()
+    val exitCode = process.waitFor()
+    if (exitCode != 0) {
+      throw org.gradle.api.GradleException("Failed to unpack $archivePath (tar exited with code $exitCode)")
+    }
+  }
+}
+
 include(":app")
 include(":xe")
