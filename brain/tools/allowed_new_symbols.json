@@ -174,7 +174,39 @@
     },
     {
       "package": "com.example.ai",
+      "name": "MangaFontStyle"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaLetteringStyle"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaPageOcr"
+    },
+    {
+      "package": "com.example.ai",
       "name": "MangaPageTranslator"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaRect"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaScript"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "OcrBubble"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "OcrLine"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "OcrPage"
     },
     {
       "package": "com.example.ai",
@@ -2314,6 +2346,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "AiMangaLetteringCard"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "AiMangaTranslateSettingsSection"
     },
     {
@@ -2350,6 +2386,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "BubbleCavity"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "BubbleColors"
     },
     {
@@ -2379,6 +2419,10 @@
     {
       "package": "com.example.ui.components",
       "name": "Choices"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "CleanedBubble"
     },
     {
       "package": "com.example.ui.components",
@@ -2470,6 +2514,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "FoundLettering"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "FullScreenGlassDialog"
     },
     {
@@ -2483,6 +2531,14 @@
     {
       "package": "com.example.ui.components",
       "name": "ICON_SIZE"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "INK_DISTANCE"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Lettering"
     },
     {
       "package": "com.example.ui.components",
@@ -2519,6 +2575,10 @@
     {
       "package": "com.example.ui.components",
       "name": "MangaChapterInfoSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterProgress"
     },
     {
       "package": "com.example.ui.components",
@@ -2710,6 +2770,18 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "buildLayout"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "cleanMangaBubbles"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "cleanOne"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "configureFullScreenSheetWindow"
     },
     {
@@ -2719,6 +2791,10 @@
     {
       "package": "com.example.ui.components",
       "name": "diskFileFor"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "distance"
     },
     {
       "package": "com.example.ui.components",
@@ -2738,7 +2814,23 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "fill"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "findClosedBubbleCavity"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "findHostActivity"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "findLettering"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "fittedSize"
     },
     {
       "package": "com.example.ui.components",
@@ -2759,6 +2851,10 @@
     {
       "package": "com.example.ui.components",
       "name": "isDedicatedPlaylistUrl"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadMangaChapterProgress"
     },
     {
       "package": "com.example.ui.components",
@@ -2802,6 +2898,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "paintFor"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "peekMangaPage"
     },
     {
@@ -2818,6 +2918,10 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "readRegion"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "readSongCountTotal"
     },
     {
@@ -2831,6 +2935,10 @@
     {
       "package": "com.example.ui.components",
       "name": "rememberMangaSubtitleFontFamily"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "rememberMangaTypeface"
     },
     {
       "package": "com.example.ui.components",
@@ -2867,6 +2975,10 @@
     {
       "package": "com.example.ui.components",
       "name": "trimDiskCache"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "typeset"
     },
     {
       "package": "com.example.ui.screens",
@@ -3046,6 +3158,10 @@
     },
     {
       "package": "com.example.ui.screens",
+      "name": "MediaDetailEpisodeRow"
+    },
+    {
+      "package": "com.example.ui.screens",
       "name": "MediaDetailModalSheets"
     },
     {
@@ -3055,6 +3171,10 @@
     {
       "package": "com.example.ui.screens",
       "name": "PlayerOverlayDynamicControlItem"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "ProviderEpisodeProgress"
     },
     {
       "package": "com.example.ui.screens",
@@ -3330,6 +3450,10 @@
     },
     {
       "package": "com.example.ui.screens",
+      "name": "formatMinutesLabel"
+    },
+    {
+      "package": "com.example.ui.screens",
       "name": "hlsKey"
     },
     {
@@ -3367,6 +3491,10 @@
     {
       "package": "com.example.ui.screens",
       "name": "rememberVideoPlayerScreenState"
+    },
+    {
+      "package": "com.example.ui.screens",
+      "name": "resolveProviderEpisodeProgress"
     },
     {
       "package": "com.example.ui.screens",
@@ -3695,102 +3823,6 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaFontStyle"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaLetteringStyle"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaPageOcr"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaRect"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaScript"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "OcrBubble"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "OcrLine"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "OcrPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AiMangaLetteringCard"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "CleanedBubble"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "INK_DISTANCE"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Lettering"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "buildLayout"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "cleanMangaBubbles"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "cleanOne"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "distance"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "fill"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "readRegion"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "rememberMangaTypeface"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "typeset"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "FoundLettering"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "findLettering"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "fittedSize"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "paintFor"
     }
   ],
   "allowed_removed_symbols": [

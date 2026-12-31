@@ -142,7 +142,9 @@ fun VideoItemCard(
     largeThumbnail: Boolean = false,
     segmentPosition: SegmentPosition? = null,
     /** Optional custom placeholder icon instead of Play triangle (used for manga/comic chapters). */
-    placeholderIconRes: Int? = null
+    placeholderIconRes: Int? = null,
+    /** Optional explicit progress (0..1) overriding PlaybackHistoryManager lookup (used for provider/manga rows). */
+    progressOverride: Float? = null
 ) {
     val surfaceColor = if (isDark) {
         DarkGlassSurface
@@ -179,7 +181,7 @@ fun VideoItemCard(
     // Playback history is the single source of truth (video.watchedProgress is a stale snapshot taken
     // at scan time) and it is observed, so the bar updates as soon as the user returns from the player.
     val historyVersion by com.example.util.PlaybackHistoryManager.version.collectAsState()
-    val effectiveProgress = remember(video.id, video.path, video.durationMs, historyVersion) {
+    val effectiveProgress = progressOverride?.coerceIn(0f, 1f) ?: remember(video.id, video.path, video.durationMs, historyVersion) {
         com.example.util.PlaybackHistoryManager.getProgressFraction(context, video.id, video.path, video.durationMs)
     }
 

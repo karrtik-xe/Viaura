@@ -70,8 +70,8 @@ private fun paintFor(typeface: Typeface, size: Float) =
 
 /** Largest size (up to the wanted one) at which the whole text fits without splitting a word. */
 private fun fittedSize(bubble: CleanedBubble, scale: Float, typeface: Typeface, style: MangaLetteringStyle): Float {
-    val width = (bubble.textRect.width() * scale).toInt().coerceAtLeast(8)
-    val height = bubble.textRect.height() * scale
+    val width = (bubble.textRect.width() * scale * 0.94f).toInt().coerceAtLeast(8)
+    val height = bubble.textRect.height() * scale * 0.92f
     val paint = paintFor(typeface, 4f)
     // scripts written without spaces may break anywhere
     val words = bubble.text.split(Regex("\\s+")).filter { w -> w.none { it.code in 0x0E00..0x0E7F || it.code in 0x3000..0x9FFF } }

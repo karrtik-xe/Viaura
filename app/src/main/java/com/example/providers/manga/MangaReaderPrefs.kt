@@ -103,6 +103,23 @@ internal fun saveMangaProgress(context: Context, title: String, chapterIndex: In
     }
 }
 
+internal data class MangaChapterProgress(
+    val page: Int,
+    val total: Int,
+    val lastReadAt: Long
+)
+
+internal fun loadMangaChapterProgress(context: Context, title: String): MangaChapterProgress? =
+    runCatching {
+        val key = title.lowercase().trim()
+        val p = context.getSharedPreferences(PROGRESS_PREFS, Context.MODE_PRIVATE)
+        val total = p.getInt("total_$key", 0)
+        val page = p.getInt("page_$key", 0)
+        val time = p.getLong("time_$key", 0L)
+        if (total <= 0 || page <= 0 || time <= 0L) null
+        else MangaChapterProgress(page.coerceIn(1, total), total, time)
+    }.getOrNull()
+
 internal fun loadSavedMangaPage(context: Context, title: String, maxPages: Int): Int =
     runCatching {
         val key = title.lowercase().trim()

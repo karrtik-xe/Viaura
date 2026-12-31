@@ -31,7 +31,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,11 +62,10 @@ import com.example.ui.components.MangaReaderScreen
 import com.example.ui.components.ViauraExpressiveLoadingIndicator
 import com.example.ui.components.OnlineQuickActionBar
 import com.example.ui.components.StyledIcon
-import com.example.ui.components.VideoItemCard
-import com.example.ui.components.VisibleFields
+import com.example.ui.components.segmentPositionFor
 import com.example.ui.components.shareOnlineLink
 import com.example.ui.components.shareOnlineLinks
-import com.example.ui.components.swipeLeftForActions
+import com.example.util.PlaybackHistoryManager
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.DarkGlassBorder
@@ -305,6 +305,14 @@ fun MediaDetailScreen(
     var mangaPages by remember { mutableStateOf<List<com.example.util.media.MediaStream>?>(null) }
     var mangaTitle by remember { mutableStateOf("") }
     var mangaChapterIdx by remember { mutableIntStateOf(0) }
+    var mangaProgressTick by remember { mutableIntStateOf(0) }
+    val historyVersion by PlaybackHistoryManager.version.collectAsState()
+    val listState = rememberLazyListState()
+    val isMangaEntry = remember(plugin) {
+        listOf("manga", "comic", "manhwa", "manhua", "webtoon").any {
+            plugin.type.contains(it, true) || plugin.name.contains(it, true)
+        }
+    }
 
     fun playerTitle(v: DetailVideo): String = if (isSeries) "$title · ${v.title}" else v.title
 
@@ -336,7 +344,7 @@ fun MediaDetailScreen(
             title = mangaTitle,
             mangaName = title,
             pages = pages,
-            onClose = { mangaPages = null },
+            onClose = { mangaPages = null; mangaProgressTick++ },
             chapterIndex = mangaChapterIdx,
             totalChapters = allVideos.size.coerceAtLeast(1),
             chapterTitles = allVideos.map { it.title },
@@ -440,6 +448,10 @@ fun MediaDetailScreen(
                 )
             } catch (_: Throwable) { null }
             if (mangaChapter != null) {
+                MediaHistoryStore.record(
+                    context,
+                    MediaWatchedTitle(plugin.value, title, post.link, poster.ifBlank { post.image })
+                )
                 mangaChapterIdx = tappedIndex
                 mangaTitle = playerTitle(v)
                 mangaPages = mangaChapter
@@ -463,11 +475,35 @@ fun MediaDetailScreen(
         }
     }
 
+    val videoRecords = remember(historyVersion, optionKey, isMangaEntry) {
+        if (isMangaEntry) emptyList() else PlaybackHistoryManager.getAllPlaybackRecords(context)
+    }
+    val progressList = remember(videos, videoRecords, mangaProgressTick, isMangaEntry) {
+        videos.map { v ->
+            resolveProviderEpisodeProgress(context, v, episodeName(v), playerTitle(v), isMangaEntry, videoRecords)
+        }
+    }
+    val lastWatchedIdx = remember(progressList) {
+        progressList.withIndex()
+            .filter { it.value.lastTimestamp > 0L }
+            .maxByOrNull { it.value.lastTimestamp }
+            ?.index ?: -1
+    }
+    var didAutoScrollKey by remember { mutableStateOf("") }
+    LaunchedEffect(optionKey, videos.size, lastWatchedIdx, query) {
+        val scrollKey = "$selKey|$optionKey"
+        if (query.isEmpty() && lastWatchedIdx > 0 && didAutoScrollKey != scrollKey && videos.isNotEmpty()) {
+            didAutoScrollKey = scrollKey
+            listState.scrollToItem((lastWatchedIdx + 1).coerceIn(0, videos.size))
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize().background(pageBg)) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 130.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             // ---- gradient card: backdrop, title, rating / genres, synopsis, audio + quality (like a channel card) ----
             item(key = "card") {
@@ -816,43 +852,19 @@ fun MediaDetailScreen(
                             ViauraExpressiveLoadingIndicator(size = 36.dp, isDark = isDark)
                         }
                     }
-                    else -> items(videos, key = { "v|" + it.link + "|" + it.title }) { v ->
-                        // the picture is the one the provider gives (default thumbnail): nothing is read out of the video itself,
-                        // so no internet data is spent on the cards
-                        val card = remember(v) {
-                            VideoItem(
-                                id = -(kotlin.math.abs(v.link.hashCode().toLong())) - 1L,
-                                uri = Uri.parse(v.link),
-                                displayName = v.title,
-                                path = v.link,
-                                sizeBytes = 0L,
-                                durationMs = 0L,
-                                dateModified = 0L,
-                                isOnline = true,
-                                thumbnailUrl = v.poster.takeIf { it.isNotBlank() },
-                                channelName = listOf(v.meta, v.qualityLabel, plugin.name).filter { it.isNotBlank() }.joinToString(" · "),
-                                viewCountText = v.description.takeIf { it.isNotBlank() }?.take(90)
-                            )
-                        }
-                        val isMangaEntry = remember(plugin) {
-                            listOf("manga", "comic", "manhwa", "manhua", "webtoon").any {
-                                plugin.type.contains(it, true) || plugin.name.contains(it, true)
-                            }
-                        }
-                        Box(modifier = Modifier.swipeLeftForActions(selected = false) { actionTarget = v }) {
-                            VideoItemCard(
-                                video = card,
-                                isDark = isDark,
+                    else -> itemsIndexed(videos, key = { _, it -> "v|" + it.link + "|" + it.title }) { idx, v ->
+                        val rowModifier = if (idx == 0) Modifier.padding(top = 8.dp) else Modifier
+                        Box(modifier = rowModifier) {
+                            MediaDetailEpisodeRow(
+                                v = v,
+                                plugin = plugin,
+                                isMangaEntry = isMangaEntry,
                                 isSelected = actionState.contains(v),
-                                visibleFields = VisibleFields(
-                                    showExtension = false,
-                                    showSize = false,
-                                    showSubtitleIndicator = false,
-                                    showResolution = false,
-                                    showProgressBar = false
-                                ),
-                                largeThumbnail = true,
-                                placeholderIconRes = if (isMangaEntry) R.drawable.viaura_manga_chapter else null,
+                                isLastPlayed = idx == lastWatchedIdx,
+                                progress = progressList.getOrElse(idx) { ProviderEpisodeProgress() },
+                                segmentPosition = segmentPositionFor(idx, videos.size),
+                                isDark = isDark,
+                                onSwipeToggle = { actionTarget = v },
                                 onClick = { play(v) }
                             )
                         }

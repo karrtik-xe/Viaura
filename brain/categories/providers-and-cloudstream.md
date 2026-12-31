@@ -12,9 +12,10 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/browser/InAppBrowserRequestState.kt` | Global browser challenge request state, navigation/adblock StateFlows & `ViauraNetworkHooks` wiring | `PluginBrowserState` | 93 |
 | `providers/browser/PluginBrowserHostSheet.kt` | Full-app modal browser sheet with Back/Forward/URL/Reload/AdBlock toolbar & history Back navigation | `PluginBrowserHost` | 390 |
 | `providers/browser/PluginStealthAdBlocker.kt` | Stealth 200-OK ad/tracker/popup blocker with anti-adblock API spoofing & click-hijack overlay protection | `PluginStealthAdBlocker` | 326 |
+| `providers/detail/MediaDetailEpisodeRow.kt` | M3 Expressive grouped episode/chapter row with watched/read progress & minutes/pages label | `ProviderEpisodeProgress`, `resolveProviderEpisodeProgress`, `MediaDetailEpisodeRow` | 135 |
 | `providers/detail/MediaDetailGrouping.kt` | Groups episodes/qualities/audio options for provider detail pages | `QualityOption`, `AudioGroup`, `SeasonGroup`, `DetailVideo` | 221 |
 | `providers/detail/MediaDetailModalSheets.kt` | Download/batch-download sheets, pickers, busy overlay & resolve failure sheet | `MediaDetailModalSheets`, `MediaResolveFailureSheet` | 308 |
-| `providers/detail/MediaDetailPage.kt` | Provider title detail screen (seasons, episodes, trailers) | `MediaDetailScreen` | 934 |
+| `providers/detail/MediaDetailPage.kt` | Provider title detail screen (seasons, episodes, trailers) | `MediaDetailScreen` | 993 |
 | `providers/detail/MediaDetailPickers.kt` | Pill pickers and option sheets for season, audio, and quality | `DetailPill`, `PickerPill`, `OptionSheet` | 217 |
 | `providers/detail/MediaDetailState.kt` | Process-wide open detail page state surviving player navigation | `MediaDetailState` | 126 |
 | `providers/download/ProviderBatchDownload.kt` | Batch episode downloader for provider series | `BatchEpisode`, `BatchVariant`, `BatchReference`, `QOption` | 664 |
