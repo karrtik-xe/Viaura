@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2546**
+Total top-level declarations indexed: **2558**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -73,6 +73,7 @@ Total top-level declarations indexed: **2546**
 | `AiProvider` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
 | `AiProviderService` | object | public | `com.example.ai` | `ai/AiProviderHttpGateway.kt` | 355 |
 | `AlignLeftHeader` | fun | private | `com.example.ui.components` | `settings/about/AboutDashboardPanel.kt` | 871 |
+| `AMBIENCE_WIDTH` | val | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `AmbienceGlassSync` | fun | internal | `com.example.ui.screens` | `player/screen/VideoPlayerPathResolver.kt` | 163 |
 | `AmoledBlackBackground` | val | public | `com.example.ui.theme` | `theme/SurfaceAndTextColors.kt` | 116 |
 | `AmoledBlackBorder` | val | public | `com.example.ui.theme` | `theme/SurfaceAndTextColors.kt` | 116 |
@@ -93,7 +94,7 @@ Total top-level declarations indexed: **2546**
 | `AntigravityModelSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 349 |
 | `AntigravityNetProxy` | class | internal | `com.example.ai` | `ai/AntigravityNetProxy.kt` | 157 |
 | `AntigravitySetupSection` | fun | internal | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 349 |
-| `AntigravityTranslator` | object | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 242 |
+| `AntigravityTranslator` | object | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 254 |
 | `AntigravityUiState` | class | public | `com.example.ai` | `ai/AntigravityHubClient.kt` | 588 |
 | `ApiKeyCrypto` | object | public | `com.example.ai` | `ai/ApiKeyKeystoreVault.kt` | 84 |
 | `ApiKeyVerificationState` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
@@ -321,6 +322,7 @@ Total top-level declarations indexed: **2546**
 | `BottomMoveCopyProgressBar` | fun | public | `com.example.ui.components` | `library/files/MoveCopyProgressBar.kt` | 214 |
 | `BottomSelectionBar` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeSelectionBars.kt` | 325 |
 | `BottomSelectionBarItem` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeSelectionBars.kt` | 325 |
+| `boxBlur` | fun | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `BoxScope.ChannelModeLayer` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelModeLayer.kt` | 218 |
 | `BoxScope.HomeFloatingActionButtonsAndMiniPlayers` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeFloatingActionButtons.kt` | 423 |
 | `BoxScope.HomeSelectionActionBarHost` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeSelectionActionBarHost.kt` | 232 |
@@ -402,6 +404,7 @@ Total top-level declarations indexed: **2546**
 | `ChapterSelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/ChapterSelectionPanel.kt` | 311 |
 | `ChapterSkipDetector` | object | public | `com.example.player` | `player/chapters/ChapterSkipDetection.kt` | 165 |
 | `ChapterSkipMarker` | class | public | `com.example.player` | `player/chapters/ChapterSkipModels.kt` | 29 |
+| `ChatLine` | class | private | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `chFormatCount` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelPlayerSection.kt` | 878 |
 | `chipTone` | fun | public | `com.example.ui.components` | `library/cards/CardStyleSettings.kt` | 140 |
 | `Choice` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
@@ -455,10 +458,10 @@ Total top-level declarations indexed: **2546**
 | `ContainerSniffer` | object | public | `com.example.download` | `download/probe/MediaContainerDetector.kt` | 54 |
 | `CONTENT_KEYS` | val | private | `com.example.data.lyrics.providers` | `lyrics/providers/LyricsTextParsers.kt *(in lyrics-providers-src.zip)*` | 353 |
 | `Context.findActivity` | fun | private | `com.example.ui.screens` | `player/screen/PinnedHeaderPanels.kt` | 376 |
-| `Context.findActivity` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 578 |
+| `Context.findActivity` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 618 |
 | `Context.findActivity` | fun | private | `com.example.ui.components` | `settings/ai/AntigravitySettingsCard.kt` | 349 |
 | `ContinueWatchingAppWidgetProvider` | class | public | `com.example.system.widgets` | `system/widgets/ContinueWatchingAppWidgetProvider.kt` | 92 |
-| `CONTROL` | val | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `CONTROL` | val | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `ControlArea` | class | public | `com.example.ui.state` | `player/layout/PlayerControlLayoutModels.kt` | 533 |
 | `ControlLayoutEditor` | fun | public | `com.example.ui.components` | `player/layout/ControlLayoutEditorScreen.kt` | 886 |
 | `ControlsAnimationStyle` | class | public | `com.example.ui.state` | `settings/state/ThemeAndDisplayOptionEnums.kt` | 227 |
@@ -524,8 +527,10 @@ Total top-level declarations indexed: **2546**
 | `DeleteConfirmDialog` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeFolderAndPlaylistDialogs.kt` | 568 |
 | `DeleteConfirmSheet` | fun | public | `com.example.ui.components` | `widgets/DeleteConfirmationSheet.kt *(in widgets-src.zip)*` | 214 |
 | `DeleteRed` | val | private | `com.example.ui.components` | `widgets/DeleteItemAnimation.kt *(in widgets-src.zip)*` | 90 |
+| `DetailBlock` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `DetailedSwitchRow` | fun | private | `com.example.ui.components` | `subtitles/style/SubtitleMiscAndAdvancedSections.kt` | 411 |
 | `DetailPill` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailPickers.kt` | 217 |
+| `DetailRow` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `DetailVideo` | class | internal | `com.example.ui.screens` | `providers/detail/MediaDetailGrouping.kt` | 221 |
 | `detectAudioInfo` | fun | internal | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `detectCpuCoreCount` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
@@ -656,6 +661,7 @@ Total top-level declarations indexed: **2546**
 | `DrawScope.drawWaveLines` | fun | internal | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
 | `DrawScope.drawWaves` | fun | internal | `com.example.background` | `background/NewBackdrops.kt` | 368 |
 | `DrawScope.drawWinter` | fun | internal | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
+| `DrawScope.fillWith` | fun | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `DrawScope.fxGlow` | fun | private | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
 | `DrawScope.fxWashes` | fun | private | `com.example.background` | `background/ClickGlassBackdrops.kt` | 452 |
 | `DrawScope.glowOrbs` | fun | private | `com.example.background` | `background/ClickBackdrops.kt` | 103 |
@@ -793,7 +799,7 @@ Total top-level declarations indexed: **2546**
 | `formatCodecLabel` | fun | private | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |
 | `formatDuration` | fun | public | `com.example.ui.components` | `library/cards/VideoListItemCard.kt` | 496 |
 | `formatDuration` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
-| `FormatException` | class | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 242 |
+| `FormatException` | class | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 254 |
 | `formatFileSize` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
 | `formatFolderDuration` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `formatFolderSize` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
@@ -958,7 +964,7 @@ Total top-level declarations indexed: **2546**
 | `InlineSteppedPermissionsCard` | fun | public | `com.example.ui.components` | `app/permissions/StoragePermissionHelper.kt` | 825 |
 | `installDialogFrameSync` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
 | `InteractiveAudioScrubber` | fun | public | `com.example.ui.components` | `audio/ui/AudioSeekScrubber.kt` | 349 |
-| `isAccountError` | fun | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 242 |
+| `isAccountError` | fun | private | `com.example.ai` | `ai/AntigravityTranslator.kt` | 254 |
 | `isAppInDarkTheme` | fun | public | `com.example.ui.theme` | `theme/ViauraAppTheme.kt` | 285 |
 | `isAssFormat` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 381 |
 | `isAtmosTrack` | fun | internal | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
@@ -966,7 +972,7 @@ Total top-level declarations indexed: **2546**
 | `isDashStream` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `isDedicatedPlaylistUrl` | fun | internal | `com.example.ui.components` | `download/ui/OnlineBatchDownloadSheet.kt` | 575 |
 | `isExtractorSubtitleMime` | fun | private | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `isFatalAiError` | fun | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 242 |
+| `isFatalAiError` | fun | internal | `com.example.ai` | `ai/AntigravityTranslator.kt` | 254 |
 | `isHlsStream` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `isImageBasedSubtitleTrack` | fun | public | `com.example.ui.components` | `subtitles/style/SubtitleTrackKindChecks.kt` | 140 |
 | `isImageSubtitleCodec` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -1166,28 +1172,33 @@ Total top-level declarations indexed: **2546**
 | `MainActivity.playSharedSong` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
 | `MainActivity.playSharedVideo` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
 | `MainActivity.resolveMediaUri` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
+| `MangaAmbienceLayer` | fun | internal | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `MangaBackground` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 116 |
-| `MangaBottomControls` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `MangaBookInfo` | class | public | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
+| `MangaBottomControls` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
+| `MangaChapterAiChat` | object | public | `com.example.ai` | `ai/MangaChapterAiChat.kt` | 76 |
+| `MangaChapterChat` | class | internal | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `MangaChapterFooter` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 146 |
+| `MangaChapterInfoSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `mangaChaptersDescending` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 116 |
 | `MangaChaptersSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
-| `MangaCircle` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `MangaCircle` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `mangaClient` | val | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 153 |
 | `MangaCommentsSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaDetect` | object | public | `com.example.util.media` | `providers/manga/MangaChapterDetector.kt` | 37 |
 | `MangaDirection` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 116 |
-| `MangaIconButton` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `MangaIconButton` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `MangaPageItem` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 146 |
 | `mangaPageRatio` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 153 |
-| `MangaPanel` | class | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 578 |
+| `MangaPanel` | class | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 618 |
 | `MangaProgressBar` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 116 |
-| `MangaProgressLine` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
-| `MangaReaderContent` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 578 |
-| `MangaReaderScreen` | fun | public | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 578 |
+| `MangaProgressLine` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
+| `MangaReaderContent` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 618 |
+| `MangaReaderScreen` | fun | public | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 618 |
 | `MangaReaderSettings` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 116 |
 | `MangaSettingsSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaSheet` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
-| `MangaTopBar` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `MangaTopBar` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `ManualAdjustmentSliderItem` | fun | private | `com.example.ui.components` | `player/panels/menu/PlayerManualVideoAdjustPanel.kt` | 340 |
 | `ManualVideoAdjustmentPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerManualVideoAdjustPanel.kt` | 340 |
 | `ManualVideoAdjustments` | class | public | `com.example.player` | `player/filters/VideoFilterPresets.kt` | 230 |
@@ -1210,7 +1221,7 @@ Total top-level declarations indexed: **2546**
 | `MediaCatalogEntry` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 161 |
 | `MediaCategoryRow` | fun | private | `com.example.ui.screens` | `providers/ui/ProviderHomePage.kt` | 866 |
 | `MediaDetailModalSheets` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailModalSheets.kt` | 308 |
-| `MediaDetailScreen` | fun | public | `com.example.ui.screens` | `providers/detail/MediaDetailPage.kt` | 974 |
+| `MediaDetailScreen` | fun | public | `com.example.ui.screens` | `providers/detail/MediaDetailPage.kt` | 981 |
 | `MediaDetailState` | object | public | `com.example.ui.screens` | `providers/detail/MediaDetailState.kt` | 126 |
 | `MediaDirectLink` | class | public | `com.example.util.media` | `providers/model/PluginCatalogModels.kt` | 161 |
 | `MediaDownloadSheet` | fun | public | `com.example.ui.components` | `providers/download/ProviderDownloadSheet.kt` | 385 |
@@ -1344,7 +1355,7 @@ Total top-level declarations indexed: **2546**
 | `Modifier.liquidGlassOr` | fun | public | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
 | `Modifier.liquidGlassToolbarOr` | fun | public | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
 | `Modifier.liquidSearchSurface` | fun | public | `com.example.ui.components` | `glass/LiquidSearchSurface.kt` | 30 |
-| `Modifier.mangaGlass` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 196 |
+| `Modifier.mangaGlass` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `Modifier.observeDoubleTap` | fun | private | `com.example.ui.components` | `settings/appearance/ThemePreviewControlsCard.kt` | 352 |
 | `Modifier.pageGlassBackdrop` | fun | internal | `com.example.ui.components` | `glass/PageGlassBackdrop.kt` | 90 |
 | `Modifier.playedProgressFill` | fun | public | `com.example.ui.components` | `widgets/PlayedProgressWash.kt *(in widgets-src.zip)*` | 34 |
@@ -1985,6 +1996,7 @@ Total top-level declarations indexed: **2546**
 | `SmartTuning` | class | public | `com.example.player` | `player/smart/SmartAutoPlaybackAdvisor.kt` | 325 |
 | `smoothstep` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `sniffRemote` | fun | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
+| `softCopy` | fun | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `SoftShapePaths` | val | private | `com.example.background` | `background/BasicBackdrops.kt` | 241 |
 | `SolidColorBrushFor` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelPlayerSection.kt` | 878 |
 | `SortAndViewFieldsChipsSection` | fun | internal | `com.example.ui.components` | `library/sort/SortAndViewFieldChipsSection.kt` | 636 |
@@ -2403,7 +2415,7 @@ Total top-level declarations indexed: **2546**
 | `ViauraVoiceProto` | object | internal | `com.example.agent` | `agent/ViauraVoiceProto.kt` | 189 |
 | `VIDEO_TARGETS` | val | private | `com.example.ui.components` | `download/ui/OnlineBatchDownloadSheet.kt` | 575 |
 | `VideoAllServersFailedOverlay` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 281 |
-| `VideoAmbienceGlowLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 404 |
+| `VideoAmbienceGlowLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 409 |
 | `VideoAudioSelectionMemory` | object | public | `com.example.util` | `audio/PerVideoAudioChoiceStore.kt` | 195 |
 | `videoChips` | fun | private | `com.example.ui.components` | `download/ui/OnlineDownloadOptionsSheet.kt` | 626 |
 | `VideoChoice` | class | public | `com.example.download` | `download/probe/ProbeResultModels.kt` | 93 |
@@ -2496,7 +2508,7 @@ Total top-level declarations indexed: **2546**
 | `VideoQualitySelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerStreamAndQualityPanels.kt` | 362 |
 | `VideoRecoEngine` | object | internal | `com.example.util` | `online/recommend/VideoFeedRecommender.kt` | 967 |
 | `VideoResolveErrorOverlay` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 281 |
-| `VideoScalableSurfaceLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 404 |
+| `VideoScalableSurfaceLayer` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerSurfaceLayer.kt` | 409 |
 | `VideoScreenshotSaver` | object | public | `com.example.util` | `player/PlayerScreenshotSaver.kt` | 180 |
 | `VideoSettingSelectionPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerVideoOutputSettingsPanel.kt` | 502 |
 | `VideoSubtitleAndAudioFileTrees` | fun | internal | `com.example.ui.screens` | `player/screen/sections/VideoPlayerStatusOverlays.kt` | 281 |

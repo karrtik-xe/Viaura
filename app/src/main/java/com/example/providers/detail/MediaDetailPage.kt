@@ -340,6 +340,13 @@ fun MediaDetailScreen(
             chapterIndex = mangaChapterIdx,
             totalChapters = allVideos.size.coerceAtLeast(1),
             chapterTitles = allVideos.map { it.title },
+            info = com.example.ui.components.MangaBookInfo(
+                synopsis = loaded?.synopsis.orEmpty(),
+                tags = loaded?.tags.orEmpty(),
+                rating = loaded?.rating.orEmpty(),
+                status = loaded?.status.orEmpty(),
+                chapterNotes = allVideos.map { v -> listOf(v.meta, v.description).filter { it.isNotBlank() }.joinToString("\n") }
+            ),
             onSelectChapter = if (allVideos.size > 1) {
                 { nextIdx ->
                     val next = allVideos.getOrNull(nextIdx)

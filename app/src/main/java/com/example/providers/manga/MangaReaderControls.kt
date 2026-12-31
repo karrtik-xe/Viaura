@@ -3,6 +3,10 @@ package com.example.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +23,10 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -35,6 +41,7 @@ import com.example.ui.screens.GlassIconTint
 import com.example.ui.screens.getEffectiveGlassBg
 import com.example.ui.screens.getEffectiveGlassBorder
 import com.example.ui.screens.playerGlassSurface
+import com.example.ui.screens.topBarControlsFadingEdges
 import com.example.ui.theme.AccentSkyBlue
 import kotlin.math.roundToInt
 
@@ -68,30 +75,93 @@ private fun MangaIconButton(iconRes: Int, label: String, active: Boolean = false
     }
 }
 
+/**
+ * Same behaviour as the portrait video player's top bar: Back and three-dot stay fixed, the chapter pill and the
+ * reader buttons share one row that slides under Back and out of the three-dot. Tapping the pill opens chapter info.
+ */
 @Composable
-internal fun MangaTopBar(manga: String, chapter: String, onBack: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        MangaCircle(onClick = onBack) {
-            // the same back arrow as inside a home folder
-            StyledIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = GlassIconTint, modifier = Modifier.size(22.dp))
-        }
-        Column(
-            modifier = Modifier.weight(1f).height(CONTROL).mangaGlass().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.Center
+internal fun MangaTopBar(
+    manga: String,
+    chapter: String,
+    landscape: Boolean,
+    bookMode: Boolean,
+    playing: Boolean,
+    playLabel: String,
+    onBack: () -> Unit,
+    onMore: () -> Unit,
+    onInfo: () -> Unit,
+    onChapters: () -> Unit,
+    onComments: () -> Unit,
+    onBookMode: () -> Unit,
+    onFullscreen: () -> Unit,
+    onPlay: () -> Unit,
+    onPlaySpeed: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(chapter, landscape) { scrollState.scrollTo(0) }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(CONTROL)) {
+        val gap = 8.dp
+        val side = CONTROL + gap
+        // portrait: the pill fills the space between the fixed buttons; landscape: the five buttons stay visible beside it
+        val between = maxWidth - side * 2
+        val pillWidth = if (landscape) (between - side * 5).coerceAtLeast(160.dp) else between.coerceAtLeast(120.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CONTROL)
+                .clipToBounds()
+                .topBarControlsFadingEdges(episodePillWidth = side, fadeWidth = 36.dp, endFadeWidth = side)
         ) {
-            androidx.compose.material3.Text(manga, color = GlassIconTint, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            androidx.compose.material3.Text(chapter, color = GlassIconTint.copy(alpha = 0.75f), fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                modifier = Modifier.height(CONTROL).horizontalScroll(scrollState).padding(horizontal = side),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                Column(
+                    modifier = Modifier.width(pillWidth).height(CONTROL).mangaGlass().clickable(onClick = onInfo).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    androidx.compose.material3.Text(manga, color = GlassIconTint, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    androidx.compose.material3.Text(chapter, color = GlassIconTint.copy(alpha = 0.75f), fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                MangaIconButton(R.drawable.viaura_list, "Chapters", onClick = onChapters)
+                MangaIconButton(R.drawable.viaura_manga_comment, "Comments", onClick = onComments)
+                MangaIconButton(R.drawable.viaura_book_open, "Book Mode", active = bookMode, onClick = onBookMode)
+                MangaIconButton(R.drawable.viaura_fullscreen, "Fullscreen", onClick = onFullscreen)
+                MangaIconButton(
+                    if (playing) R.drawable.viaura_pause_solid else R.drawable.viaura_play_solid,
+                    "Auto Play", active = playing, onClick = onPlay
+                )
+                if (playing) {
+                    Row(Modifier.height(36.dp).mangaGlass(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clickable { onPlaySpeed(-1) }, contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Text("−", color = GlassIconTint, fontSize = 18.sp)
+                        }
+                        androidx.compose.material3.Text(playLabel, color = GlassIconTint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(36.dp).clickable { onPlaySpeed(1) }, contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Text("+", color = GlassIconTint, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
         }
-        MangaCircle(onClick = onMore) {
-            StyledIcon(Icons.Outlined.MoreVert, "Reader settings", tint = GlassIconTint, modifier = Modifier.size(22.dp))
+        Box(Modifier.align(Alignment.CenterStart)) {
+            MangaCircle(onClick = onBack) {
+                // the same back arrow as inside a home folder
+                StyledIcon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = GlassIconTint, modifier = Modifier.size(22.dp))
+            }
+        }
+        Box(Modifier.align(Alignment.CenterEnd)) {
+            MangaCircle(onClick = onMore) {
+                StyledIcon(Icons.Outlined.MoreVert, "Reader settings", tint = GlassIconTint, modifier = Modifier.size(22.dp))
+            }
         }
     }
 }
 
+/** Bottom: only the page seekbar and the previous / next chapter bar. */
 @Composable
 internal fun MangaBottomControls(
     page: Int,
@@ -100,17 +170,9 @@ internal fun MangaBottomControls(
     totalChapters: Int,
     hasPrev: Boolean,
     hasNext: Boolean,
-    bookMode: Boolean,
-    playing: Boolean,
-    playLabel: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onChapters: () -> Unit,
-    onComments: () -> Unit,
-    onBookMode: () -> Unit,
-    onFullscreen: () -> Unit,
-    onPlay: () -> Unit,
-    onPlaySpeed: (Int) -> Unit,
     onSeekPage: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -118,28 +180,6 @@ internal fun MangaBottomControls(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ---- round quick buttons, like the player's row above its seekbar ----
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MangaIconButton(R.drawable.viaura_list, "Chapters", onClick = onChapters)
-            MangaIconButton(R.drawable.viaura_manga_comment, "Comments", onClick = onComments)
-            MangaIconButton(R.drawable.viaura_book_open, "Book Mode", active = bookMode, onClick = onBookMode)
-            MangaIconButton(R.drawable.viaura_fullscreen, "Fullscreen", onClick = onFullscreen)
-            MangaIconButton(
-                if (playing) R.drawable.viaura_pause_solid else R.drawable.viaura_play_solid,
-                "Auto Play", active = playing, onClick = onPlay
-            )
-        }
-        if (playing) {
-            Row(Modifier.height(36.dp).mangaGlass(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clickable { onPlaySpeed(-1) }, contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Text("−", color = GlassIconTint, fontSize = 18.sp)
-                }
-                androidx.compose.material3.Text(playLabel, color = GlassIconTint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Box(Modifier.size(36.dp).clickable { onPlaySpeed(1) }, contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Text("+", color = GlassIconTint, fontSize = 18.sp)
-                }
-            }
-        }
         // ---- page seekbar ----
         if (pageCount > 1) {
             Row(

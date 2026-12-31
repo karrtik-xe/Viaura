@@ -22,6 +22,9 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/download/ProviderServerQualityProbe.kt` | Tests individual provider servers for direct URLs and sizes | `ServerCandidate`, `ServersState`, `probeFileQuality` | 291 |
 | `providers/hls/HlsMasterPlaylistParser.kt` | Parses HLS master playlists into quality renditions | `HlsVariants` | 241 |
 | `providers/hls/HlsPlaylistModels.kt` | HLS variant, audio/sub rendition, and playlist models | `HlsVariant`, `HlsRendition`, `HlsMediaPlaylist` | 58 |
+| `ai/MangaChapterAiChat.kt` | Chapter question/answer on the connected AI | `MangaChapterAiChat` | 90 |
+| `providers/manga/MangaAmbience.kt` | Ambience background that follows the page | `MangaAmbienceLayer` | 155 |
+| `providers/manga/MangaChapterInfoSheet.kt` | Chapter details sheet with AI chat | `MangaChapterInfoSheet` | 255 |
 | `providers/manga/MangaChapterDetector.kt` | Detects image-based manga/comic chapter streams | `MangaDetect` | 37 |
 | `providers/manga/MangaChapterReader.kt` | Manga reader screen: gestures, paging, auto play, immersive mode | `MangaReaderScreen` | 578 |
 | `providers/manga/MangaPageLoader.kt` | Page download/decode, RAM + disk cache | `loadMangaPage` | 153 |

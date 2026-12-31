@@ -10,7 +10,7 @@ import android.content.Context
 
 internal enum class MangaDirection { LTR, RTL, VERTICAL }
 internal enum class MangaProgressBar { LEFT, TOP, BOTTOM, RIGHT, NONE }
-internal enum class MangaBackground { BLACK, GREY, WHITE }
+internal enum class MangaBackground { BLACK, GREY, WHITE, AMBIENCE }
 
 internal data class MangaReaderSettings(
     val direction: MangaDirection = MangaDirection.VERTICAL,

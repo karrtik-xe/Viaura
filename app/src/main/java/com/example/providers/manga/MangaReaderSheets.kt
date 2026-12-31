@@ -173,7 +173,7 @@ internal fun MangaSettingsSheet(
             SwitchRow("Volume keys turn pages", settings.volumeKeys) { onChange(settings.copy(volumeKeys = it)) }
             SectionLabel("BACKGROUND")
             Choices(
-                listOf(MangaBackground.BLACK to "Black", MangaBackground.GREY to "Grey", MangaBackground.WHITE to "White"),
+                listOf(MangaBackground.BLACK to "Black", MangaBackground.GREY to "Grey", MangaBackground.WHITE to "White", MangaBackground.AMBIENCE to "Ambience"),
                 settings.background
             ) { onChange(settings.copy(background = it)) }
             SwitchRow("Custom brightness", settings.brightness >= 0f) { onChange(settings.copy(brightness = if (it) 0.5f else -1f)) }

@@ -215,7 +215,7 @@ internal fun VideoAmbienceGlowLayer(
     val showGlow = state.isAmbienceEnabled &&
         !state.isExitingPlayer &&
         !state.isInitialStreamLoading &&
-        !state.isBuffering &&
+        // NOT tied to isBuffering: every seek buffers for a moment, and hiding the glow then flashed black bars
         state.controllerHasRenderedFirstFrame &&
         realVideoWidth > 0 && realVideoHeight > 0
     val glowAlpha by animateFloatAsState(
@@ -254,14 +254,17 @@ internal fun VideoAmbienceGlowLayer(
         visLeft > 1.5f || (cw - visRight) > 1.5f || visTop > 1.5f || (ch - visBottom) > 1.5f
         )
 
-    LaunchedEffect(state.isInitialStreamLoading, state.isBuffering, state.controllerHasRenderedFirstFrame) {
-        if (state.isInitialStreamLoading || state.isBuffering || !state.controllerHasRenderedFirstFrame) {
+    // the last glow picture stays during a seek; it is dropped only when another video is loading
+    LaunchedEffect(state.isInitialStreamLoading, state.controllerHasRenderedFirstFrame) {
+        if (state.isInitialStreamLoading || !state.controllerHasRenderedFirstFrame) {
             frame = null
         }
     }
 
     val glowPausedKey = if (!isPlaying) state.currentPositionMs / 250L else 0L
-    LaunchedEffect(showGlow, anyMarginVisible, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey) {
+    // also keyed on buffering: a paused seek takes a fresh picture once the new position is ready
+    val glowBuffering = state.isBuffering
+    LaunchedEffect(showGlow, anyMarginVisible, realVideoWidth, realVideoHeight, isPlaying, glowPausedKey, glowBuffering) {
         if (!showGlow || !anyMarginVisible || baseFitW < 4f || baseFitH < 4f) return@LaunchedEffect
         val longSide = 160
         val bw: Int
@@ -275,6 +278,8 @@ internal fun VideoAmbienceGlowLayer(
         var index = 0
         var pausedCaptures = 0
         while (true) {
+            // mid-seek the surface may have no picture yet: keep showing the last good one
+            if (glowBuffering && frame != null) break
             var bmp = bitmaps[index]
             if (bmp == null || bmp.width != bw || bmp.height != bh) {
                 bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)

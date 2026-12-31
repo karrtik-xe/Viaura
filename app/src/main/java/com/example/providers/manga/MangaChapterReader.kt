@@ -108,7 +108,7 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private enum class MangaPanel { NONE, SETTINGS, CHAPTERS, COMMENTS }
+private enum class MangaPanel { NONE, SETTINGS, CHAPTERS, COMMENTS, INFO }
 
 @Composable
 fun MangaReaderScreen(
@@ -120,11 +120,12 @@ fun MangaReaderScreen(
     totalChapters: Int = 1,
     chapterTitles: List<String> = emptyList(),
     comments: List<String> = emptyList(),
-    onSelectChapter: ((Int) -> Unit)? = null
+    onSelectChapter: ((Int) -> Unit)? = null,
+    info: MangaBookInfo = MangaBookInfo()
 ) {
     val isDark = isAppInDarkTheme()
     FullScreenGlassDialog(onDismissRequest = onClose, isLightStatusBars = !isDark, isLightNavBars = !isDark) {
-        MangaReaderContent(title, pages, onClose, mangaName, chapterIndex, totalChapters, chapterTitles, comments, onSelectChapter)
+        MangaReaderContent(title, pages, onClose, mangaName, chapterIndex, totalChapters, chapterTitles, comments, onSelectChapter, info)
     }
 }
 
@@ -139,7 +140,8 @@ private fun MangaReaderContent(
     totalChapters: Int,
     chapterTitles: List<String>,
     comments: List<String>,
-    onSelectChapter: ((Int) -> Unit)?
+    onSelectChapter: ((Int) -> Unit)?,
+    info: MangaBookInfo
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -206,6 +208,11 @@ private fun MangaReaderContent(
     var turnDelta by remember { mutableIntStateOf(1) }
     fun turn(delta: Int) { turnDelta = delta; turnRequest++ }
 
+    // Ambience background follows the scroll / swipe position (in list items or spreads of [ambienceStride] pages)
+    val ambiencePosition = remember(title, pages.size) { mutableFloatStateOf((currentPage - 1).toFloat()) }
+    var ambienceStride by remember { mutableIntStateOf(1) }
+    val chat = remember { MangaChapterChat(scope) }
+
     val widthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
     val fetchWidth = if (doublePage && landscape) (widthPx / 2).coerceAtLeast(520) else widthPx
 
@@ -256,7 +263,7 @@ private fun MangaReaderContent(
     LaunchedEffect(panel) { if (panel == MangaPanel.NONE) runCatching { focus.requestFocus() } }
 
     val pageBackground = when (settings.background) {
-        MangaBackground.BLACK -> Color.Black
+        MangaBackground.BLACK, MangaBackground.AMBIENCE -> Color.Black
         MangaBackground.GREY -> Color(0xFF24272C)
         MangaBackground.WHITE -> Color.White
     }
@@ -349,6 +356,9 @@ private fun MangaReaderContent(
                 }
                 .nestedScroll(scrollHide)
         ) {
+            if (settings.background == MangaBackground.AMBIENCE) {
+                MangaAmbienceLayer(context, pages, fetchWidth, ambienceStride, settings.greyscale) { ambiencePosition.floatValue }
+            }
             val zoom = Modifier.graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }
             key(title, pages) {
                 if (!paged) {
@@ -361,6 +371,14 @@ private fun MangaReaderContent(
                     }
                     LaunchedEffect(listState) {
                         snapshotFlow { visiblePage }.collectLatest { currentPage = it.coerceIn(1, pages.size.coerceAtLeast(1)) }
+                    }
+                    LaunchedEffect(listState) {
+                        ambienceStride = 1
+                        snapshotFlow {
+                            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+                            if (first == null || first.size <= 0) listState.firstVisibleItemIndex.toFloat()
+                            else first.index + (-first.offset).coerceAtLeast(0).toFloat() / first.size
+                        }.collectLatest { ambiencePosition.floatValue = it }
                     }
                     LaunchedEffect(seekRequest) {
                         seekRequest?.let { listState.scrollToItem(it - 1); seekRequest = null }
@@ -415,6 +433,11 @@ private fun MangaReaderContent(
                             initialPage = ((currentPage - 1) / perSpread).coerceAtLeast(0),
                             pageCount = { spreads.size.coerceAtLeast(1) }
                         )
+                        LaunchedEffect(pager) {
+                            ambienceStride = perSpread
+                            snapshotFlow { pager.currentPage + pager.currentPageOffsetFraction }
+                                .collectLatest { ambiencePosition.floatValue = it }
+                        }
                         LaunchedEffect(pager) {
                             snapshotFlow { pager.settledPage }.collectLatest { settled ->
                                 // keep the second page of a spread if that is where the reader was
@@ -510,29 +533,13 @@ private fun MangaReaderContent(
                 MangaTopBar(
                     manga = mangaName.ifBlank { title.substringBefore(" · ").trim() },
                     chapter = if (mangaName.isNotBlank()) title.substringAfter(" · ", title).trim() else title,
-                    onBack = onClose,
-                    onMore = { panel = MangaPanel.SETTINGS },
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).windowInsetsPadding(sides)
-                )
-            }
-            AnimatedVisibility(
-                visible = controlsVisible,
-                enter = slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(280)),
-                exit = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
-                modifier = Modifier.align(Alignment.BottomCenter)
-            ) {
-                MangaBottomControls(
-                    page = currentPage,
-                    pageCount = pages.size,
-                    chapterNumber = chapterNumber,
-                    totalChapters = totalChapters,
-                    hasPrev = hasChapter(chapterIndex - step),
-                    hasNext = nextChapter != null,
+                    landscape = landscape,
                     bookMode = doublePage,
                     playing = playing,
                     playLabel = if (!paged && !settings.autoScrollStep) "${settings.autoScrollSpeed} px/s" else "${settings.autoAdvanceSec}s",
-                    onPrev = { openChapter(chapterIndex - step) },
-                    onNext = { nextChapter?.invoke() },
+                    onBack = onClose,
+                    onMore = { panel = MangaPanel.SETTINGS },
+                    onInfo = { panel = MangaPanel.INFO },
                     onChapters = { panel = MangaPanel.CHAPTERS },
                     onComments = { panel = MangaPanel.COMMENTS },
                     onBookMode = {
@@ -550,6 +557,25 @@ private fun MangaReaderContent(
                         if (!paged && !settings.autoScrollStep) update(settings.copy(autoScrollSpeed = (settings.autoScrollSpeed + d * 20).coerceIn(20, 600)))
                         else update(settings.copy(autoAdvanceSec = (settings.autoAdvanceSec - d).coerceIn(2, 60)))
                     },
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).windowInsetsPadding(sides)
+                )
+            }
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(280)),
+                exit = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                MangaBottomControls(
+                    page = currentPage,
+                    pageCount = pages.size,
+                    chapterNumber = chapterNumber,
+                    totalChapters = totalChapters,
+                    hasPrev = hasChapter(chapterIndex - step),
+                    hasNext = nextChapter != null,
+                    onPrev = { openChapter(chapterIndex - step) },
+                    onNext = { nextChapter?.invoke() },
+                    onChapters = { panel = MangaPanel.CHAPTERS },
                     onSeekPage = { target -> if (target != currentPage) seekRequest = target.coerceIn(1, pages.size) },
                     modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).windowInsetsPadding(sides)
                 )
@@ -571,6 +597,20 @@ private fun MangaReaderContent(
                     onDismiss = dismiss
                 )
                 MangaPanel.COMMENTS -> MangaCommentsSheet(comments, landscape, transparency, dismiss)
+                MangaPanel.INFO -> MangaChapterInfoSheet(
+                    info = info,
+                    manga = mangaName.ifBlank { title.substringBefore(" · ").trim() },
+                    chapter = if (mangaName.isNotBlank()) title.substringAfter(" · ", title).trim() else title,
+                    chapterIndex = chapterIndex,
+                    chapterNumber = chapterNumber,
+                    totalChapters = totalChapters,
+                    page = currentPage,
+                    pageCount = pages.size,
+                    chat = chat,
+                    landscape = landscape,
+                    transparency = transparency,
+                    onDismiss = dismiss
+                )
                 MangaPanel.NONE -> {}
             }
         }

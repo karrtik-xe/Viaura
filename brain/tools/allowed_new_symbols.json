@@ -3611,6 +3611,54 @@
     {
       "package": "com.example.ui.components",
       "name": "saveMangaSettings"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaChapterAiChat"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AMBIENCE_WIDTH"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ChatLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DetailBlock"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DetailRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DrawScope.fillWith"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaAmbienceLayer"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBookInfo"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterChat"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterInfoSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "boxBlur"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "softCopy"
     }
   ],
   "allowed_removed_symbols": [
