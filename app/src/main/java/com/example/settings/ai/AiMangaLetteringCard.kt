@@ -110,7 +110,6 @@ internal fun AiMangaLetteringCard(
             onValueChangeFinished = { update { it.copy(mangaTextScale = size) } }
         )
     }
-}
 
     if (showPicker) {
         FloatingDirectoryPickerSheet(
