@@ -1436,5 +1436,13 @@
   "About this chapter": "इस चैप्टर के बारे में",
   "Story": "कहानी",
   "Thinking…": "सोच रहा है…",
-  "Ask about this chapter…": "इस चैप्टर के बारे में पूछें…"
+  "Ask about this chapter…": "इस चैप्टर के बारे में पूछें…",
+  "AI Manga Translate": "AI मांगा अनुवाद",
+  "Auto-detect manga language and translate speech bubbles": "मांगा की भाषा अपने आप पहचानकर स्पीच बबल का अनुवाद करें",
+  "Source language is detected automatically": "मूल भाषा अपने आप पहचानी जाती है",
+  "Manga Target Language": "मांगा अनुवाद भाषा",
+  "Manga Custom Prompt & Rules": "मांगा कस्टम प्रॉम्प्ट और नियम",
+  "Guide tone, honorifics, character names, or dialogue style": "टोन, सम्मानसूचक शब्द, पात्रों के नाम या संवाद शैली तय करें",
+  "Manga Prompt Rules (Optional)": "मांगा प्रॉम्प्ट नियम (वैकल्पिक)",
+  "Clear saved manga translations": "सहेजे गए मांगा अनुवाद हटाएँ"
 }

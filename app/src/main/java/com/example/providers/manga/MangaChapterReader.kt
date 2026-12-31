@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,13 +85,21 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.ai.AiFeaturesSettingsStore
+import com.example.ai.MangaBubble
+import com.example.ai.MangaPageTranslator
+import com.example.ai.isFatalAiError
 import com.example.ui.screens.LocalGlassBlurTransparency
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.isAppInDarkTheme
 import com.example.util.media.MediaStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -212,6 +222,93 @@ private fun MangaReaderContent(
     val ambiencePosition = remember(title, pages.size) { mutableFloatStateOf((currentPage - 1).toFloat()) }
     var ambienceStride by remember { mutableIntStateOf(1) }
     val chat = remember { MangaChapterChat(scope) }
+
+    // ---- AI manga translation (persistent disk cache, low bandwidth, sequential chapter queue) ----
+    val aiSettings = remember(title) { AiFeaturesSettingsStore.load(context) }
+    val translatedBubbles = remember(title, pages) { mutableStateMapOf<String, List<MangaBubble>>() }
+    var showTranslation by remember(title, pages) { mutableStateOf(false) }
+    var isTranslating by remember(title, pages) { mutableStateOf(false) }
+    var translatedDone by remember(title, pages) { mutableIntStateOf(0) }
+    var translateJob by remember(title, pages) { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(title, pages) {
+        onDispose { translateJob?.cancel() }
+    }
+    LaunchedEffect(pages, aiSettings.mangaTranslateEnabled, aiSettings.mangaTargetLanguageCode, aiSettings.mangaCustomPrompt) {
+        if (!aiSettings.mangaTranslateEnabled || pages.isEmpty()) return@LaunchedEffect
+        var cachedCount = 0
+        withContext(Dispatchers.IO) {
+            val loaded = HashMap<String, List<MangaBubble>>()
+            for (p in pages) {
+                MangaPageTranslator.getCached(context, p.link, aiSettings.mangaTargetLanguageCode, aiSettings.mangaCustomPrompt)?.let {
+                    loaded[p.link] = it
+                    cachedCount++
+                }
+            }
+            withContext(Dispatchers.Main) {
+                translatedBubbles.putAll(loaded)
+                translatedDone = cachedCount
+                if (cachedCount > 0) showTranslation = true
+            }
+        }
+    }
+
+    fun onTranslateButtonClick() {
+        val currentAi = AiFeaturesSettingsStore.load(context)
+        if (isTranslating) {
+            translateJob?.cancel()
+            translateJob = null
+            isTranslating = false
+            Toast.makeText(context, "Translation paused", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!currentAi.hasUsableModel) {
+            Toast.makeText(context, "Connect an AI model in Settings > Advanced > AI Features", Toast.LENGTH_LONG).show()
+            return
+        }
+        val startIdx = (currentPage - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+        val order = (startIdx until pages.size).toList() + (startIdx - 1 downTo 0).toList()
+        val uncached = order.filter { idx ->
+            val url = pages[idx].link
+            !MangaPageTranslator.hasCached(context, url, currentAi.mangaTargetLanguageCode, currentAi.mangaCustomPrompt)
+        }
+        if (uncached.isEmpty()) {
+            showTranslation = !showTranslation
+            val msg = if (showTranslation) "Translated overlay on" else "Showing original pages"
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            return
+        }
+        showTranslation = true
+        isTranslating = true
+        translatedDone = pages.size - uncached.size
+        translateJob = scope.launch {
+            try {
+                for (idx in uncached) {
+                    val page = pages[idx]
+                    val bytes = readOrFetchMangaPageBytes(context, page)
+                    if (bytes == null) {
+                        Toast.makeText(context, "Could not load page ${idx + 1} for translation", Toast.LENGTH_SHORT).show()
+                        continue
+                    }
+                    val result = MangaPageTranslator.translatePage(context, page.link, bytes, currentAi)
+                    result.onSuccess { bubbles ->
+                        translatedBubbles[page.link] = bubbles
+                        translatedDone++
+                    }.onFailure { err ->
+                        val msg = err.message.orEmpty().ifBlank { "Translation failed" }
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        if (isFatalAiError(msg) || "not return valid" in msg.lowercase()) return@launch
+                    }
+                }
+                Toast.makeText(context, "Chapter translated & cached", Toast.LENGTH_SHORT).show()
+            } catch (_: CancellationException) {
+                // Keep all already-cached pages.
+            } finally {
+                isTranslating = false
+                translateJob = null
+            }
+        }
+    }
 
     val widthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
     val fetchWidth = if (doublePage && landscape) (widthPx / 2).coerceAtLeast(520) else widthPx
@@ -418,7 +515,11 @@ private fun MangaReaderContent(
                     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(zoom)) {
                         itemsIndexed(pages, key = { i, p -> "$i|${p.link}" }) { i, page ->
                             Box(Modifier.padding(bottom = if (i < pages.lastIndex) settings.stripMargin.dp else 0.dp)) {
-                                MangaPageItem(context, page, fetchWidth, fit = false, greyscale = settings.greyscale, textColor = pageText)
+                                MangaPageItem(
+                                    context, page, fetchWidth, fit = false, greyscale = settings.greyscale,
+                                    textColor = pageText,
+                                    translatedBubbles = if (showTranslation) translatedBubbles[page.link] else null
+                                )
                             }
                         }
                         item(key = "manga_end_footer") {
@@ -492,7 +593,11 @@ private fun MangaReaderContent(
                                 Box(Modifier.fillMaxSize().then(zoom)) {
                                     if (perSpread == 1) {
                                         spread.firstOrNull()?.let {
-                                            MangaPageItem(context, it, fetchWidth, fit = true, greyscale = settings.greyscale, textColor = pageText)
+                                            MangaPageItem(
+                                                context, it, fetchWidth, fit = true, greyscale = settings.greyscale,
+                                                textColor = pageText,
+                                                translatedBubbles = if (showTranslation) translatedBubbles[it.link] else null
+                                            )
                                         }
                                     } else {
                                         Row(Modifier.fillMaxSize()) {
@@ -501,7 +606,11 @@ private fun MangaReaderContent(
                                             listOf(left to Alignment.CenterEnd, right to Alignment.CenterStart).forEach { (page, alignment) ->
                                                 Box(Modifier.weight(1f).fillMaxHeight()) {
                                                     if (page != null) {
-                                                        MangaPageItem(context, page, fetchWidth, fit = true, greyscale = settings.greyscale, textColor = pageText, alignment = alignment)
+                                                        MangaPageItem(
+                                                            context, page, fetchWidth, fit = true, greyscale = settings.greyscale,
+                                                            textColor = pageText, alignment = alignment,
+                                                            translatedBubbles = if (showTranslation) translatedBubbles[page.link] else null
+                                                        )
                                                     }
                                                 }
                                             }
@@ -578,6 +687,20 @@ private fun MangaReaderContent(
                     onChapters = { panel = MangaPanel.CHAPTERS },
                     onSeekPage = { target -> if (target != currentPage) seekRequest = target.coerceIn(1, pages.size) },
                     modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).windowInsetsPadding(sides)
+                )
+            }
+
+            if (aiSettings.aiFeaturesEnabled && aiSettings.subFeaturesEnabled && aiSettings.mangaTranslateEnabled) {
+                MangaFloatingTranslateButton(
+                    visible = controlsVisible || isTranslating,
+                    translating = isTranslating,
+                    active = showTranslation && translatedBubbles.isNotEmpty(),
+                    donePages = translatedDone,
+                    totalPages = pages.size,
+                    savedXFrac = settings.translateBtnX,
+                    savedYFrac = settings.translateBtnY,
+                    onPositionSaved = { x, y -> update(settings.copy(translateBtnX = x, translateBtnY = y)) },
+                    onClick = ::onTranslateButtonClick
                 )
             }
 

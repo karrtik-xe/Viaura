@@ -29,7 +29,10 @@ internal data class MangaReaderSettings(
     val volumeKeys: Boolean = false,
     val background: MangaBackground = MangaBackground.BLACK,
     /** -1 = follow the phone, else 0.02..1 */
-    val brightness: Float = -1f
+    val brightness: Float = -1f,
+    /** Saved normalized position (0..1) of the draggable Translate button; -1 = default below 3-dot button. */
+    val translateBtnX: Float = -1f,
+    val translateBtnY: Float = -1f
 )
 
 private const val SETTINGS_PREFS = "viaura_manga_reader"
@@ -58,7 +61,9 @@ internal fun loadMangaSettings(context: Context): MangaReaderSettings {
             keepScreenOn = p.getBoolean("keep_on", d.keepScreenOn),
             volumeKeys = p.getBoolean("volume", d.volumeKeys),
             background = enumOr(p.getString("background", null), d.background),
-            brightness = p.getFloat("brightness", d.brightness)
+            brightness = p.getFloat("brightness", d.brightness),
+            translateBtnX = p.getFloat("translate_btn_x", d.translateBtnX),
+            translateBtnY = p.getFloat("translate_btn_y", d.translateBtnY)
         )
     }.getOrDefault(d)
 }
@@ -81,6 +86,8 @@ internal fun saveMangaSettings(context: Context, s: MangaReaderSettings) {
         .putBoolean("volume", s.volumeKeys)
         .putString("background", s.background.name)
         .putFloat("brightness", s.brightness)
+        .putFloat("translate_btn_x", s.translateBtnX)
+        .putFloat("translate_btn_y", s.translateBtnY)
         .apply()
 }
 

@@ -43,7 +43,8 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/advanced/AdvancedEngineSections.kt` | `xe.conf` / `input.conf` editors and diagnostic toggles | `AdvancedEngineSections` | 763 |
 | `settings/advanced/AdvancedEngineSettings.kt` | Persists advanced xe/engine overrides and custom conf files | `AdvancedEngineSettings` | 264 |
 | `settings/advanced/AdvancedSettingsTabPanel.kt` | Advanced settings tab host | `AdvancedSettingsPanel` | 531 |
-| `settings/ai/AiFeaturesSettingsTab.kt` | AI provider, model, API key, and prompt settings tab | `AiFeaturesSettingsPanel` | 987 |
+| `settings/ai/AiFeaturesSettingsTab.kt` | AI provider, model, API key, and prompt settings tab | `AiFeaturesSettingsPanel` | 995 |
+| `settings/ai/AiMangaTranslateSettingsSection.kt` | AI Manga Translate toggle, language picker, custom prompt & cache reset | `AiMangaTranslateSettingsSection` | 409 |
 | `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 370 |
 | `settings/ai/AntigravitySettingsCard.kt` | Full-width Antigravity CLI setup, sign-in & model selector sections | `AntigravitySetupSection`, `AntigravityModelSection` | 312 |
 | `settings/appearance/AppearanceExtraSections.kt` | Extra appearance section cards and choice chips | `SectionLabel`, `SectionCard`, `ChoiceChip` | 280 |

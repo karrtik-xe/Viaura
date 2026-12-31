@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ai.MangaBubble
 import com.example.ui.i18n.Text
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentSkyBlue
@@ -60,7 +62,8 @@ internal fun MangaPageItem(
     fit: Boolean,
     greyscale: Boolean,
     textColor: Color,
-    alignment: Alignment = Alignment.Center
+    alignment: Alignment = Alignment.Center,
+    translatedBubbles: List<MangaBubble>? = null
 ) {
     var attempt by remember(page.link) { mutableIntStateOf(0) }
     // a cached page is shown from the very first frame: no spinner flash while swiping
@@ -78,13 +81,32 @@ internal fun MangaPageItem(
     val placeholder = if (fit) Modifier.fillMaxSize()
     else Modifier.fillMaxWidth().aspectRatio(mangaPageRatio(page.link) ?: 0.7f)
     when {
-        ready != null && fit -> FittedPage(ready, filter, alignment)
-        ready != null -> Column(Modifier.fillMaxWidth()) {
-            ready.forEach { slice ->
-                Image(
-                    bitmap = slice.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.FillWidth, colorFilter = filter
-                )
+        ready != null && fit -> FittedPage(context, ready, filter, alignment, translatedBubbles)
+        ready != null -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                ready.forEach { slice ->
+                    Image(
+                        bitmap = slice.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.FillWidth, colorFilter = filter
+                    )
+                }
+            }
+            if (!translatedBubbles.isNullOrEmpty()) {
+                val imgW = ready.first().width.toFloat().coerceAtLeast(1f)
+                val imgH = ready.sumOf { it.height }.toFloat().coerceAtLeast(1f)
+                val viewW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                val viewH = viewW * (imgH / imgW)
+                Box(Modifier.matchParentSize()) {
+                    MangaTranslationBubbleOverlay(
+                        context = context,
+                        bubbles = translatedBubbles,
+                        slices = ready,
+                        imageLeftPx = 0f,
+                        imageTopPx = 0f,
+                        imageWidthPx = viewW,
+                        imageHeightPx = viewH
+                    )
+                }
             }
         }
         failed -> Box(placeholder.clickable { attempt++ }, contentAlignment = Alignment.Center) {
@@ -97,23 +119,45 @@ internal fun MangaPageItem(
 }
 
 @Composable
-private fun FittedPage(slices: List<Bitmap>, filter: ColorFilter?, alignment: Alignment) {
+private fun FittedPage(
+    context: Context,
+    slices: List<Bitmap>,
+    filter: ColorFilter?,
+    alignment: Alignment,
+    translatedBubbles: List<MangaBubble>?
+) {
     val images = remember(slices) { slices.map { it.asImageBitmap() } }
-    Canvas(Modifier.fillMaxSize()) {
-        val w = images.first().width.toFloat()
-        val h = images.sumOf { it.height }.toFloat()
-        val s = minOf(size.width / w, size.height / h)
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val w = images.first().width.toFloat().coerceAtLeast(1f)
+        val h = images.sumOf { it.height }.toFloat().coerceAtLeast(1f)
+        val s = minOf(boxW / w, boxH / h)
         val dst = IntSize((w * s).roundToInt(), (h * s).roundToInt())
-        val at = alignment.align(dst, IntSize(size.width.roundToInt(), size.height.roundToInt()), layoutDirection)
-        var used = 0
-        images.forEach { image ->
-            val top = (used * s).roundToInt()
-            used += image.height
-            drawImage(
-                image = image,
-                dstOffset = IntOffset(at.x, at.y + top),
-                dstSize = IntSize(dst.width, (used * s).roundToInt() - top),
-                colorFilter = filter
+        val at = alignment.align(dst, IntSize(boxW.roundToInt(), boxH.roundToInt()), layoutDirection)
+        Canvas(Modifier.fillMaxSize()) {
+            var used = 0
+            images.forEach { image ->
+                val top = (used * s).roundToInt()
+                used += image.height
+                drawImage(
+                    image = image,
+                    dstOffset = IntOffset(at.x, at.y + top),
+                    dstSize = IntSize(dst.width, (used * s).roundToInt() - top),
+                    colorFilter = filter
+                )
+            }
+        }
+        if (!translatedBubbles.isNullOrEmpty()) {
+            MangaTranslationBubbleOverlay(
+                context = context,
+                bubbles = translatedBubbles,
+                slices = slices,
+                imageLeftPx = at.x.toFloat(),
+                imageTopPx = at.y.toFloat(),
+                imageWidthPx = dst.width.toFloat(),
+                imageHeightPx = dst.height.toFloat()
             )
         }
     }

@@ -21,6 +21,9 @@ data class AiFeaturesSettings(
 
     val subFeaturesEnabled: Boolean = false,
     val subtitleTranslateEnabled: Boolean = false,
+    val mangaTranslateEnabled: Boolean = false,
+    val mangaTargetLanguageCode: String = "hi",
+    val mangaCustomPrompt: String = "",
     val bulkRenameEnabled: Boolean = false,
     val sourceLanguageCode: String = "auto",
     val translateLanguageCode: String = "hi",
@@ -60,6 +63,9 @@ object AiFeaturesSettingsStore {
 
         const val SUB_FEATURES_ENABLED = "sub_features_enabled"
         const val SUBTITLE_TRANSLATE = "subtitle_translate_enabled"
+        const val MANGA_TRANSLATE = "manga_translate_enabled"
+        const val MANGA_TRANSLATE_LANG = "manga_translate_language_code"
+        const val MANGA_CUSTOM_PROMPT = "manga_custom_prompt"
         const val BULK_RENAME = "bulk_rename_enabled"
         const val SOURCE_LANG = "source_language_code"
         const val TRANSLATE_LANG = "translate_language_code"
@@ -83,6 +89,9 @@ object AiFeaturesSettingsStore {
             autoSelectBestModel = p.getBoolean(Keys.AUTO_SELECT_BEST_MODEL, true),
             subFeaturesEnabled = p.getBoolean(Keys.SUB_FEATURES_ENABLED, false),
             subtitleTranslateEnabled = p.getBoolean(Keys.SUBTITLE_TRANSLATE, false),
+            mangaTranslateEnabled = p.getBoolean(Keys.MANGA_TRANSLATE, false),
+            mangaTargetLanguageCode = p.getString(Keys.MANGA_TRANSLATE_LANG, "hi") ?: "hi",
+            mangaCustomPrompt = p.getString(Keys.MANGA_CUSTOM_PROMPT, "") ?: "",
             bulkRenameEnabled = p.getBoolean(Keys.BULK_RENAME, false),
             sourceLanguageCode = p.getString(Keys.SOURCE_LANG, "auto") ?: "auto",
             translateLanguageCode = p.getString(Keys.TRANSLATE_LANG, "hi") ?: "hi",
@@ -106,6 +115,9 @@ object AiFeaturesSettingsStore {
             putBoolean(Keys.AUTO_SELECT_BEST_MODEL, settings.autoSelectBestModel)
             putBoolean(Keys.SUB_FEATURES_ENABLED, settings.subFeaturesEnabled)
             putBoolean(Keys.SUBTITLE_TRANSLATE, settings.subtitleTranslateEnabled)
+            putBoolean(Keys.MANGA_TRANSLATE, settings.mangaTranslateEnabled)
+            putString(Keys.MANGA_TRANSLATE_LANG, settings.mangaTargetLanguageCode)
+            putString(Keys.MANGA_CUSTOM_PROMPT, settings.mangaCustomPrompt)
             putBoolean(Keys.BULK_RENAME, settings.bulkRenameEnabled)
             putString(Keys.SOURCE_LANG, settings.sourceLanguageCode)
             putString(Keys.TRANSLATE_LANG, settings.translateLanguageCode)

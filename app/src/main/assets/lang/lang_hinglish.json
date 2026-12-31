@@ -1436,5 +1436,13 @@
   "About this chapter": "Is chapter ke baare mein",
   "Story": "Kahani",
   "Thinking…": "Soch raha hai…",
-  "Ask about this chapter…": "Is chapter ke baare mein poochhein…"
+  "Ask about this chapter…": "Is chapter ke baare mein poochhein…",
+  "AI Manga Translate": "AI Manga Translate",
+  "Auto-detect manga language and translate speech bubbles": "Manga language auto-detect karke speech bubbles translate karein",
+  "Source language is detected automatically": "Source language apne aap detect hoti hai",
+  "Manga Target Language": "Manga Target Language",
+  "Manga Custom Prompt & Rules": "Manga Custom Prompt aur Rules",
+  "Guide tone, honorifics, character names, or dialogue style": "Tone, honorifics, character names ya dialogue style batayein",
+  "Manga Prompt Rules (Optional)": "Manga Prompt Rules (Optional)",
+  "Clear saved manga translations": "Saved manga translations saaf karein"
 }

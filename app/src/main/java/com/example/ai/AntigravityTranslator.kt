@@ -51,6 +51,42 @@ internal object AntigravityTranslator {
         }
     }
 
+    /**
+     * Vision prompt with one JPEG image (manga page translation).
+     * Tries inline `media` attachment first; if this agy build does not recognize `media`, falls back
+     * to saving the image in the hub workspace and referencing its path (deleted in finally).
+     */
+    suspend fun askWithImage(
+        context: Context,
+        prompt: String,
+        jpegBytes: ByteArray,
+        selectedModelId: String,
+        notifTitle: String = "Translating manga"
+    ): String = withContext(Dispatchers.IO) {
+        AntigravityForegroundService.acquire(context, notifTitle, "Antigravity")
+        val tmpFile = java.io.File(AntigravityHubClient.workspace(context), "manga_page_${System.nanoTime()}.jpg")
+        try {
+            val models = prepareForTranslation(context)
+            val model = models.firstOrNull { it.id == selectedModelId } ?: AntigravityHubClient.pickFastestModel(models)
+            val b64 = android.util.Base64.encodeToString(jpegBytes, android.util.Base64.NO_WRAP)
+            try {
+                runCascade(context, prompt, model, inlineJpegBase64 = b64)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message.orEmpty().lowercase()
+                if (isAccountError(msg) || "quota" in msg || "rate limit" in msg || "resource_exhausted" in msg) throw e
+                tmpFile.writeBytes(jpegBytes)
+                val pathPrompt = "$prompt\n\nThe manga page image is saved at: ${tmpFile.absolutePath}\nOpen/inspect this image file directly and reply ONLY with the requested JSON."
+                runCascade(context, pathPrompt, model, inlineJpegBase64 = null)
+            }
+        } finally {
+            runCatching { tmpFile.delete() }
+            AntigravityForegroundService.release(context)
+            AntigravityHubClient.ensureModelsLoaded(context, force = true)
+        }
+    }
+
     /** [items] are (cue id, protected dialogue); returns every id translated. */
     suspend fun translate(
         context: Context,
@@ -185,7 +221,12 @@ internal object AntigravityTranslator {
         return node.keys().asSequence().toList().any { k -> (node.opt(k) as? JSONObject)?.let { remove(it, field) } == true }
     }
 
-    private suspend fun runCascade(context: Context, prompt: String, model: AntigravityModel?): String {
+    private suspend fun runCascade(
+        context: Context,
+        prompt: String,
+        model: AntigravityModel?,
+        inlineJpegBase64: String? = null
+    ): String {
         val uri = android.net.Uri.fromFile(AntigravityHubClient.workspace(context)).toString()
         val started = send(
             "StartCascade",
@@ -205,17 +246,27 @@ internal object AntigravityTranslator {
                         .put("notifyUser", JSONObject())
                 )
             if (model != null) planner.put("requestedModel", JSONObject().put("model", model.id))
-            send(
-                "SendUserCascadeMessage",
-                JSONObject().put("cascadeId", cascadeId)
-                    .put("items", JSONArray().put(JSONObject().put("text", prompt)))
-                    .put("overrideWorkspaceUris", JSONArray().put(uri))
-                    .put(
-                        "cascadeConfig", JSONObject().put("plannerConfig", planner)
-                            .put("executorConfig", JSONObject().put("useCoreDirect", true))
-                            .put("conversationHistoryConfig", JSONObject())
+            val messageBody = JSONObject().put("cascadeId", cascadeId)
+                .put("items", JSONArray().put(JSONObject().put("text", prompt)))
+                .put("overrideWorkspaceUris", JSONArray().put(uri))
+                .put(
+                    "cascadeConfig", JSONObject().put("plannerConfig", planner)
+                        .put("executorConfig", JSONObject().put("useCoreDirect", true))
+                        .put("conversationHistoryConfig", JSONObject())
+                )
+            if (inlineJpegBase64 != null) {
+                messageBody.put(
+                    "media", JSONArray().put(
+                        JSONObject()
+                            .put("mimeType", "image/jpeg")
+                            .put("inlineData", inlineJpegBase64)
                     )
-            )
+                )
+                // Do not auto-strip `media`: if unsupported, askWithImage catches and uses workspace file path.
+                AntigravityHubClient.rpc("SendUserCascadeMessage", messageBody)
+            } else {
+                send("SendUserCascadeMessage", messageBody)
+            }
             val begin = System.currentTimeMillis()
             while (System.currentTimeMillis() - begin < 180_000) {
                 delay(if (System.currentTimeMillis() - begin < 3000) 150 else 250)

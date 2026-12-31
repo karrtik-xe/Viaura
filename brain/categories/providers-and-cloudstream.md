@@ -23,15 +23,18 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/hls/HlsMasterPlaylistParser.kt` | Parses HLS master playlists into quality renditions | `HlsVariants` | 241 |
 | `providers/hls/HlsPlaylistModels.kt` | HLS variant, audio/sub rendition, and playlist models | `HlsVariant`, `HlsRendition`, `HlsMediaPlaylist` | 58 |
 | `ai/MangaChapterAiChat.kt` | Chapter question/answer on the connected AI | `MangaChapterAiChat` | 90 |
+| `ai/MangaPageTranslator.kt` | Vision-based manga page translator & persistent disk cache | `MangaBubble`, `MangaPageTranslator` | 427 |
 | `providers/manga/MangaAmbience.kt` | Ambience background that follows the page | `MangaAmbienceLayer` | 155 |
 | `providers/manga/MangaChapterInfoSheet.kt` | Chapter details sheet with AI chat | `MangaChapterInfoSheet` | 255 |
 | `providers/manga/MangaChapterDetector.kt` | Detects image-based manga/comic chapter streams | `MangaDetect` | 37 |
-| `providers/manga/MangaChapterReader.kt` | Manga reader screen: gestures, paging, auto play, immersive mode | `MangaReaderScreen` | 578 |
-| `providers/manga/MangaPageLoader.kt` | Page download/decode, RAM + disk cache | `loadMangaPage` | 153 |
-| `providers/manga/MangaPageViews.kt` | Page rendering and chapter footer | `MangaPageItem` | 146 |
+| `providers/manga/MangaChapterReader.kt` | Manga reader screen: gestures, paging, auto play, immersive mode | `MangaReaderScreen` | 741 |
+| `providers/manga/MangaPageLoader.kt` | Page download/decode, RAM + disk cache | `loadMangaPage`, `readOrFetchMangaPageBytes` | 157 |
+| `providers/manga/MangaPageViews.kt` | Page rendering and chapter footer | `MangaPageItem` | 190 |
 | `providers/manga/MangaReaderControls.kt` | Player-glass top bar, bottom controls, progress line | `MangaTopBar` | 196 |
-| `providers/manga/MangaReaderPrefs.kt` | Reader settings and reading progress | `MangaReaderSettings` | 116 |
+| `providers/manga/MangaReaderPrefs.kt` | Reader settings and reading progress | `MangaReaderSettings` | 123 |
 | `providers/manga/MangaReaderSheets.kt` | Settings / chapters / comments sheets | `MangaSettingsSheet` | 244 |
+| `providers/manga/MangaTranslateButton.kt` | Draggable floating Liquid Glass manga translate button | `MangaFloatingTranslateButton` | 205 |
+| `providers/manga/MangaTranslationOverlay.kt` | Scroll-locked speech bubble translation overlay using subtitle font | `MangaTranslationBubbleOverlay`, `rememberMangaSubtitleFontFamily` | 191 |
 | `providers/model/PluginCatalogModels.kt` | Repo, plugin, catalog, metadata, skip interval, failure models | `SavedPluginRepo`, `MediaPluginInfo`, `MediaPost`, `PlaybackFailureInfo` | 166 |
 | `providers/playback/DeviceQualityCap.kt` | Holds back streams beyond the phone's hardware decoder limit (e.g. 4K on a 1080p chip) behind smooth ones | `DeviceQualityCap` | 91 |
 | `providers/playback/ParallelServerRaceProbe.kt` | Races candidate servers in parallel to pick fastest playable stream | `StreamProbe` | 378 |

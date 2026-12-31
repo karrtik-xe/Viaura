@@ -1285,5 +1285,13 @@
   "About this chapter": "About this chapter",
   "Story": "Story",
   "Thinking…": "Thinking…",
-  "Ask about this chapter…": "Ask about this chapter…"
+  "Ask about this chapter…": "Ask about this chapter…",
+  "AI Manga Translate": "AI Manga Translate",
+  "Auto-detect manga language and translate speech bubbles": "Auto-detect manga language and translate speech bubbles",
+  "Source language is detected automatically": "Source language is detected automatically",
+  "Manga Target Language": "Manga Target Language",
+  "Manga Custom Prompt & Rules": "Manga Custom Prompt & Rules",
+  "Guide tone, honorifics, character names, or dialogue style": "Guide tone, honorifics, character names, or dialogue style",
+  "Manga Prompt Rules (Optional)": "Manga Prompt Rules (Optional)",
+  "Clear saved manga translations": "Clear saved manga translations"
 }

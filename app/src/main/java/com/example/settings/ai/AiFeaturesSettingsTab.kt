@@ -947,15 +947,17 @@ fun AiFeaturesSettingsPanel(
 
                     segment { pos ->
                         GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                            AiMangaTranslateSettingsSection(settings, isDark, primaryText, secondaryText, borderColor, ::update)
+                        }
+                    }
+
+                    segment { pos ->
+                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             ToggleRow(
                                 icon = Icons.Outlined.DriveFileRenameOutline,
-                                title = "Bulk Rename",
-                                subtitle = "AI-assisted bulk rename (future feature)",
-                                checked = settings.bulkRenameEnabled,
-                                enabled = false,
-                                isDark = isDark,
-                                primaryText = primaryText,
-                                secondaryText = secondaryText,
+                                title = "Bulk Rename", subtitle = "AI-assisted bulk rename (future feature)",
+                                checked = settings.bulkRenameEnabled, enabled = false, isDark = isDark,
+                                primaryText = primaryText, secondaryText = secondaryText,
                                 onCheckedChange = { checked -> update { it.copy(bulkRenameEnabled = checked) } }
                             )
                         }

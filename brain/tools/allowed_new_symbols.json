@@ -29,6 +29,166 @@
       "name": "MainActivity.resolveMediaUri"
     },
     {
+      "package": "com.example.agent",
+      "name": "AgentActionChip"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentChatSession"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentDownloadQualityOption"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentHostHooks"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentMessage"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentOnlineResult"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentPendingDownload"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentPendingRename"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentRenamePreviewItem"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentRole"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentVoiceOption"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentVoiceStyle"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentActionExecutor"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentChatStore"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentClient"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentCommandRunner"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentController"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentDownloadDirector"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentScreenShare"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentUiState"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentVoiceCommands"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentVoiceEngine"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgyTranscriber"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgyVoiceCall"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraVoiceProto"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityCliManager"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityCliState"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityForegroundService"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityHubClient"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityModel"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityNetProxy"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityTranslator"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "AntigravityUiState"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "FormatException"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaBubble"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaChapterAiChat"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "MangaPageTranslator"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "SubtitleTranslationMemory"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "isAccountError"
+    },
+    {
+      "package": "com.example.ai",
+      "name": "isFatalAiError"
+    },
+    {
       "package": "com.example.download",
       "name": "ArchiveEpisodeDownloader"
     },
@@ -2113,12 +2273,60 @@
       "name": "seekExact"
     },
     {
+      "package": "com.example.system.widgets",
+      "name": "MusicPosterAppWidgetProvider"
+    },
+    {
+      "package": "com.example.system.widgets",
+      "name": "RecentVideosAppWidgetProvider"
+    },
+    {
+      "package": "com.example.system.widgets",
+      "name": "WidgetGlassRenderer"
+    },
+    {
       "package": "com.example.torrent",
       "name": "TorrentEngineGuard"
     },
     {
       "package": "com.example.ui.components",
+      "name": "AMBIENCE_WIDTH"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentChatHistoryDrawer"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentInChatCallBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentMessageBubble"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentModelPickerPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AgentOnlineVideoDownloads"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AiMangaTranslateSettingsSection"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "Anime4kQualitySection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AntigravityModelSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "AntigravitySetupSection"
     },
     {
       "package": "com.example.ui.components",
@@ -2142,11 +2350,35 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "BubbleColors"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "CONTROL"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "CallButton"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "ChannelDetailSessionState"
     },
     {
       "package": "com.example.ui.components",
       "name": "ChannelDetailSessionStore"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ChatLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Choice"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Choices"
     },
     {
       "package": "com.example.ui.components",
@@ -2202,6 +2434,34 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "Context.findActivity"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DISK_CACHE_MAX_BYTES"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DetailBlock"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DetailRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DrawScope.drawOrbSpinner"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DrawScope.fillWith"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FittedPage"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "FolderPreviewItem"
     },
     {
@@ -2210,7 +2470,139 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "FullScreenGlassDialog"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "HeaderRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "HistoryChatRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ICON_SIZE"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "LocalGlassDialogWindow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "LocalPageGlassBackdrop"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaAmbienceLayer"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBackground"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBookInfo"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaBottomControls"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterChat"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterFooter"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChapterInfoSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaChaptersSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaCircle"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaCommentsSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaDirection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaFloatingTranslateButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaIconButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaMenuRow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaPageItem"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaPanel"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaProgressBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaProgressLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaRailBtn"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaReaderContent"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaReaderSettings"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaSettingsSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaTopBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "MangaTranslationBubbleOverlay"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "Modifier.liquidGlassOr"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Modifier.mangaGlass"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "Modifier.pageGlassBackdrop"
     },
     {
       "package": "com.example.ui.components",
@@ -2226,6 +2618,26 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "PREFS_NAME"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PROGRESS_PREFS"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "PinnedPanelPortal"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SETTINGS_PREFS"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SectionLabel"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "SettingsSheetHostState"
     },
     {
@@ -2234,7 +2646,19 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "Stepper"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "SubtitlePreferredLanguageSection"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SubtitleTranslateProgressRing"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "SwitchRow"
     },
     {
       "package": "com.example.ui.components",
@@ -2242,7 +2666,35 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "TupleSheetArgs"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "UmbrellaFanPreviewTile"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "UsageLine"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentCallButtons"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentFabButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentMiniCallBar"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentSheet"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraGradientOrb"
     },
     {
       "package": "com.example.ui.components",
@@ -2254,11 +2706,39 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "boxBlur"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "configureFullScreenSheetWindow"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "decodeSlices"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "diskFileFor"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "downloadMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "extractDominantFolderTint"
     },
     {
       "package": "com.example.ui.components",
       "name": "extractDownloadablePlaylistId"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "fetchPageBytes"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "findHostActivity"
     },
     {
       "package": "com.example.ui.components",
@@ -2270,11 +2750,71 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "greyFilter"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "inflightPages"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "isDedicatedPlaylistUrl"
     },
     {
       "package": "com.example.ui.components",
+      "name": "loadMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadMangaSettings"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadSavedMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loadSavedPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "loaderScope"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "mangaChaptersDescending"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "mangaPageRatio"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "megabytes"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "orbBlobPath"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "pageRatios"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "peekMangaPage"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "pinDialogHierarchyToBottom"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "playlists"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "readOrFetchMangaPageBytes"
     },
     {
       "package": "com.example.ui.components",
@@ -2290,7 +2830,15 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "rememberMangaSubtitleFontFamily"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "resolveDialogBottomInsetPx"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "resolveDialogStatusTopPx"
     },
     {
       "package": "com.example.ui.components",
@@ -2298,7 +2846,27 @@
     },
     {
       "package": "com.example.ui.components",
+      "name": "sampleBubbleColors"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "saveMangaProgress"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "saveMangaSettings"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "softCopy"
+    },
+    {
+      "package": "com.example.ui.components",
       "name": "totalPlayCount"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "trimDiskCache"
     },
     {
       "package": "com.example.ui.screens",
@@ -3127,538 +3695,6 @@
     {
       "package": "com.example.util.media",
       "name": "PluginStealthAdBlocker"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityCliManager"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityCliState"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityForegroundService"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityHubClient"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityModel"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityNetProxy"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityTranslator"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "AntigravityUiState"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "FormatException"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "isAccountError"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "isFatalAiError"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AntigravityModelSection"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AntigravitySetupSection"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Context.findActivity"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "HeaderRow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "megabytes"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "UsageLine"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "resolveDialogStatusTopPx"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "pinDialogHierarchyToBottom"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "FullScreenGlassDialog"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "configureFullScreenSheetWindow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "findHostActivity"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "SubtitleTranslationMemory"
-    },
-    {
-      "package": "com.example.system.widgets",
-      "name": "MusicPosterAppWidgetProvider"
-    },
-    {
-      "package": "com.example.system.widgets",
-      "name": "RecentVideosAppWidgetProvider"
-    },
-    {
-      "package": "com.example.system.widgets",
-      "name": "WidgetGlassRenderer"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "SubtitleTranslateProgressRing"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentActionChip"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentChatSession"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentHostHooks"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentMessage"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentPendingRename"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentRenamePreviewItem"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentRole"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentVoiceOption"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentVoiceStyle"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentActionExecutor"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentChatStore"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentClient"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentController"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentUiState"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentVoiceEngine"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentMessageBubble"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentModelPickerPanel"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ViauraAgentFabButton"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ViauraAgentSheet"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentDownloadQualityOption"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentOnlineResult"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "AgentPendingDownload"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentChatHistoryDrawer"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "HistoryChatRow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ViauraAgentMiniCallBar"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentScreenShare"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgyTranscriber"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgyVoiceCall"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraVoiceProto"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentInChatCallBar"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ViauraGradientOrb"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "orbBlobPath"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "DrawScope.drawOrbSpinner"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentCommandRunner"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentDownloadDirector"
-    },
-    {
-      "package": "com.example.agent",
-      "name": "ViauraAgentVoiceCommands"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AgentOnlineVideoDownloads"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "CallButton"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ICON_SIZE"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ViauraAgentCallButtons"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaChapterFooter"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaPageItem"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "PREFS_NAME"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "PinnedPanelPortal"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "TupleSheetArgs"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "loadSavedPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "saveMangaProgress"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "DISK_CACHE_MAX_BYTES"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaMenuRow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaRailBtn"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "decodeSlices"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "diskFileFor"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "fetchPageBytes"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "inflightPages"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "trimDiskCache"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "CONTROL"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Choice"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Choices"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "FittedPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "LocalGlassDialogWindow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "LocalPageGlassBackdrop"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaBackground"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaBottomControls"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaChaptersSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaCircle"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaCommentsSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaDirection"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaIconButton"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaPanel"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaProgressBar"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaProgressLine"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaReaderContent"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaReaderSettings"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaSettingsSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaTopBar"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Modifier.mangaGlass"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Modifier.pageGlassBackdrop"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "PROGRESS_PREFS"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "SETTINGS_PREFS"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "SectionLabel"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "Stepper"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "SwitchRow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "downloadMangaPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "greyFilter"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "loadMangaPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "loadMangaSettings"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "loadSavedMangaPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "loaderScope"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "mangaChaptersDescending"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "mangaPageRatio"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "pageRatios"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "peekMangaPage"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "saveMangaSettings"
-    },
-    {
-      "package": "com.example.ai",
-      "name": "MangaChapterAiChat"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "AMBIENCE_WIDTH"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "ChatLine"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "DetailBlock"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "DetailRow"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "DrawScope.fillWith"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaAmbienceLayer"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaBookInfo"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaChapterChat"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "MangaChapterInfoSheet"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "boxBlur"
-    },
-    {
-      "package": "com.example.ui.components",
-      "name": "softCopy"
     }
   ],
   "allowed_removed_symbols": [

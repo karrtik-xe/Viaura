@@ -151,3 +151,7 @@ internal suspend fun loadMangaPage(context: Context, page: MediaStream, targetWi
 internal suspend fun downloadMangaPage(context: Context, page: MediaStream) {
     withContext(Dispatchers.IO) { fetchPageBytes(context, page) }
 }
+
+/** Reads cached original page bytes first; fetches once only when missing (used by Manga Translate). */
+internal suspend fun readOrFetchMangaPageBytes(context: Context, page: MediaStream): ByteArray? =
+    withContext(Dispatchers.IO) { fetchPageBytes(context.applicationContext, page) }
