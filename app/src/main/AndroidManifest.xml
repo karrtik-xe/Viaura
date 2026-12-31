@@ -269,6 +269,11 @@
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProjection" />
 
+        <!-- ML Kit (manga translation): fetch the text recognition models from Google Play services -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr,ocr_chinese,ocr_japanese,ocr_korean" />
+
         <!-- FileProvider for the video/audio share feature (VideoFileOperations.kt / AudioFileOperations.kt
              build share Uris via FileProvider.getUriForFile(context, "${applicationId}.provider", file)).
              Registering this at the matching authority is required for that call to succeed instead

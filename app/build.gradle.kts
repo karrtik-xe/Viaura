@@ -208,7 +208,7 @@ dependencies {
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   implementation(libs.androidx.media)
-  // Manga translation: on-device text detection (models are bundled, works offline)
+  // Manga translation: on-device text detection (models come from Google Play services, keeping the APK small)
   implementation(libs.mlkit.text.latin)
   implementation(libs.mlkit.text.chinese)
   implementation(libs.mlkit.text.japanese)

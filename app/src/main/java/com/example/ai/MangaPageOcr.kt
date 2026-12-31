@@ -11,6 +11,8 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -108,7 +110,22 @@ internal object MangaPageOcr {
         }
     }
 
-    private suspend fun process(recognizer: TextRecognizer, bmp: Bitmap): Text =
+    /** The first use may have to wait while Google Play services downloads the model (once). */
+    private suspend fun process(recognizer: TextRecognizer, bmp: Bitmap): Text {
+        repeat(30) {
+            try {
+                return processOnce(recognizer, bmp)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!e.message.orEmpty().contains("download", ignoreCase = true)) throw e
+                delay(2000)
+            }
+        }
+        return processOnce(recognizer, bmp)
+    }
+
+    private suspend fun processOnce(recognizer: TextRecognizer, bmp: Bitmap): Text =
         suspendCancellableCoroutine { cont ->
             recognizer.process(InputImage.fromBitmap(bmp, 0))
                 .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
@@ -117,7 +134,15 @@ internal object MangaPageOcr {
 
     private suspend fun detectScript(bmp: Bitmap): MangaScript {
         val h = min(bmp.height, TILE_HEIGHT)
-        suspend fun read(script: MangaScript) = readTile(bmp, 0, h, script).joinToString("") { it.text }
+        // a model that cannot be fetched must not stop the scripts that do work
+        suspend fun read(script: MangaScript): String = try {
+            readTile(bmp, 0, h, script).joinToString("") { it.text }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (script == MangaScript.LATIN) throw e
+            ""
+        }
         val latin = read(MangaScript.LATIN).count { it in 'a'..'z' || it in 'A'..'Z' }
         val japanese = read(MangaScript.JAPANESE)
         val kana = japanese.count { it.code in 0x3040..0x30FF }

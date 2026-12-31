@@ -1206,7 +1206,7 @@ Total top-level declarations indexed: **2588**
 | `MangaIconButton` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `MangaLetteringStyle` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 195 |
 | `MangaPageItem` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 193 |
-| `MangaPageOcr` | object | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
+| `MangaPageOcr` | object | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 218 |
 | `mangaPageRatio` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
 | `MangaPageTranslator` | object | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 587 |
 | `MangaPanel` | class | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 741 |
@@ -1216,7 +1216,7 @@ Total top-level declarations indexed: **2588**
 | `MangaReaderScreen` | fun | public | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 741 |
 | `MangaReaderSettings` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 123 |
 | `MangaRect` | class | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 587 |
-| `MangaScript` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
+| `MangaScript` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 218 |
 | `MangaSettingsSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaSheet` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaTopBar` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
@@ -1452,9 +1452,9 @@ Total top-level declarations indexed: **2588**
 | `normalizeTorrentDisplayName` | fun | internal | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `normalizeTorrentSource` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `NUDGE_STEPS_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
-| `OcrBubble` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
-| `OcrLine` | class | private | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
-| `OcrPage` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
+| `OcrBubble` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 218 |
+| `OcrLine` | class | private | `com.example.ai` | `ai/MangaPageOcr.kt` | 218 |
+| `OcrPage` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 218 |
 | `OmChip` | class | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeStateAndBuilder.kt` | 593 |
 | `OmChipRow` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 674 |
 | `OmCover` | fun | internal | `com.example.ui.components` | `online/ui/OnlineMusicHomeComponents.kt` | 674 |
