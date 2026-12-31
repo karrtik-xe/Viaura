@@ -6,6 +6,10 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -23,11 +27,14 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Vision-based manga page translator with persistent disk + RAM caching.
- * Supports Antigravity (via [AntigravityTranslator.askWithImage]) and OpenAI-compatible / Anthropic vision APIs.
+ * Manga page translator with persistent disk + RAM caching. Text is found on the device ([MangaPageOcr]) and only
+ * the text is sent to the AI, several pages at a time. Pages where OCR finds nothing are sent as an image.
+ * Supports Antigravity and OpenAI-compatible / Anthropic APIs.
  * Feature: Manga reader & AI Features. Entry point: MangaChapterReader.kt / AiMangaTranslateSettingsSection.kt.
  * Documented in: brain/categories/providers-and-cloudstream.md.
  */
+data class MangaRect(val x1: Float, val y1: Float, val x2: Float, val y2: Float)
+
 data class MangaBubble(
     /** Normalized 0..1 coordinates relative to the full original manga page image. */
     val x1: Float,
@@ -35,7 +42,9 @@ data class MangaBubble(
     val x2: Float,
     val y2: Float,
     val original: String,
-    val translated: String
+    val translated: String,
+    /** Exact boxes of the original text lines (normalized). Empty when only the AI's box is known. */
+    val lines: List<MangaRect> = emptyList()
 )
 
 object MangaPageTranslator {
@@ -46,6 +55,9 @@ object MangaPageTranslator {
     private const val CHUNK_OVERLAP_PX = 140
     private const val CHUNK_HEIGHT_PX = 1500
     private const val MAX_CHUNKS_PER_PAGE = 8
+    private const val PAGES_PER_REQUEST = 3
+    private const val PARALLEL_REQUESTS = 2
+    private const val CACHE_VERSION = "v2"
     private const val MAX_CACHE_BYTES = 24L * 1024L * 1024L
 
     private val ramCache = ConcurrentHashMap<String, List<MangaBubble>>()
@@ -59,7 +71,7 @@ object MangaPageTranslator {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     fun cacheKey(pageUrl: String, targetLangCode: String, customPrompt: String): String {
-        val raw = "${pageUrl.trim()}|${targetLangCode.trim()}|${customPrompt.trim()}"
+        val raw = "$CACHE_VERSION|${pageUrl.trim()}|${targetLangCode.trim()}|${customPrompt.trim()}"
         return MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8))
             .take(16)
@@ -103,6 +115,11 @@ object MangaPageTranslator {
                         .put("y2", b.y2.toDouble())
                         .put("orig", b.original)
                         .put("text", b.translated)
+                        .put("lines", JSONArray().also { lines ->
+                            b.lines.forEach { l ->
+                                lines.put(JSONArray().put(l.x1.toDouble()).put(l.y1.toDouble()).put(l.x2.toDouble()).put(l.y2.toDouble()))
+                            }
+                        })
                 )
             }
             cacheFile(context, key).writeText(arr.toString(), Charsets.UTF_8)
@@ -133,52 +150,170 @@ object MangaPageTranslator {
         runCatching { File(context.filesDir, CACHE_DIR).deleteRecursively() }
     }
 
-    /** Translates one manga page image (auto-detecting source language) and caches the result permanently. */
-    suspend fun translatePage(
-        context: Context,
-        pageUrl: String,
-        imageBytes: ByteArray,
-        settings: AiFeaturesSettings
-    ): Result<List<MangaBubble>> = withContext(Dispatchers.IO) {
-        val langCode = settings.mangaTargetLanguageCode
-        val customPrompt = settings.mangaCustomPrompt
-        getCached(context, pageUrl, langCode, customPrompt)?.let {
-            return@withContext Result.success(it)
-        }
-        if (!settings.hasUsableModel) {
-            return@withContext Result.failure(
-                IOException(
-                    if (settings.provider == AiProvider.ANTIGRAVITY) "Install and sign in to Antigravity first"
-                    else "Select and verify an AI model in Settings first"
-                )
-            )
-        }
-        val langLabel = TranslateLanguages.ALL.firstOrNull { it.code == langCode }?.label ?: langCode
-        val prompt = buildPrompt(langLabel, customPrompt)
-        try {
-            val chunks = prepareJpegChunks(imageBytes)
-            if (chunks.isEmpty()) return@withContext Result.failure(IOException("Could not decode manga page image"))
+    private class ScannedPage(val url: String, val bytes: ByteArray, val ocr: OcrPage?)
 
-            val collected = ArrayList<MangaBubble>()
-            for (chunk in chunks) {
-                val reply = callVisionModel(context, prompt, chunk.jpegBytes, settings)
-                val parsed = parseModelResponse(reply)
-                parsed.forEach { b ->
-                    val globalY1 = (chunk.yStartFrac + b.y1 * (chunk.yEndFrac - chunk.yStartFrac)).coerceIn(0f, 1f)
-                    val globalY2 = (chunk.yStartFrac + b.y2 * (chunk.yEndFrac - chunk.yStartFrac)).coerceIn(0f, 1f)
-                    if (globalY2 > globalY1 + 0.004f && b.x2 > b.x1 + 0.008f) {
-                        collected.add(b.copy(y1 = globalY1, y2 = globalY2))
+    /**
+     * Translates [pageUrls] in the given order. Reading and OCR run ahead of the AI requests; the first page is sent
+     * alone so it appears quickly, later pages are grouped. [onPage] / [onError] run in the caller's context.
+     * Errors that affect every page (login, quota...) are thrown.
+     */
+    suspend fun translateChapter(
+        context: Context,
+        pageUrls: List<String>,
+        settings: AiFeaturesSettings,
+        loadBytes: suspend (String) -> ByteArray?,
+        onPage: (String, List<MangaBubble>) -> Unit,
+        onError: (String) -> Unit
+    ) = coroutineScope {
+        val scanned = Channel<ScannedPage>(capacity = PAGES_PER_REQUEST * 2)
+        launch(Dispatchers.IO) {
+            var script: MangaScript? = null
+            for (url in pageUrls) {
+                val bytes = loadBytes(url)
+                if (bytes == null) {
+                    launch(this@coroutineScope.coroutineContext) { onError("Could not load a page for translation") }
+                    continue
+                }
+                val ocr = try {
+                    MangaPageOcr.recognize(bytes, script)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null // the image request below is the fallback
+                }
+                // remember the script only once a page really had dialogue
+                if (ocr != null && ocr.bubbles.size >= 3) script = ocr.script
+                scanned.send(ScannedPage(url, bytes, ocr))
+            }
+            scanned.close()
+        }
+
+        val permits = Semaphore(PARALLEL_REQUESTS)
+        var batch = ArrayList<ScannedPage>()
+        var first = true
+        suspend fun flush() {
+            if (batch.isEmpty()) return
+            val pages = batch
+            batch = ArrayList()
+            first = false
+            permits.acquire()
+            launch {
+                try {
+                    translateBatch(context, pages, settings).forEach { (url, bubbles) ->
+                        saveCache(context, cacheKey(url, settings.mangaTargetLanguageCode, settings.mangaCustomPrompt), bubbles)
+                        onPage(url, bubbles)
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val message = e.message.orEmpty().ifBlank { "Translation failed" }
+                    if (isFatalAiError(message)) throw IOException(message)
+                    onError(message)
+                } finally {
+                    permits.release()
                 }
             }
-            val merged = deduplicateBubbles(collected)
-            saveCache(context, cacheKey(pageUrl, langCode, customPrompt), merged)
-            Result.success(merged)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        for (page in scanned) {
+            if (page.ocr == null || page.ocr.bubbles.isEmpty()) {
+                flush()
+                batch.add(page)
+                flush()
+            } else {
+                batch.add(page)
+                if (first || batch.size >= PAGES_PER_REQUEST) flush()
+            }
+        }
+        flush()
+    }
+
+    private suspend fun translateBatch(
+        context: Context,
+        pages: List<ScannedPage>,
+        settings: AiFeaturesSettings
+    ): List<Pair<String, List<MangaBubble>>> = withContext(Dispatchers.IO) {
+        val langCode = settings.mangaTargetLanguageCode
+        val language = TranslateLanguages.ALL.firstOrNull { it.code == langCode }?.label ?: langCode
+        val single = pages.singleOrNull()
+        if (single != null && (single.ocr == null || single.ocr.bubbles.isEmpty())) {
+            return@withContext listOf(single.url to translateAsImage(context, single.bytes, language, settings))
+        }
+        val bubbles = pages.flatMap { it.ocr?.bubbles.orEmpty() }
+        val translations = requestTexts(context, bubbles.map { it.text }, language, settings).toMutableMap()
+        val missing = bubbles.indices.filter { it !in translations }
+        if (missing.isNotEmpty()) {
+            requestTexts(context, missing.map { bubbles[it].text }, language, settings)
+                .forEach { (i, text) -> missing.getOrNull(i)?.let { translations[it] = text } }
+        }
+        var id = 0
+        pages.map { page ->
+            val ocr = page.ocr!!
+            val out = ocr.bubbles.mapNotNull { bubble ->
+                val translated = translations[id++].orEmpty()
+                if (translated.isBlank()) return@mapNotNull null
+                val w = ocr.width.toFloat()
+                val h = ocr.height.toFloat()
+                val lines = bubble.lines.map { MangaRect(it.left / w, it.top / h, it.right / w, it.bottom / h) }
+                MangaBubble(
+                    lines.minOf { it.x1 }, lines.minOf { it.y1 }, lines.maxOf { it.x2 }, lines.maxOf { it.y2 },
+                    bubble.text, translated, lines
+                )
+            }
+            page.url to out
+        }
+    }
+
+    /** id (position in [texts]) to translation; "" means the model asked to leave that text untouched. */
+    private suspend fun requestTexts(
+        context: Context,
+        texts: List<String>,
+        language: String,
+        settings: AiFeaturesSettings
+    ): Map<Int, String> {
+        val input = JSONArray()
+        texts.forEachIndexed { i, t -> input.put(JSONObject().put("i", i).put("s", t)) }
+        val prompt = buildString {
+            append("You are an expert manga/manhwa/comic translator and letterer. ")
+            append("Below are speech bubbles read by OCR, in reading order. Translate each into $language. ")
+            append("Silently fix OCR mistakes. Use the surrounding bubbles for context, speaker voice and pronouns. ")
+            append("Write natural spoken $language in its native script, transliterate names, and keep it short enough to fit the bubble. ")
+            append("Use an empty string only for watermarks, credits or meaningless OCR noise. ")
+            if (settings.mangaCustomPrompt.isNotBlank()) append("User translation rules: ${settings.mangaCustomPrompt.trim()} ")
+            append("Do not use any tools. Reply with ONLY JSON: {\"b\":[{\"i\":0,\"t\":\"translation\"}]} with every id exactly once.\n")
+            append(input)
+        }
+        val reply = callModel(context, prompt, null, settings)
+        val arr = runCatching {
+            JSONObject(reply.substring(reply.indexOf('{'), reply.lastIndexOf('}') + 1)).getJSONArray("b")
+        }.getOrElse { throw IOException("AI did not return valid bubble JSON") }
+        return (0 until arr.length()).mapNotNull { n ->
+            val o = arr.optJSONObject(n) ?: return@mapNotNull null
+            val i = o.optInt("i", -1)
+            if (i in texts.indices) i to o.optString("t").trim() else null
+        }.toMap()
+    }
+
+    /** Fallback for pages OCR could not read (very stylised or vertical lettering). */
+    private suspend fun translateAsImage(
+        context: Context,
+        imageBytes: ByteArray,
+        language: String,
+        settings: AiFeaturesSettings
+    ): List<MangaBubble> {
+        val chunks = prepareJpegChunks(imageBytes)
+        if (chunks.isEmpty()) throw IOException("Could not decode manga page image")
+        val prompt = buildPrompt(language, settings.mangaCustomPrompt)
+        val collected = ArrayList<MangaBubble>()
+        for (chunk in chunks) {
+            parseModelResponse(callModel(context, prompt, chunk.jpegBytes, settings)).forEach { b ->
+                val globalY1 = (chunk.yStartFrac + b.y1 * (chunk.yEndFrac - chunk.yStartFrac)).coerceIn(0f, 1f)
+                val globalY2 = (chunk.yStartFrac + b.y2 * (chunk.yEndFrac - chunk.yStartFrac)).coerceIn(0f, 1f)
+                if (globalY2 > globalY1 + 0.004f && b.x2 > b.x1 + 0.008f) {
+                    collected.add(b.copy(y1 = globalY1, y2 = globalY2))
+                }
+            }
+        }
+        return deduplicateBubbles(collected)
     }
 
     private fun buildPrompt(targetLanguageLabel: String, customPrompt: String): String = buildString {
@@ -197,13 +332,16 @@ object MangaPageTranslator {
         append("If the page has no readable dialogue text, reply exactly: {\"bubbles\":[]}")
     }
 
-    private suspend fun callVisionModel(
+    private suspend fun callModel(
         context: Context,
         prompt: String,
-        jpegBytes: ByteArray,
+        jpegBytes: ByteArray?,
         settings: AiFeaturesSettings
     ): String {
         if (settings.provider == AiProvider.ANTIGRAVITY) {
+            if (jpegBytes == null) {
+                return AntigravityTranslator.ask(context, prompt, settings.selectedModelId, "Translating manga")
+            }
             return AntigravityTranslator.askWithImage(
                 context = context,
                 prompt = prompt,
@@ -212,14 +350,19 @@ object MangaPageTranslator {
                 notifTitle = "Translating manga page"
             )
         }
-        val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val b64 = jpegBytes?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
         val anthropic = settings.provider == AiProvider.ANTHROPIC
         val base = (if (settings.provider == AiProvider.DEFAULT) settings.customBaseUrl else settings.provider.defaultBaseUrl).trimEnd('/')
         if (base.isBlank()) throw IOException("Base URL is empty")
         val key = AiFeaturesSettingsStore.readApiKey(context)
         if (key.isBlank()) throw IOException("API key is empty")
 
-        val payload = if (anthropic) {
+        val payload = if (b64 == null) {
+            JSONObject()
+                .put("model", settings.selectedModelId)
+                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                .apply { if (anthropic) put("max_tokens", 4096) else put("temperature", 0.3) }
+        } else if (anthropic) {
             val content = JSONArray()
                 .put(
                     JSONObject()
@@ -397,7 +540,14 @@ object MangaPageTranslator {
                     x2 = o.optDouble("x2").toFloat().coerceIn(0f, 1f),
                     y2 = o.optDouble("y2").toFloat().coerceIn(0f, 1f),
                     original = o.optString("orig"),
-                    translated = text
+                    translated = text,
+                    lines = o.optJSONArray("lines")?.let { lines ->
+                        (0 until lines.length()).mapNotNull { n ->
+                            lines.optJSONArray(n)?.let { l ->
+                                MangaRect(l.optDouble(0).toFloat(), l.optDouble(1).toFloat(), l.optDouble(2).toFloat(), l.optDouble(3).toFloat())
+                            }
+                        }
+                    }.orEmpty()
                 )
             )
         }

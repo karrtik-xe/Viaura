@@ -1444,5 +1444,12 @@
   "Manga Custom Prompt & Rules": "Manga Custom Prompt aur Rules",
   "Guide tone, honorifics, character names, or dialogue style": "Tone, honorifics, character names ya dialogue style batayein",
   "Manga Prompt Rules (Optional)": "Manga Prompt Rules (Optional)",
-  "Clear saved manga translations": "Saved manga translations saaf karein"
+  "Clear saved manga translations": "Saved manga translations saaf karein",
+  "Translated Text Font": "Translated text ka font",
+  "Translated Text Size": "Translated text ka size",
+  "Subtitle font": "Subtitle font",
+  "App font": "App ka font",
+  "Comic": "Comic",
+  "Clean": "Saaf",
+  "Serif": "Serif"
 }

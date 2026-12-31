@@ -88,7 +88,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.MangaBubble
 import com.example.ai.MangaPageTranslator
-import com.example.ai.isFatalAiError
 import com.example.ui.screens.LocalGlassBlurTransparency
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.isAppInDarkTheme
@@ -282,27 +281,28 @@ private fun MangaReaderContent(
         isTranslating = true
         translatedDone = pages.size - uncached.size
         translateJob = scope.launch {
+            var failed = false
             try {
-                for (idx in uncached) {
-                    val page = pages[idx]
-                    val bytes = readOrFetchMangaPageBytes(context, page)
-                    if (bytes == null) {
-                        Toast.makeText(context, "Could not load page ${idx + 1} for translation", Toast.LENGTH_SHORT).show()
-                        continue
-                    }
-                    val result = MangaPageTranslator.translatePage(context, page.link, bytes, currentAi)
-                    result.onSuccess { bubbles ->
-                        translatedBubbles[page.link] = bubbles
+                val byUrl = uncached.associate { pages[it].link to pages[it] }
+                MangaPageTranslator.translateChapter(
+                    context = context,
+                    pageUrls = uncached.map { pages[it].link },
+                    settings = currentAi,
+                    loadBytes = { url -> byUrl[url]?.let { readOrFetchMangaPageBytes(context, it) } },
+                    onPage = { url, bubbles ->
+                        translatedBubbles[url] = bubbles
                         translatedDone++
-                    }.onFailure { err ->
-                        val msg = err.message.orEmpty().ifBlank { "Translation failed" }
-                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                        if (isFatalAiError(msg) || "not return valid" in msg.lowercase()) return@launch
+                    },
+                    onError = { message ->
+                        failed = true
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
-                }
-                Toast.makeText(context, "Chapter translated & cached", Toast.LENGTH_SHORT).show()
+                )
+                if (!failed) Toast.makeText(context, "Chapter translated & cached", Toast.LENGTH_SHORT).show()
             } catch (_: CancellationException) {
                 // Keep all already-cached pages.
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Translation failed", Toast.LENGTH_LONG).show()
             } finally {
                 isTranslating = false
                 translateJob = null

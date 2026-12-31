@@ -1444,5 +1444,12 @@
   "Manga Custom Prompt & Rules": "मांगा कस्टम प्रॉम्प्ट और नियम",
   "Guide tone, honorifics, character names, or dialogue style": "टोन, सम्मानसूचक शब्द, पात्रों के नाम या संवाद शैली तय करें",
   "Manga Prompt Rules (Optional)": "मांगा प्रॉम्प्ट नियम (वैकल्पिक)",
-  "Clear saved manga translations": "सहेजे गए मांगा अनुवाद हटाएँ"
+  "Clear saved manga translations": "सहेजे गए मांगा अनुवाद हटाएँ",
+  "Translated Text Font": "अनुवादित टेक्स्ट का फ़ॉन्ट",
+  "Translated Text Size": "अनुवादित टेक्स्ट का आकार",
+  "Subtitle font": "सबटाइटल फ़ॉन्ट",
+  "App font": "ऐप का फ़ॉन्ट",
+  "Comic": "कॉमिक",
+  "Clean": "साफ़",
+  "Serif": "सेरिफ़"
 }

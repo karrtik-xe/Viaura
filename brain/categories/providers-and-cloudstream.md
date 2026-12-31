@@ -23,7 +23,9 @@ Folders: `providers/`, `providers/browser/`, `providers/detail/`, `providers/dow
 | `providers/hls/HlsMasterPlaylistParser.kt` | Parses HLS master playlists into quality renditions | `HlsVariants` | 241 |
 | `providers/hls/HlsPlaylistModels.kt` | HLS variant, audio/sub rendition, and playlist models | `HlsVariant`, `HlsRendition`, `HlsMediaPlaylist` | 58 |
 | `ai/MangaChapterAiChat.kt` | Chapter question/answer on the connected AI | `MangaChapterAiChat` | 90 |
-| `ai/MangaPageTranslator.kt` | Vision-based manga page translator & persistent disk cache | `MangaBubble`, `MangaPageTranslator` | 427 |
+| `ai/MangaPageTranslator.kt` | Manga page translator: batched text translation, image fallback, disk cache | `MangaBubble`, `MangaPageTranslator` | 427 |
+| `ai/MangaPageOcr.kt` | On-device ML Kit text detection and bubble grouping | `MangaPageOcr` | 230 |
+| `providers/manga/MangaBubbleCleaner.kt` | Erases original lettering and finds the room inside a bubble | `cleanMangaBubbles` | 270 |
 | `providers/manga/MangaAmbience.kt` | Ambience background that follows the page | `MangaAmbienceLayer` | 155 |
 | `providers/manga/MangaChapterInfoSheet.kt` | Chapter details sheet with AI chat | `MangaChapterInfoSheet` | 255 |
 | `providers/manga/MangaChapterDetector.kt` | Detects image-based manga/comic chapter streams | `MangaDetect` | 37 |

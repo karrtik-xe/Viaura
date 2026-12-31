@@ -24,6 +24,8 @@ data class AiFeaturesSettings(
     val mangaTranslateEnabled: Boolean = false,
     val mangaTargetLanguageCode: String = "hi",
     val mangaCustomPrompt: String = "",
+    val mangaFontId: String = MangaFontStyle.SUBTITLE.id,
+    val mangaTextScale: Float = 1f,
     val bulkRenameEnabled: Boolean = false,
     val sourceLanguageCode: String = "auto",
     val translateLanguageCode: String = "hi",
@@ -49,6 +51,21 @@ data class AiFeaturesSettings(
             (antigravitySignedIn || antigravityEmail.isNotBlank() || antigravityName.isNotBlank())
 }
 
+/** Fonts offered for translated manga text. SUBTITLE falls back to the app font when none is selected. */
+enum class MangaFontStyle(val id: String, val label: String) {
+    SUBTITLE("subtitle", "Subtitle font"),
+    APP("app", "App font"),
+    COMIC("comic", "Comic"),
+    CLEAN("clean", "Clean"),
+    SERIF("serif", "Serif");
+
+    companion object {
+        fun fromId(id: String?): MangaFontStyle = entries.firstOrNull { it.id == id } ?: SUBTITLE
+    }
+}
+
+data class MangaLetteringStyle(val font: MangaFontStyle, val textScale: Float)
+
 object AiFeaturesSettingsStore {
     private const val PREF = "viaura_ai_features_settings"
 
@@ -66,6 +83,8 @@ object AiFeaturesSettingsStore {
         const val MANGA_TRANSLATE = "manga_translate_enabled"
         const val MANGA_TRANSLATE_LANG = "manga_translate_language_code"
         const val MANGA_CUSTOM_PROMPT = "manga_custom_prompt"
+        const val MANGA_FONT = "manga_font_id"
+        const val MANGA_TEXT_SCALE = "manga_text_scale"
         const val BULK_RENAME = "bulk_rename_enabled"
         const val SOURCE_LANG = "source_language_code"
         const val TRANSLATE_LANG = "translate_language_code"
@@ -92,6 +111,8 @@ object AiFeaturesSettingsStore {
             mangaTranslateEnabled = p.getBoolean(Keys.MANGA_TRANSLATE, false),
             mangaTargetLanguageCode = p.getString(Keys.MANGA_TRANSLATE_LANG, "hi") ?: "hi",
             mangaCustomPrompt = p.getString(Keys.MANGA_CUSTOM_PROMPT, "") ?: "",
+            mangaFontId = p.getString(Keys.MANGA_FONT, null) ?: MangaFontStyle.SUBTITLE.id,
+            mangaTextScale = p.getFloat(Keys.MANGA_TEXT_SCALE, 1f),
             bulkRenameEnabled = p.getBoolean(Keys.BULK_RENAME, false),
             sourceLanguageCode = p.getString(Keys.SOURCE_LANG, "auto") ?: "auto",
             translateLanguageCode = p.getString(Keys.TRANSLATE_LANG, "hi") ?: "hi",
@@ -102,6 +123,14 @@ object AiFeaturesSettingsStore {
             antigravityName = p.getString("antigravity_name", "") ?: "",
             antigravityEmail = p.getString("antigravity_email", "") ?: "",
             antigravityTier = p.getString("antigravity_tier", "") ?: ""
+        )
+    }
+
+    fun loadMangaStyle(context: Context): MangaLetteringStyle {
+        val p = prefs(context)
+        return MangaLetteringStyle(
+            MangaFontStyle.fromId(p.getString(Keys.MANGA_FONT, null)),
+            p.getFloat(Keys.MANGA_TEXT_SCALE, 1f).coerceIn(0.6f, 1.4f)
         )
     }
 
@@ -118,6 +147,8 @@ object AiFeaturesSettingsStore {
             putBoolean(Keys.MANGA_TRANSLATE, settings.mangaTranslateEnabled)
             putString(Keys.MANGA_TRANSLATE_LANG, settings.mangaTargetLanguageCode)
             putString(Keys.MANGA_CUSTOM_PROMPT, settings.mangaCustomPrompt)
+            putString(Keys.MANGA_FONT, settings.mangaFontId)
+            putFloat(Keys.MANGA_TEXT_SCALE, settings.mangaTextScale)
             putBoolean(Keys.BULK_RENAME, settings.bulkRenameEnabled)
             putString(Keys.SOURCE_LANG, settings.sourceLanguageCode)
             putString(Keys.TRANSLATE_LANG, settings.translateLanguageCode)

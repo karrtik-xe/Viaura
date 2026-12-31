@@ -39,9 +39,14 @@ internal object AntigravityTranslator {
         return AntigravityHubClient.fetchModels(context, false)
     }
 
-    /** One question, one answer (manga chapter chat). Uses the chosen model, else the fastest one. */
-    suspend fun ask(context: Context, prompt: String, selectedModelId: String): String = withContext(Dispatchers.IO) {
-        AntigravityForegroundService.acquire(context, "Chapter chat", "Antigravity")
+    /** One question, one answer (manga chapter chat and page text). Uses the chosen model, else the fastest one. */
+    suspend fun ask(
+        context: Context,
+        prompt: String,
+        selectedModelId: String,
+        notifTitle: String = "Chapter chat"
+    ): String = withContext(Dispatchers.IO) {
+        AntigravityForegroundService.acquire(context, notifTitle, "Antigravity")
         try {
             val models = prepareForTranslation(context)
             val model = models.firstOrNull { it.id == selectedModelId } ?: AntigravityHubClient.pickFastestModel(models)

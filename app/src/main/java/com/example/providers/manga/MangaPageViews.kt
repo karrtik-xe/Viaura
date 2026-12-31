@@ -81,7 +81,7 @@ internal fun MangaPageItem(
     val placeholder = if (fit) Modifier.fillMaxSize()
     else Modifier.fillMaxWidth().aspectRatio(mangaPageRatio(page.link) ?: 0.7f)
     when {
-        ready != null && fit -> FittedPage(context, ready, filter, alignment, translatedBubbles)
+        ready != null && fit -> FittedPage(context, ready, filter, alignment, translatedBubbles, greyscale)
         ready != null -> BoxWithConstraints(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
                 ready.forEach { slice ->
@@ -104,7 +104,8 @@ internal fun MangaPageItem(
                         imageLeftPx = 0f,
                         imageTopPx = 0f,
                         imageWidthPx = viewW,
-                        imageHeightPx = viewH
+                        imageHeightPx = viewH,
+                        greyscale = greyscale
                     )
                 }
             }
@@ -124,7 +125,8 @@ private fun FittedPage(
     slices: List<Bitmap>,
     filter: ColorFilter?,
     alignment: Alignment,
-    translatedBubbles: List<MangaBubble>?
+    translatedBubbles: List<MangaBubble>?,
+    greyscale: Boolean
 ) {
     val images = remember(slices) { slices.map { it.asImageBitmap() } }
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -157,7 +159,8 @@ private fun FittedPage(
                 imageLeftPx = at.x.toFloat(),
                 imageTopPx = at.y.toFloat(),
                 imageWidthPx = dst.width.toFloat(),
-                imageHeightPx = dst.height.toFloat()
+                imageHeightPx = dst.height.toFloat(),
+                greyscale = greyscale
             )
         }
     }

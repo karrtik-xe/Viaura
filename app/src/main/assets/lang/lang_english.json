@@ -1293,5 +1293,12 @@
   "Manga Custom Prompt & Rules": "Manga Custom Prompt & Rules",
   "Guide tone, honorifics, character names, or dialogue style": "Guide tone, honorifics, character names, or dialogue style",
   "Manga Prompt Rules (Optional)": "Manga Prompt Rules (Optional)",
-  "Clear saved manga translations": "Clear saved manga translations"
+  "Clear saved manga translations": "Clear saved manga translations",
+  "Translated Text Font": "Translated Text Font",
+  "Translated Text Size": "Translated Text Size",
+  "Subtitle font": "Subtitle font",
+  "App font": "App font",
+  "Comic": "Comic",
+  "Clean": "Clean",
+  "Serif": "Serif"
 }

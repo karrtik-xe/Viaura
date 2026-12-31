@@ -1,0 +1,248 @@
+package com.example.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import com.example.ai.MangaBubble
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Removes only the original lettering from a page (no box is painted) and finds the free room inside the bubble.
+ * All coordinates are pixels of the decoded page slices.
+ * Feature: Manga translation. Entry point: MangaTranslationOverlay.kt.
+ * Documented in: brain/categories/providers-and-cloudstream.md.
+ */
+internal class CleanedBubble(
+    val text: String,
+    /** Page pixels with the lettering removed, drawn at [patchRect]. */
+    val patch: Bitmap,
+    val patchRect: Rect,
+    /** Where the translation may be written. */
+    val textRect: Rect,
+    /** Height of one original text line, used to keep the new lettering in proportion. */
+    val lineHeight: Int,
+    val background: Int,
+    /** Text sits on artwork, so it needs an outline to stay readable. */
+    val onArt: Boolean
+)
+
+private const val INK_DISTANCE = 22
+
+private fun distance(a: Int, b: Int): Int =
+    (abs((a shr 16 and 255) - (b shr 16 and 255)) + abs((a shr 8 and 255) - (b shr 8 and 255)) + abs((a and 255) - (b and 255))) / 3
+
+/** Copies a region of the page, which may span several stacked slices. */
+private fun readRegion(slices: List<Bitmap>, r: Rect): IntArray {
+    val out = IntArray(r.width() * r.height())
+    var sliceTop = 0
+    for (slice in slices) {
+        val from = max(r.top, sliceTop)
+        val to = min(r.bottom, sliceTop + slice.height)
+        val width = min(r.width(), slice.width - r.left)
+        if (to > from && width > 0) {
+            slice.getPixels(out, (from - r.top) * r.width(), r.width(), r.left, from - sliceTop, width, to - from)
+        }
+        sliceTop += slice.height
+    }
+    return out
+}
+
+internal fun cleanMangaBubbles(slices: List<Bitmap>, bubbles: List<MangaBubble>): List<CleanedBubble> {
+    if (slices.isEmpty()) return emptyList()
+    val pageW = slices.first().width
+    val pageH = slices.sumOf { it.height }
+    fun px(x1: Float, y1: Float, x2: Float, y2: Float) = Rect(
+        (x1 * pageW).roundToInt().coerceIn(0, pageW - 1), (y1 * pageH).roundToInt().coerceIn(0, pageH - 1),
+        (x2 * pageW).roundToInt().coerceIn(1, pageW), (y2 * pageH).roundToInt().coerceIn(1, pageH)
+    )
+    val boxes = bubbles.map { px(it.x1, it.y1, it.x2, it.y2) }
+    return bubbles.mapIndexedNotNull { index, bubble ->
+        runCatching {
+            val lines = bubble.lines.map { px(it.x1, it.y1, it.x2, it.y2) }.filter { it.width() > 1 && it.height() > 1 }
+            val others = boxes.filterIndexed { i, _ -> i != index }
+            cleanOne(slices, pageW, pageH, bubble.translated, boxes[index], lines, others)
+        }.getOrNull()
+    }
+}
+
+private fun cleanOne(
+    slices: List<Bitmap>,
+    pageW: Int,
+    pageH: Int,
+    text: String,
+    box: Rect,
+    lines: List<Rect>,
+    others: List<Rect>
+): CleanedBubble? {
+    if (box.width() < 6 || box.height() < 6) return null
+    val vertical = box.height() > box.width() * 1.5f
+    // without OCR lines (image fallback) assume roughly three lines of text
+    val lineH = if (lines.isEmpty()) max(8, box.height() / 3)
+    else lines.map { min(it.width(), it.height()) }.sorted()[lines.size / 2].coerceAtLeast(6)
+
+    val marginX = max((box.width() * (if (vertical) 1.2f else 0.6f)).toInt(), lineH * 2)
+    val marginY = max((box.height() * 0.6f).toInt(), lineH * 2)
+    val crop = Rect(
+        max(0, box.left - marginX), max(0, box.top - marginY),
+        min(pageW, box.right + marginX), min(pageH, box.bottom + marginY)
+    )
+    val w = crop.width()
+    val h = crop.height()
+    val pixels = readRegion(slices, crop)
+
+    // the area in which lettering is expected
+    val pad = max(2, (lineH * 0.2f).roundToInt())
+    val region = BooleanArray(w * h)
+    val erase = Rect(w, h, 0, 0)
+    (lines.ifEmpty { listOf(box) }).forEach { line ->
+        val l = max(0, line.left - pad - crop.left)
+        val t = max(0, line.top - pad - crop.top)
+        val r = min(w, line.right + pad - crop.left)
+        val b = min(h, line.bottom + pad - crop.top)
+        for (y in t until b) for (x in l until r) region[y * w + x] = true
+        erase.set(min(erase.left, l), min(erase.top, t), max(erase.right, r), max(erase.bottom, b))
+    }
+    if (erase.width() <= 0 || erase.height() <= 0) return null
+
+    // background = most common colour around the lettering
+    val count = IntArray(4096)
+    fun bucket(c: Int) = (c shr 20 and 15 shl 8) or (c shr 12 and 15 shl 4) or (c shr 4 and 15)
+    for (i in pixels.indices) if (region[i]) count[bucket(pixels[i])]++
+    var best = 0
+    for (i in count.indices) if (count[i] > count[best]) best = i
+    var red = 0L; var green = 0L; var blue = 0L; var n = 0
+    for (i in pixels.indices) if (region[i] && bucket(pixels[i]) == best) {
+        val c = pixels[i]
+        red += c shr 16 and 255; green += c shr 8 and 255; blue += c and 255; n++
+    }
+    if (n == 0) return null
+    val bg = (255 shl 24) or ((red / n).toInt() shl 16) or ((green / n).toInt() shl 8) or (blue / n).toInt()
+
+    // Connected ink shapes: letters lie inside the region, bubble outlines and artwork continue outside it.
+    val ink = BooleanArray(w * h) { distance(pixels[it], bg) > INK_DISTANCE }
+    val seen = BooleanArray(w * h)
+    val mask = BooleanArray(w * h)
+    val keep = BooleanArray(w * h)
+    val queue = IntArray(w * h)
+    for (start in pixels.indices) {
+        if (seen[start] || !ink[start] || !region[start]) continue
+        var head = 0
+        var tail = 0
+        var inside = 0
+        queue[tail++] = start
+        seen[start] = true
+        while (head < tail) {
+            val i = queue[head++]
+            if (region[i]) inside++
+            val x = i % w
+            val y = i / w
+            for (dy in -1..1) for (dx in -1..1) {
+                val nx = x + dx
+                val ny = y + dy
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                val j = ny * w + nx
+                if (!seen[j] && ink[j]) { seen[j] = true; queue[tail++] = j }
+            }
+        }
+        val letter = inside >= tail * 0.75f
+        for (k in 0 until tail) if (letter) mask[queue[k]] = true else keep[queue[k]] = true
+    }
+
+    // widen by the anti-aliased rim, then fill inwards from the surrounding pixels
+    val rim = max(2, lineH / 8)
+    val grown = mask.copyOf()
+    for (i in mask.indices) if (mask[i]) {
+        val x = i % w
+        val y = i / w
+        for (ny in max(0, y - rim)..min(h - 1, y + rim)) for (nx in max(0, x - rim)..min(w - 1, x + rim)) {
+            grown[ny * w + nx] = true
+        }
+    }
+    // inside a plain bubble the whole lettering area is repainted, so no faint traces stay behind
+    var around = 0
+    var quiet = 0
+    for (i in pixels.indices) if (region[i] && !grown[i] && !keep[i]) {
+        around++
+        if (distance(pixels[i], bg) <= INK_DISTANCE / 2) quiet++
+    }
+    if (quiet >= around * 0.9f) {
+        for (i in pixels.indices) if ((region[i] || grown[i]) && !keep[i]) pixels[i] = bg
+    } else {
+        fill(pixels, grown, w, h, bg, queue)
+    }
+
+    val patchW = erase.width() + rim * 2
+    val patchH = erase.height() + rim * 2
+    val patchLeft = max(0, erase.left - rim)
+    val patchTop = max(0, erase.top - rim)
+    val pw = min(patchW, w - patchLeft)
+    val ph = min(patchH, h - patchTop)
+    val patch = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+    patch.setPixels(pixels, patchTop * w + patchLeft, w, 0, 0, pw, ph)
+    val patchRect = Rect(crop.left + patchLeft, crop.top + patchTop, crop.left + patchLeft + pw, crop.top + patchTop + ph)
+
+    // free room: push each side outwards while it stays plain background and clear of other bubbles
+    val room = Rect(box.left - crop.left, box.top - crop.top, box.right - crop.left, box.bottom - crop.top)
+    var plain = 0
+    for (y in room.top until room.bottom) for (x in room.left until room.right) {
+        if (distance(pixels[y * w + x], bg) <= INK_DISTANCE) plain++
+    }
+    val onArt = plain < room.width() * room.height() * 0.88f
+    if (!onArt) {
+        val blocked = others.map { Rect(it).apply { offset(-crop.left, -crop.top) } }
+        fun free(x: Int, y: Int) = x in 0 until w && y in 0 until h &&
+            distance(pixels[y * w + x], bg) <= INK_DISTANCE && blocked.none { it.contains(x, y) }
+        fun column(x: Int) = (room.top until room.bottom).count { free(x, it) } >= room.height() * 0.97f
+        fun row(y: Int) = (room.left until room.right).count { free(it, y) } >= room.width() * 0.97f
+        val maxW = max(box.width() * 2f, if (vertical) box.height() * 0.9f else 0f)
+        val maxH = box.height() * 1.8f
+        var moved = true
+        while (moved) {
+            moved = false
+            if (room.width() < maxW && column(room.left - 1)) { room.left--; moved = true }
+            if (room.width() < maxW && column(room.right)) { room.right++; moved = true }
+            if (room.height() < maxH && row(room.top - 1)) { room.top--; moved = true }
+            if (room.height() < maxH && row(room.bottom)) { room.bottom++; moved = true }
+        }
+        // breathing space from the bubble border
+        val insetX = min((room.width() - box.width()) / 2, room.width() / 20).coerceAtLeast(0)
+        val insetY = min((room.height() - box.height()) / 2, room.height() / 20).coerceAtLeast(0)
+        room.inset(insetX, insetY)
+    }
+    room.offset(crop.left, crop.top)
+    return CleanedBubble(text, patch, patchRect, room, lineH, bg, onArt)
+}
+
+private fun fill(pixels: IntArray, mask: BooleanArray, w: Int, h: Int, fallback: Int, queue: IntArray) {
+    val queued = BooleanArray(w * h)
+    var tail = 0
+    fun neighbours(i: Int, action: (Int) -> Unit) {
+        val x = i % w
+        val y = i / w
+        if (x > 0) action(i - 1)
+        if (x < w - 1) action(i + 1)
+        if (y > 0) action(i - w)
+        if (y < h - 1) action(i + w)
+    }
+    for (i in mask.indices) if (mask[i]) {
+        var edge = false
+        neighbours(i) { if (!mask[it]) edge = true }
+        if (edge) { queued[i] = true; queue[tail++] = i }
+    }
+    var head = 0
+    while (head < tail) {
+        val i = queue[head++]
+        var r = 0; var g = 0; var b = 0; var n = 0
+        neighbours(i) {
+            if (!mask[it]) {
+                val c = pixels[it]
+                r += c shr 16 and 255; g += c shr 8 and 255; b += c and 255; n++
+            }
+        }
+        pixels[i] = if (n == 0) fallback else (255 shl 24) or (r / n shl 16) or (g / n shl 8) or (b / n)
+        mask[i] = false
+        neighbours(i) { if (mask[it] && !queued[it]) { queued[it] = true; queue[tail++] = it } }
+    }
+}
