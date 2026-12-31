@@ -1451,5 +1451,11 @@
   "App font": "ऐप का फ़ॉन्ट",
   "Comic": "कॉमिक",
   "Clean": "साफ़",
-  "Serif": "सेरिफ़"
+  "Serif": "सेरिफ़",
+  "Uploaded Fonts": "अपलोड किए गए फ़ॉन्ट",
+  "+ Upload font": "+ फ़ॉन्ट अपलोड करें",
+  "Letters a font does not have are drawn with the phone's font": "जो अक्षर फ़ॉन्ट में नहीं हैं वे फ़ोन के फ़ॉन्ट से लिखे जाएँगे",
+  "Text Size Style": "टेक्स्ट साइज़ का तरीका",
+  "Like original text": "मूल टेक्स्ट जैसा",
+  "Fill the bubble": "बबल भरें"
 }

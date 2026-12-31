@@ -3775,6 +3775,22 @@
     {
       "package": "com.example.ui.components",
       "name": "typeset"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "FoundLettering"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "findLettering"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "fittedSize"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "paintFor"
     }
   ],
   "allowed_removed_symbols": [

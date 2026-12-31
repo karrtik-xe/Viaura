@@ -24,7 +24,8 @@ data class AiFeaturesSettings(
     val mangaTranslateEnabled: Boolean = false,
     val mangaTargetLanguageCode: String = "hi",
     val mangaCustomPrompt: String = "",
-    val mangaFontId: String = MangaFontStyle.SUBTITLE.id,
+    val mangaFontId: String = MangaFontStyle.APP.id,
+    val mangaMatchOriginalSize: Boolean = true,
     val mangaTextScale: Float = 1f,
     val bulkRenameEnabled: Boolean = false,
     val sourceLanguageCode: String = "auto",
@@ -51,20 +52,22 @@ data class AiFeaturesSettings(
             (antigravitySignedIn || antigravityEmail.isNotBlank() || antigravityName.isNotBlank())
 }
 
-/** Fonts offered for translated manga text. SUBTITLE falls back to the app font when none is selected. */
+/** Built-in fonts for translated manga text; an uploaded font is stored as "file:<name>". */
 enum class MangaFontStyle(val id: String, val label: String) {
-    SUBTITLE("subtitle", "Subtitle font"),
     APP("app", "App font"),
     COMIC("comic", "Comic"),
     CLEAN("clean", "Clean"),
     SERIF("serif", "Serif");
 
     companion object {
-        fun fromId(id: String?): MangaFontStyle = entries.firstOrNull { it.id == id } ?: SUBTITLE
+        private const val FILE_PREFIX = "file:"
+        fun fromId(id: String?): MangaFontStyle = entries.firstOrNull { it.id == id } ?: APP
+        fun uploadedId(fileName: String): String = FILE_PREFIX + fileName
+        fun uploadedName(id: String): String? = if (id.startsWith(FILE_PREFIX)) id.removePrefix(FILE_PREFIX) else null
     }
 }
 
-data class MangaLetteringStyle(val font: MangaFontStyle, val textScale: Float)
+data class MangaLetteringStyle(val fontId: String, val textScale: Float, val matchOriginalSize: Boolean)
 
 object AiFeaturesSettingsStore {
     private const val PREF = "viaura_ai_features_settings"
@@ -85,6 +88,7 @@ object AiFeaturesSettingsStore {
         const val MANGA_CUSTOM_PROMPT = "manga_custom_prompt"
         const val MANGA_FONT = "manga_font_id"
         const val MANGA_TEXT_SCALE = "manga_text_scale"
+        const val MANGA_MATCH_SIZE = "manga_match_original_size"
         const val BULK_RENAME = "bulk_rename_enabled"
         const val SOURCE_LANG = "source_language_code"
         const val TRANSLATE_LANG = "translate_language_code"
@@ -111,7 +115,8 @@ object AiFeaturesSettingsStore {
             mangaTranslateEnabled = p.getBoolean(Keys.MANGA_TRANSLATE, false),
             mangaTargetLanguageCode = p.getString(Keys.MANGA_TRANSLATE_LANG, "hi") ?: "hi",
             mangaCustomPrompt = p.getString(Keys.MANGA_CUSTOM_PROMPT, "") ?: "",
-            mangaFontId = p.getString(Keys.MANGA_FONT, null) ?: MangaFontStyle.SUBTITLE.id,
+            mangaFontId = p.getString(Keys.MANGA_FONT, null) ?: MangaFontStyle.APP.id,
+            mangaMatchOriginalSize = p.getBoolean(Keys.MANGA_MATCH_SIZE, true),
             mangaTextScale = p.getFloat(Keys.MANGA_TEXT_SCALE, 1f),
             bulkRenameEnabled = p.getBoolean(Keys.BULK_RENAME, false),
             sourceLanguageCode = p.getString(Keys.SOURCE_LANG, "auto") ?: "auto",
@@ -129,8 +134,9 @@ object AiFeaturesSettingsStore {
     fun loadMangaStyle(context: Context): MangaLetteringStyle {
         val p = prefs(context)
         return MangaLetteringStyle(
-            MangaFontStyle.fromId(p.getString(Keys.MANGA_FONT, null)),
-            p.getFloat(Keys.MANGA_TEXT_SCALE, 1f).coerceIn(0.6f, 1.4f)
+            p.getString(Keys.MANGA_FONT, null) ?: MangaFontStyle.APP.id,
+            p.getFloat(Keys.MANGA_TEXT_SCALE, 1f).coerceIn(0.6f, 1.4f),
+            p.getBoolean(Keys.MANGA_MATCH_SIZE, true)
         )
     }
 
@@ -148,6 +154,7 @@ object AiFeaturesSettingsStore {
             putString(Keys.MANGA_TRANSLATE_LANG, settings.mangaTargetLanguageCode)
             putString(Keys.MANGA_CUSTOM_PROMPT, settings.mangaCustomPrompt)
             putString(Keys.MANGA_FONT, settings.mangaFontId)
+            putBoolean(Keys.MANGA_MATCH_SIZE, settings.mangaMatchOriginalSize)
             putFloat(Keys.MANGA_TEXT_SCALE, settings.mangaTextScale)
             putBoolean(Keys.BULK_RENAME, settings.bulkRenameEnabled)
             putString(Keys.SOURCE_LANG, settings.sourceLanguageCode)

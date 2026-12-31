@@ -1451,5 +1451,11 @@
   "App font": "App ka font",
   "Comic": "Comic",
   "Clean": "Saaf",
-  "Serif": "Serif"
+  "Serif": "Serif",
+  "Uploaded Fonts": "Upload kiye gaye fonts",
+  "+ Upload font": "+ Font upload karein",
+  "Letters a font does not have are drawn with the phone's font": "Jo akshar font mein nahi hain wo phone ke font se likhe jayenge",
+  "Text Size Style": "Text size ka style",
+  "Like original text": "Original text jaisa",
+  "Fill the bubble": "Bubble bharein"
 }

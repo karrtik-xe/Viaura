@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2584**
+Total top-level declarations indexed: **2588**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -66,10 +66,10 @@ Total top-level declarations indexed: **2584**
 | `AgentRole` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `AgentVoiceOption` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `AgentVoiceStyle` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
-| `AiFeaturesSettings` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 188 |
+| `AiFeaturesSettings` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 195 |
 | `AiFeaturesSettingsPanel` | fun | public | `com.example.ui.components` | `settings/ai/AiFeaturesSettingsTab.kt` | 995 |
-| `AiFeaturesSettingsStore` | object | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 188 |
-| `AiMangaLetteringCard` | fun | internal | `com.example.ui.components` | `settings/ai/AiMangaLetteringCard.kt` | 79 |
+| `AiFeaturesSettingsStore` | object | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 195 |
+| `AiMangaLetteringCard` | fun | internal | `com.example.ui.components` | `settings/ai/AiMangaLetteringCard.kt` | 141 |
 | `AiMangaTranslateSettingsSection` | fun | internal | `com.example.ui.components` | `settings/ai/AiMangaTranslateSettingsSection.kt` | 412 |
 | `AiModelInfo` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
 | `AiProvider` | class | public | `com.example.ai` | `ai/AiProviderCatalog.kt` | 70 |
@@ -341,7 +341,7 @@ Total top-level declarations indexed: **2584**
 | `buildChapterText` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `buildGroups` | fun | internal | `com.example.ui.screens` | `providers/detail/MediaDetailGrouping.kt` | 221 |
 | `buildInformationText` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
-| `buildLayout` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 150 |
+| `buildLayout` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `buildLiquidGlassRenderEffect` | fun | internal | `com.example.ui.components` | `glass/VideoFrameGlassBackdrop.kt` | 420 |
 | `buildMagnetUri` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `buildMediaInfoFromExtractor` | fun | internal | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
@@ -418,11 +418,11 @@ Total top-level declarations indexed: **2584**
 | `CinemetaLookup` | object | internal | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
 | `ClayBowl` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `cleanChapterTitle` | fun | public | `com.example.ui.components` | `player/panels/shared/PlayerPanelChipAndLabelHelpers.kt` | 298 |
-| `CleanedBubble` | class | internal | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `CleanedBubble` | class | internal | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `CleanerFileRow` | fun | private | `com.example.library.cleaner` | `library/cleaner/StorageCleanerSheet.kt` | 386 |
 | `CleanerMediaFile` | class | public | `com.example.library.cleaner` | `library/cleaner/StorageCleanerEngine.kt` | 217 |
-| `cleanMangaBubbles` | fun | internal | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
-| `cleanOne` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `cleanMangaBubbles` | fun | internal | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
+| `cleanOne` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `cleanTrackTitle` | fun | public | `com.example.ui.components` | `player/panels/shared/PlayerPanelChipAndLabelHelpers.kt` | 298 |
 | `cleanValue` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `cleanVideoTitleForSearch` | fun | public | `com.example.ui.components` | `subtitles/panels/SubtitleLocalAndOnlineSearchSection.kt` | 578 |
@@ -557,7 +557,7 @@ Total top-level declarations indexed: **2584**
 | `DiscoveredLanHost` | class | public | `com.example.network.shares` | `network/shares/RemoteShareModels.kt` | 168 |
 | `DISK_CACHE_MAX_BYTES` | val | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
 | `diskFileFor` | fun | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
-| `distance` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `distance` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `DiwaliCream` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliMint` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliPalette` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
@@ -764,15 +764,17 @@ Total top-level declarations indexed: **2584**
 | `fetchPageBytes` | fun | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
 | `FieldChip` | fun | internal | `com.example.ui.components` | `library/sort/SortAndViewPillControls.kt` | 575 |
 | `FileSeekableReader` | class | public | `com.example.util` | `library/mkv/SeekableByteReaders.kt` | 79 |
-| `fill` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `fill` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `findActivity` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
 | `findAttachmentsInSeekHead` | fun | private | `com.example.player` | `subtitles/fonts/SubtitleEmbeddedAndTtfFontExtractor.kt` | 564 |
 | `findDialogWindow` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
 | `findDisplay` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `findFolderInTree` | fun | internal | `com.example.ui.screens` | `library/home/HomeFolderTreeHelpers.kt` | 312 |
 | `findHostActivity` | fun | private | `com.example.ui.components` | `glass/FullScreenGlassDialog.kt` | 254 |
+| `findLettering` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `FireworkPalette` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `FittedPage` | fun | private | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 193 |
+| `fittedSize` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `Flame` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `Float.sd` | fun | private | `com.example.ui.components` | `settings/appearance/ThemePreviewControlsCard.kt` | 352 |
 | `FloatingCircleButton` | fun | public | `com.example.ui.screens` | `player/overlay/PlayerOverlayButtonsAndFormatting.kt` | 538 |
@@ -828,6 +830,7 @@ Total top-level declarations indexed: **2584**
 | `formatTimeShort` | fun | public | `com.example.ui.screens` | `player/overlay/PlayerOverlayButtonsAndFormatting.kt` | 538 |
 | `formatTorrentBytes` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `formatViews` | fun | internal | `com.example.ui.components` | `online/ui/OnlineVideoFeedHolder.kt` | 227 |
+| `FoundLettering` | class | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `fract` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
 | `FRAME_FREEZE_MS` | val | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 875 |
 | `frameSyncedWindows` | val | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
@@ -966,7 +969,7 @@ Total top-level declarations indexed: **2584**
 | `infoSectionIcon` | fun | internal | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
 | `InfoStatGrid` | fun | private | `com.example.ui.screens` | `library/home/dialogs/HomeFolderInfoSheets.kt` | 468 |
 | `InfoTileGrid` | fun | internal | `com.example.ui.screens` | `library/info/MediaInfoCardsAndActions.kt` | 854 |
-| `INK_DISTANCE` | val | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `INK_DISTANCE` | val | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `INK_LIFE` | val | private | `com.example.background` | `background/FreshBackdrops.kt` | 244 |
 | `inlineMarkdown` | fun | private | `com.example.ui.components` | `app/update/ReleaseNotesMarkdownView.kt` | 206 |
 | `InlineRenameField` | fun | public | `com.example.ui.components` | `library/rename/InlineRenameTextField.kt` | 155 |
@@ -1029,7 +1032,7 @@ Total top-level declarations indexed: **2584**
 | `LeafColors` | val | private | `com.example.background` | `background/NewBackdrops.kt` | 368 |
 | `LeafShape` | val | private | `com.example.background` | `background/NewBackdrops.kt` | 368 |
 | `LENS_AGSL` | val | private | `com.example.ui.components` | `glass/VideoFrameGlassBackdrop.kt` | 420 |
-| `Lettering` | class | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 150 |
+| `Lettering` | class | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `LightBackgroundEnd` | var | public | `com.example.ui.theme` | `theme/SurfaceAndTextColors.kt` | 116 |
 | `LightBackgroundStart` | var | public | `com.example.ui.theme` | `theme/SurfaceAndTextColors.kt` | 116 |
 | `lightBgEndState` | val | private | `com.example.ui.theme` | `theme/SurfaceAndTextColors.kt` | 116 |
@@ -1186,7 +1189,7 @@ Total top-level declarations indexed: **2584**
 | `MangaBackground` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 123 |
 | `MangaBookInfo` | class | public | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `MangaBottomControls` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
-| `MangaBubble` | class | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 577 |
+| `MangaBubble` | class | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 587 |
 | `MangaChapterAiChat` | object | public | `com.example.ai` | `ai/MangaChapterAiChat.kt` | 76 |
 | `MangaChapterChat` | class | internal | `com.example.ui.components` | `providers/manga/MangaChapterInfoSheet.kt` | 216 |
 | `MangaChapterFooter` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 193 |
@@ -1199,25 +1202,25 @@ Total top-level declarations indexed: **2584**
 | `MangaDetect` | object | public | `com.example.util.media` | `providers/manga/MangaChapterDetector.kt` | 37 |
 | `MangaDirection` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 123 |
 | `MangaFloatingTranslateButton` | fun | internal | `com.example.ui.components` | `providers/manga/MangaTranslateButton.kt` | 205 |
-| `MangaFontStyle` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 188 |
+| `MangaFontStyle` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 195 |
 | `MangaIconButton` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
-| `MangaLetteringStyle` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 188 |
+| `MangaLetteringStyle` | class | public | `com.example.ai` | `ai/AiSettingsPrefsStore.kt` | 195 |
 | `MangaPageItem` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageViews.kt` | 193 |
 | `MangaPageOcr` | object | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
 | `mangaPageRatio` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
-| `MangaPageTranslator` | object | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 577 |
+| `MangaPageTranslator` | object | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 587 |
 | `MangaPanel` | class | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 741 |
 | `MangaProgressBar` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 123 |
 | `MangaProgressLine` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
 | `MangaReaderContent` | fun | private | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 741 |
 | `MangaReaderScreen` | fun | public | `com.example.ui.components` | `providers/manga/MangaChapterReader.kt` | 741 |
 | `MangaReaderSettings` | class | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 123 |
-| `MangaRect` | class | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 577 |
+| `MangaRect` | class | public | `com.example.ai` | `ai/MangaPageTranslator.kt` | 587 |
 | `MangaScript` | class | internal | `com.example.ai` | `ai/MangaPageOcr.kt` | 193 |
 | `MangaSettingsSheet` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaSheet` | fun | private | `com.example.ui.components` | `providers/manga/MangaReaderSheets.kt` | 244 |
 | `MangaTopBar` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderControls.kt` | 236 |
-| `MangaTranslationBubbleOverlay` | fun | internal | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 150 |
+| `MangaTranslationBubbleOverlay` | fun | internal | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `ManualAdjustmentSliderItem` | fun | private | `com.example.ui.components` | `player/panels/menu/PlayerManualVideoAdjustPanel.kt` | 340 |
 | `ManualVideoAdjustmentPanel` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerManualVideoAdjustPanel.kt` | 340 |
 | `ManualVideoAdjustments` | class | public | `com.example.player` | `player/filters/VideoFilterPresets.kt` | 230 |
@@ -1595,6 +1598,7 @@ Total top-level declarations indexed: **2584**
 | `PageCache` | class | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
 | `pageCache` | val | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
 | `pageRatios` | val | private | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
+| `paintFor` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `PanelScaled` | fun | public | `com.example.ui.components` | `glass/GlassPanelTokens.kt` | 129 |
 | `ParsedContentEncoding` | class | internal | `com.example.util` | `library/mkv/MkvEbmlReaderBlockAndTrackParser.kt` | 824 |
 | `ParsedEpisode` | class | public | `com.example.util` | `library/EpisodeNumberParser.kt` | 152 |
@@ -1779,7 +1783,7 @@ Total top-level declarations indexed: **2584**
 | `readMkvElementId` | fun | private | `com.example.player` | `subtitles/fonts/SubtitleEmbeddedAndTtfFontExtractor.kt` | 564 |
 | `readMkvElementSize` | fun | private | `com.example.player` | `subtitles/fonts/SubtitleEmbeddedAndTtfFontExtractor.kt` | 564 |
 | `readOrFetchMangaPageBytes` | fun | internal | `com.example.ui.components` | `providers/manga/MangaPageLoader.kt` | 157 |
-| `readRegion` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 248 |
+| `readRegion` | fun | private | `com.example.ui.components` | `providers/manga/MangaBubbleCleaner.kt` | 330 |
 | `readSystemProp` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `readTextFile` | fun | private | `com.example.ui.components` | `settings/about/DeviceHardwareProbe.kt` | 688 |
 | `realDisplaySizeOrNull` | fun | private | `com.example.ui.components` | `glass/EdgeToEdgeDialogWindow.kt` | 382 |
@@ -1820,7 +1824,7 @@ Total top-level declarations indexed: **2584**
 | `rememberHomeScreenState` | fun | internal | `com.example.ui.screens` | `library/home/state/HomeScreenStateFactory.kt` | 486 |
 | `rememberHomeVisualPalette` | fun | internal | `com.example.ui.screens` | `library/home/state/HomeScreenStateFactory.kt` | 486 |
 | `rememberLastPlayedGapPx` | fun | internal | `com.example.ui.components` | `library/LastPlayedSmoothGlide.kt` | 162 |
-| `rememberMangaTypeface` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 150 |
+| `rememberMangaTypeface` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `rememberPanelSectionShape` | fun | public | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `rememberPermutedExpressiveShape` | fun | internal | `com.example.ui.components` | `glass/ExpressiveGlassShapes.kt` | 425 |
 | `rememberReduceMotion` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
@@ -2235,7 +2239,7 @@ Total top-level declarations indexed: **2584**
 | `tryServer` | fun | internal | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `TtmlLyrics` | object | internal | `com.example.data.lyrics.providers` | `lyrics/providers/TtmlLyricsParser.kt *(in lyrics-providers-src.zip)*` | 310 |
 | `TupleSheetArgs` | class | private | `com.example.ui.components` | `player/panels/PlayerGlassModalSheet.kt` | 811 |
-| `typeset` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 150 |
+| `typeset` | fun | private | `com.example.ui.components` | `providers/manga/MangaTranslationOverlay.kt` | 163 |
 | `Typography` | val | public | `com.example.ui.theme` | `theme/ViauraTypography.kt` | 142 |
 | `TypographySubTab` | class | public | `com.example.ui.components` | `subtitles/style/SubtitleTypographySection.kt` | 811 |
 | `UiState` | class | public | `com.example.ui.state` | `settings/state/AppUiState.kt` | 125 |

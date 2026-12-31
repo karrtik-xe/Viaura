@@ -57,7 +57,7 @@ object MangaPageTranslator {
     private const val MAX_CHUNKS_PER_PAGE = 8
     private const val PAGES_PER_REQUEST = 3
     private const val PARALLEL_REQUESTS = 2
-    private const val CACHE_VERSION = "v2"
+    private const val CACHE_VERSION = "v3"
     private const val MAX_CACHE_BYTES = 24L * 1024L * 1024L
 
     private val ramCache = ConcurrentHashMap<String, List<MangaBubble>>()
@@ -168,6 +168,7 @@ object MangaPageTranslator {
         val scanned = Channel<ScannedPage>(capacity = PAGES_PER_REQUEST * 2)
         launch(Dispatchers.IO) {
             var script: MangaScript? = null
+            var reported = false
             for (url in pageUrls) {
                 val bytes = loadBytes(url)
                 if (bytes == null) {
@@ -178,7 +179,12 @@ object MangaPageTranslator {
                     MangaPageOcr.recognize(bytes, script)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    if (!reported) {
+                        reported = true
+                        val reason = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}"
+                        launch(this@coroutineScope.coroutineContext) { onError("Text detection failed, using AI image mode. $reason") }
+                    }
                     null // the image request below is the fallback
                 }
                 // remember the script only once a page really had dialogue
@@ -200,7 +206,10 @@ object MangaPageTranslator {
             launch {
                 try {
                     translateBatch(context, pages, settings).forEach { (url, bubbles) ->
-                        saveCache(context, cacheKey(url, settings.mangaTargetLanguageCode, settings.mangaCustomPrompt), bubbles)
+                        // image-mode results made because detection broke are not kept, so they are redone later
+                        if (pages.none { it.url == url && it.ocr == null }) {
+                            saveCache(context, cacheKey(url, settings.mangaTargetLanguageCode, settings.mangaCustomPrompt), bubbles)
+                        }
                         onPage(url, bubbles)
                     }
                 } catch (e: CancellationException) {
@@ -276,7 +285,8 @@ object MangaPageTranslator {
             append("You are an expert manga/manhwa/comic translator and letterer. ")
             append("Below are speech bubbles read by OCR, in reading order. Translate each into $language. ")
             append("Silently fix OCR mistakes. Use the surrounding bubbles for context, speaker voice and pronouns. ")
-            append("Write natural spoken $language in its native script, transliterate names, and keep it short enough to fit the bubble. ")
+            append("Write natural spoken $language, keep it short enough to fit the bubble. ")
+            append("Write every word, including names and English loan words, in the native script of $language unless the user rules say otherwise. ")
             append("Use an empty string only for watermarks, credits or meaningless OCR noise. ")
             if (settings.mangaCustomPrompt.isNotBlank()) append("User translation rules: ${settings.mangaCustomPrompt.trim()} ")
             append("Do not use any tools. Reply with ONLY JSON: {\"b\":[{\"i\":0,\"t\":\"translation\"}]} with every id exactly once.\n")

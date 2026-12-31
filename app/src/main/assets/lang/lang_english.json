@@ -1300,5 +1300,11 @@
   "App font": "App font",
   "Comic": "Comic",
   "Clean": "Clean",
-  "Serif": "Serif"
+  "Serif": "Serif",
+  "Uploaded Fonts": "Uploaded Fonts",
+  "+ Upload font": "+ Upload font",
+  "Letters a font does not have are drawn with the phone's font": "Letters a font does not have are drawn with the phone's font",
+  "Text Size Style": "Text Size Style",
+  "Like original text": "Like original text",
+  "Fill the bubble": "Fill the bubble"
 }

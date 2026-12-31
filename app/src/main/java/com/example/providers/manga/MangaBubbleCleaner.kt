@@ -19,8 +19,10 @@ internal class CleanedBubble(
     /** Page pixels with the lettering removed, drawn at [patchRect]. */
     val patch: Bitmap,
     val patchRect: Rect,
-    /** Where the translation may be written. */
+    /** Where the translation may be written, centred on the original text. */
     val textRect: Rect,
+    /** Area the original text covered. */
+    val sourceRect: Rect,
     /** Height of one original text line, used to keep the new lettering in proportion. */
     val lineHeight: Int,
     val background: Int,
@@ -58,13 +60,22 @@ internal fun cleanMangaBubbles(slices: List<Bitmap>, bubbles: List<MangaBubble>)
         (x2 * pageW).roundToInt().coerceIn(1, pageW), (y2 * pageH).roundToInt().coerceIn(1, pageH)
     )
     val boxes = bubbles.map { px(it.x1, it.y1, it.x2, it.y2) }
-    return bubbles.mapIndexedNotNull { index, bubble ->
+    val cleaned = bubbles.mapIndexedNotNull { index, bubble ->
         runCatching {
             val lines = bubble.lines.map { px(it.x1, it.y1, it.x2, it.y2) }.filter { it.width() > 1 && it.height() > 1 }
             val others = boxes.filterIndexed { i, _ -> i != index }
-            cleanOne(slices, pageW, pageH, bubble.translated, boxes[index], lines, others)
+            // without OCR boxes, find the real letters around the AI's rough box
+            val found = if (lines.isEmpty()) findLettering(slices, pageW, pageH, boxes[index]) else null
+            if (found == null) cleanOne(slices, pageW, pageH, bubble.translated, boxes[index], lines, others, null)
+            else cleanOne(slices, pageW, pageH, bubble.translated, found.box, found.letters, others, found.lineHeight)
         }.getOrNull()
     }
+    // two neighbours must never write over each other
+    val clashing = cleaned.indices.filter { i ->
+        cleaned.indices.any { j -> i != j && Rect.intersects(cleaned[i].textRect, cleaned[j].textRect) }
+    }
+    clashing.forEach { cleaned[it].textRect.set(cleaned[it].sourceRect) }
+    return cleaned
 }
 
 private fun cleanOne(
@@ -74,12 +85,13 @@ private fun cleanOne(
     text: String,
     box: Rect,
     lines: List<Rect>,
-    others: List<Rect>
+    others: List<Rect>,
+    knownLineHeight: Int?
 ): CleanedBubble? {
     if (box.width() < 6 || box.height() < 6) return null
     val vertical = box.height() > box.width() * 1.5f
     // without OCR lines (image fallback) assume roughly three lines of text
-    val lineH = if (lines.isEmpty()) max(8, box.height() / 3)
+    val lineH = knownLineHeight ?: if (lines.isEmpty()) max(8, box.height() / 3)
     else lines.map { min(it.width(), it.height()) }.sorted()[lines.size / 2].coerceAtLeast(6)
 
     val marginX = max((box.width() * (if (vertical) 1.2f else 0.6f)).toInt(), lineH * 2)
@@ -210,9 +222,79 @@ private fun cleanOne(
         val insetX = min((room.width() - box.width()) / 2, room.width() / 20).coerceAtLeast(0)
         val insetY = min((room.height() - box.height()) / 2, room.height() / 20).coerceAtLeast(0)
         room.inset(insetX, insetY)
+        // keep the new text where the old text was: grow equally on both sides of its centre
+        val cx = (box.left + box.right) / 2 - crop.left
+        val cy = (box.top + box.bottom) / 2 - crop.top
+        val halfW = max(box.width() / 2, min(cx - room.left, room.right - cx))
+        val halfH = max(box.height() / 2, min(cy - room.top, room.bottom - cy))
+        room.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
     }
     room.offset(crop.left, crop.top)
-    return CleanedBubble(text, patch, patchRect, room, lineH, bg, onArt)
+    return CleanedBubble(text, patch, patchRect, room, Rect(box), lineH, bg, onArt)
+}
+
+private class FoundLettering(val box: Rect, val letters: List<Rect>, val lineHeight: Int)
+
+/** Pixel based text finder: small ink shapes in and next to [guess]. Bubble borders and big artwork are too large. */
+private fun findLettering(slices: List<Bitmap>, pageW: Int, pageH: Int, guess: Rect): FoundLettering? {
+    val mx = (guess.width() * 0.45f).toInt()
+    val my = (guess.height() * 0.45f).toInt()
+    val crop = Rect(max(0, guess.left - mx), max(0, guess.top - my), min(pageW, guess.right + mx), min(pageH, guess.bottom + my))
+    val w = crop.width()
+    val h = crop.height()
+    if (w < 8 || h < 8) return null
+    val pixels = readRegion(slices, crop)
+    val count = IntArray(4096)
+    fun bucket(c: Int) = (c shr 20 and 15 shl 8) or (c shr 12 and 15 shl 4) or (c shr 4 and 15)
+    pixels.forEach { count[bucket(it)]++ }
+    var best = 0
+    for (i in count.indices) if (count[i] > count[best]) best = i
+    val bg = pixels.first { bucket(it) == best }
+    // letters are measured against the page width, so a bad guess height does not matter
+    val maxLetter = max(24, pageW / 18)
+    val seen = BooleanArray(w * h)
+    val queue = IntArray(w * h)
+    val shapes = ArrayList<Rect>()
+    for (start in pixels.indices) {
+        if (seen[start] || distance(pixels[start], bg) <= 60) continue
+        var head = 0
+        var tail = 0
+        var l = w; var t = h; var r = 0; var b = 0
+        queue[tail++] = start
+        seen[start] = true
+        while (head < tail) {
+            val i = queue[head++]
+            val x = i % w
+            val y = i / w
+            l = min(l, x); r = max(r, x + 1); t = min(t, y); b = max(b, y + 1)
+            for (dy in -1..1) for (dx in -1..1) {
+                val nx = x + dx
+                val ny = y + dy
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                val j = ny * w + nx
+                if (!seen[j] && distance(pixels[j], bg) > 60) { seen[j] = true; queue[tail++] = j }
+            }
+        }
+        val cut = l == 0 || t == 0 || r == w || b == h
+        if (!cut && tail >= 4 && b - t <= maxLetter && r - l <= maxLetter * 4) {
+            shapes.add(Rect(l + crop.left, t + crop.top, r + crop.left, b + crop.top))
+        }
+    }
+    val picked = shapes.filter { guess.contains((it.left + it.right) / 2, (it.top + it.bottom) / 2) }.toMutableList()
+    if (picked.isEmpty()) return null
+    val heights = picked.map { it.height() }.sorted()
+    val letterH = heights[heights.size * 3 / 4].coerceAtLeast(max(6, pageW / 70))
+    val rest = (shapes - picked.toSet()).toMutableList()
+    var index = 0
+    while (index < picked.size) {
+        val near = Rect(picked[index]).apply { inset(-(letterH * 3 / 4), -(letterH * 3 / 4)) }
+        val joined = rest.filter { it.height() <= letterH * 2 && Rect.intersects(near, it) }
+        picked.addAll(joined)
+        rest.removeAll(joined.toSet())
+        index++
+    }
+    val box = Rect(picked.minOf { it.left }, picked.minOf { it.top }, picked.maxOf { it.right }, picked.maxOf { it.bottom })
+    return FoundLettering(box, picked, letterH)
 }
 
 private fun fill(pixels: IntArray, mask: BooleanArray, w: Int, h: Int, fallback: Int, queue: IntArray) {

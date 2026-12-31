@@ -91,3 +91,9 @@
 
 # yt-dlp bridge: driven by name for child processes, never reflectively renamed.
 -keep class com.example.ytdlp.** { *; }
+
+# ML Kit text recognition (manga translation): its components are created by reflection. AGP 9 (strict full mode) no
+# longer keeps default constructors implicitly, so without these the release build cannot start the recognizer.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }

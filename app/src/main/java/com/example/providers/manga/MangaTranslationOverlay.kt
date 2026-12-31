@@ -24,7 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.MangaBubble
 import com.example.ai.MangaFontStyle
+import com.example.ai.MangaLetteringStyle
 import com.example.player.SubtitleFontManager
+import java.io.File
 import com.example.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,19 +40,19 @@ import kotlinx.coroutines.withContext
 private class Lettering(val bubble: CleanedBubble, val layout: StaticLayout, val x: Float, val y: Float)
 
 @Composable
-private fun rememberMangaTypeface(context: Context, style: MangaFontStyle): Typeface {
+private fun rememberMangaTypeface(context: Context, fontId: String): Typeface {
     val resolver = LocalFontFamilyResolver.current
     val appFamily = LocalAppFontFamily.current
     val app = resolver.resolve(appFamily, FontWeight.Bold).value as? Typeface ?: Typeface.DEFAULT_BOLD
-    return remember(style, app) {
-        when (style) {
+    return remember(fontId, app) {
+        val uploaded = MangaFontStyle.uploadedName(fontId)
+        if (uploaded != null) {
+            runCatching { Typeface.createFromFile(File(SubtitleFontManager.getSubFontsDir(context), uploaded)) }.getOrDefault(app)
+        } else when (MangaFontStyle.fromId(fontId)) {
             MangaFontStyle.APP -> app
             MangaFontStyle.COMIC -> Typeface.create("casual", Typeface.BOLD)
             MangaFontStyle.CLEAN -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
             MangaFontStyle.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            MangaFontStyle.SUBTITLE -> runCatching {
-                SubtitleFontManager.getSelectedFontFile(context)?.let { Typeface.createFromFile(it) }
-            }.getOrNull() ?: app
         }
     }
 }
@@ -63,25 +65,38 @@ private fun buildLayout(text: String, paint: TextPaint, width: Int): StaticLayou
         .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
         .build()
 
-/** Largest size at which the whole text fits without splitting a word; never truncates. */
-private fun typeset(bubble: CleanedBubble, scale: Float, typeface: Typeface, textScale: Float): Lettering {
-    val room = bubble.textRect
-    val width = (room.width() * scale).toInt().coerceAtLeast(8)
-    val height = room.height() * scale
-    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { this.typeface = typeface }
+private fun paintFor(typeface: Typeface, size: Float) =
+    TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { this.typeface = typeface; textSize = size }
+
+/** Largest size (up to the wanted one) at which the whole text fits without splitting a word. */
+private fun fittedSize(bubble: CleanedBubble, scale: Float, typeface: Typeface, style: MangaLetteringStyle): Float {
+    val width = (bubble.textRect.width() * scale).toInt().coerceAtLeast(8)
+    val height = bubble.textRect.height() * scale
+    val paint = paintFor(typeface, 4f)
     // scripts written without spaces may break anywhere
     val words = bubble.text.split(Regex("\\s+")).filter { w -> w.none { it.code in 0x0E00..0x0E7F || it.code in 0x3000..0x9FFF } }
     var low = 4f
-    var high = (bubble.lineHeight * scale * 1.15f * textScale).coerceAtLeast(low)
+    val wanted = bubble.lineHeight * scale * (if (style.matchOriginalSize) 1.1f else 1.8f) * style.textScale
+    var high = wanted.coerceAtLeast(low)
     repeat(9) {
         val mid = (low + high) / 2f
         paint.textSize = mid
         val fits = words.all { paint.measureText(it) <= width } && buildLayout(bubble.text, paint, width).height <= height
         if (fits) low = mid else high = mid
     }
-    paint.textSize = low
-    val layout = buildLayout(bubble.text, paint, width)
-    return Lettering(bubble, layout, room.left * scale, room.top * scale + (height - layout.height) / 2f)
+    return low
+}
+
+/** One page is lettered evenly: no bubble is much larger than the typical one. */
+private fun typeset(bubbles: List<CleanedBubble>, scale: Float, typeface: Typeface, style: MangaLetteringStyle): List<Lettering> {
+    val sizes = bubbles.map { fittedSize(it, scale, typeface, style) }
+    val typical = sizes.sorted().getOrNull(sizes.size / 2) ?: return emptyList()
+    return bubbles.mapIndexed { i, bubble ->
+        val room = bubble.textRect
+        val size = if (style.matchOriginalSize) minOf(sizes[i], typical * 1.2f) else sizes[i]
+        val layout = buildLayout(bubble.text, paintFor(typeface, size), (room.width() * scale).toInt().coerceAtLeast(8))
+        Lettering(bubble, layout, room.left * scale, room.top * scale + (room.height() * scale - layout.height) / 2f)
+    }
 }
 
 /**
@@ -101,14 +116,12 @@ internal fun MangaTranslationBubbleOverlay(
 ) {
     if (bubbles.isEmpty() || slices.isEmpty() || imageWidthPx <= 4f || imageHeightPx <= 4f) return
     val style = remember(bubbles) { AiFeaturesSettingsStore.loadMangaStyle(context) }
-    val typeface = rememberMangaTypeface(context, style.font)
+    val typeface = rememberMangaTypeface(context, style.fontId)
     val cleaned by produceState(emptyList<CleanedBubble>(), bubbles, slices) {
         value = withContext(Dispatchers.Default) { cleanMangaBubbles(slices, bubbles) }
     }
     val scale = imageWidthPx / slices.first().width.coerceAtLeast(1)
-    val lettering = remember(cleaned, scale, typeface, style.textScale) {
-        cleaned.map { typeset(it, scale, typeface, style.textScale) }
-    }
+    val lettering = remember(cleaned, scale, typeface, style) { typeset(cleaned, scale, typeface, style) }
     val patchPaint = remember(greyscale) {
         Paint(Paint.FILTER_BITMAP_FLAG).apply {
             if (greyscale) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })

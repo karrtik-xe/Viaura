@@ -311,7 +311,7 @@ internal fun AiMangaTranslateSettingsSection(
             }
 
             Spacer(Modifier.height(12.dp))
-            AiMangaLetteringCard(settings, primaryText, secondaryText, borderColor, update)
+            AiMangaLetteringCard(settings, isDark, primaryText, secondaryText, borderColor, update)
 
             Spacer(Modifier.height(12.dp))
             Text("Manga Custom Prompt & Rules", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = primaryText)
