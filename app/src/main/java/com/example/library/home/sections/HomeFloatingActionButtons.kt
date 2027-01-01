@@ -241,6 +241,34 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
                 }
                 found != null
             },
+            openOtube = {
+                state.switchBottomTab(NavigationTab.MUSIC)
+                state.coroutineScope.launch {
+                    kotlinx.coroutines.delay(300L)
+                    state.selectedMusicFolder = com.example.ui.screens.ONLINE_FOLDER_ITEM
+                }
+            },
+            openVitube = {
+                state.switchBottomTab(NavigationTab.HOME)
+                state.folderStack.clear()
+                com.example.ui.components.OnlineVideoFeedState.isOpen = true
+            },
+            getTopOtubeTracks = {
+                val fromHome = com.example.ui.components.OnlineMusicHomeState.sections.flatMap { sec ->
+                    when (sec) {
+                        is com.example.ui.components.OmHomeSection.SongMixes -> sec.tracks
+                        is com.example.ui.components.OmHomeSection.SongColumns -> sec.tracks
+                        is com.example.ui.components.OmHomeSection.SongCards -> sec.cards.flatMap { it.tracks }
+                        is com.example.ui.components.OmHomeSection.Squares -> sec.playAll.ifEmpty { sec.items.mapNotNull { it.track } }
+                        is com.example.ui.components.OmHomeSection.SpeedDial -> sec.tiles.mapNotNull { it.track }
+                        is com.example.ui.components.OmHomeSection.ArtistRow -> sec.items.mapNotNull { it.track }
+                        is com.example.ui.components.OmHomeSection.Community -> sec.items.mapNotNull { it.track }
+                        else -> emptyList()
+                    }
+                }
+                fromHome.ifEmpty { com.example.ui.components.OnlineAudioFeedState.results }
+                    .ifEmpty { com.example.ui.components.OnlineAudioFeedState.savedFeed.orEmpty() }
+            },
             appPlaces = {
                 "Folders: " + visibleFolders().take(40).joinToString(" | ") { it.name } +
                     "\nPlaylists: " + PlaylistManager.getPlaylists(context).take(30).joinToString(" | ") { it.name }

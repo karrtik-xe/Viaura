@@ -12,7 +12,8 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `agent/ViauraAgentChatStore.kt` | Persistent local JSON store for AI chats and voice preferences | `ViauraAgentChatStore` | 154 |
 | `agent/ViauraAgentClient.kt` | Persistent-cascade Antigravity RPC client for multi-turn agent chat | `ViauraAgentClient` | 169 |
 | `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, silent dictation & Fola live call | `ViauraAgentController` | 340 |
-| `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `ViauraAgentUiState` | 115 |
+| `agent/ViauraAgentModels.kt` | Models for agent chats, messages, actions, confirmations, and voice settings | `AgentRole`, `AgentVoiceStyle`, `AgentChatSession`, `AgentPendingConfirm`, `ViauraAgentUiState` | 137 |
+| `agent/ViauraAgentSettingsGuide.kt` | Code-grounded Viaura settings guide & Fola voice priming prompt | `ViauraAgentSettingsGuide` | 112 |
 | `agent/ViauraAgentScreenShare.kt` | Video-player-only frame capture for AI screen share | `ViauraAgentScreenShare` | 74 |
 | `agent/ViauraAgentVoiceCommands.kt` | Hindi/Hinglish command parser (screen share, settings, download) | `ViauraAgentVoiceCommands` | 126 |
 | `agent/ViauraAgentCommandRunner.kt` | Runs spoken commands and screen-share flow | `ViauraAgentCommandRunner` | 147 |

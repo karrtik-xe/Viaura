@@ -18,6 +18,11 @@ internal object ViauraAgentVoiceCommands {
         data class SleepTimer(val action: String, val minutes: Int = 0) : Command()
         data class Volume(val percent: Int? = null, val delta: Int? = null, val mute: Boolean? = null) : Command()
         data class Brightness(val percent: Int? = null, val delta: Int? = null) : Command()
+        object SelfMute : Command()
+        data class OpenTab(val tab: String) : Command()
+        object OpenOtube : Command()
+        object PlayTopOtube : Command()
+        object OpenVitube : Command()
     }
 
     private val onWords = listOf("on", "chalu", "chaalu", "enable", "start", "lagao", "laga do", "activate", "ऑन", "आन", "ओन", "चालू", "शुरू", "लगाओ", "लगा दो")
@@ -86,6 +91,45 @@ internal object ViauraAgentVoiceCommands {
             val s = " ${part.trim()} "
             val dir = direction(s)
             val target = targetOf(s)
+
+            // 0. One-way Voice Self-Mute (never unmutes via voice — only the Mute button unmutes!)
+            val selfMute = listOf(
+                "khud ko mute", "apne aap ko mute", "mute yourself", "mute ho jao", "mute kar lo",
+                "खुद को म्यूट", "अपने आप को म्यूट", "म्यूट हो जाओ", "चुप हो जाओ"
+            ).any { s.contains(it) }
+            if (selfMute && !s.has(noWords)) {
+                out += Command.SelfMute
+                return@forEach
+            }
+
+            // 0b. Direct Otube / Vitube / Audio section navigation
+            val wantsOpen = s.has(listOf("kholo", "khol", "open", "on", "chalu", "chaalu", "jao", "chalo", "side", "section", "tab", "dikhao", "खोलो", "खोल", "ओपन", "चालू", "ऑन", "जाओ", "चलो", "साइड", "सेक्शन", "टैब", "दिखाओ"))
+            val wantsTop = s.has(listOf("top", "sabse upar", "upar wala", "first", "pehla", "पहला", "सबसे ऊपर", "ऊपर वाला", "टॉप"))
+            val wantsPlay = s.has(listOf("play", "chalao", "chala", "bajao", "baja", "sunao", "चलाओ", "बजाओ", "सुनाओ"))
+            val mentionsOtube = s.contains("otube") || s.contains("o tube") || s.contains("ओट्यूब") || s.contains("ओ ट्यूब")
+            val mentionsVitube = s.contains("vitube") || s.contains("vi tube") || s.contains("वीट्यूब") || s.contains("वी ट्यूब")
+            if (mentionsOtube && (wantsTop || wantsPlay)) {
+                out += Command.PlayTopOtube
+                return@forEach
+            }
+            if (mentionsOtube && wantsOpen) {
+                out += Command.OpenOtube
+                return@forEach
+            }
+            if (mentionsVitube && wantsOpen) {
+                out += Command.OpenVitube
+                return@forEach
+            }
+            if ((s.contains("online music") || s.contains("ऑनलाइन म्यूजिक") || s.contains("ऑनलाइन म्यूज़िक")) && (wantsTop || wantsPlay || wantsOpen)) {
+                out += if (wantsTop || wantsPlay) Command.PlayTopOtube else Command.OpenOtube
+                return@forEach
+            }
+            if ((s.contains("audio side") || s.contains("audio section") || s.contains("music side") || s.contains("music section") ||
+                    s.contains("ऑडियो साइड") || s.contains("ऑडियो सेक्शन") || s.contains("म्यूजिक सेक्शन") || s.contains("म्यूज़िक सेक्शन")) && wantsOpen
+            ) {
+                out += Command.OpenTab("MUSIC")
+                return@forEach
+            }
 
             // 1. Screen Share
             val screen = (s.contains("screen") || s.contains("स्क्रीन")) &&
@@ -229,6 +273,26 @@ internal object ViauraAgentVoiceCommands {
         "usko", "isko", "dekho", "wala", "vah", "the", "a", "of", "screen", "share", "on",
         "डाउनलोड", "करो", "वीडियो", "यह", "ये", "है", "को"
     )
+
+    /** Explicit user approval for a pending delete/move confirmation. */
+    fun isExplicitConfirm(text: String): Boolean {
+        val s = normalize(text)
+        if (s.has(listOf("nahi", "nahin", "mat", "cancel", "no", "dont", "don t", "नहीं", "मत", "कैंसल", "रद्द", "रुक"))) return false
+        return listOf(
+            "ha ", "haa ", "haan ", "han ", "ha kar", "haa kar", "haan kar", "kar do", "kardo",
+            "confirm", "yes", "bilkul", "pakka", "theek hai", "thik hai", "proceed", "ok kar", "okay kar",
+            "delete kar do", "move kar do", "हाँ", "हां", "हा ", "कर दो", "कन्फर्म", "बिल्कुल", "पक्का", "ठीक है", "जी हां", "जी हाँ"
+        ).any { s.contains(it) }
+    }
+
+    /** Explicit cancellation of a pending delete/move confirmation. */
+    fun isExplicitCancel(text: String): Boolean {
+        val s = normalize(text)
+        return listOf(
+            "nahi", "nahin", "mat karo", "cancel", "rehne do", "rahne do", "abort", "no ", "stop", "chhod do",
+            "नहीं", "मत करो", "कैंसल", "रद्द", "रहने दो", "छोड़ दो", "रोक दो"
+        ).any { s.contains(it) }
+    }
 
     /** Index of the title the sentence names, or -1 when none (or more than one equally) matches. */
     fun matchTitle(utterance: String, titles: List<String>): Int {

@@ -19,9 +19,7 @@ internal object ViauraAgentCommandRunner {
     private const val OFF = "Screen share off कर दिया है।"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var lastKey = ""
     private var lastAt = 0L
-    private var lastOwn = false
     @Volatile private var frameTurn = 0
 
     private val navigationWords = listOf(
@@ -37,7 +35,15 @@ internal object ViauraAgentCommandRunner {
     private fun understoodFully(text: String, commands: List<ViauraAgentVoiceCommands.Command>): Boolean {
         val s = ViauraAgentVoiceCommands.normalize(text)
         val parts = s.split(Regex(""" (?:aur|and|phir|fir|और|फिर) """)).count { it.isNotBlank() }
-        return commands.isNotEmpty() && commands.size == parts && navigationWords.none { s.contains(" $it ") }
+        if (commands.isEmpty() || commands.size != parts) return false
+        val allDirect = commands.all {
+            it is ViauraAgentVoiceCommands.Command.SelfMute ||
+                it is ViauraAgentVoiceCommands.Command.OpenTab ||
+                it is ViauraAgentVoiceCommands.Command.OpenOtube ||
+                it is ViauraAgentVoiceCommands.Command.PlayTopOtube ||
+                it is ViauraAgentVoiceCommands.Command.OpenVitube
+        }
+        return allDirect || navigationWords.none { s.contains(" $it ") }
     }
 
     private fun needsScreen(text: String): Boolean {
@@ -61,12 +67,57 @@ internal object ViauraAgentCommandRunner {
 
     /** True when handled here; false = the caller asks the full agent. */
     fun onTypedSentence(app: Context, text: String): Boolean {
+        // Pending delete/move confirmation takes top priority so risky actions never misfire.
+        ViauraAgentController.latestPendingConfirm()?.let { (sessionId, pending) ->
+            when {
+                ViauraAgentVoiceCommands.isExplicitConfirm(text) -> {
+                    ViauraAgentController.confirmAction(app, sessionId, pending.id, true)
+                    ViauraAgentController.addAgentNote(app, "Confirmed — executing: ${pending.summary}")
+                    return true
+                }
+                ViauraAgentVoiceCommands.isExplicitCancel(text) -> {
+                    ViauraAgentController.confirmAction(app, sessionId, pending.id, false)
+                    ViauraAgentController.addAgentNote(app, "ठीक है, cancel कर दिया: ${pending.summary}")
+                    return true
+                }
+            }
+        }
         if (controlDownloads(app, text)) return true
         val commands = ViauraAgentVoiceCommands.parse(text)
         if (understoodFully(text, commands)) {
             var handled = true
             commands.forEach { cmd ->
                 when (cmd) {
+                    is ViauraAgentVoiceCommands.Command.SelfMute -> {
+                        ViauraAgentController.muteSelfFromVoice()
+                        ViauraAgentController.addAgentNote(app, "मैं खुद को mute कर दिया है। Unmute करने के लिए Mute बटन दबाइए।")
+                    }
+                    is ViauraAgentVoiceCommands.Command.OpenTab -> scope.launch {
+                        val hooks = ViauraAgentAppControl.prepareNavigation(ViauraAgentController.host())
+                        val tab = when (cmd.tab.uppercase()) {
+                            "MUSIC" -> com.example.ui.components.NavigationTab.MUSIC
+                            "PLAYLISTS" -> com.example.ui.components.NavigationTab.PLAYLISTS
+                            "NETWORK" -> com.example.ui.components.NavigationTab.NETWORK
+                            "DOWNLOADS" -> com.example.ui.components.NavigationTab.DOWNLOADS
+                            else -> com.example.ui.components.NavigationTab.HOME
+                        }
+                        if (hooks != null) {
+                            withContext(Dispatchers.Main) { hooks.switchTab(tab) }
+                            ViauraAgentController.addAgentNote(app, "Opened ${tab.name.lowercase().replaceFirstChar { it.uppercase() }} section")
+                        }
+                    }
+                    is ViauraAgentVoiceCommands.Command.OpenOtube -> scope.launch {
+                        ViauraAgentAppControl.openOtube(ViauraAgentController.host())
+                        ViauraAgentController.addAgentNote(app, "Otube खोल दिया है।")
+                    }
+                    is ViauraAgentVoiceCommands.Command.PlayTopOtube -> scope.launch {
+                        val (label, ok) = ViauraAgentActionExecutor.playTopOtube(app, ViauraAgentController.host())
+                        ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
+                    }
+                    is ViauraAgentVoiceCommands.Command.OpenVitube -> scope.launch {
+                        ViauraAgentAppControl.openVitube(ViauraAgentController.host())
+                        ViauraAgentController.addAgentNote(app, "Vitube खोल दिया है।")
+                    }
                     is ViauraAgentVoiceCommands.Command.ScreenShare -> setScreenShare(app, cmd.on)
                     is ViauraAgentVoiceCommands.Command.Setting -> scope.launch { applySetting(app, cmd) }
                     is ViauraAgentVoiceCommands.Command.Download -> handled = downloadOnScreen(app, cmd)
@@ -142,7 +193,6 @@ internal object ViauraAgentCommandRunner {
 
     private fun say(app: Context, text: String) {
         ViauraAgentController.addAgentNote(app, text)
-        ViauraAgentController.speakAloud(text)
     }
 
     private fun answerAboutFrame(app: Context, question: String) {
@@ -183,9 +233,7 @@ internal object ViauraAgentCommandRunner {
                     ViauraAgentController.expandCallToChat()
                 }
                 val hasActions = (reply.actions?.length() ?: 0) > 0
-                if (hasActions && ViauraAgentController.runActions(app, reply)) {
-                    ViauraAgentController.speakAloud(reply.replyText)
-                } else {
+                if (!hasActions || !ViauraAgentController.runActions(app, reply)) {
                     say(app, reply.replyText)
                 }
             }.onFailure { if (turn == frameTurn) say(app, "Screen का जवाब नहीं मिला: ${it.message.orEmpty().take(80)}") }
@@ -197,7 +245,6 @@ internal object ViauraAgentCommandRunner {
             ViauraAgentActionExecutor.applySetting(ViauraAgentController.host()?.viewModel, cmd.key, cmd.value)
         }
         ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
-        ViauraAgentController.speakAloud(label)
     }
 
     private suspend fun runInstantPlayerCommand(app: Context, cmd: ViauraAgentVoiceCommands.Command) {
@@ -213,7 +260,6 @@ internal object ViauraAgentCommandRunner {
             }
         }
         ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
-        ViauraAgentController.speakAloud(label)
     }
 
     private fun downloadOnScreen(app: Context, cmd: ViauraAgentVoiceCommands.Command.Download): Boolean {
@@ -241,8 +287,7 @@ internal object ViauraAgentCommandRunner {
                 }
             )
             ViauraAgentClient.deleteCascade(reply.cascadeId, app)
-            if (ViauraAgentController.runActions(app, reply)) ViauraAgentController.speakAloud(reply.replyText)
-            else say(app, reply.replyText)
+            if (!ViauraAgentController.runActions(app, reply)) say(app, reply.replyText)
         }.onFailure { say(app, "यह काम नहीं हो पाया: ${it.message.orEmpty().take(80)}") }
     }
 }

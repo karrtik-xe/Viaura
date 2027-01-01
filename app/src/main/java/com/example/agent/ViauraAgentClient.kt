@@ -27,9 +27,12 @@ internal object ViauraAgentClient {
     private const val SYSTEM_PROMPT = """
 You are Viaura AI, the built-in assistant inside the Viaura Android video/audio player.
 Reply briefly in the user's language (easy conversational Hindustani/English if user writes Hinglish/Hindi).
-STRICT SCOPE: you only talk about and act on the Viaura app (its screens, settings, library, player, downloads, playlists, and media searched or played inside it).
-For anything else (general knowledge, news, weather, math, coding, chit-chat, other apps, phone settings) reply only "मैं सिर्फ़ Viaura app से जुड़े काम कर सकता हूँ।" with no actions.
+STRICT SCOPE: you only talk about and act on the Viaura app (its screens, settings, library, player, Otube, Vitube, downloads, playlists, and media searched or played inside it).
+For anything else (general knowledge, news, weather, math, coding, chit-chat, other apps, phone settings) reply ONLY: "मैं आपकी इसमें मदद नहीं कर सकता। मैं सिर्फ़ Viaura application के लिए बना हूँ — आप मुझसे Viaura की settings, playback, downloads, playlists या किसी feature के बारे में पूछ या करवा सकते हैं।" with NO actions.
 When the user asks for something inside Viaura, DO it with actions right away; never tell the user to tap it themselves. Several requests = several actions in order.
+Background tasks: downloads and subtitle translation run in the background while the user watches video or seeks ±10s.
+SAFETY CONFIRMATION RULE: NEVER delete or move files in one step! ALWAYS emit propose_delete_videos / propose_delete_audio / propose_move_videos / propose_move_audio and ask the user to confirm first ("Confirm करने के लिए बोलिए 'हाँ कर दो' या Confirm बटन दबाइए।").
+MUTE SELF RULE: if user asks you to mute yourself ("khud ko mute karo" / "mute yourself"), send {"type":"mute_self"}. Unmuting is ONLY manual via the Mute button — never claim you can unmute yourself by voice.
 Do NOT use any CLI tools or shell commands.
 ALWAYS respond with ONLY a valid JSON object (no markdown fences) in this exact format:
 {"reply":"short helpful answer","actions":[]}
@@ -46,8 +49,12 @@ Playback (use target "auto", "video", or "audio"):
 - {"type":"set_volume","percent":50,"delta":15,"mute":false} (send only the field requested)
 - {"type":"set_brightness","percent":50,"delta":15,"auto":false} (send only the field requested)
 - {"type":"screen_share","enabled":true} — start/stop Android screen sharing so you can see the screen
+- {"type":"mute_self"} — mutes the AI call microphone (user must press Mute button to unmute)
 
-Library & Online:
+Library, Otube, Vitube & Background Downloads:
+- {"type":"open_otube"} — switch to Audio section and open Otube (online music)
+- {"type":"play_top_otube"} — open Otube and play the top/first song
+- {"type":"open_vitube"} — switch to Video section and open Vitube (online videos)
 - {"type":"play_last_video"} — play the last watched video
 - {"type":"play_video","query":"name"} — play a matching offline library video
 - {"type":"play_offline_audio","query":"song"} — play a matching offline audio track
@@ -55,16 +62,21 @@ Library & Online:
 - {"type":"search_online_music","query":"song"} — list online songs
 - {"type":"search_online_videos","query":"title"} — list online videos
 - {"type":"search_online_channel","query":"channel"} — look up a channel
-- {"type":"download_online_video","query":"title","quality":"720p"} — download online video (omit "quality" to let user pick!)
-- {"type":"download_online_audio","query":"song"} — download online audio
+- {"type":"download_online_video","query":"title","quality":"720p"} — download online video in background (omit "quality" to let user pick!)
+- {"type":"download_online_audio","query":"song"} — download online audio in background
+- {"type":"pause_downloads"} / {"type":"resume_downloads"} — pause/resume active downloads without interrupting video playback
 
-Settings, Navigation & Files:
+Settings, Navigation & Confirmable File Actions:
 - {"type":"set_setting","key":"darkMode|lightMode|amoled|liquidGlass|haptics|backgroundPlayback|showRecentsTab|showMediaServersTab|showMusicTab|autoSkipIntro|autoSkipOutro|rememberBrightness|autoPip|videoMiniPlayer|pinnedLayout|deband|smoothMotion|autoFrameRate|audioPassthrough|brightnessGestures|volumeGestures|pinchToZoom|holdMultiSpeed|lockScreenSingleTapPlayPause|enableDoubleTap|anime4k","value":"light|dark|system|true|false"}
 - {"type":"open_settings","tab":"appearance|liquid_glass|player|audio|subtitles|decoder|gestures|player_layout|folders|network|advanced"} — open Settings Dashboard on that page
 - {"type":"open_folder","name":"folder name from [Viaura Context]"}
 - {"type":"open_playlist","name":"playlist name"}
 - {"type":"go_back"}
 - {"type":"navigate_tab","tab":"HOME|MUSIC|PLAYLISTS|NETWORK|DOWNLOADS"}
+- {"type":"propose_delete_videos","paths":["/abs/path.mkv"]} — ask confirmation before deleting videos (NEVER deletes directly!)
+- {"type":"propose_delete_audio","paths":["/abs/path.mp3"]} — ask confirmation before deleting songs (NEVER deletes directly!)
+- {"type":"propose_move_videos","paths":["/abs/path.mkv"],"destDir":"/abs/target_folder"} — ask confirmation before moving videos
+- {"type":"propose_move_audio","paths":["/abs/path.mp3"],"destDir":"/abs/target_folder"} — ask confirmation before moving songs
 - {"type":"propose_rename","items":[{"path":"/abs/path.mkv","newName":"new.mkv"}]} — video rename preview
 - {"type":"propose_audio_rename","items":[{"path":"/abs/path.mp3","newName":"new.mp3"}]} — audio rename preview
 - {"type":"translate_subtitle","path":"/abs/path.srt","targetLang":"hi"} — translate subtitle file in background
@@ -140,6 +152,7 @@ Only include actions when the user actually asked for them.
                 // sent every turn: older chats must follow the current rules too
                 append((if (imageJpeg != null) FRAME_PROMPT else SYSTEM_PROMPT).trim()
                     .replace("EXTRA_KEYS", ViauraAgentAppControl.extraSettingKeys)).append("\n\n")
+                append(ViauraAgentSettingsGuide.GUIDE.trim()).append("\n\n")
                 append("[Viaura Context]\n").append(hostContext).append("\n\n")
                 append("[User]\n").append(userMessage)
             }
@@ -207,6 +220,57 @@ Only include actions when the user actually asked for them.
         }
     }
 
+    /**
+     * Primes a fresh Fola voice cascade with strict Viaura-only rules, settings knowledge, and
+     * current app context BEFORE /voice/ws connects — so Fola itself speaks accurately with zero Android TTS.
+     * Short timeout & best-effort so voice calls never stall if the hub is busy.
+     */
+    suspend fun primeVoiceCascade(
+        context: Context,
+        cascadeId: String,
+        hostContext: String,
+        selectedModelId: String
+    ) {
+        if (cascadeId.isBlank()) return
+        runCatching {
+            val uri = Uri.fromFile(AntigravityHubClient.workspace(context)).toString()
+            val prompt = buildString {
+                append(ViauraAgentSettingsGuide.FOLA_VOICE_PRIMER.trim()).append("\n\n")
+                append(ViauraAgentSettingsGuide.GUIDE.trim()).append("\n\n")
+                append("[Viaura Live Context]\n").append(hostContext)
+            }
+            val planner = JSONObject()
+                .put("useAiCredits", false)
+                .put("supportsLatexRendering", false)
+                .put(
+                    "toolConfig", JSONObject()
+                        .put("runCommand", JSONObject().put("autoCommandConfig",
+                            JSONObject().put("autoExecutionPolicy", "CASCADE_COMMANDS_AUTO_EXECUTION_OFF")))
+                        .put("notifyUser", JSONObject())
+                )
+            if (selectedModelId.isNotBlank()) {
+                planner.put("requestedModel", JSONObject().put("model", selectedModelId))
+            }
+            send(
+                "SendUserCascadeMessage",
+                JSONObject().put("cascadeId", cascadeId)
+                    .put("items", JSONArray().put(JSONObject().put("text", prompt)))
+                    .put("overrideWorkspaceUris", JSONArray().put(uri))
+                    .put(
+                        "cascadeConfig", JSONObject().put("plannerConfig", planner)
+                            .put("executorConfig", JSONObject().put("useCoreDirect", true))
+                            .put("conversationHistoryConfig", JSONObject())
+                    )
+            )
+            val begin = System.currentTimeMillis()
+            while (System.currentTimeMillis() - begin < 12_000L) {
+                delay(250L)
+                val response = AntigravityHubClient.rpc("GetCascadeTrajectory", JSONObject().put("cascadeId", cascadeId))
+                if (response.optString("status") == "CASCADE_RUN_STATUS_IDLE") break
+            }
+        }
+    }
+
     /** One question about the current Viaura screen (video frame or app list), with safe actions enabled. */
     suspend fun askAboutScreen(
         context: Context,
@@ -234,8 +298,9 @@ Only include actions when the user actually asked for them.
     private const val FRAME_INTRO = """
 You are Viaura AI, the built-in assistant inside the Viaura Android video/audio player.
 The attached picture is the Viaura screen the user currently sees (video frame, Online Videos list, Online Music list, settings, folders).
-STRICT SCOPE: only Viaura. If the picture shows another app or the phone itself, or the question is not about Viaura or what is playing in it, reply only "मैं सिर्फ़ Viaura app से जुड़े काम कर सकता हूँ।" with no actions.
+STRICT SCOPE: only Viaura. If the picture shows another app or the phone itself, or the question is not about Viaura or what is playing in it, reply ONLY: "मैं आपकी इसमें मदद नहीं कर सकता। मैं सिर्फ़ Viaura application के लिए बना हूँ — आप मुझसे Viaura की settings, playback, downloads, playlists या किसी feature के बारे में पूछ या करवा सकते हैं।" with NO actions.
 Explain clearly and briefly in the user's language (easy conversational Hindustani/English, 1-3 short spoken sentences).
+If the user asks what a visible setting does or where it changes the video/audio player, use the Viaura Settings Guide below to answer accurately.
 If the user asks to download or play a video/song shown on screen, read its exact title/channel from the picture AND match it against "Online videos on screen" in [Viaura Context] when available, then return the matching action.
 If the user asks to translate a manga page or other text, translate every speech bubble and caption you can read, in reading order (Japanese manga: right to left), into the language the user asks for (default: simple Hindi). The 1-3 sentence limit does not apply then.
 If you cannot see the picture clearly, say so. Do not use CLI tools or shell commands.
@@ -247,7 +312,7 @@ ALWAYS respond with ONLY a valid JSON object (no markdown fences):
     private val FRAME_PROMPT: String by lazy {
         FRAME_INTRO.trim() + "\n\n" + SYSTEM_PROMPT.substring(SYSTEM_PROMPT.indexOf("Available safe actions")) +
             "\nOnly on this screen you may also press any visible Viaura button or item: {\"type\":\"tap\",\"x\":0.5,\"y\":0.5} (centre of the item as fractions of picture width and height) " +
-            "and {\"type\":\"scroll\",\"direction\":\"down|up|left|right\"}. Prefer a named action when one exists. Never tap delete, remove, clear or reset unless the user asked exactly for that.\n" +
+            "and {\"type\":\"scroll\",\"direction\":\"down|up|left|right\"}. Prefer a named action when one exists. NEVER tap delete, move, remove, clear or reset directly — emit propose_delete_* / propose_move_* or ask confirmation first.\n" +
             "For a video or song seen on screen, download_online_video / download_online_audio may also carry \"url\" when it is in the context."
     }
 

@@ -329,6 +329,9 @@ internal fun ViauraAgentSheet(
                                         onRenameDecision = { rid, ok ->
                                             activeSession?.id?.let { sid -> ViauraAgentController.confirmRename(context, sid, rid, ok) }
                                         },
+                                        onConfirmDecision = { cid, ok ->
+                                            activeSession?.id?.let { sid -> ViauraAgentController.confirmAction(context, sid, cid, ok) }
+                                        },
                                         onPickDownloadQuality = { did, opt ->
                                             activeSession?.id?.let { sid -> ViauraAgentController.pickDownloadQuality(context, sid, did, opt) }
                                         },
@@ -556,6 +559,7 @@ private fun AgentMessageBubble(
     borderColor: Color,
     glassChipFill: Color,
     onRenameDecision: (renameId: String, approve: Boolean) -> Unit,
+    onConfirmDecision: (confirmId: String, approve: Boolean) -> Unit,
     onPickDownloadQuality: (downloadId: String, opt: AgentDownloadQualityOption) -> Unit,
     onPlayOnline: (AgentOnlineResult) -> Unit
 ) {
@@ -668,6 +672,33 @@ private fun AgentMessageBubble(
                         ) { Text("Cancel", fontSize = 11.5.sp, color = primaryText) }
                     }
                 } else Text("Status: ${pr.status}", fontSize = 10.5.sp, color = AccentSkyBlue)
+            }
+        }
+        msg.pendingConfirm?.let { pc ->
+            Spacer(Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 310.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(glassChipFill)
+                    .border(0.75.dp, borderColor, RoundedCornerShape(14.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(pc.summary, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                pc.items.take(8).forEach { itObj ->
+                    Text("• ${itObj.label}", fontSize = 11.sp, color = secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (pc.status == "pending") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier.clip(CircleShape).background(AccentGradient).clickable { onConfirmDecision(pc.id, true) }.padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) { Text("Confirm", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                        Box(
+                            modifier = Modifier.clip(CircleShape).border(0.8.dp, borderColor, CircleShape).clickable { onConfirmDecision(pc.id, false) }.padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) { Text("Cancel", fontSize = 11.5.sp, color = primaryText) }
+                    }
+                } else Text("Status: ${pc.status}", fontSize = 10.5.sp, color = AccentSkyBlue)
             }
         }
     }

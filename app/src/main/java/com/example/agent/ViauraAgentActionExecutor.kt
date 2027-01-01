@@ -20,7 +20,10 @@ import com.example.util.AudioFileManager
 import com.example.util.AudioLibraryCache
 import com.example.util.DownloadManager
 import com.example.util.DownloadSourceType
+import com.example.util.DownloadStatus
+import com.example.util.DownloadStore
 import com.example.util.OnlineMusicService
+import com.example.util.OnlineTrackResult
 import com.example.util.PlaybackHistoryManager
 import com.example.util.SleepTimerManager
 import com.example.util.VideoFileManager
@@ -45,6 +48,9 @@ data class AgentHostHooks(
     val closeSettingsSheet: () -> Boolean = { false },
     val openFolder: (String) -> Boolean = { false },
     val openPlaylist: (String) -> Boolean = { false },
+    val openOtube: () -> Unit = {},
+    val openVitube: () -> Unit = {},
+    val getTopOtubeTracks: () -> List<OnlineTrackResult> = { emptyList() },
     val appPlaces: () -> String = { "" }
 )
 
@@ -54,6 +60,7 @@ internal object ViauraAgentActionExecutor {
         val chips: List<AgentActionChip>,
         val pendingRename: AgentPendingRename? = null,
         val pendingDownload: AgentPendingDownload? = null,
+        val pendingConfirm: AgentPendingConfirm? = null,
         val onlineResults: List<AgentOnlineResult> = emptyList(),
         val notes: List<String> = emptyList()
     )
@@ -137,6 +144,7 @@ internal object ViauraAgentActionExecutor {
         val onlineResults = mutableListOf<AgentOnlineResult>()
         var pendingRename: AgentPendingRename? = null
         var pendingDownload: AgentPendingDownload? = null
+        var pendingConfirm: AgentPendingConfirm? = null
 
         for (i in 0 until actions.length()) {
             val a = actions.optJSONObject(i) ?: continue
@@ -203,6 +211,64 @@ internal object ViauraAgentActionExecutor {
                     val enabled = a.optBoolean("enabled", true)
                     withContext(Dispatchers.Main) { ViauraAgentCommandRunner.setScreenShare(context, enabled) }
                     chips += AgentActionChip(if (enabled) "Requesting screen share..." else "Screen share OFF", true)
+                }
+                "mute_self" -> {
+                    withContext(Dispatchers.Main) { ViauraAgentController.muteSelfFromVoice() }
+                    chips += AgentActionChip("Call mic muted (tap Mute to unmute)", true)
+                }
+                "open_otube" -> {
+                    val ok = ViauraAgentAppControl.openOtube(host)
+                    chips += AgentActionChip(if (ok) "Opened Otube" else "Otube unavailable", ok)
+                }
+                "play_top_otube" -> {
+                    val (label, ok) = playTopOtube(context, host)
+                    chips += AgentActionChip(label, ok)
+                }
+                "open_vitube" -> {
+                    val ok = ViauraAgentAppControl.openVitube(host)
+                    chips += AgentActionChip(if (ok) "Opened Vitube" else "Vitube unavailable", ok)
+                }
+                "pause_downloads", "resume_downloads" -> {
+                    val resume = type == "resume_downloads"
+                    DownloadStore.init(context)
+                    val items = DownloadStore.items.value.filter {
+                        if (resume) it.status == DownloadStatus.PAUSED else it.isActive
+                    }
+                    items.forEach {
+                        if (resume) DownloadManager.resume(context, it.id) else DownloadManager.pause(context, it.id)
+                    }
+                    chips += AgentActionChip(if (items.isEmpty()) "No matching downloads" else "${if (resume) "Resumed" else "Paused"} ${items.size} download(s)", items.isNotEmpty())
+                }
+                "propose_delete_videos", "propose_delete_audio", "propose_move_videos", "propose_move_audio" -> {
+                    val arr = a.optJSONArray("paths")
+                    val destDir = a.optString("destDir").trim()
+                    val isVideo = type.endsWith("_videos")
+                    val isMove = type.startsWith("propose_move_")
+                    val confirmItems = mutableListOf<AgentConfirmItem>()
+                    if (arr != null) {
+                        for (j in 0 until arr.length()) {
+                            val p = arr.optString(j).trim()
+                            if (p.isNotBlank() && File(p).exists()) confirmItems += AgentConfirmItem(p, File(p).name)
+                        }
+                    }
+                    if (confirmItems.isEmpty()) {
+                        chips += AgentActionChip("No matching files found", false)
+                    } else if (isMove && destDir.isBlank()) {
+                        chips += AgentActionChip("Missing destination folder", false)
+                    } else {
+                        val verb = if (isMove) "Move" else "Delete"
+                        val noun = if (isVideo) "video" else "song"
+                        val summary = "$verb ${confirmItems.size} $noun(s)${if (isMove) " → ${File(destDir).name}" else ""}"
+                        pendingConfirm = AgentPendingConfirm(
+                            id = UUID.randomUUID().toString(),
+                            kind = type.removePrefix("propose_"),
+                            items = confirmItems,
+                            destPath = destDir,
+                            summary = summary
+                        )
+                        notes += "⚠️ Confirm करने के लिए बोलिए **\"हाँ कर दो\"** या नीचे **Confirm** बटन दबाइए: $summary"
+                        chips += AgentActionChip("Waiting for confirmation", true)
+                    }
                 }
                 "play_last_video" -> {
                     val last = PlaybackHistoryManager.getLastWatchedRecord(context)
@@ -426,7 +492,19 @@ internal object ViauraAgentActionExecutor {
                 }
             }
         }
-        return ExecutionSummary(chips, pendingRename, pendingDownload, onlineResults, notes)
+        return ExecutionSummary(chips, pendingRename, pendingDownload, pendingConfirm, onlineResults, notes)
+    }
+
+    /** Opens Otube and plays the top track from Otube home/feed (falling back to a trending search). */
+    suspend fun playTopOtube(context: Context, host: AgentHostHooks?): Pair<String, Boolean> {
+        ViauraAgentAppControl.openOtube(host)
+        val cached = host?.getTopOtubeTracks().orEmpty()
+        val list = if (cached.isNotEmpty()) cached else {
+            runCatching { OnlineMusicService.searchMusicSongs("trending top songs", 5) }.getOrDefault(emptyList())
+        }
+        val first = list.firstOrNull() ?: return "Otube खोला, लेकिन कोई song नहीं मिला।" to false
+        val ok = playOnlineTrack(context, first.toAudioTrackItem(), list.map { it.toAudioTrackItem() })
+        return (if (ok) "Otube पर चलाया: ${first.title}" else "गाना चला नहीं पाया: ${first.title}") to ok
     }
 
     suspend fun playOnlineTrack(context: Context, track: AudioTrackItem, queue: List<AudioTrackItem>): Boolean =

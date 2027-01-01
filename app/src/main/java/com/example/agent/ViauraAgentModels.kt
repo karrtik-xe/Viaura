@@ -73,6 +73,20 @@ data class AgentActionChip(
     val ok: Boolean
 )
 
+data class AgentConfirmItem(
+    val path: String,
+    val label: String
+)
+
+data class AgentPendingConfirm(
+    val id: String,
+    val kind: String, // delete_videos | move_videos | delete_audio | move_audio
+    val items: List<AgentConfirmItem>,
+    val destPath: String = "",
+    val summary: String,
+    val status: String = "pending" // pending | confirmed | cancelled | failed
+)
+
 data class AgentMessage(
     val id: String,
     val role: AgentRole,
@@ -81,6 +95,7 @@ data class AgentMessage(
     val actions: List<AgentActionChip> = emptyList(),
     val pendingRename: AgentPendingRename? = null,
     val pendingDownload: AgentPendingDownload? = null,
+    val pendingConfirm: AgentPendingConfirm? = null,
     val onlineResults: List<AgentOnlineResult> = emptyList()
 )
 

@@ -88,26 +88,19 @@ object ViauraAgentController {
                 onAgentCaption = { chunk, newTurn -> upsertLiveAgentChunk(app, chunk, newTurn) },
                 onConversationMoved = { cid -> voiceCascadeId = cid },
                 onFallbackNeeded = { reason ->
-                    // Only fall back to SpeechRecognizer when agy < 1.5 has no /voice/ws endpoint at all.
-                    // For HTTP 4xx/5xx, auth, or mic errors, stop cleanly and show the exact reason.
-                    val missingEndpoint = reason.contains("agy hub < 1.5")
-                    if (missingEndpoint && _state.value.isCallActive && !usingFallbackCall) {
-                        _state.update { it.copy(error = reason, callPhase = "listening") }
-                        usingFallbackCall = true
-                        listenForFallbackCall(app)
-                    } else {
-                        _state.update {
-                            it.copy(
-                                error = reason,
-                                isCallActive = false,
-                                isCallMinimized = false,
-                                isScreenShareOn = false,
-                                callPhase = "idle",
-                                isSpeaking = false,
-                                micLevel = 0f,
-                                voiceLevel = 0f
-                            )
-                        }
+                    // Never silently fall back to Android TTS / TalkBack voice during Fola calls.
+                    // Stop cleanly and display the exact error in chat so only Fola voice is ever used.
+                    _state.update {
+                        it.copy(
+                            error = reason,
+                            isCallActive = false,
+                            isCallMinimized = false,
+                            isScreenShareOn = false,
+                            callPhase = "idle",
+                            isSpeaking = false,
+                            micLevel = 0f,
+                            voiceLevel = 0f
+                        )
                     }
                 }
             )
@@ -146,7 +139,7 @@ object ViauraAgentController {
         upsertSession(current.copy(title = title, messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
         if (!interim) persist(app)
         if (isUser && !speakingOwnText) {
-            // The live voice stays muted (it cannot be limited to Viaura or act in it): the app answers.
+            // Fola speaks naturally in its own real voice while Viaura executes app actions silently in parallel.
             if (!interim) ViauraAgentCommandRunner.onSpokenSentence(app, text)
         }
     }
@@ -201,29 +194,53 @@ object ViauraAgentController {
 
     fun markScreenShare(on: Boolean) = _state.update { it.copy(isScreenShareOn = on) }
 
-    /** Speaks an app-made sentence; the call microphone is closed meanwhile so it is not heard back as the user. */
-    fun speakAloud(text: String) {
-        // Fola cannot be given app text or the screen picture, so app-made answers use the phone's voice (never silent)
-        val engine = fallbackVoiceEngine ?: return
-        val token = ++speakToken
-        speakingOwnText = true
-        if (_state.value.isCallActive) {
-            setQuietVoice(true)
-            agyCall?.setAppSpeaking(true)
+    /**
+     * Android TTS / TalkBack is permanently disabled during live Fola voice calls so ONLY
+     * Fola's real voice is ever heard (never phone robot TTS for settings, screen share, or replies).
+     */
+    fun speakAloud(@Suppress("UNUSED_PARAMETER") text: String) {
+        if (_state.value.isCallActive) return
+        // No phone TTS outside calls either; chat responses remain readable in the sheet.
+    }
+
+    /** One-way voice self-mute: unmuting is intentionally manual via the Mute button only. */
+    fun muteSelfFromVoice() {
+        if (!_state.value.isCallActive || _state.value.isCallMuted) return
+        _state.update { it.copy(isCallMuted = true, micLevel = 0f) }
+        agyCall?.setMuted(true)
+    }
+
+    /** Latest pending delete/move confirmation waiting for user approval (voice or button). */
+    fun latestPendingConfirm(): Pair<String, AgentPendingConfirm>? {
+        val session = _state.value.activeSession ?: return null
+        val msg = session.messages.lastOrNull { it.pendingConfirm?.status == "pending" } ?: return null
+        return session.id to msg.pendingConfirm!!
+    }
+
+    fun confirmAction(context: Context, sessionId: String, confirmId: String, approve: Boolean) {
+        val app = context.applicationContext
+        val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
+        val pending = session.messages.firstOrNull { it.pendingConfirm?.id == confirmId }?.pendingConfirm ?: return
+        if (pending.status != "pending") return
+        if (!approve) {
+            updateConfirmStatus(app, sessionId, confirmId, "cancelled", AgentActionChip("Cancelled", false))
+            return
         }
-        val done = {
-            if (token == speakToken && speakingOwnText) {
-                speakingOwnText = false
-                agyCall?.setAppSpeaking(false)
-            }
-        }
-        engine.speak(text, "", AgentVoiceStyle.NATURAL, _state.value.isCallActive, done)
-        // some phones never report the end of speech: open the microphone again anyway
         scope.launch {
-            delay(4000L + text.length * 110L)
-            while (token == speakToken && engine.isSpeaking()) delay(500L)
-            done()
+            val (ok, label) = ViauraAgentAppControl.executePendingConfirm(app, pending, hostHooks)
+            updateConfirmStatus(app, sessionId, confirmId, if (ok) "confirmed" else "failed", AgentActionChip(label, ok))
         }
+    }
+
+    private fun updateConfirmStatus(app: Context, sessionId: String, confirmId: String, status: String, chip: AgentActionChip) {
+        val session = _state.value.sessions.firstOrNull { it.id == sessionId } ?: return
+        val messages = session.messages.map { m ->
+            if (m.pendingConfirm?.id == confirmId) {
+                m.copy(pendingConfirm = m.pendingConfirm.copy(status = status), actions = m.actions + chip)
+            } else m
+        }
+        upsertSession(session.copy(messages = messages, updatedAtMs = System.currentTimeMillis()))
+        persist(app)
     }
 
     fun addAgentNote(app: Context, text: String, chips: List<AgentActionChip> = emptyList()) {
@@ -245,7 +262,7 @@ object ViauraAgentController {
             onDownloadEnqueued = { _, url -> watchedDownloads.add(url) }
         )
         _state.update { it.copy(statusText = "") }
-        if (exec.chips.isEmpty() && exec.notes.isEmpty()) return false
+        if (exec.chips.isEmpty() && exec.notes.isEmpty() && exec.pendingConfirm == null && exec.pendingRename == null && exec.pendingDownload == null && exec.onlineResults.isEmpty()) return false
         val current = _state.value.activeSession ?: return false
         val msg = AgentMessage(
             id = UUID.randomUUID().toString(),
@@ -254,6 +271,7 @@ object ViauraAgentController {
             actions = exec.chips,
             pendingRename = exec.pendingRename,
             pendingDownload = exec.pendingDownload,
+            pendingConfirm = exec.pendingConfirm,
             onlineResults = exec.onlineResults
         )
         liveAgentMsgId = ""
@@ -431,20 +449,13 @@ object ViauraAgentController {
                     actions = exec.chips,
                     pendingRename = exec.pendingRename,
                     pendingDownload = exec.pendingDownload,
+                    pendingConfirm = exec.pendingConfirm,
                     onlineResults = exec.onlineResults
                 )
                 val latest = _state.value.sessions.firstOrNull { it.id == current.id } ?: withUser
                 upsertSession(latest.copy(cascadeId = reply.cascadeId, updatedAtMs = System.currentTimeMillis(), messages = latest.messages + botMsg))
                 persist(app)
                 _state.update { it.copy(isSending = false, statusText = "", lastSpokenOrReply = reply.replyText) }
-
-                if (_state.value.isCallActive && usingFallbackCall) {
-                    _state.update { it.copy(callPhase = "speaking", isSpeaking = true) }
-                    fallbackVoiceEngine?.speak(reply.replyText, "", AgentVoiceStyle.NATURAL, true) {
-                        _state.update { it.copy(isSpeaking = false) }
-                        if (_state.value.isCallActive && !_state.value.isCallMuted) listenForFallbackCall(app)
-                    }
-                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 _state.update { it.copy(isSending = false, statusText = "") }
             } catch (e: Exception) {
@@ -598,9 +609,9 @@ object ViauraAgentController {
             ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
         agyCall?.setSpeaker(true)
         agyCall?.setMuted(false)
-        // its own conversation, so nothing the server-side voice says or does reaches the typed chat
+        // Use its own primed cascade so Fola speaks with Viaura-only rules & live context (zero Android TTS!).
+        setQuietVoice(false)
         agyCall?.start("", pickedModel)
-        setQuietVoice(true)
     }
 
     fun minimizeCall() = _state.update { it.copy(isCallMinimized = true, showAgentSheet = false) }

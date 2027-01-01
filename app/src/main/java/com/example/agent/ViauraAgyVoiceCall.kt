@@ -223,7 +223,8 @@ internal class ViauraAgyVoiceCall(
                 if (!running) return@launch
 
                 // agy /voice/ws rejects an empty conversation_id with HTTP 400!
-                // Always ensure a real cascade exists on the hub before connecting.
+                // Always ensure a real cascade exists on the hub before connecting, then prime it
+                // with Viaura-only rules + live context so Fola speaks accurately with zero Android TTS.
                 if (conversation.isBlank()) {
                     val freshCid = ViauraAgentClient.ensureCascadeId(appContext, "")
                     conversation = freshCid
@@ -246,6 +247,15 @@ internal class ViauraAgyVoiceCall(
                     }
                 }
                 if (!running) return@launch
+
+                if (cascadeCreatedFresh) {
+                    onState("connecting", "Preparing $VOICE_NAME...")
+                    val ctxSnippet = runCatching {
+                        ViauraAgentActionExecutor.buildContextSnippet(appContext, ViauraAgentController.host())
+                    }.getOrDefault("")
+                    ViauraAgentClient.primeVoiceCascade(appContext, conversation, ctxSnippet, planModel)
+                    if (!running) return@launch
+                }
 
                 if (firstTime) {
                     setupAudioRouting()

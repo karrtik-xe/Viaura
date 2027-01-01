@@ -3875,6 +3875,18 @@
     {
       "package": "com.example.agent",
       "name": "ViauraAgentAppControl"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentSettingsGuide"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentConfirmItem"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "AgentPendingConfirm"
     }
   ],
   "allowed_removed_symbols": [

@@ -1,5 +1,6 @@
 package com.example.agent
 
+import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -17,6 +18,10 @@ import com.example.ui.state.AppViewModel
 import com.example.ui.state.HwAccelMode
 import com.example.ui.state.PlayerSettings
 import com.example.ui.state.SeekbarStyle
+import com.example.util.AudioFileManager
+import com.example.util.AudioLibraryCache
+import com.example.util.VideoFileManager
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -36,6 +41,60 @@ internal object ViauraAgentAppControl {
         settingsRequest = SettingsCategoryTab.entries.firstOrNull { it.name == wanted }
         hooks.openSettingsSheet()
         return true
+    }
+
+    /** Opens Otube (Online Music) inside the Audio section. */
+    suspend fun openOtube(host: AgentHostHooks?): Boolean {
+        val hooks = prepareNavigation(host) ?: return false
+        withContext(Dispatchers.Main) { hooks.openOtube() }
+        return true
+    }
+
+    /** Opens Vitube (Online Videos) inside the Home section. */
+    suspend fun openVitube(host: AgentHostHooks?): Boolean {
+        val hooks = prepareNavigation(host) ?: return false
+        withContext(Dispatchers.Main) { hooks.openVitube() }
+        return true
+    }
+
+    /** Executes a user-confirmed destructive/file-move action safely. */
+    suspend fun executePendingConfirm(
+        context: Context,
+        pending: AgentPendingConfirm,
+        host: AgentHostHooks?
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val paths = pending.items.map { it.path }.toSet()
+        when (pending.kind) {
+            "delete_videos" -> {
+                val targets = host?.getLibraryVideos().orEmpty().filter { it.path in paths }
+                if (targets.isEmpty()) return@withContext false to "No matching videos found"
+                val count = VideoFileManager.deleteVideos(context, targets)
+                (count > 0) to "Deleted $count video(s)"
+            }
+            "move_videos" -> {
+                val dest = File(pending.destPath)
+                if (pending.destPath.isBlank()) return@withContext false to "Missing destination folder"
+                val targets = host?.getLibraryVideos().orEmpty().filter { it.path in paths }
+                if (targets.isEmpty()) return@withContext false to "No matching videos found"
+                val count = VideoFileManager.moveVideos(context, targets, dest)
+                (count > 0) to "Moved $count video(s) to ${dest.name}"
+            }
+            "delete_audio" -> {
+                val targets = AudioLibraryCache.getCachedTracks().orEmpty().filter { it.path in paths }
+                if (targets.isEmpty()) return@withContext false to "No matching audio found"
+                val count = AudioFileManager.deleteAudioTracks(context, targets)
+                (count > 0) to "Deleted $count song(s)"
+            }
+            "move_audio" -> {
+                val dest = File(pending.destPath)
+                if (pending.destPath.isBlank()) return@withContext false to "Missing destination folder"
+                val targets = AudioLibraryCache.getCachedTracks().orEmpty().filter { it.path in paths }
+                if (targets.isEmpty()) return@withContext false to "No matching audio found"
+                val count = AudioFileManager.moveAudioTracks(context, targets, dest)
+                (count > 0) to "Moved $count song(s) to ${dest.name}"
+            }
+            else -> false to "Unknown confirmation action"
+        }
     }
 
     /** Leaves the player / settings first so the destination is really visible. Returns the fresh hooks. */
@@ -199,7 +258,15 @@ internal object ViauraAgentAppControl {
     val extraSettingKeys: String by lazy {
         (playerFlags.map { it.key } + listOf("useSystemFont", "showFullName", "showNewVideoLabel", "showFolderUnplayedBadge", "autoScrollToLastPlayed", "treePathCompression", "dualPaneView", "showVideoThumbnails", "tapThumbnailToSelect", "showNetworkThumbnails", "showHomeTab", "showPlaylistsTab", "showNetworkTab", "showDownloadsTab", "showJellyfinTab", "showPlexTab", "showEmbyTab", "liquidGlassControls", "showPlayerNotifications", "volumeNormalization", "enableAudioPitchCorrection", "rememberSelectedAudioTrack", "gaplessPlaybackEnabled",
             "appScale", "glassBlur", "frameStep", "volumeBoostCap", "newVideoDays", "watchedThreshold",
-            "animationSpeed", "language", "appTheme", "seekbarStyle", "hwDecoding")).joinToString("|")
+            "animationSpeed", "language", "appTheme", "seekbarStyle", "hwDecoding",
+            "orientation", "portraitButtonsPosition", "landscapeButtonsPosition", "clockFormat",
+            "screenshotFormat", "customSkipDuration", "controlsTimeoutMs", "hdrToneMapping",
+            "deinterlaceMode", "audioChannelMode", "surroundSoundMode", "videoFilterPreset",
+            "videoBrightness", "videoContrast", "videoSaturation", "videoVibrance", "videoGamma",
+            "videoShadows", "videoSharpness", "videoDenoise", "videoHue", "videoTemperature",
+            "videoTint", "equalizerPreset", "equalizerVolumeBoostDb", "doubleTapSeekDuration",
+            "horizontalSwipeSensitivity", "holdSpeedMultiplier", "audioPlayerSkipSeconds",
+            "subtitleFontSize", "subtitleScale", "subtitlePosition", "subtitleBorderStyle")).joinToString("|")
     }
 
     /** Settings not covered by ViauraAgentActionExecutor.applySetting. Null = unknown key. */
@@ -254,6 +321,39 @@ internal object ViauraAgentAppControl {
             "apptheme" -> choice("App Theme", AppThemeVariant.entries.toTypedArray()) { vm.setAppTheme(it) }
             "seekbarstyle" -> choice("Seekbar", SeekbarStyle.entries.toTypedArray()) { vm.setSeekbarStyle(it) }
             "hwdecoding" -> choice("Decoder", HwAccelMode.entries.toTypedArray()) { vm.setHwAccelMode(it) }
+            "orientation" -> { val v = text.uppercase().ifBlank { return null }; vm.setPlayerSettings(ps.copy(orientation = v)); "Orientation → $v" to true }
+            "portraitbuttonsposition", "portraitplaybackbuttonsposition" -> { val v = if (text.equals("BOTTOM", true)) "BOTTOM" else "CENTER"; vm.setPlayerSettings(ps.copy(portraitPlaybackButtonsPosition = v)); "Portrait buttons → $v" to true }
+            "landscapebuttonsposition", "landscapeplaybackbuttonsposition" -> { val v = if (text.equals("BOTTOM", true)) "BOTTOM" else "CENTER"; vm.setPlayerSettings(ps.copy(landscapePlaybackButtonsPosition = v)); "Landscape buttons → $v" to true }
+            "clockformat", "timenetworkclockformat" -> { val v = text.uppercase().takeIf { it in setOf("NONE", "SYSTEM", "12_HOUR", "24_HOUR") } ?: "SYSTEM"; vm.setPlayerSettings(ps.copy(timeNetworkClockFormat = v)); "Clock → $v" to true }
+            "screenshotformat" -> { val v = text.uppercase().takeIf { it in setOf("PNG", "JPEG", "WEBP") } ?: "PNG"; vm.setPlayerSettings(ps.copy(screenshotFormat = v)); "Screenshot format → $v" to true }
+            "customskipduration" -> numeric("Custom Skip") { vm.setPlayerSettings(ps.copy(customSkipDuration = it.toInt().coerceIn(5, 300))) }
+            "controlstimeoutms", "hideplayercontrolstimeoutms" -> numeric("Controls Timeout") { vm.setPlayerSettings(ps.copy(hidePlayerControlsTimeoutMs = it.toInt().coerceIn(500, 10000))) }
+            "hdrtonemapping" -> { val v = text.uppercase().takeIf { it in setOf("AUTO", "OFF", "BT2390", "MOBIUS", "HABLE") } ?: "AUTO"; vm.setPlayerSettings(ps.copy(hdrToneMapping = v)); "HDR Tone Mapping → $v" to true }
+            "deinterlacemode" -> { val v = text.uppercase().takeIf { it in setOf("AUTO", "ON", "OFF") } ?: "AUTO"; vm.setPlayerSettings(ps.copy(deinterlaceMode = v)); "Deinterlace → $v" to true }
+            "audiochannelmode" -> { vm.setPlayerSettings(ps.copy(audioChannelMode = text.ifBlank { "auto-safe" })); "Audio channels → $text" to true }
+            "surroundsoundmode" -> { vm.setPlayerSettings(ps.copy(surroundSoundMode = text.uppercase().ifBlank { "OFF" })); "Surround → ${text.uppercase()}" to true }
+            "videofilterpreset" -> { vm.setPlayerSettings(ps.copy(videoFilterPreset = text.lowercase().ifBlank { "none" })); "Video filter → $text" to true }
+            "videobrightness" -> numeric("Video Brightness") { vm.setPlayerSettings(ps.copy(videoBrightness = it.toInt().coerceIn(-100, 100))) }
+            "videocontrast" -> numeric("Video Contrast") { vm.setPlayerSettings(ps.copy(videoContrast = it.toInt().coerceIn(-100, 100))) }
+            "videosaturation" -> numeric("Video Saturation") { vm.setPlayerSettings(ps.copy(videoSaturation = it.toInt().coerceIn(-100, 100))) }
+            "videovibrance" -> numeric("Video Vibrance") { vm.setPlayerSettings(ps.copy(videoVibrance = it.toInt().coerceIn(-100, 100))) }
+            "videogamma" -> numeric("Video Gamma") { vm.setPlayerSettings(ps.copy(videoGamma = it.toInt().coerceIn(-100, 100))) }
+            "videoshadows" -> numeric("Video Shadows") { vm.setPlayerSettings(ps.copy(videoShadows = it.toInt().coerceIn(-100, 100))) }
+            "videosharpness" -> numeric("Video Sharpness") { vm.setPlayerSettings(ps.copy(videoSharpness = it.toInt().coerceIn(-100, 100))) }
+            "videodenoise" -> numeric("Video Denoise") { vm.setPlayerSettings(ps.copy(videoDenoise = it.toInt().coerceIn(0, 100))) }
+            "videohue" -> numeric("Video Hue") { vm.setPlayerSettings(ps.copy(videoHue = it.toInt().coerceIn(-100, 100))) }
+            "videotemperature" -> numeric("Video Temperature") { vm.setPlayerSettings(ps.copy(videoTemperature = it.toInt().coerceIn(-100, 100))) }
+            "videotint" -> numeric("Video Tint") { vm.setPlayerSettings(ps.copy(videoTint = it.toInt().coerceIn(-100, 100))) }
+            "equalizerpreset" -> { vm.setPlayerSettings(ps.copy(equalizerPreset = text.ifBlank { "Flat" })); "EQ Preset → $text" to true }
+            "equalizervolumeboostdb" -> numeric("EQ Boost") { vm.setPlayerSettings(ps.copy(equalizerVolumeBoostDb = it.coerceIn(0f, 15f))) }
+            "doubletapseekduration" -> numeric("Double Tap Seek") { vm.setPlayerSettings(ps.copy(doubleTapSeekDuration = it.toInt().coerceIn(1, 120))) }
+            "horizontalswipesensitivity" -> numeric("Swipe Sensitivity") { vm.setPlayerSettings(ps.copy(horizontalSwipeSensitivity = it.toInt().coerceIn(1, 30))) }
+            "holdspeedmultiplier" -> numeric("Hold Speed") { vm.setPlayerSettings(ps.copy(holdSpeedMultiplier = it.toDouble().coerceIn(1.25, 4.0))) }
+            "audioplayerskipseconds" -> numeric("Audio Skip Sec") { vm.setPlayerSettings(ps.copy(audioPlayerSkipSeconds = it.toInt().coerceIn(5, 60))) }
+            "subtitlefontsize" -> numeric("Subtitle Font Size") { vm.setPlayerSettings(ps.copy(subtitleFontSize = it.coerceIn(16f, 120f))) }
+            "subtitlescale" -> numeric("Subtitle Scale") { vm.setPlayerSettings(ps.copy(subtitleScale = it.coerceIn(0.4f, 2.5f))) }
+            "subtitleposition" -> numeric("Subtitle Position") { vm.setPlayerSettings(ps.copy(subtitlePosition = it.coerceIn(0f, 100f))) }
+            "subtitleborderstyle" -> { vm.setPlayerSettings(ps.copy(subtitleBorderStyle = text.lowercase().ifBlank { "outline_shadow" })); "Subtitle border → $text" to true }
             else -> null
         }
     }
