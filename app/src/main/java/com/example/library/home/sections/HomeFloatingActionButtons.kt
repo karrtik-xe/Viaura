@@ -194,25 +194,66 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
         }
     }
 
+    val agentHooks = remember(state, lists, onPlayVideo) {
+        fun visibleFolders(): List<com.example.ui.screens.VideoFolder> {
+            fun walk(list: List<com.example.ui.screens.VideoFolder>): List<com.example.ui.screens.VideoFolder> =
+                list.filterNot { com.example.util.PrivateVaultManager.isFolderPrivate(it.id) }
+                    .flatMap { listOf(it) + walk(it.subFolders) }
+            return walk(lists.displayedFolders)
+        }
+        AgentHostHooks(
+            viewModel = state.viewModel,
+            getLibraryVideos = { lists.allLibraryVideos },
+            playVideo = onPlayVideo,
+            openSettingsSheet = {
+                ViauraAgentController.setSheetVisible(false)
+                state.showSettingsSheetState.value = true
+            },
+            switchTab = { tab ->
+                state.switchBottomTab(tab)
+                ViauraAgentController.setSheetVisible(false)
+            },
+            closeSettingsSheet = {
+                val open = state.showSettingsSheetState.value
+                state.showSettingsSheetState.value = false
+                open
+            },
+            openFolder = { name ->
+                val all = visibleFolders()
+                val found = all.firstOrNull { it.name.equals(name, true) } ?: all.firstOrNull { it.name.contains(name, true) }
+                if (found != null) {
+                    state.switchBottomTab(NavigationTab.HOME)
+                    state.folderStack.clear()
+                    state.pushFolder(found)
+                }
+                found != null
+            },
+            openPlaylist = { name ->
+                val all = PlaylistManager.getPlaylists(context)
+                val found = all.firstOrNull { it.name.equals(name, true) } ?: all.firstOrNull { it.name.contains(name, true) }
+                if (found != null) {
+                    state.switchBottomTab(NavigationTab.PLAYLISTS)
+                    // the tab change effect clears the selection first
+                    state.coroutineScope.launch {
+                        kotlinx.coroutines.delay(300L)
+                        state.selectedPlaylist = found
+                    }
+                }
+                found != null
+            },
+            appPlaces = {
+                "Folders: " + visibleFolders().take(40).joinToString(" | ") { it.name } +
+                    "\nPlaylists: " + PlaylistManager.getPlaylists(context).take(30).joinToString(" | ") { it.name }
+            }
+        )
+    }
+    SideEffect { ViauraAgentController.updateHost(agentHooks) }
+
     if (showAgentSheet) {
         ViauraAgentSheet(
             isDark = isDark,
             glassTransparency = uiState.glassBlurTransparency,
-            hostHooks = remember(state, lists) {
-                AgentHostHooks(
-                    viewModel = state.viewModel,
-                    getLibraryVideos = { lists.allLibraryVideos },
-                    playVideo = onPlayVideo,
-                    openSettingsSheet = {
-                        ViauraAgentController.setSheetVisible(false)
-                        state.showSettingsSheetState.value = true
-                    },
-                    switchTab = { tab ->
-                        state.currentBottomTab = tab
-                        ViauraAgentController.setSheetVisible(false)
-                    }
-                )
-            },
+            hostHooks = agentHooks,
             onDismiss = { ViauraAgentController.setSheetVisible(false) }
         )
     }

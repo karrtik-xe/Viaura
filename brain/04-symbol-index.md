@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2608**
+Total top-level declarations indexed: **2609**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -53,7 +53,7 @@ Total top-level declarations indexed: **2608**
 | `AgentChatHistoryDrawer` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentOverlays.kt` | 367 |
 | `AgentChatSession` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `AgentDownloadQualityOption` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
-| `AgentHostHooks` | class | public | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 782 |
+| `AgentHostHooks` | class | public | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 809 |
 | `AgentInChatCallBar` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentOverlays.kt` | 367 |
 | `AgentMessage` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `AgentMessageBubble` | fun | private | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 674 |
@@ -329,7 +329,7 @@ Total top-level declarations indexed: **2608**
 | `BottomSelectionBarItem` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeSelectionBars.kt` | 325 |
 | `boxBlur` | fun | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `BoxScope.ChannelModeLayer` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelModeLayer.kt` | 218 |
-| `BoxScope.HomeFloatingActionButtonsAndMiniPlayers` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeFloatingActionButtons.kt` | 416 |
+| `BoxScope.HomeFloatingActionButtonsAndMiniPlayers` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeFloatingActionButtons.kt` | 457 |
 | `BoxScope.HomeSelectionActionBarHost` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeSelectionActionBarHost.kt` | 232 |
 | `BoxScope.PinnedSearchLayer` | fun | internal | `com.example.ui.screens` | `player/screen/PinnedHeaderPanels.kt` | 376 |
 | `BoxScope.PlayerOverlayControlsHud` | fun | internal | `com.example.ui.screens` | `player/overlay/PlayerOverlayControlsHud.kt` | 886 |
@@ -1967,7 +1967,7 @@ Total top-level declarations indexed: **2608**
 | `SettingsSearchMessage` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsSearchOverlay` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
 | `SettingsSearchResultRow` | fun | private | `com.example.ui.components` | `settings/dashboard/SettingsSearchOverlay.kt` | 870 |
-| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 831 |
+| `SettingsSheet` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsDashboardSheet.kt` | 839 |
 | `SettingsSheetGate` | fun | public | `com.example.ui.components` | `settings/dashboard/SettingsSheetHostState.kt` | 279 |
 | `SettingsSheetHandle` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
 | `SettingsSheetHeader` | fun | internal | `com.example.ui.components` | `settings/dashboard/SettingsSheetChromeWidgets.kt` | 322 |
@@ -2284,16 +2284,17 @@ Total top-level declarations indexed: **2608**
 | `VerticalEqChunkySlider` | fun | public | `com.example.ui.components` | `player/panels/menu/PlayerVideoEqualizerSliders.kt` | 562 |
 | `VIAURA_GITHUB_ISSUES_URL` | val | private | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
 | `VIAURA_TELEGRAM_URL` | val | private | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
-| `ViauraAgentActionExecutor` | object | internal | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 782 |
+| `ViauraAgentActionExecutor` | object | internal | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 809 |
+| `ViauraAgentAppControl` | object | internal | `com.example.agent` | `agent/ViauraAgentAppControl.kt` | 270 |
 | `ViauraAgentCallButtons` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentCallButtons.kt` | 95 |
 | `ViauraAgentCallOverlay` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 251 |
 | `ViauraAgentChatStore` | object | internal | `com.example.agent` | `agent/ViauraAgentChatStore.kt` | 181 |
-| `ViauraAgentClient` | object | internal | `com.example.agent` | `agent/ViauraAgentClient.kt` | 305 |
-| `ViauraAgentCommandRunner` | object | internal | `com.example.agent` | `agent/ViauraAgentCommandRunner.kt` | 251 |
+| `ViauraAgentClient` | object | internal | `com.example.agent` | `agent/ViauraAgentClient.kt` | 317 |
+| `ViauraAgentCommandRunner` | object | internal | `com.example.agent` | `agent/ViauraAgentCommandRunner.kt` | 248 |
 | `ViauraAgentController` | object | public | `com.example.agent` | `agent/ViauraAgentController.kt` | 670 |
 | `ViauraAgentDownloadDirector` | object | public | `com.example.agent` | `agent/ViauraAgentDownloadDirector.kt` | 53 |
 | `ViauraAgentFabButton` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentFabButton.kt` | 69 |
-| `ViauraAgentScreenShare` | object | internal | `com.example.agent` | `agent/ViauraAgentScreenShare.kt` | 328 |
+| `ViauraAgentScreenShare` | object | internal | `com.example.agent` | `agent/ViauraAgentScreenShare.kt` | 327 |
 | `ViauraAgentSheet` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 674 |
 | `ViauraAgentUiState` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `ViauraAgentVoiceCommands` | object | internal | `com.example.agent` | `agent/ViauraAgentVoiceCommands.kt` | 247 |

@@ -3871,6 +3871,10 @@
     {
       "package": "com.example.ui.components",
       "name": "ViauraAiIcon"
+    },
+    {
+      "package": "com.example.agent",
+      "name": "ViauraAgentAppControl"
     }
   ],
   "allowed_removed_symbols": [

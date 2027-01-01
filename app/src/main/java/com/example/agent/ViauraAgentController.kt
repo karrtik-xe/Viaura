@@ -45,6 +45,7 @@ object ViauraAgentController {
     @Volatile private var quietVoiceTurn = false
     @Volatile private var speakingOwnText = false
     @Volatile private var speakToken = 0
+    @Volatile private var voiceCascadeId = ""
 
     fun attach(context: Context, hooks: AgentHostHooks) {
         val app = context.applicationContext
@@ -85,14 +86,7 @@ object ViauraAgentController {
                 onVoiceLevel = { lvl -> _state.update { it.copy(voiceLevel = lvl, isSpeaking = lvl > 0.02f) } },
                 onUserCaption = { text, interim -> upsertLiveCaption(app, isUser = true, text = text, interim = interim) },
                 onAgentCaption = { chunk, newTurn -> upsertLiveAgentChunk(app, chunk, newTurn) },
-                onConversationMoved = { cid ->
-                    _state.value.activeSession?.let { s ->
-                        if (s.cascadeId != cid) {
-                            upsertSession(s.copy(cascadeId = cid))
-                            persist(app)
-                        }
-                    }
-                },
+                onConversationMoved = { cid -> voiceCascadeId = cid },
                 onFallbackNeeded = { reason ->
                     // Only fall back to SpeechRecognizer when agy < 1.5 has no /voice/ws endpoint at all.
                     // For HTTP 4xx/5xx, auth, or mic errors, stop cleanly and show the exact reason.
@@ -152,11 +146,8 @@ object ViauraAgentController {
         upsertSession(current.copy(title = title, messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
         if (!interim) persist(app)
         if (isUser && !speakingOwnText) {
-            // Decide already on the interim text, so the live voice is not cut in the middle of its answer later.
-            setQuietVoice(
-                if (interim) ViauraAgentCommandRunner.willAnswer(text)
-                else ViauraAgentCommandRunner.onSpokenSentence(app, text)
-            )
+            // The live voice stays muted (it cannot be limited to Viaura or act in it): the app answers.
+            if (!interim) ViauraAgentCommandRunner.onSpokenSentence(app, text)
         }
     }
 
@@ -204,6 +195,9 @@ object ViauraAgentController {
         videoBridge?.takeIf { it.controllerRef.get()?.isAlive == true }
 
     fun host(): AgentHostHooks? = hostHooks
+
+    /** Home refreshes its hooks whenever it is recreated (for example after leaving the player). */
+    fun updateHost(hooks: AgentHostHooks) { hostHooks = hooks }
 
     fun markScreenShare(on: Boolean) = _state.update { it.copy(isScreenShareOn = on) }
 
@@ -604,7 +598,9 @@ object ViauraAgentController {
             ?: AntigravityHubClient.pickFastestModel(models)?.id.orEmpty()
         agyCall?.setSpeaker(true)
         agyCall?.setMuted(false)
-        agyCall?.start(current.cascadeId, pickedModel)
+        // its own conversation, so nothing the server-side voice says or does reaches the typed chat
+        agyCall?.start("", pickedModel)
+        setQuietVoice(true)
     }
 
     fun minimizeCall() = _state.update { it.copy(isCallMinimized = true, showAgentSheet = false) }
@@ -617,6 +613,10 @@ object ViauraAgentController {
         ViauraAgentScreenShare.stop(notifyController = false)
         speakingOwnText = false
         quietVoiceTurn = false
+        val voiceChat = voiceCascadeId
+        voiceCascadeId = ""
+        val app = appContext
+        if (voiceChat.isNotBlank() && app != null) scope.launch { ViauraAgentClient.deleteCascadePermanently(app, voiceChat) }
         fallbackVoiceEngine?.stopListening()
         fallbackVoiceEngine?.stopSpeaking()
         _state.update {

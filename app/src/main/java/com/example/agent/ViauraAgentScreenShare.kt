@@ -42,9 +42,6 @@ internal object ViauraAgentScreenShare {
 
     @Volatile var playerVisible: Boolean = false
     @Volatile var appInForeground: Boolean = true
-    /** Default true = privacy mode (captures frames only while Viaura is in foreground). */
-    @Volatile var viauraOnlyRule: Boolean = true
-
     @Volatile private var appContext: Context? = null
     @Volatile private var projection: MediaProjection? = null
     @Volatile private var virtualDisplay: VirtualDisplay? = null
@@ -211,11 +208,13 @@ internal object ViauraAgentScreenShare {
     /**
      * Captures the current screen frame.
      * - If MediaProjection is active, grabs its latest virtual display frame (with a brief retry).
-     * - Enforces [viauraOnlyRule] (skips frames when Viaura is not in foreground).
+     * - Captures only while Viaura itself is in front (never other apps).
      * - Falls back cleanly to in-app VideoPlayerEngineView / Window PixelCopy if a projection frame isn't ready.
      */
     fun captureVideoFrame(onResult: (ByteArray?) -> Unit) {
-        if (viauraOnlyRule && !appInForeground) {
+        // Viaura only: never look at other apps, the home screen or a split-screen neighbour
+        val host = AntigravityHubClient.currentActivity()
+        if (!appInForeground || host == null || host.isInMultiWindowMode) {
             onResult(null)
             return
         }

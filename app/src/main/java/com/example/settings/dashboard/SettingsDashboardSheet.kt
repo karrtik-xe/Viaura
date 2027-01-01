@@ -302,6 +302,14 @@ fun SettingsSheet(
         }
     }
 
+    // Viaura AI asked for a particular settings page
+    LaunchedEffect(com.example.agent.ViauraAgentAppControl.settingsRequest) {
+        com.example.agent.ViauraAgentAppControl.settingsRequest?.let { tab ->
+            openSearchResult(tab, null, null)
+            com.example.agent.ViauraAgentAppControl.settingsRequest = null
+        }
+    }
+
     // Tab pages: a real HorizontalPager (the page follows the finger, snaps, fling) instead of a gesture + AnimatedContent.
     // The page count is "virtual" so the swipe stays endless (last tab -> first tab and back) like before.
     val swipeTabs = remember { SettingsCategoryTab.entries.filter { it != SettingsCategoryTab.LIQUID_GLASS } }

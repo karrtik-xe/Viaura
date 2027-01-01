@@ -8,6 +8,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
 | `agent/ViauraAgentActionExecutor.kt` | Safe action bridge (play, settings, nav, rename preview, subtitle translate) | `AgentHostHooks`, `ViauraAgentActionExecutor` | 308 |
+| `agent/ViauraAgentAppControl.kt` | In-app Viaura AI control (settings pages, extra switches, back, tap/scroll on Viaura windows only) | `ViauraAgentAppControl` | 270 |
 | `agent/ViauraAgentChatStore.kt` | Persistent local JSON store for AI chats and voice preferences | `ViauraAgentChatStore` | 154 |
 | `agent/ViauraAgentClient.kt` | Persistent-cascade Antigravity RPC client for multi-turn agent chat | `ViauraAgentClient` | 169 |
 | `agent/ViauraAgentController.kt` | Coordinates chat sessions, background tasks, silent dictation & Fola live call | `ViauraAgentController` | 340 |

@@ -41,7 +41,11 @@ data class AgentHostHooks(
     val getLibraryVideos: () -> List<VideoItem>,
     val playVideo: (VideoItem, List<VideoItem>) -> Unit,
     val openSettingsSheet: () -> Unit,
-    val switchTab: (NavigationTab) -> Unit
+    val switchTab: (NavigationTab) -> Unit,
+    val closeSettingsSheet: () -> Boolean = { false },
+    val openFolder: (String) -> Boolean = { false },
+    val openPlaylist: (String) -> Boolean = { false },
+    val appPlaces: () -> String = { "" }
 )
 
 internal object ViauraAgentActionExecutor {
@@ -102,6 +106,7 @@ internal object ViauraAgentActionExecutor {
                 append("\nMusic volume: $pct%")
             }
             append("\nScreen share active: ${ViauraAgentScreenShare.isActive()}")
+            append("\n").append(host?.appPlaces?.invoke().orEmpty())
             if (ui != null && ps != null) {
                 append("\nCurrent settings: themeMode=${ui.themeMode}, amoled=${ui.amoledBlackMode}, ")
                 append("liquidGlass=${ui.liquidGlassMode}, haptics=${ui.hapticFeedback}, ")
@@ -338,8 +343,8 @@ internal object ViauraAgentActionExecutor {
                     chips += AgentActionChip(label, ok)
                 }
                 "open_settings" -> {
-                    withContext(Dispatchers.Main) { host?.openSettingsSheet() }
-                    chips += AgentActionChip("Opened Settings", true)
+                    val ok = ViauraAgentAppControl.openSettings(host, a.optString("tab"))
+                    chips += AgentActionChip(if (ok) "Opened Settings" else "Settings unavailable", ok)
                 }
                 "navigate_tab" -> {
                     val tab = when (a.optString("tab").uppercase()) {
@@ -350,10 +355,32 @@ internal object ViauraAgentActionExecutor {
                         "DOWNLOADS", "DOWNLOAD" -> NavigationTab.DOWNLOADS
                         else -> null
                     }
-                    if (tab != null && host != null) {
-                        withContext(Dispatchers.Main) { host.switchTab(tab) }
+                    val hooks = if (tab != null) ViauraAgentAppControl.prepareNavigation(host) else null
+                    if (tab != null && hooks != null) {
+                        withContext(Dispatchers.Main) { hooks.switchTab(tab) }
                         chips += AgentActionChip("Opened ${tab.name.lowercase().replaceFirstChar { it.uppercase() }}", true)
                     } else chips += AgentActionChip("Unknown tab", false)
+                }
+                "open_folder", "open_playlist" -> {
+                    val name = a.optString("name").trim()
+                    val hooks = ViauraAgentAppControl.prepareNavigation(host)
+                    val ok = name.isNotBlank() && hooks != null && withContext(Dispatchers.Main) {
+                        if (type == "open_folder") hooks.openFolder(name) else hooks.openPlaylist(name)
+                    }
+                    chips += AgentActionChip(if (ok) "Opened $name" else "Not found: $name", ok)
+                }
+                "go_back" -> {
+                    val ok = ViauraAgentAppControl.goBack(host)
+                    chips += AgentActionChip(if (ok) "Went back" else "Already on the first screen", ok)
+                }
+                "tap" -> {
+                    val ok = a.has("x") && a.has("y") &&
+                        ViauraAgentAppControl.tap(a.optDouble("x").toFloat(), a.optDouble("y").toFloat())
+                    chips += AgentActionChip(if (ok) "Tapped" else "Could not tap", ok)
+                }
+                "scroll" -> {
+                    val ok = ViauraAgentAppControl.scroll(a.optString("direction", "down"))
+                    chips += AgentActionChip(if (ok) "Scrolled" else "Could not scroll", ok)
                 }
                 "propose_rename", "rename_files", "propose_audio_rename" -> {
                     val isAudioRename = type == "propose_audio_rename"
@@ -574,7 +601,7 @@ internal object ViauraAgentActionExecutor {
                     ?: if (ps.videoAnime4k == "off") "mode_a" else "off"
                 vm.setPlayerSettings(ps.copy(videoAnime4k = mode)); "Anime4K → $mode" to true
             }
-            else -> "Unknown setting: $rawKey" to false
+            else -> ViauraAgentAppControl.applyExtraSetting(vm, k, value) ?: ("Unknown setting: $rawKey" to false)
         }
     }
 

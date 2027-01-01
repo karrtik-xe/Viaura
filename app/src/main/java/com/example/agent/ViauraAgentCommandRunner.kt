@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
  * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentCommandRunner {
-    private const val NOT_SEEING = "अभी screen capture नहीं हो रहा। Screen share बटन दबाकर permission दीजिए। Viaura के बाहर की screen के लिए बोलिए \"पूरी screen share करो\"।"
+    private const val NOT_SEEING = "अभी screen capture नहीं हो रहा। Screen share बटन दबाकर permission दीजिए।"
     private const val OFF = "Screen share off कर दिया है।"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -24,67 +24,62 @@ internal object ViauraAgentCommandRunner {
     private var lastOwn = false
     @Volatile private var frameTurn = 0
 
-    /** Side-effect free guess on a half-heard sentence: will the app answer this itself? */
-    fun willAnswer(text: String): Boolean {
-        val commands = ViauraAgentVoiceCommands.parse(text)
-        if (commands.any {
-                it !is ViauraAgentVoiceCommands.Command.Setting && it !is ViauraAgentVoiceCommands.Command.Download
-            }
-        ) return true
-        if (commands.isNotEmpty()) return false
-        return isScreenTranslate(text) || ViauraAgentController.state.value.isScreenShareOn &&
-            (ViauraAgentVoiceCommands.looksLikeScreenQuestion(text) || ViauraAgentVoiceCommands.looksLikeAction(text))
+    private val navigationWords = listOf(
+        "kholo", "khol", "open", "jao", "chalo", "dikhao", "section", "folder", "page", "tab", "back", "wapas",
+        "खोलो", "खोल", "ओपन", "जाओ", "चलो", "दिखाओ", "सेक्शन", "फोल्डर", "पेज", "टैब", "वापस"
+    )
+    private val tapWords = listOf(
+        "tap", "click", "dabao", "daba", "scroll", "select", "wala", "button",
+        "टैप", "क्लिक", "दबाओ", "दबा", "स्क्रॉल", "सेलेक्ट", "वाला", "वाले", "बटन"
+    )
+
+    /** The offline parser may act alone only when it understood every part of a plain command. */
+    private fun understoodFully(text: String, commands: List<ViauraAgentVoiceCommands.Command>): Boolean {
+        val s = ViauraAgentVoiceCommands.normalize(text)
+        val parts = s.split(Regex(""" (?:aur|and|phir|fir|और|फिर) """)).count { it.isNotBlank() }
+        return commands.isNotEmpty() && commands.size == parts && navigationWords.none { s.contains(" $it ") }
     }
 
-    /** Returns true when the app answers by itself, so the live voice model should stay quiet for this turn. */
-    fun onSpokenSentence(app: Context, text: String): Boolean {
-        if (controlDownloads(app, text)) return true
+    private fun needsScreen(text: String): Boolean {
+        if (!ViauraAgentController.state.value.isScreenShareOn) return false
+        val s = ViauraAgentVoiceCommands.normalize(text)
+        return ViauraAgentVoiceCommands.looksLikeScreenQuestion(text) || tapWords.any { s.contains(" $it ") }
+    }
+
+    private var lastSentence = ""
+
+    /** Every spoken sentence is answered by the app itself, so the voice can never wander outside Viaura. */
+    fun onSpokenSentence(app: Context, text: String) {
         val now = System.currentTimeMillis()
-        val commands = ViauraAgentVoiceCommands.parse(text)
-        val key = commands.toString()
-        // the voice server can repeat a sentence while it is still growing
-        if (commands.isNotEmpty() && key == lastKey && now - lastAt < 4000L) return lastOwn
-        if (commands.isNotEmpty()) { lastKey = key; lastAt = now }
-
-        val shareOn = ViauraAgentController.state.value.isScreenShareOn
-        var ownVoice = false
-        var needsAgent = commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeAction(text)
-        commands.forEach { cmd ->
-            when (cmd) {
-                is ViauraAgentVoiceCommands.Command.ScreenShare -> { setScreenShare(app, cmd.on, wantsWholeScreen(text)); ownVoice = true }
-                is ViauraAgentVoiceCommands.Command.Setting -> scope.launch { applySetting(app, cmd) }
-                is ViauraAgentVoiceCommands.Command.Download -> if (!downloadOnScreen(app, cmd)) needsAgent = true
-                else -> { scope.launch { runInstantPlayerCommand(app, cmd) }; ownVoice = true }
-            }
-        }
-        val translate = commands.isEmpty() && isScreenTranslate(text)
-        if (translate || shareOn && (needsAgent || (commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)))) {
-            answerAboutFrame(app, text)
-            ownVoice = true
-        } else if (needsAgent) {
-            scope.launch { runThroughAgent(app, text) }
-        }
-        if (commands.isNotEmpty()) lastOwn = ownVoice
-        return ownVoice
+        val said = ViauraAgentVoiceCommands.normalize(text).trim()
+        // the voice server can repeat a sentence; a single letter or noise is not a request
+        if (said.length < 2 || said == lastSentence && now - lastAt < 4000L) return
+        lastSentence = said
+        lastAt = now
+        if (!onTypedSentence(app, text)) scope.launch { runThroughAgent(app, text) }
     }
 
-    /** Typed chat: handles instant screen share & visible download without extra LLM wait. */
+    /** True when handled here; false = the caller asks the full agent. */
     fun onTypedSentence(app: Context, text: String): Boolean {
         if (controlDownloads(app, text)) return true
         val commands = ViauraAgentVoiceCommands.parse(text)
-        if (commands.isEmpty()) {
-            if (!isScreenTranslate(text)) return false
+        if (understoodFully(text, commands)) {
+            var handled = true
+            commands.forEach { cmd ->
+                when (cmd) {
+                    is ViauraAgentVoiceCommands.Command.ScreenShare -> setScreenShare(app, cmd.on)
+                    is ViauraAgentVoiceCommands.Command.Setting -> scope.launch { applySetting(app, cmd) }
+                    is ViauraAgentVoiceCommands.Command.Download -> handled = downloadOnScreen(app, cmd)
+                    else -> scope.launch { runInstantPlayerCommand(app, cmd) }
+                }
+            }
+            if (handled) return true
+        }
+        if (isScreenTranslate(text) || needsScreen(text)) {
             answerAboutFrame(app, text)
             return true
         }
-        val share = commands.filterIsInstance<ViauraAgentVoiceCommands.Command.ScreenShare>().firstOrNull()
-        share?.let { setScreenShare(app, it.on, wantsWholeScreen(text)) }
-        val download = commands.filterIsInstance<ViauraAgentVoiceCommands.Command.Download>().firstOrNull()
-        val downloadDone = download != null && downloadOnScreen(app, download)
-        return commands.all {
-            it is ViauraAgentVoiceCommands.Command.ScreenShare ||
-                it is ViauraAgentVoiceCommands.Command.Download && downloadDone
-        }
+        return false
     }
 
     /** "Download rok do" stops downloads only; the video that is playing is left alone. */
@@ -116,12 +111,7 @@ internal object ViauraAgentCommandRunner {
         return translate && page && !subtitle
     }
 
-    private fun wantsWholeScreen(text: String): Boolean =
-        listOf("poori", "puri ", "पूरी", "entire", "whole", "full screen").any { it in text.lowercase() }
-
-    fun setScreenShare(app: Context, on: Boolean, wholeScreen: Boolean = false) {
-        // default stays "Viaura only"; other apps are captured only when the user asks for the whole screen
-        ViauraAgentScreenShare.viauraOnlyRule = !wholeScreen
+    fun setScreenShare(app: Context, on: Boolean) {
         if (!on) {
             ViauraAgentScreenShare.stop(notifyController = false)
             ViauraAgentController.markScreenShare(false)
@@ -160,8 +150,9 @@ internal object ViauraAgentCommandRunner {
         scope.launch {
             val state = ViauraAgentController.state.value
             // during a call the chat sheet would hide what the user is asking about: tuck it away first
-            if (state.isCallActive && state.showAgentSheet && ViauraAgentScreenShare.isActive()) {
-                ViauraAgentController.minimizeCall()
+            if (state.showAgentSheet && ViauraAgentScreenShare.isActive()) {
+                if (state.isCallActive) ViauraAgentController.minimizeCall()
+                else ViauraAgentController.setSheetVisible(false)
                 delay(600L)
             }
             ViauraAgentScreenShare.captureVideoFrame { frame ->
@@ -206,6 +197,7 @@ internal object ViauraAgentCommandRunner {
             ViauraAgentActionExecutor.applySetting(ViauraAgentController.host()?.viewModel, cmd.key, cmd.value)
         }
         ViauraAgentController.addAgentNote(app, label, listOf(AgentActionChip(label, ok)))
+        ViauraAgentController.speakAloud(label)
     }
 
     private suspend fun runInstantPlayerCommand(app: Context, cmd: ViauraAgentVoiceCommands.Command) {
@@ -235,17 +227,22 @@ internal object ViauraAgentCommandRunner {
     /** Uses a fresh one-off agent conversation so the voice conversation is not disturbed. */
     private suspend fun runThroughAgent(app: Context, text: String) {
         runCatching {
+            val recent = ViauraAgentController.state.value.activeSession?.messages.orEmpty().takeLast(6)
+                .joinToString("\n") { "${it.role.name}: ${it.text.take(200)}" }
             val reply = ViauraAgentClient.sendTurn(
                 context = app,
                 existingCascadeId = "",
                 userMessage = text,
-                hostContext = ViauraAgentActionExecutor.buildContextSnippet(app, ViauraAgentController.host()),
+                hostContext = ViauraAgentActionExecutor.buildContextSnippet(app, ViauraAgentController.host()) +
+                    "\nRecent conversation:\n" + recent +
+                    "\nThis is a voice request: if a video download has no quality named, use \"720p\".",
                 selectedModelId = ViauraAgentController.state.value.selectedModelId.ifBlank {
                     AntigravityHubClient.pickFastestModel(AntigravityHubClient.ui.value.models)?.id.orEmpty()
                 }
             )
             ViauraAgentClient.deleteCascade(reply.cascadeId, app)
-            ViauraAgentController.runActions(app, reply)
-        }.onFailure { ViauraAgentController.addAgentNote(app, "यह काम नहीं हो पाया: ${it.message.orEmpty().take(80)}") }
+            if (ViauraAgentController.runActions(app, reply)) ViauraAgentController.speakAloud(reply.replyText)
+            else say(app, reply.replyText)
+        }.onFailure { say(app, "यह काम नहीं हो पाया: ${it.message.orEmpty().take(80)}") }
     }
 }
