@@ -36,7 +36,7 @@ import java.io.ByteArrayOutputStream
  * Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentScreenShare {
-    private const val MAX_EDGE_PX = 1080
+    private const val MAX_EDGE_PX = 1600
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile var playerVisible: Boolean = false
@@ -50,6 +50,8 @@ internal object ViauraAgentScreenShare {
     @Volatile private var imageReader: ImageReader? = null
     @Volatile private var active: Boolean = false
     @Volatile private var pendingResultCallback: ((Boolean, String) -> Unit)? = null
+
+    @Volatile private var lastFrame: ByteArray? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -95,7 +97,12 @@ internal object ViauraAgentScreenShare {
             return
         }
         // Android 14+ requires FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION before getMediaProjection().
-        AntigravityForegroundService.upgradeForMediaProjection(app) {
+        AntigravityForegroundService.upgradeForMediaProjection(app) { ready ->
+            if (!ready) {
+                ViauraAgentController.markScreenShare(false)
+                cb?.invoke(false, "Screen share service शुरू नहीं हो पाई। Viaura खुला रखकर दोबारा try कीजिए।")
+                return@upgradeForMediaProjection
+            }
             mainHandler.postDelayed({
                 beginProjection(app, resultCode, data, cb)
             }, 120L)
@@ -172,6 +179,7 @@ internal object ViauraAgentScreenShare {
 
     private fun stopInternal(downgradeService: Boolean) {
         active = false
+        lastFrame = null
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
         runCatching { imageReader?.close() }
@@ -216,7 +224,7 @@ internal object ViauraAgentScreenShare {
         val reader = imageReader ?: return null
         var img: Image? = null
         return runCatching {
-            img = reader.acquireLatestImage() ?: return null
+            img = reader.acquireLatestImage() ?: return lastFrame
             val planes = img!!.planes
             if (planes.isEmpty()) return null
             val plane = planes[0]
@@ -232,7 +240,7 @@ internal object ViauraAgentScreenShare {
             val cropped = if (raw.width != img!!.width) {
                 Bitmap.createBitmap(raw, 0, 0, img!!.width, img!!.height).also { raw.recycle() }
             } else raw
-            compress(cropped)
+            compress(cropped).also { lastFrame = it }
         }.getOrNull().also {
             runCatching { img?.close() }
         }
@@ -294,7 +302,7 @@ internal object ViauraAgentScreenShare {
     }
 
     private fun compress(src: Bitmap): ByteArray {
-        val maxEdge = 960
+        val maxEdge = 1600
         val scale = minOf(1f, maxEdge.toFloat() / maxOf(src.width, src.height).coerceAtLeast(1))
         val scaled = if (scale < 1f) {
             Bitmap.createScaledBitmap(

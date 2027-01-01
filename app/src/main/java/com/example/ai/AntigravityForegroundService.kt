@@ -53,9 +53,9 @@ class AntigravityForegroundService : Service() {
             instance = this
             isProjectionForeground = projectionActive
             val pending = onProjectionReady
-            if (projectionActive && pending != null) {
+            if (intent?.action == ACTION_UPGRADE_PROJECTION && pending != null) {
                 onProjectionReady = null
-                pending.invoke()
+                pending.invoke(projectionActive)
             }
             if (refs <= 0 && !projectionActive) {
                 stopSelf()
@@ -90,7 +90,7 @@ class AntigravityForegroundService : Service() {
         private var refs = 0
         private var instance: AntigravityForegroundService? = null
         @Volatile private var isProjectionForeground = false
-        private var onProjectionReady: (() -> Unit)? = null
+        private var onProjectionReady: ((Boolean) -> Unit)? = null
 
         @Synchronized
         fun acquire(context: Context, title: String, text: String) {
@@ -105,9 +105,9 @@ class AntigravityForegroundService : Service() {
         }
 
         @Synchronized
-        fun upgradeForMediaProjection(context: Context, onReady: () -> Unit) {
+        fun upgradeForMediaProjection(context: Context, onReady: (Boolean) -> Unit) {
             if (isProjectionForeground && instance != null) {
-                onReady()
+                onReady(true)
                 return
             }
             onProjectionReady = onReady
@@ -121,7 +121,7 @@ class AntigravityForegroundService : Service() {
                 )
             }.onFailure {
                 onProjectionReady = null
-                onReady()
+                onReady(false)
             }
         }
 

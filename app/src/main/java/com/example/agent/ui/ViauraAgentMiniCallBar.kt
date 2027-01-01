@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,10 +9,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,18 +27,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.agent.ViauraAgentController
 import com.example.agent.ViauraAgentUiState
 import com.example.ui.i18n.Text
+import com.example.ui.theme.AccentPink
 import com.example.ui.theme.AccentSkyBlue
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkTextPrimary
@@ -40,92 +61,186 @@ import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightTextPrimary
 import com.example.ui.theme.LightTextSecondary
 import com.example.ui.theme.Neutral
+import kotlin.math.roundToInt
+
+/** Shared state of the floating AI call UI: expanded three-button bar or side circle. */
+internal object ViauraCallDock {
+    var collapsed by mutableStateOf(false)
+    /** Bottom space the Home screen needs under the bar (mini player + tabs). */
+    var homeBottom by mutableStateOf<Dp?>(null)
+    var barBounds: Rect? = null
+    var touches by mutableIntStateOf(0)
+
+    /** Called by the Activity for every new touch: a touch outside the bar tucks it away. */
+    fun onTouch(x: Float, y: Float) {
+        val bounds = barBounds ?: return
+        if (bounds.contains(Offset(x, y))) touches++ else collapsed = true
+    }
+}
 
 /**
- * AI Call mini player with the same card as MinimizedAudioPlayer (size, 20dp corners, glass, padding).
- * The thumbnail slot shows the voice orb; the buttons sit where Play / Next are, End Call last.
+ * Root-level AI call UI, visible on every screen: screen share, live voice pill and mic.
+ * It turns into a draggable side circle on an outside touch or after a few seconds.
+ * Tap the circle to expand, long-press it to end the call.
  * Documented in: brain/categories/settings.md.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ViauraAgentMiniCallBar(
-    agentState: ViauraAgentUiState,
-    isDark: Boolean,
-    glassBlurTransparency: Float,
-    onExpand: () -> Unit,
-    onToggleMute: () -> Unit,
-    onToggleSpeaker: () -> Unit,
-    onToggleScreenShare: () -> Unit,
-    onEndCall: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AnimatedVisibility(
-        visible = agentState.isCallActive && !agentState.showAgentSheet,
-        enter = slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(340, easing = FastOutSlowInEasing)) +
-            scaleIn(initialScale = 0.94f, animationSpec = tween(320, easing = FastOutSlowInEasing)) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(220)) +
-            scaleOut(targetScale = 0.94f, animationSpec = tween(220)) + fadeOut(),
-        modifier = modifier
-    ) {
-        val shape = RoundedCornerShape(20.dp)
-        val primaryText = if (isDark) DarkTextPrimary else LightTextPrimary
-        val secondaryText = if (isDark) DarkTextSecondary else LightTextSecondary
-        val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-        // same card colour as the audio mini player
-        val alphaFactor = (glassBlurTransparency / 100f).coerceIn(0.15f, 1.0f)
-        val containerBg = if (isDark) {
-            if (alphaFactor >= 0.99f) Neutral.D0F172A
-            else Neutral.D0F172A.copy(alpha = (0.75f + 0.25f * alphaFactor).coerceIn(0.60f, 0.98f))
-        } else {
-            val lightBase = if (ViauraSurfaceStyle.systemMode) Neutral.FFFFFF else Neutral.DAE3E9
-            if (alphaFactor >= 0.99f) lightBase
-            else lightBase.copy(alpha = (0.80f + 0.20f * alphaFactor).coerceIn(0.65f, 0.98f))
+internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Float) {
+    val state by ViauraAgentController.state.collectAsState()
+    val inPip by com.example.util.PipModeState.isInPictureInPicture
+    val visible = state.isCallActive && !state.showAgentSheet && !inPip
+    LaunchedEffect(visible) {
+        if (visible) ViauraCallDock.collapsed = false else ViauraCallDock.barBounds = null
+    }
+    if (!visible) return
+    val collapsed = ViauraCallDock.collapsed
+    LaunchedEffect(collapsed, ViauraCallDock.touches) {
+        if (collapsed) ViauraCallDock.barBounds = null
+        else {
+            kotlinx.coroutines.delay(5000)
+            ViauraCallDock.collapsed = true
         }
-        val phaseText = when {
-            agentState.isCallMuted -> "Muted"
-            agentState.callPhase == "connecting" -> "Connecting · Fola"
-            agentState.callPhase == "listening" -> "Listening..."
-            agentState.callPhase == "thinking" -> "Thinking..."
-            agentState.callPhase == "speaking" -> "Speaking · Fola"
-            else -> "Viaura AI Call"
+    }
+    val iconTint = if (isDark) DarkTextPrimary else LightTextPrimary
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val orbSize = 60.dp
+        val orbPx = with(density) { orbSize.toPx() }
+        val edge = with(density) { 10.dp.toPx() }
+        val maxX = (constraints.maxWidth - orbPx - edge).coerceAtLeast(edge)
+        val maxY = (constraints.maxHeight - orbPx - edge).coerceAtLeast(edge)
+        var onLeft by remember { mutableStateOf(false) }
+        var yFraction by remember { mutableFloatStateOf(0.45f) }
+        var drag by remember { mutableStateOf<Offset?>(null) }
+
+        AnimatedVisibility(
+            visible = !collapsed,
+            enter = slideInVertically { it / 2 } + scaleIn(initialScale = 0.8f) + fadeIn(),
+            exit = slideOutHorizontally { if (onLeft) -it / 2 else it / 2 } + scaleOut(targetScale = 0.2f) + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = ViauraCallDock.homeBottom ?: 16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .onGloballyPositioned { if (!ViauraCallDock.collapsed) ViauraCallDock.barBounds = it.boundsInWindow() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DockButton(isDark, glassBlurTransparency, { ViauraAgentController.toggleScreenShare() }) {
+                    StyledIcon(
+                        R.drawable.viaura_screen_share, "Screen share",
+                        tint = if (state.isScreenShareOn) AccentSkyBlue else iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                VoiceLiquid(
+                    state.micLevel, state.voiceLevel, state.isCallMuted, state.callPhase,
+                    Modifier
+                        .size(width = 128.dp, height = 68.dp)
+                        .shadow(12.dp, CircleShape)
+                        .clip(CircleShape)
+                        .clickable { ViauraAgentController.expandCallToChat() }
+                )
+                DockButton(isDark, glassBlurTransparency, { ViauraAgentController.toggleCallMute() }) {
+                    StyledIcon(
+                        R.drawable.viaura_microphone, if (state.isCallMuted) "Unmute" else "Mute",
+                        tint = if (state.isCallMuted) AccentPink else iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-                .liquidGlassOr(shape, isDark, glassBlurTransparency, elevation = 14.dp) {
-                    this
-                        .shadow(
-                            elevation = 14.dp,
-                            shape = shape,
-                            ambientColor = if (isDark) AccentSkyBlue.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.12f),
-                            spotColor = if (isDark) AccentSkyBlue.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.18f)
-                        )
-                        .clip(shape)
-                        .background(containerBg)
-                        .border(1.dp, borderColor, shape)
-                }
-                .clickable(onClick = onExpand)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
+        val rest = Offset(if (onLeft) edge else maxX, (maxY * yFraction).coerceIn(edge, maxY))
+        val target = drag ?: rest
+        val position by animateIntOffsetAsState(
+            IntOffset(target.x.roundToInt(), target.y.roundToInt()),
+            if (drag != null) snap() else spring(dampingRatio = 0.75f),
+            label = "call_orb"
+        )
+        AnimatedVisibility(
+            visible = collapsed,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+            modifier = Modifier.offset { position }
         ) {
-            ViauraGradientOrb(
-                micLevel = if (agentState.isCallMuted) 0f else agentState.micLevel,
-                voiceLevel = agentState.voiceLevel,
-                connecting = agentState.callPhase == "connecting",
-                dimmed = agentState.isCallMuted,
-                modifier = Modifier.size(44.dp)
+            VoiceLiquid(
+                state.micLevel, state.voiceLevel, state.isCallMuted, state.callPhase,
+                Modifier
+                    .size(orbSize)
+                    .shadow(12.dp, CircleShape)
+                    .clip(CircleShape)
+                    .pointerInput(maxX, maxY) {
+                        detectDragGestures(
+                            onDragStart = { drag = Offset(if (onLeft) edge else maxX, maxY * yFraction) },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                drag = drag?.let { Offset((it.x + amount.x).coerceIn(edge, maxX), (it.y + amount.y).coerceIn(edge, maxY)) }
+                            },
+                            onDragEnd = {
+                                drag?.let {
+                                    onLeft = it.x < maxX / 2f
+                                    yFraction = it.y / maxY
+                                }
+                                drag = null
+                            },
+                            onDragCancel = { drag = null }
+                        )
+                    }
+                    .combinedClickable(
+                        onClick = { ViauraCallDock.collapsed = false },
+                        onLongClick = { ViauraAgentController.endCall() }
+                    )
             )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.Center) {
-                Text(phaseText, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    agentState.lastSpokenOrReply.ifBlank { "Tap to open chat" },
-                    fontSize = 11.sp, color = secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+        }
+    }
+}
+
+@Composable
+private fun DockButton(isDark: Boolean, blur: Float, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(58.dp)
+            .liquidGlassOr(CircleShape, isDark, blur, elevation = 12.dp) {
+                this
+                    .shadow(12.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(if (isDark) Neutral.D0F172A else Neutral.FFFFFF)
+                    .border(1.dp, if (isDark) DarkGlassBorder else LightGlassBorder, CircleShape)
             }
-            ViauraAgentCallButtons(
-                agentState, primaryText, secondaryText, onToggleMute, onToggleSpeaker, onToggleScreenShare, onEndCall
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+/** Dark top with colour waves rising from below; louder voice lifts them higher. */
+@Composable
+private fun VoiceLiquid(mic: Float, voice: Float, muted: Boolean, phase: String, modifier: Modifier) {
+    val level by animateFloatAsState(maxOf(voice, if (muted) 0f else mic).coerceIn(0f, 1f), tween(140), label = "liquid_level")
+    val busy = phase == "connecting" || phase == "thinking"
+    val t by rememberInfiniteTransition(label = "liquid").animateFloat(
+        0f, 6.2832f,
+        infiniteRepeatable(tween(if (busy) 1400 else 3600, easing = LinearEasing)),
+        label = "liquid_time"
+    )
+    Canvas(modifier.background(Color(0xFF0A0D14))) {
+        val colors = listOf(AccentSkyBlue, Color(0xFFA855F7), AccentPink)
+        colors.forEachIndexed { i, color ->
+            val x = size.width * (0.2f + 0.3f * i + 0.12f * kotlin.math.sin(t + i * 2.1f))
+            val y = size.height * (1.02f - 0.35f * level + 0.08f * kotlin.math.cos(t + i * 1.7f))
+            val radius = size.height * (0.75f + 0.3f * level)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(color.copy(alpha = if (muted) 0.3f else 0.95f), Color.Transparent),
+                    center = Offset(x, y), radius = radius
+                ),
+                radius, Offset(x, y)
             )
         }
     }

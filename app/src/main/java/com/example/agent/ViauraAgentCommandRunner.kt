@@ -36,13 +36,14 @@ internal object ViauraAgentCommandRunner {
         var needsAgent = commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeAction(text)
         commands.forEach { cmd ->
             when (cmd) {
-                is ViauraAgentVoiceCommands.Command.ScreenShare -> { setScreenShare(app, cmd.on); ownVoice = true }
+                is ViauraAgentVoiceCommands.Command.ScreenShare -> { setScreenShare(app, cmd.on, wantsWholeScreen(text)); ownVoice = true }
                 is ViauraAgentVoiceCommands.Command.Setting -> scope.launch { applySetting(app, cmd) }
                 is ViauraAgentVoiceCommands.Command.Download -> if (!downloadOnScreen(app, cmd)) needsAgent = true
                 else -> { scope.launch { runInstantPlayerCommand(app, cmd) }; ownVoice = true }
             }
         }
-        if (shareOn && (needsAgent || (commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)))) {
+        val translate = commands.isEmpty() && isScreenTranslate(text)
+        if (translate || shareOn && (needsAgent || (commands.isEmpty() && ViauraAgentVoiceCommands.looksLikeScreenQuestion(text)))) {
             answerAboutFrame(app, text)
             ownVoice = true
         } else if (needsAgent) {
@@ -54,9 +55,13 @@ internal object ViauraAgentCommandRunner {
     /** Typed chat: handles instant screen share & visible download without extra LLM wait. */
     fun onTypedSentence(app: Context, text: String): Boolean {
         val commands = ViauraAgentVoiceCommands.parse(text)
-        if (commands.isEmpty()) return false
+        if (commands.isEmpty()) {
+            if (!isScreenTranslate(text)) return false
+            answerAboutFrame(app, text)
+            return true
+        }
         val share = commands.filterIsInstance<ViauraAgentVoiceCommands.Command.ScreenShare>().firstOrNull()
-        share?.let { setScreenShare(app, it.on) }
+        share?.let { setScreenShare(app, it.on, wantsWholeScreen(text)) }
         val download = commands.filterIsInstance<ViauraAgentVoiceCommands.Command.Download>().firstOrNull()
         val downloadDone = download != null && downloadOnScreen(app, download)
         return commands.all {
@@ -65,7 +70,21 @@ internal object ViauraAgentCommandRunner {
         }
     }
 
-    fun setScreenShare(app: Context, on: Boolean) {
+    /** "Translate this page / manga": answered from the picture. Subtitle translation stays with the agent. */
+    private fun isScreenTranslate(text: String): Boolean {
+        val s = text.lowercase()
+        val translate = listOf("translat", "ट्रांसलेट", "anuvad", "अनुवाद").any { it in s }
+        val page = listOf("manga", "मंगा", "मांगा", "page", "पेज", "screen", "स्क्रीन", "isko", "इसको", "ise ", "इसे").any { it in s }
+        val subtitle = listOf("subtitle", "सबटाइटल").any { it in s }
+        return translate && page && !subtitle
+    }
+
+    private fun wantsWholeScreen(text: String): Boolean =
+        listOf("poori", "puri ", "पूरी", "entire", "whole", "full screen").any { it in text.lowercase() }
+
+    fun setScreenShare(app: Context, on: Boolean, wholeScreen: Boolean = false) {
+        // default stays "Viaura only"; other apps are captured only when the user asks for the whole screen
+        ViauraAgentScreenShare.viauraOnlyRule = !wholeScreen
         if (!on) {
             ViauraAgentScreenShare.stop(notifyController = false)
             ViauraAgentController.markScreenShare(false)
@@ -110,7 +129,7 @@ internal object ViauraAgentCommandRunner {
                     }
                     ViauraAgentClient.askAboutScreen(app, frame, question, hostCtx, modelId)
                 }.onSuccess { reply ->
-                    if (!ViauraAgentController.state.value.isScreenShareOn) return@onSuccess
+                    if (!ViauraAgentController.state.value.isScreenShareOn && !isScreenTranslate(question)) return@onSuccess
                     val hasActions = (reply.actions?.length() ?: 0) > 0
                     if (hasActions) {
                         ViauraAgentController.runActions(app, reply)

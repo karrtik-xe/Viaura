@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,7 +38,7 @@ import androidx.compose.runtime.setValue
 import com.example.agent.AgentHostHooks
 import com.example.agent.ViauraAgentController
 import com.example.ui.components.ViauraAgentFabButton
-import com.example.ui.components.ViauraAgentMiniCallBar
+import com.example.ui.components.ViauraCallDock
 import com.example.ui.components.ViauraAgentSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +96,7 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
     val miniActive = currentAudioPlaying != null || miniVideoSession != null
     val agentState by ViauraAgentController.state.collectAsState()
     val showAgentSheet = agentState.showAgentSheet
-    val callBarVisible = agentState.isCallActive && !showAgentSheet
+    val callBarVisible = agentState.isCallActive && !showAgentSheet && !ViauraCallDock.collapsed
     // height of the audio / video mini player as it is really laid out, so the call bar sits exactly above it
     var miniPlayerHeightPx by remember { mutableIntStateOf(0) }
     val miniPlayerHeight = with(LocalDensity.current) { miniPlayerHeightPx.toDp() }.coerceAtLeast(74.dp)
@@ -380,20 +382,9 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
 
     val callMiniBottomPadding = if (miniActive) miniPlayerBottomPadding + miniPlayerHeight else miniPlayerBottomPadding
 
-    ViauraAgentMiniCallBar(
-        agentState = agentState,
-        isDark = isDark,
-        glassBlurTransparency = uiState.glassBlurTransparency,
-        onExpand = { ViauraAgentController.expandCallToChat() },
-        onToggleMute = { ViauraAgentController.toggleCallMute() },
-        onToggleSpeaker = { ViauraAgentController.toggleSpeaker() },
-        onToggleScreenShare = { ViauraAgentController.toggleScreenShare() },
-        onEndCall = { ViauraAgentController.endCall() },
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .navigationBarsPadding()
-            .padding(bottom = callMiniBottomPadding)
-    )
+    // the call UI itself is drawn at app root; Home only tells it how high the bar must sit
+    SideEffect { ViauraCallDock.homeBottom = callMiniBottomPadding }
+    DisposableEffect(Unit) { onDispose { ViauraCallDock.homeBottom = null } }
 
     MinimizedAudioPlayer(
         isDark = isDark,

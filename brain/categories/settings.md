@@ -22,7 +22,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `agent/ViauraAgyVoiceCall.kt` | Live Antigravity Fola voice call client over `/voice/ws` | `ViauraAgyVoiceCall` | 285 |
 | `agent/ViauraVoiceProto.kt` | Zero-dependency protobuf wire codec for Voice.proto | `ViauraVoiceProto` | 160 |
 | `agent/ui/ViauraAgentFabButton.kt` | Home Liquid Glass AI FAB using `viaura_ai_icon.xml` | `ViauraAgentFabButton` | 68 |
-| `agent/ui/ViauraAgentMiniCallBar.kt` | Floating AI Call mini player with gradient orb & 3 buttons | `ViauraAgentMiniCallBar` | 125 |
+| `agent/ui/ViauraAgentMiniCallBar.kt` | AI call overlay: screen share, voice pill, mic; collapses to side circle | `ViauraAgentCallOverlay` | 125 |
 | `agent/ui/ViauraAgentOverlays.kt` | Edge-to-edge model picker, left drawer & 4-button in-chat call bar | `AgentModelPickerPanel`, `AgentChatHistoryDrawer`, `AgentInChatCallBar` | 260 |
 | `agent/ui/ViauraAgentSheet.kt` | Main full-height edge-to-edge Liquid Glass AI Agent sheet | `ViauraAgentSheet` | 460 |
 | `agent/ui/ViauraGradientOrb.kt` | Fluid 3-layer Viaura gradient breathing voice orb | `ViauraGradientOrb` | 145 |

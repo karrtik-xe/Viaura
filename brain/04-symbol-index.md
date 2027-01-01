@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2604**
+Total top-level declarations indexed: **2607**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -329,7 +329,7 @@ Total top-level declarations indexed: **2604**
 | `BottomSelectionBarItem` | fun | public | `com.example.ui.screens` | `library/home/dialogs/HomeSelectionBars.kt` | 325 |
 | `boxBlur` | fun | private | `com.example.ui.components` | `providers/manga/MangaAmbience.kt` | 134 |
 | `BoxScope.ChannelModeLayer` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ChannelModeLayer.kt` | 218 |
-| `BoxScope.HomeFloatingActionButtonsAndMiniPlayers` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeFloatingActionButtons.kt` | 423 |
+| `BoxScope.HomeFloatingActionButtonsAndMiniPlayers` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeFloatingActionButtons.kt` | 414 |
 | `BoxScope.HomeSelectionActionBarHost` | fun | internal | `com.example.ui.screens` | `library/home/sections/HomeSelectionActionBarHost.kt` | 232 |
 | `BoxScope.PinnedSearchLayer` | fun | internal | `com.example.ui.screens` | `player/screen/PinnedHeaderPanels.kt` | 376 |
 | `BoxScope.PlayerOverlayControlsHud` | fun | internal | `com.example.ui.screens` | `player/overlay/PlayerOverlayControlsHud.kt` | 886 |
@@ -349,7 +349,7 @@ Total top-level declarations indexed: **2604**
 | `buildLiquidGlassRenderEffect` | fun | internal | `com.example.ui.components` | `glass/VideoFrameGlassBackdrop.kt` | 420 |
 | `buildMagnetUri` | fun | public | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `buildMediaInfoFromExtractor` | fun | internal | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `buildMediaItem` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `buildMediaItem` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `buildPreviewBitmap` | fun | private | `com.example.ui.components` | `glass/LiquidGlassPreviewCanvas.kt` | 178 |
 | `buildStyleOverrideValues` | fun | private | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `buildTrackOutputFileName` | fun | internal | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
@@ -568,6 +568,7 @@ Total top-level declarations indexed: **2604**
 | `DiwaliRose` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DiwaliViolet` | val | private | `com.example.background` | `background/SeasonalBackdrops.kt` | 528 |
 | `DlnaCast` | object | public | `com.example.ui.screens` | `player/overlay/SystemCastPicker.kt` | 877 |
+| `DockButton` | fun | private | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 246 |
 | `DolbyMark` | fun | private | `com.example.ui.screens` | `library/info/MediaQualityBadges.kt` | 529 |
 | `downloadAudioId` | fun | internal | `com.example.ui.screens` | `download/ui/DownloadsListEntries.kt` | 263 |
 | `DownloadFileSaver` | object | public | `com.example.util` | `download/DownloadPublicFolderSaver.kt` | 131 |
@@ -761,7 +762,7 @@ Total top-level declarations indexed: **2604**
 | `FastFileCopy` | object | public | `com.example.download` | `download/http/FastFileCopy.kt` | 41 |
 | `FavouritesFolder` | object | public | `com.example.util` | `library/playlists/FavouritesFolderStore.kt` | 76 |
 | `FB_TAG` | val | private | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 402 |
-| `FdDataSource` | class | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `FdDataSource` | class | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `feedPrefetchScope` | val | internal | `com.example.ui.components` | `online/ui/OnlineVideoFeedHolder.kt` | 227 |
 | `FestivalDates` | object | public | `com.example.background` | `background/SeasonalEvent.kt` | 98 |
 | `FetchCancelled` | class | public | `com.example.download` | `download/http/FetchExceptionsAndTokens.kt` | 62 |
@@ -811,7 +812,7 @@ Total top-level declarations indexed: **2604**
 | `formatBytes` | fun | private | `com.example.ui.screens` | `library/info/MediaOverviewCard.kt` | 843 |
 | `formatBytes` | fun | public | `com.example.util` | `library/mkv/MkvContainerModels.kt` | 341 |
 | `formatBytesStatic` | fun | private | `com.example.ui.screens` | `library/info/MediaInfoModels.kt` | 388 |
-| `formatChapterMs` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `formatChapterMs` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `formatCodecLabel` | fun | private | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 409 |
 | `formatDuration` | fun | public | `com.example.ui.components` | `library/cards/VideoListItemCard.kt` | 498 |
 | `formatDuration` | fun | public | `com.example.ui.screens` | `library/scan/MediaSizeAndDurationFormat.kt` | 49 |
@@ -1009,7 +1010,7 @@ Total top-level declarations indexed: **2604**
 | `isOnUnavailableRemovableVolume` | fun | public | `com.example.util` | `library/StorageVolumeRoots.kt` | 94 |
 | `isProviderPlayback` | fun | internal | `com.example.ui.screens` | `player/screen/pinned/ProviderPlayerSection.kt` | 225 |
 | `isRecordingAnyBackdropLayer` | var | private | `com.example.ui.components` | `glass/LiquidGlassModifiers.kt` | 489 |
-| `isRemoteHttpUrl` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `isRemoteHttpUrl` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `isRestrictedAudioPath` | fun | private | `com.example.ui.components` | `audio/library/AudioFilePickerDialog.kt` | 701 |
 | `isRestrictedDirectory` | fun | internal | `com.example.ui.components` | `library/files/DirectoryPickerSheet.kt` | 789 |
 | `isRestrictedPath` | fun | private | `com.example.ui.components` | `subtitles/ui/SubtitleFilePickerDialog.kt` | 762 |
@@ -1188,7 +1189,7 @@ Total top-level declarations indexed: **2604**
 | `magnetInText` | val | private | `com.example.torrent` | `torrent/TorrentPickerRequests.kt` | 55 |
 | `magnetParameters` | fun | private | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
 | `magnetWithoutFileSelection` | fun | internal | `com.example.torrent` | `torrent/TorrentSourceParsing.kt` | 333 |
-| `MainActivity` | class | public | `com.example` | `app/AppEntryActivity.kt` | 856 |
+| `MainActivity` | class | public | `com.example` | `app/AppEntryActivity.kt` | 862 |
 | `MainActivity.handleIncomingIntent` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
 | `MainActivity.handleSharedGenericLink` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
 | `MainActivity.handleSharedSingleMedia` | fun | internal | `com.example` | `app/MainActivityIntentAndShareHandler.kt` | 424 |
@@ -1765,7 +1766,7 @@ Total top-level declarations indexed: **2604**
 | `PullHolder` | class | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `PullIndicatorLayer` | fun | private | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `pulse` | fun | internal | `com.example.background` | `background/BackgroundEngine.kt` | 413 |
-| `putCanonicalStreamHeader` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `putCanonicalStreamHeader` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `QOption` | class | internal | `com.example.ui.components` | `providers/download/ProviderBatchDownload.kt` | 664 |
 | `QUALITY_PROBE_BLOCK` | val | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
 | `QUALITY_PROBE_BUDGET` | val | private | `com.example.ui.components` | `providers/download/ProviderServerQualityProbe.kt` | 291 |
@@ -1901,7 +1902,7 @@ Total top-level declarations indexed: **2604**
 | `saveMangaSettings` | fun | internal | `com.example.ui.components` | `providers/manga/MangaReaderPrefs.kt` | 140 |
 | `saveUpiQrPngToDirectory` | fun | private | `com.example.ui.components` | `settings/about/AboutDashboardPanel.kt` | 871 |
 | `scanExtractorTrackSizes` | fun | internal | `com.example.ui.screens` | `library/info/MediaExtractorInfoBuilder.kt` | 422 |
-| `Screen` | class | public | `com.example` | `app/AppEntryActivity.kt` | 856 |
+| `Screen` | class | public | `com.example` | `app/AppEntryActivity.kt` | 862 |
 | `ScreenNavigationStyle` | class | public | `com.example.ui.state` | `settings/state/ThemeAndDisplayOptionEnums.kt` | 227 |
 | `ScrimColor` | val | internal | `com.example.ui.components` | `player/panels/PlayerPanelGlassTokens.kt` | 371 |
 | `ScrubberWaveSpec` | class | internal | `com.example.ui.screens` | `player/overlay/PlayerScrubberMarkersAndChapterPill.kt` | 421 |
@@ -2285,13 +2286,13 @@ Total top-level declarations indexed: **2604**
 | `VIAURA_TELEGRAM_URL` | val | private | `com.example.ui.components` | `app/CrashReportSheet.kt` | 335 |
 | `ViauraAgentActionExecutor` | object | internal | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 782 |
 | `ViauraAgentCallButtons` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentCallButtons.kt` | 95 |
+| `ViauraAgentCallOverlay` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 246 |
 | `ViauraAgentChatStore` | object | internal | `com.example.agent` | `agent/ViauraAgentChatStore.kt` | 181 |
 | `ViauraAgentClient` | object | internal | `com.example.agent` | `agent/ViauraAgentClient.kt` | 312 |
 | `ViauraAgentCommandRunner` | object | internal | `com.example.agent` | `agent/ViauraAgentCommandRunner.kt` | 173 |
 | `ViauraAgentController` | object | public | `com.example.agent` | `agent/ViauraAgentController.kt` | 658 |
 | `ViauraAgentDownloadDirector` | object | public | `com.example.agent` | `agent/ViauraAgentDownloadDirector.kt` | 53 |
 | `ViauraAgentFabButton` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentFabButton.kt` | 76 |
-| `ViauraAgentMiniCallBar` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 132 |
 | `ViauraAgentScreenShare` | object | internal | `com.example.agent` | `agent/ViauraAgentScreenShare.kt` | 312 |
 | `ViauraAgentSheet` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 669 |
 | `ViauraAgentUiState` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
@@ -2299,6 +2300,7 @@ Total top-level declarations indexed: **2604**
 | `ViauraAgentVoiceEngine` | class | internal | `com.example.agent` | `agent/ViauraAgentVoiceEngine.kt` | 257 |
 | `ViauraAgyTranscriber` | class | internal | `com.example.agent` | `agent/ViauraAgyTranscriber.kt` | 236 |
 | `ViauraAgyVoiceCall` | class | internal | `com.example.agent` | `agent/ViauraAgyVoiceCall.kt` | 527 |
+| `ViauraCallDock` | object | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 246 |
 | `ViauraDns` | object | public | `com.example.util.network` | `network/DohDnsResolver.kt` | 301 |
 | `ViauraExpressiveLoadingIndicator` | fun | public | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |
 | `ViauraGlassBottomSheet` | fun | public | `com.example.ui.components` | `glass/ViauraGlassSheetAndFields.kt` | 422 |
@@ -2311,8 +2313,8 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.applyAudioEffectsNow` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.applyColorMatrixToView` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.applyFrameRateHintForCurrentVideo` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
-| `ViauraPlayerController.applyHlsTrackSelectionParams` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.applyPlaybackParametersNow` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.applyHlsTrackSelectionParams` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.applyPlaybackParametersNow` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.applyRewrittenEmbeddedAssIfNeeded` | fun | private | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.applySecondaryEmbeddedPgsIfPossible` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.applySecondarySubtitleAppearanceImpl` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -2321,15 +2323,15 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.applySubtitleViewStyle` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.attachAudioEffectsSession` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.attachImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
-| `ViauraPlayerController.awaitFileLoadedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.buildDataSourceFactory` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.awaitFileLoadedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.buildDataSourceFactory` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.captureCurrentFrameImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.captureGlassSampleImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.captureVideoRegionImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.checkVideoFrames` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.decoderFailureSummary` | fun | internal | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 402 |
 | `ViauraPlayerController.discardPlayerForFallback` | fun | internal | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 402 |
-| `ViauraPlayerController.ensureExoPlayerCreated` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.ensureExoPlayerCreated` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.extractEmbeddedSubtitleToTemp` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.handleAudioPassthroughFailureImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.imageHubNumberFor` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -2342,8 +2344,8 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.isSilentRecoveryActive` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.loadExternalSupTrack` | fun | private | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.loadExternalTrackIntoAssHandler` | fun | private | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
-| `ViauraPlayerController.loadVideoImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.loadVideoInternal` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.loadVideoImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.loadVideoInternal` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.markSeamlessHandOverImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.moveCuesToTop` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.onDroppedFramesAdapt` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
@@ -2357,13 +2359,13 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.pauseImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.playImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.preloadLocalMkvTrackAsync` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
-| `ViauraPlayerController.probeLocalChaptersAsync` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.probeLocalChaptersAsync` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.pushAssStyleOverrideNow` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.pushSecondaryAssStyleOverrideNow` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.pushSubtitleViewCues` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.readAdvancedAssSourceImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.readRawSubtitleSourceImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
-| `ViauraPlayerController.rebuffersWithinImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.rebuffersWithinImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.recoverStall` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.recoverVideoOutput` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.recreatePlayerPreservingPosition` | fun | private | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
@@ -2375,15 +2377,15 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.releaseAudioFx` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.releaseImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
 | `ViauraPlayerController.releaseSubtitleAutoSelectHoldImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
-| `ViauraPlayerController.reloadCurrentStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.reloadCurrentStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.reloadExternalSubtitleSourceImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.reloadExternalSubtitleSourceImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.reloadPlayerAt` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.removeAudioTrackImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 409 |
 | `ViauraPlayerController.removeSubtitleTrackImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.resetFrameRateHintImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
-| `ViauraPlayerController.resetStreamRouteImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.resolveHttpRequestHeaders` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.resetStreamRouteImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.resolveHttpRequestHeaders` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.resolvePersistedRawSubtitleText` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
 | `ViauraPlayerController.restoreSeekParametersLater` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.resumePollingImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
@@ -2393,28 +2395,28 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.seekNextSync` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.seekToAdjacentSubtitleImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 409 |
 | `ViauraPlayerController.seekToChapterImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 409 |
-| `ViauraPlayerController.seekToImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.seekToImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.selectSubtitleTracksAtomicImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.setAdvancedAssStateImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
-| `ViauraPlayerController.setArchiveStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setArchiveStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setAudioChannelModeImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setAudioPassthroughImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setAudioPitchCorrectionImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setAudioProcessingImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setAudioTrackImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerTrackDiscovery.kt` | 409 |
 | `ViauraPlayerController.setAutoFrameRateImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerLifecycleAndSurface.kt` | 299 |
-| `ViauraPlayerController.setCastMirrorMutedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setCastMirrorMutedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setDecoderChoiceImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setDirectStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setDirectStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setDynamicRangeCompressionImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setEqualizerImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setHlsBitrateImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setHlsBitrateImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setHwAccelModeImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setNetworkRequestHeadersImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setNetworkRequestHeadersImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setNightModeImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setOnlineStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.setPlaybackSpeedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.setProviderVodImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setOnlineStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.setPlaybackSpeedImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.setProviderVodImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setRawSubtitleEditorEnabledImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.setRawSubtitlePreviewImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.setSubtitleDelayImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
@@ -2425,19 +2427,19 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.setVideoFilterAndAdjustmentsImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setVideoOutputOptionsImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraPlayerController.setVideoTransformImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setVolumeImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setVolumeImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.setVolumeNormalizationImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
-| `ViauraPlayerController.setWebLinkStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.setYtdlpStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.setWebLinkStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.setYtdlpStreamImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.skipKnownBadRange` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.smartOnNewMedia` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.smartRecoverFromPlayerError` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.smartRecoveryTick` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
-| `ViauraPlayerController.startPollingLoop` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.startPollingLoop` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.switchDecoderAndReload` | fun | private | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
 | `ViauraPlayerController.syncActivePrimarySubtitle` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.syncActiveSecondarySubtitle` | fun | private | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
-| `ViauraPlayerController.syncStreamRequestOptions` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.syncStreamRequestOptions` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.syncSubtitleRenderersVisibility` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.tickExternalSupOverlay` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.tickImageHub` | fun | internal | `com.example.player` | `player/xe/XeSubtitleStyleAndMkvHelper.kt` | 978 |
@@ -2446,8 +2448,8 @@ Total top-level declarations indexed: **2604**
 | `ViauraPlayerController.translateSubtitleTrackImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerSubtitlePipeline.kt` | 948 |
 | `ViauraPlayerController.tryLocalPlaybackFallback` | fun | internal | `com.example.player` | `player/xe/XePlayerDecoderFallback.kt` | 402 |
 | `ViauraPlayerController.trySkipDamagedSpot` | fun | internal | `com.example.player` | `player/xe/XePlayerSmartRecovery.kt` | 889 |
-| `ViauraPlayerController.updateExternalChaptersImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
-| `ViauraPlayerController.updateSmartPlaybackReport` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `ViauraPlayerController.updateExternalChaptersImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
+| `ViauraPlayerController.updateSmartPlaybackReport` | fun | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `ViauraPlayerController.updateVideoStreamSignalImpl` | fun | internal | `com.example.player` | `player/xe/XePlayerAudioAndVideoFx.kt` | 420 |
 | `ViauraRenderersFactory` | class | internal | `com.example.player` | `player/xe/XeAudioDecoderSupport.kt` | 357 |
 | `ViauraServerBrandIcon` | fun | public | `com.example.ui.components` | `glass/ViauraGlassSheetAndFields.kt` | 422 |
@@ -2568,6 +2570,7 @@ Total top-level declarations indexed: **2604**
 | `ViewModePillToggle` | fun | internal | `com.example.ui.components` | `library/sort/SortAndViewPillControls.kt` | 575 |
 | `VisibleFields` | class | public | `com.example.ui.components` | `library/sort/SortAndViewModels.kt` | 124 |
 | `VitubeFeedSkeleton` | fun | internal | `com.example.ui.components` | `online/ui/OnlineVideoHomeCardsAndSkeletons.kt` | 391 |
+| `VoiceLiquid` | fun | private | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 246 |
 | `VoiceSearchButton` | fun | public | `com.example.ui.components` | `util/VoiceSearchButton.kt` | 220 |
 | `VORTEX_LIFE` | val | private | `com.example.background` | `background/ClickBackdrops.kt` | 103 |
 | `WarmLight` | val | private | `com.example.background` | `background/SceneBackdrops.kt` | 466 |
@@ -2580,7 +2583,7 @@ Total top-level declarations indexed: **2604**
 | `WebStreamProxy` | object | public | `com.example.util` | `network/bypass/WebStreamLoopbackProxy.kt` | 183 |
 | `WidgetGlassRenderer` | object | internal | `com.example.system.widgets` | `system/widgets/WidgetGlassRenderer.kt` | 134 |
 | `WyzieProvider` | object | private | `com.example.ui.components` | `subtitles/online/OnlineSubtitleSearch.kt` | 745 |
-| `XE_TAG` | val | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 920 |
+| `XE_TAG` | val | private | `com.example.player` | `player/xe/XePlayerMediaAndStreaming.kt` | 919 |
 | `XeAnime4kGlView` | class | internal | `com.example.player` | `player/xe/XeAnime4kGlView.kt` | 672 |
 | `XeGlOutputConfig` | class | internal | `com.example.player` | `player/xe/XeAnime4kGlView.kt` | 672 |
 | `XeGlShaderPrograms` | object | internal | `com.example.player` | `player/xe/XeGlShaderPrograms.kt` | 350 |

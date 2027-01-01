@@ -2746,10 +2746,6 @@
     },
     {
       "package": "com.example.ui.components",
-      "name": "ViauraAgentMiniCallBar"
-    },
-    {
-      "package": "com.example.ui.components",
       "name": "ViauraAgentSheet"
     },
     {
@@ -3855,6 +3851,22 @@
     {
       "package": "com.example.player",
       "name": "isFfmpegAudioFormatSupported"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "DockButton"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAgentCallOverlay"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraCallDock"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "VoiceLiquid"
     }
   ],
   "allowed_removed_symbols": [

@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
             if (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_POINTER_DOWN) {
                 val i = ev.actionIndex
                 com.example.background.BackdropTouch.report(ev.getX(i), ev.getY(i))
+                com.example.ui.components.ViauraCallDock.onTouch(ev.getX(i), ev.getY(i))
             }
         } catch (_: Throwable) {}
         return super.dispatchTouchEvent(ev)
@@ -227,6 +228,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Keeps the reason of a crash so it can be shown (and copied) on the next start.
         com.example.util.CrashReporter.install(applicationContext)
+        // screen share needs the Activity even if AI settings were never opened
+        com.example.ai.AntigravityHubClient.attach(this)
         applyLaunchWindowBackground()
         com.example.util.DownloadStore.init(applicationContext)
         // listening behaviour for the music recommendations (reads the real playback only, off the main thread)
@@ -573,6 +576,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                com.example.ui.components.ViauraAgentCallOverlay(
+                    isDark = uiState.themeMode == ThemeMode.DARK ||
+                        (uiState.themeMode == ThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme()),
+                    glassBlurTransparency = uiState.glassBlurTransparency
+                )
                 }
                 // Launch animation (cold start only): glass veil over the real UI + logo + app-name text animation
                 // Picture-in-Picture of the video mini player: the small window shows only the video, not the whole app.
@@ -679,6 +687,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.example.ai.AntigravityHubClient.attach(this)
         com.example.agent.ViauraAgentScreenShare.appInForeground = true
         val hasPerm = hasVideoPermission(this)
         val permissionJustChanged = hasPerm != viewModel.hasMediaPermission.value
