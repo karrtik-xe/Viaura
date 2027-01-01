@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
@@ -24,6 +25,25 @@ import androidx.compose.ui.unit.dp
  * Feature: Video Player Controls Overlay. Entry point: VideoPlayerOverlay (player/overlay/VideoPlayerControlsOverlay.kt).
  * Documented in: brain/categories/player-video.md.
  */
+
+internal class SubtitleAiOverlayState(
+    val translationStatusByTrackId: Map<Int, TrackTranslationStatus> = emptyMap(),
+    val generationStatusByTrackId: Map<Int, TrackGenerationStatus> = emptyMap(),
+    val onStartGenerate: () -> Unit = {},
+    val onCancelGenerate: () -> Unit = {},
+    val onStartTranslate: (Int) -> Unit = {},
+    val onTranslateSubtitleTrack: suspend (Int, (Int) -> Unit) -> Result<Int> = { _, _ ->
+        Result.failure(IllegalStateException("Subtitle translation is not connected"))
+    },
+    val onImportSubtitle: () -> Unit = {},
+    val onPasteSubtitle: () -> Unit = {},
+    val onImportAudio: () -> Unit = {},
+    val onSelectSubtitleFile: ((java.io.File) -> Unit)? = null
+)
+
+internal val LocalSubtitleAiOverlayState = androidx.compose.runtime.compositionLocalOf {
+    SubtitleAiOverlayState()
+}
 
 internal class VideoPlayerOverlayProps(
     val glassSource: com.example.ui.components.VideoGlassSource?,
@@ -141,6 +161,9 @@ internal class VideoPlayerOverlayProps(
     val onImportAudio: () -> Unit,
     val onSelectSubtitleFile: ((java.io.File) -> Unit)?,
     val translationStatusByTrackId: Map<Int, TrackTranslationStatus>,
+    val generationStatusByTrackId: Map<Int, TrackGenerationStatus>,
+    val onStartGenerate: () -> Unit,
+    val onCancelGenerate: () -> Unit,
     val onStartTranslate: (Int) -> Unit,
     val onTranslateSubtitleTrack: suspend (Int, (Int) -> Unit) -> Result<Int>,
     val onTakeScreenshot: () -> Unit,
@@ -411,7 +434,8 @@ internal class VideoPlayerOverlayState(
     val anyDialogOpen: Boolean get() = panelStack.isNotEmpty()
     val effectiveControlsVisible: Boolean get() = areControlsVisible && !anyDialogOpen
     val hasActiveTranslationBanner: Boolean
-        get() = props.translationStatusByTrackId.values.any { it is TrackTranslationStatus.Translating }
+        get() = props.translationStatusByTrackId.values.any { it is TrackTranslationStatus.Translating } ||
+            props.generationStatusByTrackId.values.any { it is TrackGenerationStatus.Generating }
     val hasAnyGlassOverlay: Boolean
         get() = effectiveControlsVisible || hasGestureHudVisible || playerNotificationMessage != null ||
             hasActiveTranslationBanner || anyDialogOpen || showCastSheet

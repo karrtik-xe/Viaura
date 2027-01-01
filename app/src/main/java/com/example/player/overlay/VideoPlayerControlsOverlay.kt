@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -153,13 +154,6 @@ fun VideoPlayerOverlay(
     playlistItems: List<com.example.ui.screens.VideoItem> = emptyList(),
     onSelectPlaylistItem: (Int) -> Unit = {},
     onReorderPlaylist: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
-    onImportSubtitle: () -> Unit = {},
-    onPasteSubtitle: () -> Unit = {},
-    onImportAudio: () -> Unit = {},
-    onSelectSubtitleFile: ((java.io.File) -> Unit)? = null,
-    translationStatusByTrackId: Map<Int, TrackTranslationStatus> = emptyMap(),
-    onStartTranslate: (Int) -> Unit = {},
-    onTranslateSubtitleTrack: suspend (Int, (Int) -> Unit) -> Result<Int> = { _, _ -> Result.failure(IllegalStateException("Subtitle translation is not connected")) },
     onTakeScreenshot: () -> Unit = {},
     onTogglePiP: () -> Unit = {},
     onToggleOrientation: () -> Unit = {},
@@ -262,6 +256,7 @@ fun VideoPlayerOverlay(
     externalNotificationKey: Long = 0L,
     modifier: Modifier = Modifier
 ) {
+    val subtitleAiOverlayState = LocalSubtitleAiOverlayState.current
     CompositionLocalProvider(
         LocalGlassBlurTransparency provides glassBlurTransparency,
         LocalPlayerSettings provides playerSettings,
@@ -378,13 +373,16 @@ fun VideoPlayerOverlay(
         playlistItems = playlistItems,
         onSelectPlaylistItem = onSelectPlaylistItem,
         onReorderPlaylist = onReorderPlaylist,
-        onImportSubtitle = onImportSubtitle,
-        onPasteSubtitle = onPasteSubtitle,
-        onImportAudio = onImportAudio,
-        onSelectSubtitleFile = onSelectSubtitleFile,
-        translationStatusByTrackId = translationStatusByTrackId,
-        onStartTranslate = onStartTranslate,
-        onTranslateSubtitleTrack = onTranslateSubtitleTrack,
+        onImportSubtitle = subtitleAiOverlayState.onImportSubtitle,
+        onPasteSubtitle = subtitleAiOverlayState.onPasteSubtitle,
+        onImportAudio = subtitleAiOverlayState.onImportAudio,
+        onSelectSubtitleFile = subtitleAiOverlayState.onSelectSubtitleFile,
+        translationStatusByTrackId = subtitleAiOverlayState.translationStatusByTrackId,
+        generationStatusByTrackId = subtitleAiOverlayState.generationStatusByTrackId,
+        onStartGenerate = subtitleAiOverlayState.onStartGenerate,
+        onCancelGenerate = subtitleAiOverlayState.onCancelGenerate,
+        onStartTranslate = subtitleAiOverlayState.onStartTranslate,
+        onTranslateSubtitleTrack = subtitleAiOverlayState.onTranslateSubtitleTrack,
         onTakeScreenshot = onTakeScreenshot,
         onTogglePiP = onTogglePiP,
         onToggleOrientation = onToggleOrientation,

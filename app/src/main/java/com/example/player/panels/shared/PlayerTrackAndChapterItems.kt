@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.player.PlayerMediaTrack
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.R
 import java.util.Locale
 import kotlinx.coroutines.coroutineScope
@@ -106,6 +107,7 @@ internal fun SwipeableTrackItem(
     selectedBgColor: Color = ActiveItemBg,
     selectionTag: String? = null,
     translationStatus: TrackTranslationStatus = TrackTranslationStatus.Idle,
+    generationStatus: TrackGenerationStatus = TrackGenerationStatus.Idle,
     onRemove: (() -> Unit)? = null,
     // false (default): swipe RIGHT -> LEFT removes the row (audio tracks).
     // true: swipe LEFT -> RIGHT removes the row (uploaded subtitles).
@@ -127,6 +129,7 @@ internal fun SwipeableTrackItem(
             selectedBgColor = selectedBgColor,
             selectionTag = selectionTag,
             translationStatus = translationStatus,
+            generationStatus = generationStatus,
             segmentPosition = segmentPosition,
             onClick = onClick
         )
@@ -278,6 +281,7 @@ internal fun SwipeableTrackItem(
                     selectedBgColor = selectedBgColor,
                     selectionTag = selectionTag,
                     translationStatus = translationStatus,
+                    generationStatus = generationStatus,
                     segmentPosition = segmentPosition,
                     onClick = onClick
                 )
@@ -299,6 +303,7 @@ internal fun SelectableTrackItem(
     selectedBgColor: Color = ActiveItemBg,
     selectionTag: String? = null,
     translationStatus: TrackTranslationStatus = TrackTranslationStatus.Idle,
+    generationStatus: TrackGenerationStatus = TrackGenerationStatus.Idle,
     segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
@@ -431,6 +436,50 @@ internal fun SelectableTrackItem(
                                 )
                             }
                         }
+                        if (generationStatus is TrackGenerationStatus.Completed && generationStatus.languageLabel.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_generate_subtitle,
+                                    contentDescription = null,
+                                    tint = AccentSkyBlue,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "[${generationStatus.languageLabel}]",
+                                    color = AccentSkyBlue,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        } else if (generationStatus is TrackGenerationStatus.Generating) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StyledIcon(
+                                    drawableRes = R.drawable.viaura_generate_subtitle,
+                                    contentDescription = null,
+                                    tint = AccentSkyBlue,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = when {
+                                        generationStatus.isFinalizing -> "Finalizing..."
+                                        generationStatus.languageLabel.isNotBlank() && generationStatus.etaSeconds != null -> {
+                                            val eta = generationStatus.etaSeconds
+                                            val etaTxt = if (eta >= 60) "${eta / 60}m ${eta % 60}s" else "${eta}s"
+                                            "${generationStatus.languageLabel} • ~$etaTxt left"
+                                        }
+                                        generationStatus.languageLabel.isNotBlank() -> "Generating • ${generationStatus.languageLabel}"
+                                        else -> "Generating..."
+                                    },
+                                    color = AccentSkyBlue,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -457,6 +506,8 @@ internal fun SelectableTrackItem(
 
                     if (translationStatus is TrackTranslationStatus.Translating) {
                         SubtitleTranslateProgressRing(translationStatus.progressPercent)
+                    } else if (generationStatus is TrackGenerationStatus.Generating) {
+                        SubtitleGenerateProgressRing(generationStatus.progressPercent)
                     }
 
                     if (!badgeTag.isNullOrBlank()) {

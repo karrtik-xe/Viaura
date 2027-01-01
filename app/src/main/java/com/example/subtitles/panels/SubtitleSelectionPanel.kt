@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.example.player.PlayerMediaTrack
 import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.R
 import java.io.File
 
@@ -94,6 +95,9 @@ fun SubtitleSelectionPanel(
     onOpenSubtitleDelay: () -> Unit = {},
     onOpenSubtitleStyle: () -> Unit = {},
     translationStatusByTrackId: Map<Int, TrackTranslationStatus> = emptyMap(),
+    generationStatusByTrackId: Map<Int, TrackGenerationStatus> = emptyMap(),
+    onStartGenerate: () -> Unit = {},
+    onCancelGenerate: () -> Unit = {},
     onStartTranslate: (Int) -> Unit = {},
     onTranslateSubtitleTrack: suspend (Int, (Int) -> Unit) -> Result<Int> = { _, _ ->
         Result.failure(IllegalStateException("Subtitle translation is not connected"))
@@ -121,6 +125,9 @@ fun SubtitleSelectionPanel(
     }
     var isImportantExpanded by remember {
         mutableStateOf(TrackSectionExpandPrefs.isExpanded(searchPanelContext, "sub_important", true))
+    }
+    var isGeneratedExpanded by remember {
+        mutableStateOf(TrackSectionExpandPrefs.isExpanded(searchPanelContext, "sub_generated", true))
     }
     var isFilesExpanded by remember { mutableStateOf(true) }
     var isOnlineExpanded by remember { mutableStateOf(false) }
@@ -248,6 +255,28 @@ fun SubtitleSelectionPanel(
                             )
                         }
 
+                        // 1.25 Generate Subtitles button (clean icon only — spinning ring lives on the generated subtitle row)
+                        val activeGeneration = generationStatusByTrackId.values
+                            .filterIsInstance<TrackGenerationStatus.Generating>()
+                            .firstOrNull()
+                        IconButton(
+                            onClick = {
+                                if (activeGeneration != null) {
+                                    onCancelGenerate()
+                                } else {
+                                    onStartGenerate()
+                                }
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            StyledIcon(
+                                drawableRes = R.drawable.viaura_generate_subtitle,
+                                contentDescription = if (activeGeneration != null) "Cancel subtitle generation" else "Generate subtitles",
+                                tint = if (activeGeneration != null) AccentSkyBlue else NormalItemColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
                         // 1.5 AI Subtitle Translate button: only visible when AI Features are enabled
                         if (aiSettingsSnapshot.aiFeaturesEnabled) {
                             IconButton(
@@ -326,14 +355,16 @@ fun SubtitleSelectionPanel(
                 onDismissRequest = onDismissRequest,
             )
         } else {
-            // AI-translated tracks move into "Important Subtitle" instead of staying under
-            // Embedded/Uploaded — matches spec: translated track is promoted out of "Attach Subtitle".
+            // AI-translated tracks move into "Translated Subtitles", and generated tracks move into
+            // "Generated Subtitles" (kept out of Embedded/Uploaded).
             val importantTrackIds = translationStatusByTrackId
                 .filterValues { it is TrackTranslationStatus.Completed }
                 .keys
-            val rawImportantTracks = subtitleTracks.filter { it.id in importantTrackIds }
-            val rawEmbeddedTracks = subtitleTracks.filter { !it.isExternal && it.id !in importantTrackIds }
-            val rawUploadedTracks = subtitleTracks.filter { it.isExternal && it.id !in importantTrackIds }
+            val generatedTrackIds = generationStatusByTrackId.keys
+            val rawImportantTracks = subtitleTracks.filter { it.id in importantTrackIds && it.id !in generatedTrackIds }
+            val rawGeneratedTracks = subtitleTracks.filter { it.id in generatedTrackIds }
+            val rawEmbeddedTracks = subtitleTracks.filter { !it.isExternal && it.id !in importantTrackIds && it.id !in generatedTrackIds }
+            val rawUploadedTracks = subtitleTracks.filter { it.isExternal && it.id !in importantTrackIds && it.id !in generatedTrackIds }
 
             // NOTE: selection highlighting reflects the active player state and ensures
             // external/uploaded tracks are reliably highlighted when active.
@@ -348,6 +379,9 @@ fun SubtitleSelectionPanel(
             // Retain ALL tracks exposing genuine distinct subtitle streams (never deduplicate by title/name)
             val importantTracks = remember(rawImportantTracks) {
                 rawImportantTracks.distinctBy { it.id }
+            }
+            val generatedTracks = remember(rawGeneratedTracks) {
+                rawGeneratedTracks.distinctBy { it.id }
             }
             val embeddedTracks = remember(rawEmbeddedTracks) {
                 rawEmbeddedTracks.distinctBy { it.id }
@@ -369,7 +403,7 @@ fun SubtitleSelectionPanel(
                         // If a Secondary subtitle is active, it is immediately promoted to Primary!
                         // Otherwise, subtitles are turned off.
                         if (secondaryTrackId > 0) {
-                            val promotedTrack = (rawImportantTracks + rawEmbeddedTracks + rawUploadedTracks).firstOrNull { it.id == secondaryTrackId }
+                            val promotedTrack = (rawImportantTracks + rawGeneratedTracks + rawEmbeddedTracks + rawUploadedTracks).firstOrNull { it.id == secondaryTrackId }
                             val promotedTitle = promotedTrack?.title ?: "Track $secondaryTrackId"
                             Triple(secondaryTrackId, 0, "Primary Subtitle: $promotedTitle")
                         } else {
@@ -411,7 +445,7 @@ fun SubtitleSelectionPanel(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
-                if (embeddedTracks.isEmpty() && uploadedTracks.isEmpty() && importantTracks.isEmpty()) {
+                if (embeddedTracks.isEmpty() && uploadedTracks.isEmpty() && importantTracks.isEmpty() && generatedTracks.isEmpty()) {
                     item {
                         Column(
                             modifier = Modifier
@@ -712,9 +746,50 @@ fun SubtitleSelectionPanel(
                     }
                 }
 
+                // 2.5 GENERATED SUBTITLES (on-device tinyasr tracks)
+                if (generatedTracks.isNotEmpty()) {
+                    if (embeddedTracks.isNotEmpty() || importantTracks.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            HorizontalDivider(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                thickness = 1.dp,
+                                color = Neutral.S94A3B8.copy(alpha = 0.35f)
+                            )
+                        }
+                    }
+
+                    item {
+                        SubtitleGeneratedSectionHeader(
+                            count = generatedTracks.size,
+                            isExpanded = isGeneratedExpanded,
+                            onToggleExpanded = {
+                                isGeneratedExpanded = !isGeneratedExpanded
+                                TrackSectionExpandPrefs.setExpanded(searchPanelContext, "sub_generated", isGeneratedExpanded)
+                            }
+                        )
+                    }
+
+                    item {
+                        SubtitleGeneratedSectionList(
+                            tracks = generatedTracks,
+                            isExpanded = isGeneratedExpanded,
+                            showMediaInfo = showMediaInfo,
+                            lastTouchedTrackId = lastTouchedTrackId,
+                            generationStatusByTrackId = generationStatusByTrackId,
+                            isPrimaryTrack = isPrimaryTrack,
+                            isSecondaryTrack = isSecondaryTrack,
+                            onRemoveTrack = onRemoveTrack,
+                            onTrackClick = handleTrackToggle
+                        )
+                    }
+                }
+
                 // 3. UPLOADED SUBTITLES
                 if (uploadedTracks.isNotEmpty()) {
-                    if (embeddedTracks.isNotEmpty() || importantTracks.isNotEmpty()) {
+                    if (embeddedTracks.isNotEmpty() || importantTracks.isNotEmpty() || generatedTracks.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(2.dp))
                             HorizontalDivider(

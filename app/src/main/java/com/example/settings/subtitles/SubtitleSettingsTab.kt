@@ -311,5 +311,16 @@ fun SubtitlesTab(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        SubtitleGenerateSection(
+            isDark = isDark,
+            context = context,
+            cardBg = cardBg,
+            borderColor = borderColor,
+            primaryText = primaryText,
+            secondaryText = secondaryText
+        )
     }
 }

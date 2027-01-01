@@ -79,6 +79,9 @@ internal fun BoxScope.PlayerOverlayPanelsHost(
                     onOpenSubtitleDelay = { state.openPanel(PlayerPanelType.SUBTITLE_DELAY) },
                     onOpenSubtitleStyle = { state.openPanel(PlayerPanelType.SUBTITLE_STYLE) },
                     translationStatusByTrackId = props.translationStatusByTrackId,
+                    generationStatusByTrackId = props.generationStatusByTrackId,
+                    onStartGenerate = props.onStartGenerate,
+                    onCancelGenerate = props.onCancelGenerate,
                     onStartTranslate = props.onStartTranslate,
                     onTranslateSubtitleTrack = props.onTranslateSubtitleTrack,
                     onDismissRequest = { state.dismissCurrentPanel() }

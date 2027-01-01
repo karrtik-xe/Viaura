@@ -1457,5 +1457,22 @@
   "Letters a font does not have are drawn with the phone's font": "जो अक्षर फ़ॉन्ट में नहीं हैं वे फ़ोन के फ़ॉन्ट से लिखे जाएँगे",
   "Text Size Style": "टेक्स्ट साइज़ का तरीका",
   "Like original text": "मूल टेक्स्ट जैसा",
-  "Fill the bubble": "बबल भरें"
+  "Fill the bubble": "बबल भरें",
+  "GENERATE SUBTITLES": "सबटाइटल जनरेट करें",
+  "Generate Subtitles": "सबटाइटल जनरेट करें",
+  "Download offline speech models (~30–38 MB)": "ऑफ़लाइन speech models डाउनलोड करें (~30–38 MB)",
+  "Automatically uses the selected video audio track's language. Silero VAD skips silence & noise for accurate timing.": "वीडियो के selected audio track की language अपने-आप उपयोग होती है। Silero VAD शांत हिस्से और शोर को छोड़ देता है।",
+  "Search language": "भाषा खोजें",
+  "Japanese, Hindi, English...": "Japanese, Hindi, English...",
+  "Auto-detect Language (tinylid)": "ऑटो-डिटेक्ट भाषा (tinylid)",
+  "Used only when video audio language is unknown (~3.9 MB)": "केवल तभी जब वीडियो audio की भाषा अज्ञात हो (~3.9 MB)",
+  "Loading models...": "मॉडल लोड हो रहे हैं...",
+  "No matching language models found.": "कोई मिलती-जुलती भाषा का मॉडल नहीं मिला।",
+  "Delete speech model?": "स्पीच मॉडल हटाएँ?",
+  "Ready": "तैयार",
+  "Generated": "जनरेटेड",
+  "Generating...": "जनरेट हो रहा है...",
+  "Generating subtitles...": "सबटाइटल जनरेट हो रहे हैं...",
+  "Finalizing...": "पूरा हो रहा है...",
+  "Finalizing subtitles…": "सबटाइटल फ़ाइनलाइज़ हो रहे हैं…"
 }

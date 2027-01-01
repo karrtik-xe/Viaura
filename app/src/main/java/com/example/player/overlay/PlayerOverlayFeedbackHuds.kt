@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.BoxScope
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ripple
 import com.example.ui.components.SeekIcon
@@ -421,9 +422,12 @@ internal fun BoxScope.PlayerOverlayFeedbackHuds(
         val activeTranslation = props.translationStatusByTrackId.values
             .filterIsInstance<TrackTranslationStatus.Translating>()
             .firstOrNull()
+        val activeGeneration = props.generationStatusByTrackId.values
+            .filterIsInstance<TrackGenerationStatus.Generating>()
+            .firstOrNull()
 
         AnimatedVisibility(
-            visible = activeTranslation != null,
+            visible = activeTranslation != null || activeGeneration != null,
             enter = fadeIn(animationSpec = tween(160)) + slideInVertically(animationSpec = tween(160), initialOffsetY = { -30 }),
             exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(animationSpec = tween(200), targetOffsetY = { -30 }),
             modifier = Modifier
@@ -431,16 +435,26 @@ internal fun BoxScope.PlayerOverlayFeedbackHuds(
                 .statusBarsPadding()
                 .padding(top = if (props.isLandscape) 14.dp else 20.dp)
         ) {
-            if (activeTranslation != null) {
+            if (activeTranslation != null || activeGeneration != null) {
                 val trans = LocalGlassBlurTransparency.current
                 val factor = (trans / 100f).coerceIn(0.10f, 1.0f)
                 val bannerBg = Color(0xFF0F172A).copy(alpha = (0.70f + 0.25f * factor).coerceIn(0.60f, 0.95f))
                 val bannerBorder = AccentSkyBlue.copy(alpha = (0.25f + 0.35f * factor).coerceIn(0.25f, 0.60f))
 
-                val bannerText = if (activeTranslation.etaSeconds != null) {
-                    "Translating… ${activeTranslation.progressPercent}% • ~${activeTranslation.etaSeconds}s left"
-                } else {
-                    "Translating… ${activeTranslation.progressPercent}%"
+                val bannerPercent = activeTranslation?.progressPercent ?: activeGeneration?.progressPercent ?: 0
+                val bannerEta = activeTranslation?.etaSeconds ?: activeGeneration?.etaSeconds
+                val bannerText = when {
+                    activeTranslation != null && bannerEta != null -> {
+                        val etaTxt = if (bannerEta >= 60) "${bannerEta / 60}m ${bannerEta % 60}s" else "${bannerEta}s"
+                        "Translating… $bannerPercent% • ~$etaTxt left"
+                    }
+                    activeTranslation != null -> "Translating… $bannerPercent%"
+                    activeGeneration?.isFinalizing == true -> "Finalizing subtitles…"
+                    bannerEta != null -> {
+                        val etaTxt = if (bannerEta >= 60) "${bannerEta / 60}m ${bannerEta % 60}s" else "${bannerEta}s"
+                        "Generating subtitles… $bannerPercent% • ~$etaTxt left"
+                    }
+                    else -> "Generating subtitles… $bannerPercent%"
                 }
 
                 Box(
@@ -454,7 +468,7 @@ internal fun BoxScope.PlayerOverlayFeedbackHuds(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         CircularProgressIndicator(
-                            progress = { (activeTranslation.progressPercent / 100f).coerceIn(0f, 1f) },
+                            progress = { (bannerPercent / 100f).coerceIn(0f, 1f) },
                             modifier = Modifier.size(13.dp),
                             color = AccentSkyBlue,
                             trackColor = AccentSkyBlue.copy(alpha = 0.2f),

@@ -307,6 +307,11 @@ jobs:
           fi
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
 
+      - name: Set up Rust toolchain for tinyasr (arm64-v8a)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
       # Xe native prebuilts (libass, ffmpeg, freetype, fribidi, harfbuzz, fontconfig, expat) are bundled in xe/packed/
       # so builds never download from external releases and stay fully self-contained.
       - name: Unpack Xe prebuilts (arm64-v8a, armeabi-v7a, x86, x86_64)
@@ -325,6 +330,32 @@ jobs:
             test -s "xe/prebuilt/$ABI/include/ass/ass.h"
             echo "Xe prebuilts ready for $ABI"
           done
+
+      - name: Fetch and build tinyasr static library (arm64-v8a)
+        run: |
+          set -e
+          NDK_HOME="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/27.3.13750724"
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          test -x "$TOOLCHAIN/bin/aarch64-linux-android26-clang" || { echo "::error::NDK clang not found at $TOOLCHAIN"; exit 1; }
+
+          SRC_DIR="/tmp/tinyasr-src"
+          rm -rf "$SRC_DIR"
+          git clone --depth 1 https://github.com/dkaraush/tinyasr.git "$SRC_DIR"
+
+          pushd "$SRC_DIR" > /dev/null
+          export CC_aarch64_linux_android="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/bin/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
+          cargo build --release --features c-api --target aarch64-linux-android
+          popd > /dev/null
+
+          OUT_DIR="app/src/main/cpp/third_party/tinyasr"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR/arm64-v8a" "$OUT_DIR/include"
+          cp "$SRC_DIR/target/aarch64-linux-android/release/libtinyasr.a" "$OUT_DIR/arm64-v8a/libtinyasr.a"
+          cp "$SRC_DIR/include/tinyasr.h" "$SRC_DIR/include/tinylid.h" "$OUT_DIR/include/"
+          ls -lh "$OUT_DIR/arm64-v8a/libtinyasr.a" "$OUT_DIR/include/"
+          rm -rf "$SRC_DIR"
 
       - name: Setup Gradle (with caching)
         uses: gradle/actions/setup-gradle@v6

@@ -8,6 +8,7 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 | File | Responsibility | Main Symbols | Lines |
 |---|---|---|---:|
 | `ai/SubtitleTranslationMemory.kt` | Line-level AI translation memory | `SubtitleTranslationMemory` | 60 |
+| `player/panels/shared/SubtitleGenerateProgressRing.kt` | Generate-subtitle waveform icon with spinning circular progress ring | `SubtitleGenerateProgressRing`, `SubtitleGenerateTopIconWithRing` | 120 |
 | `player/panels/shared/SubtitleTranslateProgressRing.kt` | Translate icon with circular progress | `SubtitleTranslateProgressRing` | 69 |
 | `subtitles/ass/AssOverrideStores.kt` | JSON stores for per-subtitle ASS style overrides and raw text edits | `AssOverridesStore`, `AssRawTextStore` | 135 |
 | `subtitles/ass/AssStyleEditorContent.kt` | Expandable per-style ASS/SSA editor UI cards | `AdvancedAssStyleEditorContent` | 588 |
@@ -25,7 +26,14 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 | `subtitles/fonts/SubtitleSystemFallbackFonts.kt` | Glyph `cmap` coverage, Android system font scanning & Go-Noto fallback matching | `SubtitleFontManager.buildSystemFallbacks`, `coverageOf`, `pickSystemFallback`, `linkFontsForEmbeddedTextImpl` | 647 |
 | `subtitles/online/OnlineSubtitleSearch.kt` | Parallel online subtitle HTTP providers & zip/text archive engine | `OnlineSubtitleLanguages`, `OnlineSubtitleTitleParser`, `SubtitleEpisodeMatcher`, `OnlineSubtitleEngine` | 745 |
 | `subtitles/online/OnlineSubtitleSearchUiAndState.kt` | Online subtitle search state, season lookup & Compose search/language sheets | `SubtitleSearchState`, `SubtitleSearchHeader`, `SubtitleLanguageSheet`, `OnlineSubtitleSectionContent` | 748 |
+| `subtitles/generate/GeneratedSubtitleStore.kt` | Persistent per-video generated subtitle store across reopen/delete | `GeneratedSubtitleRecord`, `GeneratedSubtitleStore` | 150 |
+| `subtitles/generate/TinyAsrAudioExtractor.kt` | Streaming MediaExtractor+MediaCodec anti-aliased 16 kHz mono float32 PCM | `TinyAsrAudioExtractor` | 290 |
+| `subtitles/generate/TinyAsrModelCatalog.kt` | HuggingFace models.json resolver, downloader & ISO-to-tinyasr mapper | `TinyAsrCatalogEntry`, `TinyAsrLanguageOption`, `TinyAsrModelCatalog` | 562 |
+| `subtitles/generate/TinyAsrNative.kt` | JNI wrapper for native tinyasr & tinylid static library | `TinyAsrNative` | 65 |
+| `subtitles/generate/TinyAsrSrtBuilder.kt` | Word-level JSON to accurate, silence-clean, non-overlapping SRT builder | `TinyAsrSrtBuilder` | 256 |
+| `subtitles/generate/TinyAsrSubtitleGenerator.kt` | Orchestrates progressive on-device subtitle generation & live SRT updates | `TrackGenerationStatus`, `GenerateSubtitleRequest`, `GenerateSubtitleResult`, `TinyAsrSubtitleGenerator` | 366 |
 | `subtitles/panels/SubtitleDelayPanel.kt` | Subtitle sync delay adjustment sheet | `SubtitleDelayPanel` | 575 |
+| `subtitles/panels/SubtitleGeneratedSection.kt` | Collapsible Generated Subtitles (N) header and track list | `SubtitleGeneratedSectionHeader`, `SubtitleGeneratedSectionList` | 174 |
 | `subtitles/panels/SubtitleLocalAndOnlineSearchSection.kt` | On-device subtitle scanner & combined Device + Online subtitle search UI section | `cleanVideoTitleForSearch`, `searchLocalDeviceSubtitles`, `SubtitleSearchResultsListSection` | 579 |
 | `subtitles/panels/SubtitleSelectionPanel.kt` | Primary/secondary track picker, AI translate action & local/online header tabs | `SubtitleSelectionPanel` | 860 |
 | `subtitles/store/ExternalSubtitleSelectionStore.kt` | Persists uploaded external subtitles and track picks per video | `CustomSubtitlePersistenceManager` | 600 |

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.player.ActivePlayerSession
 import com.example.player.ChapterSkipDetector
 import com.example.player.ChapterSkipMarker
@@ -228,6 +229,7 @@ internal fun rememberVideoPlayerScreenState(
     val selectedSubtitleTrackIdState = remember(currentVideo) { mutableIntStateOf(0) }
     val lastTouchedSubtitleTrackIdState = remember(currentVideo) { mutableIntStateOf(0) }
     val translationStatusByTrackIdState = remember { mutableStateOf<Map<Int, TrackTranslationStatus>>(emptyMap()) }
+    val generationStatusByTrackIdState = remember(currentVideo) { mutableStateOf<Map<Int, TrackGenerationStatus>>(emptyMap()) }
     val isSubtitleVisibleState = remember(currentVideo) { mutableStateOf(false) }
     val subtitleOffsetMsState = remember { mutableLongStateOf(0L) }
     val audioDelayMsState = remember { mutableLongStateOf(0L) }
@@ -571,6 +573,7 @@ internal fun rememberVideoPlayerScreenState(
             selectedSubtitleTrackIdState = selectedSubtitleTrackIdState,
             lastTouchedSubtitleTrackIdState = lastTouchedSubtitleTrackIdState,
             translationStatusByTrackIdState = translationStatusByTrackIdState,
+            generationStatusByTrackIdState = generationStatusByTrackIdState,
             isSubtitleVisibleState = isSubtitleVisibleState,
             subtitleOffsetMsState = subtitleOffsetMsState,
             audioDelayMsState = audioDelayMsState,

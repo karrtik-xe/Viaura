@@ -3,6 +3,11 @@ package com.example.ui.screens
 import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.TrackTranslationStatus
 import com.example.ai.TranslateLanguages
+import com.example.subtitles.generate.GenerateSubtitleRequest
+import com.example.subtitles.generate.GeneratedSubtitleRecord
+import com.example.subtitles.generate.GeneratedSubtitleStore
+import com.example.subtitles.generate.TinyAsrSubtitleGenerator
+import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.player.AudioLanguageMatcher
 import com.example.player.PlayerMediaTrack
 import com.example.util.CustomSubtitlePersistenceManager
@@ -312,6 +317,19 @@ internal fun VideoPlayerScreenState.restoreSubtitlesForVideo(
                     emptyList()
                 }
             }
+            val savedGenerated = withContext(Dispatchers.IO) {
+                try {
+                    GeneratedSubtitleStore.getForVideo(
+                        context = context,
+                        path = targetVideo.path,
+                        videoId = targetVideo.id,
+                        uriString = targetVideo.uri.toString(),
+                        title = targetVideo.displayName
+                    )
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+            }
             withContext(Dispatchers.IO) { controller.awaitFileLoaded(120000L) }
             if (lastLoadedVideoKey != loadKey) return@launch
 
@@ -329,6 +347,32 @@ internal fun VideoPlayerScreenState.restoreSubtitlesForVideo(
                             )
                         }
                     }
+                }
+            }
+            if (savedGenerated.isNotEmpty()) {
+                val restoredStatuses = LinkedHashMap<Int, TrackGenerationStatus>()
+                withContext(Dispatchers.IO) {
+                    for (rec in savedGenerated) {
+                        val f = File(rec.filePath)
+                        if (f.isFile && f.length() > 16L) {
+                            val tid = controller.addExternalSubtitle(
+                                filePath = f.absolutePath,
+                                context = context,
+                                originalName = rec.originalName.ifBlank { f.name },
+                                select = false
+                            )
+                            if (tid != null && tid > 0) {
+                                restoredStatuses[tid] = TrackGenerationStatus.Completed(
+                                    languageLabel = rec.languageLabel,
+                                    trackId = tid,
+                                    cueCount = rec.cueCount
+                                )
+                            }
+                        }
+                    }
+                }
+                if (restoredStatuses.isNotEmpty() && lastLoadedVideoKey == loadKey) {
+                    generationStatusByTrackId = generationStatusByTrackId + restoredStatuses
                 }
             }
             // Wait until track discovery actually completes on Main so both embedded & external tracks exist.
@@ -536,6 +580,162 @@ internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: 
                     }
                 )
             }
+        }
+    }
+}
+
+internal fun VideoPlayerScreenState.cancelGenerateSubtitleAction() {
+    val job = activeGenerateJob
+    if (job != null && job.isActive) {
+        job.cancel()
+        activeGenerateJob = null
+        val generatingIds = generationStatusByTrackId
+            .filterValues { it is TrackGenerationStatus.Generating }
+            .keys
+        for (id in generatingIds) {
+            controller.removeSubtitleTrack(id)
+        }
+        generationStatusByTrackId = generationStatusByTrackId - generatingIds
+        showNotification("Subtitle generation cancelled")
+    }
+}
+
+internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
+    if (activeGenerateJob?.isActive == true ||
+        generationStatusByTrackId.values.any { it is TrackGenerationStatus.Generating }
+    ) {
+        showNotification("Subtitle generation is already running")
+        return
+    }
+    val video = currentVideo ?: run {
+        showNotification("No video loaded")
+        return
+    }
+
+    val videoDisplayName = video.displayName.ifBlank {
+        video.path.substringAfterLast('/').ifBlank { "Generated Subtitle" }
+    }
+    val outputFile = TinyAsrSubtitleGenerator.buildOutputFileForVideo(context, videoDisplayName)
+
+    // If a generated subtitle already exists for this video, cleanly replace it for re-transcription
+    val existingGenIds = generationStatusByTrackId.keys.toList()
+    for (oldId in existingGenIds) {
+        controller.removeSubtitleTrack(oldId)
+    }
+    if (existingGenIds.isNotEmpty()) {
+        generationStatusByTrackId = emptyMap()
+    }
+    GeneratedSubtitleStore.removeByPathOrName(
+        context = context,
+        filePath = outputFile.absolutePath,
+        originalName = outputFile.name,
+        deleteFile = true
+    )
+
+    TinyAsrSubtitleGenerator.createPlaceholderSrt(outputFile, TinyAsrSubtitleGenerator.cleanVideoBaseName(videoDisplayName))
+
+    val previousPrimaryId = controller.subtitleTracks.value.firstOrNull { it.isSelected }?.id ?: selectedSubtitleTrackId
+    val addedTrackId = controller.addExternalSubtitle(
+        outputFile.absolutePath,
+        context,
+        originalName = outputFile.name,
+        select = true
+    ) ?: run {
+        showNotification("Could not attach generated subtitle track")
+        return
+    }
+
+    promoteNewSubtitleToPrimary(addedTrackId, previousPrimaryId)
+    generationStatusByTrackId = generationStatusByTrackId +
+        (addedTrackId to TrackGenerationStatus.Generating(0, null, "", 0, false))
+
+    val audioOrdinal = realAudioTracks.indexOfFirst { it.id == selectedAudioTrackId }.coerceAtLeast(0)
+    val selectedAudioLang = realAudioTracks.getOrNull(audioOrdinal)?.language.orEmpty()
+    val request = GenerateSubtitleRequest(
+        videoPath = video.path.takeIf { it.isNotBlank() },
+        videoUri = video.uri,
+        videoDisplayName = videoDisplayName,
+        totalVideoDurationMs = maxOf(video.durationMs, durationMs),
+        requestHeaders = networkRequestHeaders,
+        selectedAudioOrdinal = audioOrdinal,
+        selectedAudioLanguage = selectedAudioLang,
+        targetOutputFile = outputFile,
+        beamWidth = 4
+    )
+
+    showNotification("Generating subtitles...")
+    activeGenerateJob = coroutineScope.launch {
+        var finished = false
+        try {
+            val result = TinyAsrSubtitleGenerator.generate(
+                context = context,
+                request = request,
+                onProgress = { percent, etaSec, langLabel, cueCount, isFinalizing, progressiveUpdated ->
+                    withContext(Dispatchers.Main) {
+                        // Monotonic guard: never overwrite Completed/Failed with Generating
+                        if (!finished && generationStatusByTrackId[addedTrackId] !is TrackGenerationStatus.Completed) {
+                            generationStatusByTrackId = generationStatusByTrackId + (
+                                addedTrackId to TrackGenerationStatus.Generating(
+                                    progressPercent = percent.coerceIn(0, 99),
+                                    etaSeconds = etaSec,
+                                    languageLabel = langLabel,
+                                    cueCount = cueCount,
+                                    isFinalizing = isFinalizing
+                                )
+                            )
+                            if (progressiveUpdated) {
+                                controller.reloadExternalSubtitleSource(addedTrackId)
+                            }
+                        }
+                    }
+                }
+            )
+            finished = true
+            result.fold(
+                onSuccess = { res ->
+                    controller.reloadExternalSubtitleSource(addedTrackId)
+                    generationStatusByTrackId = generationStatusByTrackId +
+                        (addedTrackId to TrackGenerationStatus.Completed(res.languageLabel, addedTrackId, res.cueCount))
+                    withContext(Dispatchers.IO) {
+                        GeneratedSubtitleStore.save(
+                            context,
+                            GeneratedSubtitleRecord(
+                                videoKey = GeneratedSubtitleStore.buildVideoKey(
+                                    path = video.path,
+                                    videoId = video.id,
+                                    uriString = video.uri.toString(),
+                                    title = video.displayName
+                                ),
+                                filePath = res.outputFile.absolutePath,
+                                originalName = res.outputFile.name,
+                                languageLabel = res.languageLabel,
+                                cueCount = res.cueCount,
+                                createdAtMs = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    saveSubtitleSelection(
+                        primaryId = addedTrackId,
+                        secondaryId = controller.secondarySubtitleTrackId.value.takeIf { it != addedTrackId } ?: 0
+                    )
+                    showNotification("Generated ${res.languageLabel} subtitles (${res.cueCount} lines)")
+                },
+                onFailure = { error ->
+                    val msg = error.localizedMessage ?: "Subtitle generation failed"
+                    generationStatusByTrackId = generationStatusByTrackId - addedTrackId
+                    controller.removeSubtitleTrack(addedTrackId)
+                    outputFile.delete()
+                    showNotification(msg)
+                }
+            )
+        } catch (e: CancellationException) {
+            finished = true
+            generationStatusByTrackId = generationStatusByTrackId - addedTrackId
+            controller.removeSubtitleTrack(addedTrackId)
+            outputFile.delete()
+            throw e
+        } finally {
+            activeGenerateJob = null
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DontMemoize
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -47,6 +48,33 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
         }
     }
 
+    val subtitleAiOverlayState = SubtitleAiOverlayState(
+        translationStatusByTrackId = state.translationStatusByTrackId,
+        generationStatusByTrackId = state.generationStatusByTrackId,
+        onStartGenerate = { state.generateSubtitleTrackAction() },
+        onCancelGenerate = { state.cancelGenerateSubtitleAction() },
+        onStartTranslate = { state.translateSubtitleTrackAction(it) },
+        onTranslateSubtitleTrack = @DontMemoize { trackId, progress ->
+            val settings = AiFeaturesSettingsStore.load(state.context)
+            if (!settings.hasUsableModel) {
+                Result.failure(IllegalStateException("Configure a usable API model or installed offline model first"))
+            } else {
+                controller.translateSubtitleTrack(
+                    context = state.context,
+                    trackId = trackId,
+                    settings = settings,
+                    targetLanguageLabel = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode,
+                    onProgress = { p -> progress(if (p.total == 0) 0 else (p.completed * 100) / p.total) }
+                )
+            }
+        },
+        onImportSubtitle = @DontMemoize { state.showSubtitleFileTree = true },
+        onPasteSubtitle = @DontMemoize { state.handlePasteSubtitleFromClipboard() },
+        onImportAudio = @DontMemoize { state.showAudioFileTree = true },
+        onSelectSubtitleFile = @DontMemoize { state.handleImportSubtitleFile(it) }
+    )
+
+    CompositionLocalProvider(LocalSubtitleAiOverlayState provides subtitleAiOverlayState) {
     VideoPlayerOverlay(
         glassSource = state.videoGlassSource,
         glassCapture = @DontMemoize { bmp, done ->
@@ -351,26 +379,6 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
         playlistItems = state.currentPlaylist,
         onSelectPlaylistItem = @DontMemoize { idx -> state.playEpisodeAtIndex(idx - 1) },
         onReorderPlaylist = @DontMemoize { from, to -> state.handleReorderPlaylist(from, to) },
-        onImportSubtitle = @DontMemoize { state.showSubtitleFileTree = true },
-        onPasteSubtitle = @DontMemoize { state.handlePasteSubtitleFromClipboard() },
-        onImportAudio = @DontMemoize { state.showAudioFileTree = true },
-        translationStatusByTrackId = state.translationStatusByTrackId,
-        onStartTranslate = { state.translateSubtitleTrackAction(it) },
-        onTranslateSubtitleTrack = @DontMemoize { trackId, progress ->
-            val settings = AiFeaturesSettingsStore.load(state.context)
-            if (!settings.hasUsableModel) {
-                Result.failure(IllegalStateException("Configure a usable API model or installed offline model first"))
-            } else {
-                controller.translateSubtitleTrack(
-                    context = state.context,
-                    trackId = trackId,
-                    settings = settings,
-                    targetLanguageLabel = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode,
-                    onProgress = { p -> progress(if (p.total == 0) 0 else (p.completed * 100) / p.total) }
-                )
-            }
-        },
-        onSelectSubtitleFile = @DontMemoize { state.handleImportSubtitleFile(it) },
         onTakeScreenshot = @DontMemoize { state.handleTakeScreenshot() },
         onTogglePiP = @DontMemoize { state.handleTogglePip() },
         onToggleOrientation = @DontMemoize { state.handleToggleOrientation() },
@@ -506,4 +514,5 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
         },
         onlinePlaybackInfo = onlinePlayback
     )
+    }
 }

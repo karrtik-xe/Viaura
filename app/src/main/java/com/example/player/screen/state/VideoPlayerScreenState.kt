@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import com.example.ai.TrackTranslationStatus
+import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.player.ChapterSkipMarker
 import com.example.player.LiveSeekRange
 import com.example.player.ManualVideoAdjustments
@@ -116,6 +117,7 @@ internal class VideoPlayerScreenState(
     selectedSubtitleTrackIdState: MutableIntState,
     lastTouchedSubtitleTrackIdState: MutableIntState,
     translationStatusByTrackIdState: MutableState<Map<Int, TrackTranslationStatus>>,
+    generationStatusByTrackIdState: MutableState<Map<Int, TrackGenerationStatus>>,
     isSubtitleVisibleState: MutableState<Boolean>,
     subtitleOffsetMsState: MutableLongState,
     audioDelayMsState: MutableLongState,
@@ -267,6 +269,8 @@ internal class VideoPlayerScreenState(
     var selectedSubtitleTrackId by selectedSubtitleTrackIdState
     var lastTouchedSubtitleTrackId by lastTouchedSubtitleTrackIdState
     var translationStatusByTrackId by translationStatusByTrackIdState
+    var generationStatusByTrackId by generationStatusByTrackIdState
+    var activeGenerateJob: kotlinx.coroutines.Job? = null
     var isSubtitleVisible by isSubtitleVisibleState
     var subtitleOffsetMs by subtitleOffsetMsState
     var audioDelayMs by audioDelayMsState

@@ -81,6 +81,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/subtitles/PlayerGeneralSettingsPanel.kt` | Player tab toggles/sliders (HW accel, seek, resume, screenshot, PiP) | `PlayerSettingsPanel` | 552 |
 | `settings/subtitles/PlayerGestureSettingsPanel.kt` | Gesture tab toggles (brightness/volume swipe, seek scrub, pinch zoom, 2x) | `GestureSettingsPanel` | 593 |
 | `settings/subtitles/PlayerSettingsRowComponents.kt` | Reusable category header, action, slider & choice rows for settings tabs | `PlayerSettingsCategory`, `PlayerActionRow`, `PlayerSliderRow`, `PlayerChoiceRow` | 762 |
+| `settings/subtitles/SubtitleGenerateSection.kt` | Settings > Subtitles Generate Subtitles model search/download/delete section | `SubtitleGenerateSection` | 592 |
 | `settings/subtitles/SubtitleLoadedFontsSection.kt` | Subtitle user font library import, preview & delete section | `SubtitleLoadedFontsSection` | 423 |
 | `settings/subtitles/SubtitlePreferredLanguageSection.kt` | Preferred subtitle/audio language tags, country hints & track matching section | `SubtitlePreferredLanguageSection` | 707 |
 | `settings/subtitles/SubtitleSettingsTab.kt` | Settings > Subtitles tab coordinator (auto-load, AI translate, defaults) | `SubtitlesTab` | 313 |
