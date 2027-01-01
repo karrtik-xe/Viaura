@@ -80,14 +80,17 @@ fun Modifier.topBarControlsFadingEdges(
 
             // Crash guard: the pill can be wider than the available bar (narrow/landscape/odd layouts),
             // so every bound is clamped against [0, w] and kept monotonic. coerceIn(min, max) throws when min > max.
+            // Fade symmetrically under BOTH the Back button (left) and the 3-dot More Options button (right)
+            // so scrolling content cleanly disappears behind the middle of the 3-dot button too!
             val leftFadeEnd = pillPx.coerceIn(0f, w)
             val leftFadeStart = (pillPx - fadePx).coerceIn(0f, leftFadeEnd)
-            val rightFadeStart = (w - endPx).coerceAtLeast(leftFadeEnd).coerceAtMost(w)
+            val rightFadeEnd = (w - (endPx * 0.42f)).coerceIn(leftFadeEnd, w)
+            val rightFadeStart = (rightFadeEnd - fadePx).coerceIn(leftFadeEnd, rightFadeEnd)
 
             val r1 = (leftFadeStart / w).coerceIn(0f, 1f)
             val r2 = (leftFadeEnd / w).coerceIn(0f, 1f)
             val r3 = (rightFadeStart / w).coerceIn(0f, 1f)
-            val r4 = 1f
+            val r4 = (rightFadeEnd / w).coerceIn(0f, 1f)
 
             drawRect(
                 brush = Brush.horizontalGradient(
@@ -96,7 +99,8 @@ fun Modifier.topBarControlsFadingEdges(
                         r1 to Color.Transparent,
                         r2 to Color.Black,
                         r3 to Color.Black,
-                        r4 to Color.Transparent
+                        r4 to Color.Transparent,
+                        1f to Color.Transparent
                     )
                 ),
                 blendMode = BlendMode.DstIn
@@ -421,6 +425,7 @@ fun CameraFrameCaptureInlineMorphButton(
                 )
             }
         } else {
+            val frameStepExact = com.example.ui.screens.LocalSubtitleAiOverlayState.current.onStepFrameExact
             // Expanded: In-line [ <<   (📷)   >> ] capsule
             Row(
                 modifier = Modifier
@@ -440,8 +445,12 @@ fun CameraFrameCaptureInlineMorphButton(
                             if (isPlaying) {
                                 onPlayPauseToggle()
                             }
-                            val target = (currentPositionMs - 42L).coerceAtLeast(0L)
-                            onSeekTo(target)
+                            if (frameStepExact != null) {
+                                frameStepExact(-42L)
+                            } else {
+                                val target = (currentPositionMs - 42L).coerceAtLeast(0L)
+                                onSeekTo(target)
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -510,8 +519,12 @@ fun CameraFrameCaptureInlineMorphButton(
                             if (isPlaying) {
                                 onPlayPauseToggle()
                             }
-                            val target = (currentPositionMs + 42L).coerceAtMost(durationMs)
-                            onSeekTo(target)
+                            if (frameStepExact != null) {
+                                frameStepExact(42L)
+                            } else {
+                                val target = (currentPositionMs + 42L).coerceAtMost(durationMs)
+                                onSeekTo(target)
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {

@@ -38,7 +38,11 @@ internal class SubtitleAiOverlayState(
     val onImportSubtitle: () -> Unit = {},
     val onPasteSubtitle: () -> Unit = {},
     val onImportAudio: () -> Unit = {},
-    val onSelectSubtitleFile: ((java.io.File) -> Unit)? = null
+    val onSelectSubtitleFile: ((java.io.File) -> Unit)? = null,
+    val hasSecondarySubtitle: Boolean = false,
+    val secondarySubtitlePosition: Float = 12f,
+    val onSecondarySubtitlePositionChange: ((Float) -> Unit)? = null,
+    val onStepFrameExact: ((Long) -> Unit)? = null
 )
 
 internal val LocalSubtitleAiOverlayState = androidx.compose.runtime.compositionLocalOf {

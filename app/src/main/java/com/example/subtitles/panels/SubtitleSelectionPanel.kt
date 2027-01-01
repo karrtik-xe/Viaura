@@ -355,10 +355,10 @@ fun SubtitleSelectionPanel(
                 onDismissRequest = onDismissRequest,
             )
         } else {
-            // AI-translated tracks move into "Translated Subtitles", and generated tracks move into
-            // "Generated Subtitles" (kept out of Embedded/Uploaded).
+            // AI-translated tracks move into "Translated Subtitles" IMMEDIATELY when translating starts
+            // (exact same UX as "Generated Subtitles"), with the spinning ring at the right edge.
             val importantTrackIds = translationStatusByTrackId
-                .filterValues { it is TrackTranslationStatus.Completed }
+                .filterValues { it is TrackTranslationStatus.Translating || it is TrackTranslationStatus.Completed }
                 .keys
             val generatedTrackIds = generationStatusByTrackId.keys
             val rawImportantTracks = subtitleTracks.filter { it.id in importantTrackIds && it.id !in generatedTrackIds }

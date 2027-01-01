@@ -391,12 +391,101 @@ internal fun SelectableTrackItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (metadataTags.isNotEmpty()) {
+                        val hasLeadingAiChip = translationStatus is TrackTranslationStatus.Completed ||
+                            (generationStatus is TrackGenerationStatus.Completed && generationStatus.languageLabel.isNotBlank()) ||
+                            generationStatus is TrackGenerationStatus.Generating
+                        if (metadataTags.isNotEmpty() || hasLeadingAiChip) {
                             Row(
                                 modifier = Modifier.padding(top = 3.dp),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Leading icon + language/status chip FIRST (same compact pill style as metadata tags)
+                                if (translationStatus is TrackTranslationStatus.Completed) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(AccentSkyBlue.copy(alpha = 0.16f))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        StyledIcon(
+                                            drawableRes = R.drawable.viaura_aitranslate,
+                                            contentDescription = null,
+                                            tint = AccentSkyBlue,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = translationStatus.languageLabel,
+                                            color = AccentSkyBlue,
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                if (generationStatus is TrackGenerationStatus.Completed && generationStatus.languageLabel.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(AccentSkyBlue.copy(alpha = 0.16f))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        StyledIcon(
+                                            drawableRes = R.drawable.viaura_generate_subtitle,
+                                            contentDescription = null,
+                                            tint = AccentSkyBlue,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = generationStatus.languageLabel,
+                                            color = AccentSkyBlue,
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                } else if (generationStatus is TrackGenerationStatus.Generating) {
+                                    val genChipText = when {
+                                        generationStatus.isFinalizing -> "Finalizing..."
+                                        generationStatus.languageLabel.isNotBlank() && generationStatus.etaSeconds != null -> {
+                                            val eta = generationStatus.etaSeconds
+                                            val etaTxt = if (eta >= 60) "${eta / 60}m ${eta % 60}s" else "${eta}s"
+                                            "${generationStatus.languageLabel} • ~$etaTxt"
+                                        }
+                                        generationStatus.languageLabel.isNotBlank() -> generationStatus.languageLabel
+                                        else -> "Generating..."
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(AccentSkyBlue.copy(alpha = 0.16f))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        StyledIcon(
+                                            drawableRes = R.drawable.viaura_generate_subtitle,
+                                            contentDescription = null,
+                                            tint = AccentSkyBlue,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = genChipText,
+                                            color = AccentSkyBlue,
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
                                 metadataTags.forEach { tag ->
                                     val isSelection = tag == "Primary" || tag == "Secondary"
                                     Text(
@@ -416,68 +505,6 @@ internal fun SelectableTrackItem(
                                         maxLines = 1
                                     )
                                 }
-                            }
-                        }
-                        // Completed AI translation: translate icon + [Language] tag under the title.
-                        if (translationStatus is TrackTranslationStatus.Completed) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_aitranslate,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "[${translationStatus.languageLabel}]",
-                                    color = AccentSkyBlue,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-                        if (generationStatus is TrackGenerationStatus.Completed && generationStatus.languageLabel.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_generate_subtitle,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "[${generationStatus.languageLabel}]",
-                                    color = AccentSkyBlue,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        } else if (generationStatus is TrackGenerationStatus.Generating) {
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StyledIcon(
-                                    drawableRes = R.drawable.viaura_generate_subtitle,
-                                    contentDescription = null,
-                                    tint = AccentSkyBlue,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = when {
-                                        generationStatus.isFinalizing -> "Finalizing..."
-                                        generationStatus.languageLabel.isNotBlank() && generationStatus.etaSeconds != null -> {
-                                            val eta = generationStatus.etaSeconds
-                                            val etaTxt = if (eta >= 60) "${eta / 60}m ${eta % 60}s" else "${eta}s"
-                                            "${generationStatus.languageLabel} • ~$etaTxt left"
-                                        }
-                                        generationStatus.languageLabel.isNotBlank() -> "Generating • ${generationStatus.languageLabel}"
-                                        else -> "Generating..."
-                                    },
-                                    color = AccentSkyBlue,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                )
                             }
                         }
                     }

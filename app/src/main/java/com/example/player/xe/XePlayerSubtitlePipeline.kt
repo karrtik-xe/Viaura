@@ -462,6 +462,14 @@ internal fun ViauraPlayerController.setSubtitlePositionImpl(position: Double) {
     }
 }
 
+internal fun ViauraPlayerController.setSecondarySubtitlePositionImpl(position: Double) {
+    val clamped = position.coerceIn(0.0, 50.0)
+    val linePos = (100.0 - clamped).coerceIn(50.0, 100.0)
+    engineView?.let { v ->
+        v.secondaryAssHandler.setLinePosition(linePos)
+    }
+}
+
 internal fun ViauraPlayerController.applySubtitleSettingsImpl(
     autoLoadExternal: Boolean,
     overrideAssSsa: Boolean,

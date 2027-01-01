@@ -48,6 +48,7 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
         }
     }
 
+    val secondarySubPosState = remember { androidx.compose.runtime.mutableFloatStateOf(12f) }
     val subtitleAiOverlayState = SubtitleAiOverlayState(
         translationStatusByTrackId = state.translationStatusByTrackId,
         generationStatusByTrackId = state.generationStatusByTrackId,
@@ -71,7 +72,18 @@ internal fun VideoPlayerOverlayHost(state: VideoPlayerScreenState) {
         onImportSubtitle = @DontMemoize { state.showSubtitleFileTree = true },
         onPasteSubtitle = @DontMemoize { state.handlePasteSubtitleFromClipboard() },
         onImportAudio = @DontMemoize { state.showAudioFileTree = true },
-        onSelectSubtitleFile = @DontMemoize { state.handleImportSubtitleFile(it) }
+        onSelectSubtitleFile = @DontMemoize { state.handleImportSubtitleFile(it) },
+        hasSecondarySubtitle = state.realSubtitleTracks.any { it.id == controller.secondarySubtitleTrackId.value } ||
+            controller.secondarySubtitleTrackId.value > 0,
+        secondarySubtitlePosition = secondarySubPosState.floatValue,
+        onSecondarySubtitlePositionChange = { pos ->
+            val clamped = pos.coerceIn(0f, 50f)
+            secondarySubPosState.floatValue = clamped
+            controller.setSecondarySubtitlePosition(clamped.toDouble())
+        },
+        onStepFrameExact = @DontMemoize { deltaMs ->
+            controller.stepFrameExact(deltaMs)
+        }
     )
 
     CompositionLocalProvider(LocalSubtitleAiOverlayState provides subtitleAiOverlayState) {

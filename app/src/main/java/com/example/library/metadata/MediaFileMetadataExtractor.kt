@@ -524,11 +524,15 @@ object MediaMetadataExtractor {
             }
         }
         if (displayName.isNotBlank()) {
+            val res4k = Regex("""(?:^|[\s._\-\[\(])(4k|2160p|uhd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+            val res1080 = Regex("""(?:^|[\s._\-\[\(])(1080p|fhd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+            val res720 = Regex("""(?:^|[\s._\-\[\(])(720p|hd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+            val res480 = Regex("""(?:^|[\s._\-\[\(])(480p|sd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
             return when {
-                displayName.contains("4k", ignoreCase = true) || displayName.contains("2160p", ignoreCase = true) -> "4K"
-                displayName.contains("1080p", ignoreCase = true) || displayName.contains("1080", ignoreCase = true) -> "1080p"
-                displayName.contains("720p", ignoreCase = true) -> "720p"
-                displayName.contains("480p", ignoreCase = true) -> "480p"
+                res4k.containsMatchIn(displayName) -> "4K"
+                res1080.containsMatchIn(displayName) -> "1080p"
+                res720.containsMatchIn(displayName) -> "720p"
+                res480.containsMatchIn(displayName) -> "480p"
                 else -> ""
             }
         }

@@ -201,11 +201,15 @@ object VideoFolderScanner {
                             else -> "${width}x${height}"
                         }
                     } else {
+                        val res4k = Regex("""(?:^|[\s._\-\[\(])(4k|2160p|uhd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+                        val res1080 = Regex("""(?:^|[\s._\-\[\(])(1080p|fhd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+                        val res720 = Regex("""(?:^|[\s._\-\[\(])(720p|hd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
+                        val res480 = Regex("""(?:^|[\s._\-\[\(])(480p|sd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
                         when {
-                            name.contains("4k", ignoreCase = true) || name.contains("2160p", ignoreCase = true) -> "4K"
-                            name.contains("1080p", ignoreCase = true) || name.contains("1080", ignoreCase = true) -> "1080p"
-                            name.contains("720p", ignoreCase = true) -> "720p"
-                            name.contains("480p", ignoreCase = true) -> "480p"
+                            res4k.containsMatchIn(name) -> "4K"
+                            res1080.containsMatchIn(name) -> "1080p"
+                            res720.containsMatchIn(name) -> "720p"
+                            res480.containsMatchIn(name) -> "480p"
                             else -> ""
                         }
                     }

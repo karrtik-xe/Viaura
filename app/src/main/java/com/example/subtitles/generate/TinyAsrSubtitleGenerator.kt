@@ -89,8 +89,8 @@ object TinyAsrSubtitleGenerator {
             .replace(Regex("""[\\/:*?"<>|]"""), "_")
             .trim()
             .ifBlank { "generated_subtitle" }
-        // Native .ass enables Top ({\an8}) placement for quiet/background voices & Bottom ({\an2}) for normal/loud!
-        return File(generatedSubtitlesDir(context), "$base.ass")
+        // Standard .srt with {\an8} tag for quiet/background/crowd speech (renders cleanly on TOP in Viaura!)
+        return File(generatedSubtitlesDir(context), "$base.srt")
     }
 
     fun cleanVideoBaseName(videoDisplayName: String): String =
@@ -285,18 +285,19 @@ object TinyAsrSubtitleGenerator {
                 onDurationKnown = { durMs ->
                     if (durMs > 0L) knownTotalDurationMs = maxOf(knownTotalDurationMs, durMs)
                 },
-                onRawRmsFrame = { rms ->
-                    srtBuilder.recordRmsFrame(rms)
+                onRawRmsFrame = { rawRms, speechBandRms ->
+                    srtBuilder.recordRmsFrame(rawRms, speechBandRms)
                 },
                 onChunk = { pcm, count, currentAudioPtsMs, extractorDurationMs ->
                     currentCoroutineContext().ensureActive()
                     val wordsJson = TinyAsrNative.nativeFilePush(fileHandle, pcm, 0, count)
                     val gotNewWords = srtBuilder.appendWordsJson(wordsJson)
 
-                    // Strictly monotonic percentage based ONLY on REAL video audio processed / total video length!
+                    // Pass 1 maps strictly monotonically 0% -> 90% based on real audio PTS / total video length.
+                    // (90% -> 99% is reserved for Pass 2 missing-dialogue gap recovery!)
                     val effectiveTotalMs = maxOf(knownTotalDurationMs, extractorDurationMs)
                     val rawPct = if (effectiveTotalMs > 0L) {
-                        ((currentAudioPtsMs * 100L) / effectiveTotalMs).toInt().coerceIn(0, 99)
+                        ((currentAudioPtsMs * 90L) / effectiveTotalMs).toInt().coerceIn(0, 90)
                     } else {
                         0
                     }
@@ -307,7 +308,7 @@ object TinyAsrSubtitleGenerator {
                     val hasNewFinalCues = srtBuilder.finalizedCueCount > lastFlushedFinalCues
                     var flushed = false
                     if (gotNewWords && (!wroteAnyRealSub || (hasNewFinalCues && now - lastFlushMs >= 2000L))) {
-                        flushed = srtBuilder.writeAtomic(request.targetOutputFile, title = baseName)
+                        flushed = srtBuilder.writeAtomic(request.targetOutputFile)
                         if (flushed) {
                             wroteAnyRealSub = true
                             lastFlushMs = now
@@ -335,13 +336,55 @@ object TinyAsrSubtitleGenerator {
             )
 
             currentCoroutineContext().ensureActive()
-            onProgress(99, null, langLabel, srtBuilder.cueCount, true, false)
-
             val tailJson = TinyAsrNative.nativeFileFinish(fileHandle)
             srtBuilder.appendWordsJson(tailJson)
             srtBuilder.finalizeAll()
+            TinyAsrNative.nativeFileFree(fileHandle)
+            fileHandle = 0L
 
-            val finalOk = srtBuilder.writeAtomic(request.targetOutputFile, title = baseName)
+            // ---- Pass 2 (90% -> 99%): Re-check missed blank gaps with strong speech-band boost ----
+            val gaps = srtBuilder.findMissingSpeechGaps(knownTotalDurationMs)
+            if (gaps.isNotEmpty()) {
+                for ((idx, gap) in gaps.withIndex()) {
+                    currentCoroutineContext().ensureActive()
+                    val gapPct = 90 + (((idx + 1) * 9) / gaps.size).coerceIn(0, 9)
+                    onProgress(maxOf(maxSeenPercent, gapPct), null, langLabel, srtBuilder.cueCount, true, false)
+                    maxSeenPercent = maxOf(maxSeenPercent, gapPct)
+
+                    val winPcm = TinyAsrAudioExtractor.extractBoostedSpeechWindow(
+                        context = context,
+                        path = request.videoPath,
+                        uri = request.videoUri,
+                        headers = request.requestHeaders,
+                        preferredAudioOrdinal = request.selectedAudioOrdinal,
+                        preferredLanguage = request.selectedAudioLanguage,
+                        windowStartMs = gap.startMs,
+                        windowEndMs = gap.endMs
+                    )
+                    if (winPcm.isEmpty()) continue
+
+                    val gapHandle = TinyAsrNative.nativeFileNew(
+                        modelHandle = modelHandle,
+                        lang = chosenLangCode,
+                        beam = request.beamWidth.coerceIn(1, 8),
+                        contextTitle = contextHint.ifBlank { null }
+                    )
+                    if (gapHandle == 0L) continue
+                    try {
+                        val pushWords = TinyAsrNative.nativeFilePush(gapHandle, winPcm, 0, winPcm.size)
+                        val finWords = TinyAsrNative.nativeFileFinish(gapHandle)
+                        val winStartSec = gap.startMs / 1000.0
+                        srtBuilder.mergeRecoveredWords(pushWords, winStartSec)
+                        srtBuilder.mergeRecoveredWords(finWords, winStartSec)
+                    } finally {
+                        try { TinyAsrNative.nativeFileFree(gapHandle) } catch (_: Throwable) {}
+                    }
+                }
+            } else {
+                onProgress(99, null, langLabel, srtBuilder.cueCount, true, false)
+            }
+
+            val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
             if (!finalOk && !wroteAnyRealSub) {
                 return@withContext Result.failure(
                     IllegalStateException("No clear speech detected in this audio track.")

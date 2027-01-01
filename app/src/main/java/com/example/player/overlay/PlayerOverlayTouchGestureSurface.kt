@@ -51,6 +51,7 @@ internal fun BoxScope.PlayerOverlayTouchGestureSurface(
     props: VideoPlayerOverlayProps,
     state: VideoPlayerOverlayState
 ) {
+        val subtitleAiBridge by androidx.compose.runtime.rememberUpdatedState(LocalSubtitleAiOverlayState.current)
         // -------------------------------------------------------------
         // DEDICATED BACKGROUND GESTURE SURFACE
         // Sits behind controls; unconsumed touches on the video surface
@@ -169,18 +170,30 @@ internal fun BoxScope.PlayerOverlayTouchGestureSurface(
                         }
 
                         val isStartInsideVideo = startPos.x in videoRect.left..videoRect.right && startPos.y in videoRect.top..videoRect.bottom
-                        // Approximate on-screen band of the subtitle text (xe sub-pos: 0 = top, 100 = bottom of the video).
-                        // Touches that start inside it belong to the subtitle gestures; everything else keeps the video gestures.
+                        // Approximate on-screen band of the primary (bottom) and secondary (top) subtitle text.
+                        // xe sub-pos: 0 = top, 50 = middle, 99.5 = bottom of the video.
                         val subBottomY = videoRect.top + videoRect.height * (state.updatedSubtitlePosition.coerceIn(0f, 150f) / 100f) - videoRect.height * 0.02f
                         val subBandTop = subBottomY - videoRect.height * 0.20f * state.updatedSubtitleScale.coerceIn(0.5f, 1.6f)
                         val subBandBottom = subBottomY + videoRect.height * 0.07f
-                        val startedOnSubtitle = state.updatedHasActiveSubtitle && isStartInsideVideo && startPos.y in subBandTop..subBandBottom
+                        val startedOnPrimarySubtitle = state.updatedHasActiveSubtitle && isStartInsideVideo && startPos.y in subBandTop..subBandBottom
+
+                        val secPos = subtitleAiBridge.secondarySubtitlePosition.coerceIn(0f, 50f)
+                        val secCenterY = videoRect.top + videoRect.height * (secPos / 100f)
+                        val secBandTop = (secCenterY - videoRect.height * 0.08f).coerceAtLeast(videoRect.top)
+                        val secBandBottom = (secCenterY + videoRect.height * 0.14f).coerceAtMost(videoRect.top + videoRect.height * 0.56f)
+                        val startedOnSecondarySubtitle = subtitleAiBridge.hasSecondarySubtitle &&
+                            isStartInsideVideo &&
+                            !startedOnPrimarySubtitle &&
+                            startPos.y in secBandTop..secBandBottom
+
+                        val startedOnSubtitle = startedOnPrimarySubtitle || startedOnSecondarySubtitle
+                        val draggingSecondary = startedOnSecondarySubtitle
                         val subtitleDragEnabled = props.holdDragMovesSubtitlesEnabled && startedOnSubtitle
-                        val subtitleSeekEnabled = props.swipeOnSubtitleSeeksCuesEnabled && startedOnSubtitle
+                        val subtitleSeekEnabled = props.swipeOnSubtitleSeeksCuesEnabled && startedOnPrimarySubtitle
                         val subtitleSeekStepPx = 72.dp.toPx()
                         val subtitleVideoH = videoRect.height.coerceAtLeast(1f)
-                        var subtitleDragStartPos = state.updatedSubtitlePosition
-                        var subtitleDragLastPos = state.updatedSubtitlePosition
+                        var subtitleDragStartPos = if (draggingSecondary) secPos else state.updatedSubtitlePosition
+                        var subtitleDragLastPos = subtitleDragStartPos
                         var subtitleDragMoved = false
                         var subtitleSeekSteps = 0
                         // Everything under the progress slider counts as "below the seek bar". Falls back to the
@@ -419,9 +432,13 @@ internal fun BoxScope.PlayerOverlayTouchGestureSurface(
                                         lockMode = GestureLockMode.SUBTITLE_SEEK
                                         AppHaptics.performGestureThreshold(state.view, state.haptic)
                                     } else if (subtitleDragEnabled && absY >= absX && System.currentTimeMillis() - startTime >= 250L) {
-                                        // Long press on the subtitle + vertical drag: move the subtitle (works in every screen zone)
+                                        // Long press on primary (bottom) or secondary (top) subtitle + vertical drag
                                         lockMode = GestureLockMode.SUBTITLE_DRAG
-                                        subtitleDragStartPos = state.updatedSubtitlePosition.coerceAtMost(com.example.ui.components.SUBTITLE_BOTTOM_POSITION)
+                                        subtitleDragStartPos = if (draggingSecondary) {
+                                            subtitleAiBridge.secondarySubtitlePosition.coerceIn(0f, 50f)
+                                        } else {
+                                            state.updatedSubtitlePosition.coerceAtMost(com.example.ui.components.SUBTITLE_BOTTOM_POSITION)
+                                        }
                                         subtitleDragLastPos = subtitleDragStartPos
                                         AppHaptics.performGestureThreshold(state.view, state.haptic)
                                     } else if (isStartInLeft) {
@@ -543,14 +560,22 @@ internal fun BoxScope.PlayerOverlayTouchGestureSurface(
                                         }
                                     }
                                     GestureLockMode.SUBTITLE_DRAG -> {
-                                        // Absolute from the start of the drag (no stale state, no accumulated rounding):
-                                        // the subtitle follows the finger 1:1. Bottom limit keeps it from disappearing off screen.
-                                        val newPos = (subtitleDragStartPos + totalDragY / subtitleVideoH * 100f)
-                                            .coerceIn(0f, com.example.ui.components.SUBTITLE_BOTTOM_POSITION)
-                                        if (kotlin.math.abs(newPos - subtitleDragLastPos) >= 0.05f) {
-                                            subtitleDragLastPos = newPos
-                                            subtitleDragMoved = true
-                                            state.updatedOnSubtitlePositionChange(newPos)
+                                        if (draggingSecondary) {
+                                            val newSecPos = (subtitleDragStartPos + totalDragY / subtitleVideoH * 100f)
+                                                .coerceIn(0f, 50f)
+                                            if (kotlin.math.abs(newSecPos - subtitleDragLastPos) >= 0.05f) {
+                                                subtitleDragLastPos = newSecPos
+                                                subtitleDragMoved = true
+                                                subtitleAiBridge.onSecondarySubtitlePositionChange?.invoke(newSecPos)
+                                            }
+                                        } else {
+                                            val newPos = (subtitleDragStartPos + totalDragY / subtitleVideoH * 100f)
+                                                .coerceIn(0f, com.example.ui.components.SUBTITLE_BOTTOM_POSITION)
+                                            if (kotlin.math.abs(newPos - subtitleDragLastPos) >= 0.05f) {
+                                                subtitleDragLastPos = newPos
+                                                subtitleDragMoved = true
+                                                state.updatedOnSubtitlePositionChange(newPos)
+                                            }
                                         }
                                         if (state.areControlsVisible) state.lastInteractionTime = System.currentTimeMillis()
                                         change.consume()

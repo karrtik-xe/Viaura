@@ -121,12 +121,16 @@ data class VideoFolder(
     val maxResolution: String
         get() {
             val allVids = getAllVideos()
+            if (allVids.isEmpty()) return ""
+            // Strictly trust extracted real resolution metadata (never loose substring matching like "64kbps" -> "4K"!)
+            val res4k = Regex("""(?:^|[\s._\-\[\(])(4k|2160p|uhd)(?:$|[\s._\-\]\)])""", RegexOption.IGNORE_CASE)
             return when {
-                allVids.any { it.resolution.contains("4k", true) || it.displayName.contains("4k", true) || it.displayName.contains("2160", true) } -> "4K"
-                allVids.any { it.resolution.contains("1080", true) || it.displayName.contains("1080", true) } -> "1080p"
-                allVids.any { it.resolution.contains("720", true) || it.displayName.contains("720", true) } -> "720p"
-                allVids.any { it.resolution.contains("480", true) || it.displayName.contains("480", true) } -> "480p"
-                else -> "1080p"
+                allVids.any { it.resolution.equals("4K", true) || it.resolution.contains("2160", true) ||
+                    (it.resolution.isBlank() && res4k.containsMatchIn(it.displayName)) } -> "4K"
+                allVids.any { it.resolution.contains("1080", true) } -> "1080p"
+                allVids.any { it.resolution.contains("720", true) } -> "720p"
+                allVids.any { it.resolution.contains("480", true) } -> "480p"
+                else -> allVids.firstOrNull { it.resolution.isNotBlank() }?.resolution ?: ""
             }
         }
 

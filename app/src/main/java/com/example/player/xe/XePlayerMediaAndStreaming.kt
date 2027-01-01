@@ -809,6 +809,33 @@ internal fun ViauraPlayerController.seekToImpl(timeMs: Long) {
     }
 }
 
+internal fun ViauraPlayerController.stepFrameExactImpl(deltaMs: Long) {
+    // Always bypass rapidScrub & force EXACT seeking so ±1 frame stepping for screenshots snaps accurately every tap!
+    mainHandler.post {
+        val p = exoPlayer ?: return@post
+        if (p.isPlaying) {
+            p.pause()
+            _isPlaying.value = false
+        }
+        val dur = p.duration.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET } ?: Long.MAX_VALUE
+        val target = (p.currentPosition.coerceAtLeast(0L) + deltaMs).coerceIn(0L, dur)
+        _currentPositionMs.value = target
+        _eofReached.value = false
+        p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+        p.seekTo(target)
+        engineView?.let { v ->
+            v.resetGlTemporalHistory()
+            v.primaryAssHandler.onSeekDiscontinuity(target)
+            v.secondaryAssHandler.onSeekDiscontinuity(target)
+        }
+        if (externalSupTrackId > 0 && (externalSupTrackId == selectedPrimarySubId || externalSupTrackId == selectedSecondarySubId)) {
+            lastSupWindowIdx = -2
+            tickExternalSupOverlay(target)
+        }
+        tickImageHub(target)
+    }
+}
+
 internal fun ViauraPlayerController.setVolumeImpl(volume: Int) {
     currentVolumeLevel = volume.coerceIn(0, 100)
     mainHandler.post {

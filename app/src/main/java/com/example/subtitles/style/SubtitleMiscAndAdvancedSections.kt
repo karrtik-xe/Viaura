@@ -399,8 +399,8 @@ private fun DetailedSwitchRow(
     }
 }
 
-/** Lowest allowed subtitle position (xe sub-pos, 100 = very bottom edge). Slightly above 100 so the subtitle never vanishes. */
-const val SUBTITLE_BOTTOM_POSITION = 94f
+/** Lowest allowed subtitle position (xe sub-pos, 100 = very bottom edge). Just above 100 so it reaches low without vanishing. */
+const val SUBTITLE_BOTTOM_POSITION = 99.5f
 
 /** xe sub-pos -> slider percent (0% = bottom limit, 100% = top). */
 fun subtitlePositionToSlider(position: Float): Float =

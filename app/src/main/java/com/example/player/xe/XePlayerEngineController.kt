@@ -342,6 +342,7 @@ class ViauraPlayerController {
     fun pause() = pauseImpl()
     fun setPreciseSeekingEnabled(enabled: Boolean) { preciseSeekingEnabled = enabled }
     fun seekTo(timeMs: Long) = seekToImpl(timeMs)
+    fun stepFrameExact(deltaMs: Long) = stepFrameExactImpl(deltaMs)
     fun seekToAdjacentSubtitle(forward: Boolean) = seekToAdjacentSubtitleImpl(forward)
     fun seekToChapter(chapter: PlayerVideoChapter) = seekToChapterImpl(chapter)
     fun setVolume(volume: Int) = setVolumeImpl(volume)
@@ -430,6 +431,7 @@ class ViauraPlayerController {
 
     fun setSubtitleScale(scale: Double) = setSubtitleScaleImpl(scale)
     fun setSubtitlePosition(position: Double) = setSubtitlePositionImpl(position)
+    fun setSecondarySubtitlePosition(position: Double) = setSecondarySubtitlePositionImpl(position)
 
     fun applySubtitleAppearance(
         bold: Boolean,
