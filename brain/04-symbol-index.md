@@ -3,7 +3,7 @@
 > **AUTO-GENERATED** by `brain/tools/gen_symbol_index.py`. Never hand-edit this file.
 > Paths are relative to `app/src/main/java/com/example/` (packed zip entries are marked).
 
-Total top-level declarations indexed: **2607**
+Total top-level declarations indexed: **2608**
 
 | Symbol | Kind | Visibility | Package | File | Lines |
 |---|---|---|---|---|---:|
@@ -56,7 +56,7 @@ Total top-level declarations indexed: **2607**
 | `AgentHostHooks` | class | public | `com.example.agent` | `agent/ViauraAgentActionExecutor.kt` | 782 |
 | `AgentInChatCallBar` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentOverlays.kt` | 367 |
 | `AgentMessage` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
-| `AgentMessageBubble` | fun | private | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 669 |
+| `AgentMessageBubble` | fun | private | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 674 |
 | `AgentModelPickerPanel` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentOverlays.kt` | 367 |
 | `AgentOnlineResult` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
 | `AgentOnlineVideoDownloads` | fun | internal | `com.example.ui.components` | `online/ui/OnlineVideoAgentDownload.kt` | 60 |
@@ -2288,18 +2288,19 @@ Total top-level declarations indexed: **2607**
 | `ViauraAgentCallButtons` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentCallButtons.kt` | 95 |
 | `ViauraAgentCallOverlay` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 251 |
 | `ViauraAgentChatStore` | object | internal | `com.example.agent` | `agent/ViauraAgentChatStore.kt` | 181 |
-| `ViauraAgentClient` | object | internal | `com.example.agent` | `agent/ViauraAgentClient.kt` | 313 |
-| `ViauraAgentCommandRunner` | object | internal | `com.example.agent` | `agent/ViauraAgentCommandRunner.kt` | 215 |
-| `ViauraAgentController` | object | public | `com.example.agent` | `agent/ViauraAgentController.kt` | 664 |
+| `ViauraAgentClient` | object | internal | `com.example.agent` | `agent/ViauraAgentClient.kt` | 305 |
+| `ViauraAgentCommandRunner` | object | internal | `com.example.agent` | `agent/ViauraAgentCommandRunner.kt` | 251 |
+| `ViauraAgentController` | object | public | `com.example.agent` | `agent/ViauraAgentController.kt` | 670 |
 | `ViauraAgentDownloadDirector` | object | public | `com.example.agent` | `agent/ViauraAgentDownloadDirector.kt` | 53 |
-| `ViauraAgentFabButton` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentFabButton.kt` | 76 |
-| `ViauraAgentScreenShare` | object | internal | `com.example.agent` | `agent/ViauraAgentScreenShare.kt` | 320 |
-| `ViauraAgentSheet` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 669 |
+| `ViauraAgentFabButton` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentFabButton.kt` | 69 |
+| `ViauraAgentScreenShare` | object | internal | `com.example.agent` | `agent/ViauraAgentScreenShare.kt` | 328 |
+| `ViauraAgentSheet` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAgentSheet.kt` | 674 |
 | `ViauraAgentUiState` | class | public | `com.example.agent` | `agent/ViauraAgentModels.kt` | 122 |
-| `ViauraAgentVoiceCommands` | object | internal | `com.example.agent` | `agent/ViauraAgentVoiceCommands.kt` | 244 |
-| `ViauraAgentVoiceEngine` | class | internal | `com.example.agent` | `agent/ViauraAgentVoiceEngine.kt` | 257 |
+| `ViauraAgentVoiceCommands` | object | internal | `com.example.agent` | `agent/ViauraAgentVoiceCommands.kt` | 247 |
+| `ViauraAgentVoiceEngine` | class | internal | `com.example.agent` | `agent/ViauraAgentVoiceEngine.kt` | 286 |
 | `ViauraAgyTranscriber` | class | internal | `com.example.agent` | `agent/ViauraAgyTranscriber.kt` | 236 |
-| `ViauraAgyVoiceCall` | class | internal | `com.example.agent` | `agent/ViauraAgyVoiceCall.kt` | 527 |
+| `ViauraAgyVoiceCall` | class | internal | `com.example.agent` | `agent/ViauraAgyVoiceCall.kt` | 567 |
+| `ViauraAiIcon` | fun | internal | `com.example.ui.components` | `agent/ui/ViauraAiIcon.kt` | 55 |
 | `ViauraCallDock` | object | internal | `com.example.ui.components` | `agent/ui/ViauraAgentMiniCallBar.kt` | 251 |
 | `ViauraDns` | object | public | `com.example.util.network` | `network/DohDnsResolver.kt` | 301 |
 | `ViauraExpressiveLoadingIndicator` | fun | public | `com.example.ui.components` | `glass/LiquidPullRefreshIndicator.kt` | 661 |

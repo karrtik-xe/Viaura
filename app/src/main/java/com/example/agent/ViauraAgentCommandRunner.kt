@@ -15,12 +15,26 @@ import kotlinx.coroutines.withContext
  * Entry point: ViauraAgentController. Documented in: brain/categories/settings.md.
  */
 internal object ViauraAgentCommandRunner {
-    private const val NOT_SEEING = "अभी screen capture नहीं हो रहा। Screen share बटन दबाकर permission दीजिए।"
+    private const val NOT_SEEING = "अभी screen capture नहीं हो रहा। Screen share बटन दबाकर permission दीजिए। Viaura के बाहर की screen के लिए बोलिए \"पूरी screen share करो\"।"
     private const val OFF = "Screen share off कर दिया है।"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var lastKey = ""
     private var lastAt = 0L
+    private var lastOwn = false
+    @Volatile private var frameTurn = 0
+
+    /** Side-effect free guess on a half-heard sentence: will the app answer this itself? */
+    fun willAnswer(text: String): Boolean {
+        val commands = ViauraAgentVoiceCommands.parse(text)
+        if (commands.any {
+                it !is ViauraAgentVoiceCommands.Command.Setting && it !is ViauraAgentVoiceCommands.Command.Download
+            }
+        ) return true
+        if (commands.isNotEmpty()) return false
+        return isScreenTranslate(text) || ViauraAgentController.state.value.isScreenShareOn &&
+            (ViauraAgentVoiceCommands.looksLikeScreenQuestion(text) || ViauraAgentVoiceCommands.looksLikeAction(text))
+    }
 
     /** Returns true when the app answers by itself, so the live voice model should stay quiet for this turn. */
     fun onSpokenSentence(app: Context, text: String): Boolean {
@@ -29,7 +43,7 @@ internal object ViauraAgentCommandRunner {
         val commands = ViauraAgentVoiceCommands.parse(text)
         val key = commands.toString()
         // the voice server can repeat a sentence while it is still growing
-        if (commands.isNotEmpty() && key == lastKey && now - lastAt < 4000L) return false
+        if (commands.isNotEmpty() && key == lastKey && now - lastAt < 4000L) return lastOwn
         if (commands.isNotEmpty()) { lastKey = key; lastAt = now }
 
         val shareOn = ViauraAgentController.state.value.isScreenShareOn
@@ -50,6 +64,7 @@ internal object ViauraAgentCommandRunner {
         } else if (needsAgent) {
             scope.launch { runThroughAgent(app, text) }
         }
+        if (commands.isNotEmpty()) lastOwn = ownVoice
         return ownVoice
     }
 
@@ -141,27 +156,48 @@ internal object ViauraAgentCommandRunner {
     }
 
     private fun answerAboutFrame(app: Context, question: String) {
-        ViauraAgentScreenShare.captureVideoFrame { frame ->
-            if (frame == null) { say(app, NOT_SEEING); return@captureVideoFrame }
-            scope.launch {
-                runCatching {
-                    val hostCtx = ViauraAgentActionExecutor.buildContextSnippet(app, ViauraAgentController.host())
-                    val modelId = ViauraAgentController.state.value.selectedModelId.ifBlank {
-                        AntigravityHubClient.pickFastestModel(AntigravityHubClient.ui.value.models)?.id.orEmpty()
-                    }
-                    ViauraAgentClient.askAboutScreen(app, frame, question, hostCtx, modelId)
-                }.onSuccess { reply ->
-                    if (!ViauraAgentController.state.value.isScreenShareOn && !isScreenTranslate(question)) return@onSuccess
-                    if (ViauraAgentController.state.value.isCallActive) ViauraAgentController.expandCallToChat()
-                    val hasActions = (reply.actions?.length() ?: 0) > 0
-                    if (hasActions) {
-                        ViauraAgentController.runActions(app, reply)
-                        ViauraAgentController.speakAloud(reply.replyText)
-                    } else {
-                        say(app, reply.replyText)
-                    }
-                }.onFailure { say(app, "Screen का जवाब नहीं मिला: ${it.message.orEmpty().take(80)}") }
+        val turn = ++frameTurn
+        scope.launch {
+            val state = ViauraAgentController.state.value
+            // during a call the chat sheet would hide what the user is asking about: tuck it away first
+            if (state.isCallActive && state.showAgentSheet && ViauraAgentScreenShare.isActive()) {
+                ViauraAgentController.minimizeCall()
+                delay(600L)
             }
+            ViauraAgentScreenShare.captureVideoFrame { frame ->
+                if (turn != frameTurn) return@captureVideoFrame
+                if (frame == null) { say(app, NOT_SEEING); return@captureVideoFrame }
+                askAboutPicture(app, question, frame, turn)
+            }
+        }
+    }
+
+    private fun askAboutPicture(app: Context, question: String, frame: ByteArray, turn: Int) {
+        scope.launch {
+            runCatching {
+                val recent = ViauraAgentController.state.value.activeSession?.messages.orEmpty().takeLast(6)
+                    .joinToString("\n") { "${it.role.name}: ${it.text.take(200)}" }
+                val hostCtx = ViauraAgentActionExecutor.buildContextSnippet(app, ViauraAgentController.host()) +
+                    "\nRecent conversation:\n" + recent
+                val modelId = ViauraAgentController.state.value.selectedModelId.ifBlank {
+                    AntigravityHubClient.pickFastestModel(AntigravityHubClient.ui.value.models)?.id.orEmpty()
+                }
+                ViauraAgentClient.askAboutScreen(app, frame, question, hostCtx, modelId)
+            }.onSuccess { reply ->
+                // a newer question replaced this one
+                if (turn != frameTurn) return@onSuccess
+                if (!ViauraAgentController.state.value.isScreenShareOn && !isScreenTranslate(question)) return@onSuccess
+                // long translations are for reading, everything else is spoken without covering the screen
+                if (isScreenTranslate(question) && ViauraAgentController.state.value.isCallActive) {
+                    ViauraAgentController.expandCallToChat()
+                }
+                val hasActions = (reply.actions?.length() ?: 0) > 0
+                if (hasActions && ViauraAgentController.runActions(app, reply)) {
+                    ViauraAgentController.speakAloud(reply.replyText)
+                } else {
+                    say(app, reply.replyText)
+                }
+            }.onFailure { if (turn == frameTurn) say(app, "Screen का जवाब नहीं मिला: ${it.message.orEmpty().take(80)}") }
         }
     }
 

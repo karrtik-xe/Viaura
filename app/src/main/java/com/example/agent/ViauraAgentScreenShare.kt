@@ -26,6 +26,7 @@ import com.example.ai.AntigravityForegroundService
 import com.example.ai.AntigravityHubClient
 import com.example.player.VideoPlayerEngineView
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 /**
  * Real MediaProjection Screen Share for Viaura AI Agent (shows Android's official permission prompt!).
@@ -52,6 +53,8 @@ internal object ViauraAgentScreenShare {
     @Volatile private var pendingResultCallback: ((Boolean, String) -> Unit)? = null
 
     @Volatile private var lastFrame: ByteArray? = null
+    private val frameLock = Any()
+    private var heldImage: Image? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -140,7 +143,16 @@ internal object ViauraAgentScreenShare {
             val capH = (h * scale).toInt().coerceAtLeast(640) and 0xFFFFFFFE.toInt()
             val dpi = metrics.densityDpi.coerceAtLeast(160)
 
-            val reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2)
+            val reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 3)
+            // Without this the buffers fill up once and every later capture shows an old screen
+            reader.setOnImageAvailableListener({ source ->
+                synchronized(frameLock) {
+                    runCatching { source.acquireLatestImage() }.getOrNull()?.let {
+                        heldImage?.close()
+                        heldImage = it
+                    }
+                }
+            }, mainHandler)
             // Must register callback before createVirtualDisplay on Android 14+
             mp.registerCallback(projectionCallback, mainHandler)
             val vd = mp.createVirtualDisplay(
@@ -182,6 +194,10 @@ internal object ViauraAgentScreenShare {
         lastFrame = null
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
+        synchronized(frameLock) {
+            runCatching { heldImage?.close() }
+            heldImage = null
+        }
         runCatching { imageReader?.close() }
         imageReader = null
         runCatching { projection?.unregisterCallback(projectionCallback) }
@@ -220,30 +236,22 @@ internal object ViauraAgentScreenShare {
         captureViauraFallback(onResult)
     }
 
-    private fun grabProjectionJpeg(): ByteArray? {
-        val reader = imageReader ?: return null
-        var img: Image? = null
-        return runCatching {
-            img = reader.acquireLatestImage() ?: return lastFrame
-            val planes = img!!.planes
-            if (planes.isEmpty()) return null
-            val plane = planes[0]
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * img!!.width
-            val raw = Bitmap.createBitmap(
-                img!!.width + rowPadding / pixelStride,
-                img!!.height,
-                Bitmap.Config.ARGB_8888
-            )
-            raw.copyPixelsFromBuffer(plane.buffer)
-            val cropped = if (raw.width != img!!.width) {
-                Bitmap.createBitmap(raw, 0, 0, img!!.width, img!!.height).also { raw.recycle() }
+    private fun grabProjectionJpeg(): ByteArray? = synchronized(frameLock) {
+        val img = heldImage ?: return@synchronized lastFrame
+        runCatching {
+            val plane = img.planes[0]
+            val paddedWidth = plane.rowStride / plane.pixelStride
+            // the last row may come without padding, so copy into a full sized buffer first
+            val pixels = ByteBuffer.allocate(plane.rowStride * img.height)
+            pixels.put(plane.buffer.duplicate().apply { rewind() })
+            pixels.rewind()
+            val raw = Bitmap.createBitmap(paddedWidth, img.height, Bitmap.Config.ARGB_8888)
+            raw.copyPixelsFromBuffer(pixels)
+            val cropped = if (paddedWidth != img.width) {
+                Bitmap.createBitmap(raw, 0, 0, img.width, img.height).also { raw.recycle() }
             } else raw
             compress(cropped).also { lastFrame = it }
-        }.getOrNull().also {
-            runCatching { img?.close() }
-        }
+        }.getOrNull()
     }
 
     private fun captureViauraFallback(onResult: (ByteArray?) -> Unit) {

@@ -152,9 +152,11 @@ object ViauraAgentController {
         upsertSession(current.copy(title = title, messages = nextMsgs, updatedAtMs = System.currentTimeMillis()))
         if (!interim) persist(app)
         if (isUser && !speakingOwnText) {
-            // a new sentence from the user: the live voice may talk again
-            setQuietVoice(false)
-            if (!interim && ViauraAgentCommandRunner.onSpokenSentence(app, text)) setQuietVoice(true)
+            // Decide already on the interim text, so the live voice is not cut in the middle of its answer later.
+            setQuietVoice(
+                if (interim) ViauraAgentCommandRunner.willAnswer(text)
+                else ViauraAgentCommandRunner.onSpokenSentence(app, text)
+            )
         }
     }
 
@@ -207,8 +209,7 @@ object ViauraAgentController {
 
     /** Speaks an app-made sentence; the call microphone is closed meanwhile so it is not heard back as the user. */
     fun speakAloud(text: String) {
-        // during a live Fola call never switch to the phone's robot voice; the text stays in chat
-        if (_state.value.isCallActive && !usingFallbackCall) return
+        // Fola cannot be given app text or the screen picture, so app-made answers use the phone's voice (never silent)
         val engine = fallbackVoiceEngine ?: return
         val token = ++speakToken
         speakingOwnText = true
@@ -222,9 +223,13 @@ object ViauraAgentController {
                 agyCall?.setAppSpeaking(false)
             }
         }
-        engine.speak(text, "", AgentVoiceStyle.NATURAL, done)
+        engine.speak(text, "", AgentVoiceStyle.NATURAL, _state.value.isCallActive, done)
         // some phones never report the end of speech: open the microphone again anyway
-        scope.launch { delay(2500L + text.length * 110L); done() }
+        scope.launch {
+            delay(4000L + text.length * 110L)
+            while (token == speakToken && engine.isSpeaking()) delay(500L)
+            done()
+        }
     }
 
     fun addAgentNote(app: Context, text: String, chips: List<AgentActionChip> = emptyList()) {
@@ -237,7 +242,7 @@ object ViauraAgentController {
     }
 
     /** Executes the actions of an agent reply that was requested by voice and shows the result in the chat. */
-    internal suspend fun runActions(app: Context, reply: ViauraAgentClient.AgentReply) {
+    internal suspend fun runActions(app: Context, reply: ViauraAgentClient.AgentReply): Boolean {
         val exec = ViauraAgentActionExecutor.executeAll(
             context = app,
             actions = reply.actions,
@@ -246,8 +251,8 @@ object ViauraAgentController {
             onDownloadEnqueued = { _, url -> watchedDownloads.add(url) }
         )
         _state.update { it.copy(statusText = "") }
-        if (exec.chips.isEmpty() && exec.notes.isEmpty()) return
-        val current = _state.value.activeSession ?: return
+        if (exec.chips.isEmpty() && exec.notes.isEmpty()) return false
+        val current = _state.value.activeSession ?: return false
         val msg = AgentMessage(
             id = UUID.randomUUID().toString(),
             role = AgentRole.ASSISTANT,
@@ -260,6 +265,7 @@ object ViauraAgentController {
         liveAgentMsgId = ""
         upsertSession(current.copy(updatedAtMs = System.currentTimeMillis(), messages = current.messages + msg))
         persist(app)
+        return true
     }
 
     fun onPlayerVisibilityChanged(visible: Boolean) {
@@ -440,7 +446,7 @@ object ViauraAgentController {
 
                 if (_state.value.isCallActive && usingFallbackCall) {
                     _state.update { it.copy(callPhase = "speaking", isSpeaking = true) }
-                    fallbackVoiceEngine?.speak(reply.replyText, "", AgentVoiceStyle.NATURAL) {
+                    fallbackVoiceEngine?.speak(reply.replyText, "", AgentVoiceStyle.NATURAL, true) {
                         _state.update { it.copy(isSpeaking = false) }
                         if (_state.value.isCallActive && !_state.value.isCallMuted) listenForFallbackCall(app)
                     }

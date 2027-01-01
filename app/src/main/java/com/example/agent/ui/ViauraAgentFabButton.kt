@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -12,9 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.ui.theme.AccentGradient
 import com.example.ui.theme.AccentPink
 import com.example.ui.theme.AccentSkyBlue
@@ -67,10 +64,6 @@ internal fun ViauraAgentFabButton(
             .testTag("viaura_ai_fab"),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.viaura_ai_icon),
-            contentDescription = "Viaura AI",
-            modifier = Modifier.size(36.dp)
-        )
+        ViauraAiIcon(size = 40.dp)
     }
 }

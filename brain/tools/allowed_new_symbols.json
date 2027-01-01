@@ -3867,6 +3867,10 @@
     {
       "package": "com.example.ui.components",
       "name": "VoiceLiquid"
+    },
+    {
+      "package": "com.example.ui.components",
+      "name": "ViauraAiIcon"
     }
   ],
   "allowed_removed_symbols": [

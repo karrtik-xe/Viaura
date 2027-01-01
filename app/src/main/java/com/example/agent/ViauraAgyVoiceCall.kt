@@ -64,7 +64,11 @@ internal class ViauraAgyVoiceCall(
         private const val PLAY_SLICE_BYTES = 960 // 20ms
         private const val PROTOCOL = "jetski-voice-proto"
         private const val MAX_RECONNECTS = 4
-        private const val LOUD_GAIN = 2.2f
+        private const val LOUD_GAIN = 1.6f
+        private const val PREBUFFER_BYTES = 12_000 // 250ms, hides network jitter
+        private const val PREBUFFER_WAIT_MS = 220L
+        private const val ECHO_TAIL_MS = 250L
+        private const val BARGE_IN_RMS = 0.045 // mic loudness that counts as the user talking over Fola
     }
 
     private val appContext = context.applicationContext
@@ -94,6 +98,7 @@ internal class ViauraAgyVoiceCall(
     @Volatile private var cascadeCreatedFresh = false
     @Volatile private var retriedWithFreshCascade = false
     private var planModel = ""
+    @Volatile private var playingUntil = 0L
     private var prevCallVolume = -1
     private var micThread: Thread? = null
     private var playThread: Thread? = null
@@ -385,10 +390,12 @@ internal class ViauraAgyVoiceCall(
                         .build()
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(max(minBuf, VOICE_RATE * 2 / 5))
+                .setBufferSizeInBytes(max(minBuf, VOICE_RATE)) // 500ms
                 .build()
         }.getOrNull() ?: return
         track = t
+        // Android 12+ waits for a full buffer before (re)starting: short sentence endings would stay silent
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { t.setStartThresholdInFrames(VOICE_RATE / 10) }
         runCatching { t.play() }
         playThread = Thread({
             var level = 0f
@@ -408,6 +415,14 @@ internal class ViauraAgyVoiceCall(
                     continue
                 }
                 val gen = generation
+                if (!speaking) {
+                    val from = System.currentTimeMillis()
+                    try {
+                        while (running && gen == generation && System.currentTimeMillis() - from < PREBUFFER_WAIT_MS &&
+                            chunk.size + playQueue.sumOf { it.size } < PREBUFFER_BYTES
+                        ) Thread.sleep(20)
+                    } catch (_: InterruptedException) { break }
+                }
                 var off = 0
                 while (off < chunk.size && running && gen == generation) {
                     val len = min(PLAY_SLICE_BYTES, chunk.size - off)
@@ -425,6 +440,7 @@ internal class ViauraAgyVoiceCall(
                     val slice = chunk.copyOfRange(off, off + len)
                     val w = t.write(if (speakerOn) amplify(slice, LOUD_GAIN) else slice, 0, len, AudioTrack.WRITE_BLOCKING)
                     if (w <= 0) break
+                    playingUntil = max(playingUntil, System.currentTimeMillis()) + w / (VOICE_RATE * 2 / 1000)
                     off += w
                 }
             }
@@ -434,6 +450,7 @@ internal class ViauraAgyVoiceCall(
 
     private fun clearPlayback() {
         generation++
+        playingUntil = 0L
         playQueue.clear()
         runCatching {
             track?.pause()
@@ -466,6 +483,9 @@ internal class ViauraAgyVoiceCall(
                 val buf = ShortArray(MIC_CHUNK_SAMPLES)
                 val out = ByteArray(MIC_CHUNK_SAMPLES * 2)
                 var level = 0f
+                var loudFrames = 0
+                var openFrames = 0
+                val preRoll = ArrayDeque<ByteArray>()
                 while (running && link == myLink) {
                     var n = 0
                     while (n < MIC_CHUNK_SAMPLES && running) {
@@ -481,10 +501,30 @@ internal class ViauraAgyVoiceCall(
                         out[2 * i] = (v and 0xff).toByte()
                         out[2 * i + 1] = ((v shr 8) and 0xff).toByte()
                     }
-                    val raw = min(1f, (sqrt(sum / MIC_CHUNK_SAMPLES) / 32768.0 * 7.0).toFloat())
+                    val rms = sqrt(sum / MIC_CHUNK_SAMPLES) / 32768.0
+                    val raw = min(1f, (rms * 7.0).toFloat())
                     level = max(raw, level * 0.8f)
                     onMicLevel(if (muted || appSpeaking) 0f else level)
-                    ws?.send(ViauraVoiceProto.encodeMicAudio(out).toByteString())
+                    // Echo gate: while Fola is audible, its own speaker sound must not interrupt it.
+                    // Only clearly loud speech (3 frames = 120ms) opens the mic for barge-in.
+                    var frame = out.copyOf()
+                    if (System.currentTimeMillis() < playingUntil + ECHO_TAIL_MS) {
+                        loudFrames = if (rms > BARGE_IN_RMS) loudFrames + 1 else 0
+                        if (loudFrames >= 3) openFrames = 12
+                        if (openFrames > 0) {
+                            openFrames--
+                            while (preRoll.isNotEmpty()) ws?.send(ViauraVoiceProto.encodeMicAudio(preRoll.removeFirst()).toByteString())
+                        } else {
+                            preRoll.addLast(frame)
+                            if (preRoll.size > 2) preRoll.removeFirst()
+                            frame = ByteArray(out.size)
+                        }
+                    } else {
+                        loudFrames = 0
+                        openFrames = 0
+                        preRoll.clear()
+                    }
+                    ws?.send(ViauraVoiceProto.encodeMicAudio(frame).toByteString())
                 }
             } finally {
                 runCatching { rec.stop() }

@@ -16,7 +16,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,8 +73,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.theme.AppCustomFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -197,6 +198,8 @@ internal fun ViauraAgentSheet(
     val sheetTopDp = remember(hostView, density) { with(density) { resolveDialogStatusTopPx(hostView).toDp() } }
     val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
+    // Chat always uses the app font (Devanagari + English). Scripts it has no glyphs for fall back to the system font.
+    val chatTextStyle = LocalTextStyle.current.copy(fontFamily = AppCustomFontFamily)
     FullScreenGlassDialog(
         onDismissRequest = {
             when {
@@ -208,6 +211,7 @@ internal fun ViauraAgentSheet(
         isLightStatusBars = !isDark,
         isLightNavBars = !isDark
     ) {
+        CompositionLocalProvider(LocalTextStyle provides chatTextStyle) {
         BackHandler {
             when {
                 showModels -> showModels = false
@@ -285,7 +289,7 @@ internal fun ViauraAgentSheet(
                                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Image(painterResource(R.drawable.viaura_ai_icon), "Viaura AI", Modifier.size(62.dp))
+                                ViauraAiIcon(size = 66.dp)
                                 Spacer(Modifier.height(14.dp))
                                 Text("How can I help you today?", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryText, textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(6.dp))
@@ -379,7 +383,7 @@ internal fun ViauraAgentSheet(
                             BasicTextField(
                                 value = inputText,
                                 onValueChange = { inputText = it },
-                                textStyle = TextStyle(color = primaryText, fontSize = 14.sp, lineHeight = 19.sp),
+                                textStyle = TextStyle(color = primaryText, fontSize = 14.sp, lineHeight = 19.sp, fontFamily = AppCustomFontFamily),
                                 cursorBrush = SolidColor(AccentSkyBlue),
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth()
@@ -539,6 +543,7 @@ internal fun ViauraAgentSheet(
                     )
                 }
             }
+        }
         }
     }
 }

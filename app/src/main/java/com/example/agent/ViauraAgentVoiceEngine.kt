@@ -2,6 +2,7 @@ package com.example.agent
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -47,14 +48,14 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
                             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                                 override fun onStart(utteranceId: String?) {}
                                 override fun onDone(utteranceId: String?) {
-                                    mainHandler.post { onSpeakDone?.invoke() }
+                                    if (utteranceId?.endsWith("_last") == true) mainHandler.post { onSpeakDone?.invoke() }
                                 }
                                 @Deprecated("Deprecated in Java")
                                 override fun onError(utteranceId: String?) {
-                                    mainHandler.post { onSpeakDone?.invoke() }
+                                    if (utteranceId?.endsWith("_last") == true) mainHandler.post { onSpeakDone?.invoke() }
                                 }
                                 override fun onError(utteranceId: String?, errorCode: Int) {
-                                    mainHandler.post { onSpeakDone?.invoke() }
+                                    if (utteranceId?.endsWith("_last") == true) mainHandler.post { onSpeakDone?.invoke() }
                                 }
                             })
                             cachedVoices = tts?.voices.orEmpty().toList()
@@ -119,13 +120,14 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
         text: String,
         voiceId: String,
         style: AgentVoiceStyle,
+        inCall: Boolean = false,
         onDone: () -> Unit
     ) {
         val cleaned = text
             .replace(Regex("""```[\s\S]*?```"""), "")
             .replace(Regex("""[*_`#>\[\]]"""), "")
             .trim()
-            .take(900)
+            .take(4000)
         if (cleaned.isBlank()) {
             onDone()
             return
@@ -136,19 +138,46 @@ internal class ViauraAgentVoiceEngine(private val context: Context) {
             mainHandler.post {
                 runCatching {
                     val hasDevanagari = cleaned.any { ch -> ch in '\u0900'..'\u097F' }
+                    engine.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(if (inCall) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    // the engine's own default voice for the language is always installed
                     val chosen = cachedVoices.firstOrNull { it.name == voiceId }
-                        ?: cachedVoices.firstOrNull {
-                            val tag = it.locale?.toLanguageTag().orEmpty()
-                            if (hasDevanagari) tag.startsWith("hi", true) else tag.equals("en-IN", true)
-                        }
                     if (chosen != null) engine.voice = chosen
-                    else engine.language = if (hasDevanagari) Locale("hi", "IN") else Locale.US
+                    else engine.language = if (hasDevanagari) Locale("hi", "IN") else Locale("en", "IN")
                     engine.setSpeechRate(style.rate)
                     engine.setPitch(style.pitch)
-                    engine.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, "viaura_agent_${UUID.randomUUID()}")
+                    val parts = speechChunks(cleaned)
+                    val id = "viaura_agent_${UUID.randomUUID()}"
+                    parts.forEachIndexed { i, part ->
+                        engine.speak(
+                            part, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null,
+                            if (i == parts.lastIndex) "${id}_last" else "${id}_$i"
+                        )
+                    }
                 }.onFailure { onDone() }
             }
         }
+    }
+
+    fun isSpeaking(): Boolean = runCatching { tts?.isSpeaking == true }.getOrDefault(false)
+
+    /** Sentence sized pieces, so long answers are never cut off by the engine's input limit. */
+    private fun speechChunks(text: String): List<String> {
+        val parts = mutableListOf<String>()
+        val current = StringBuilder()
+        text.split(Regex("""(?<=[.!?।\n])\s+""")).flatMap { it.chunked(350) }.forEach { sentence ->
+            if (current.isNotEmpty() && current.length + sentence.length > 350) {
+                parts += current.toString()
+                current.setLength(0)
+            }
+            current.append(sentence).append(' ')
+        }
+        if (current.isNotBlank()) parts += current.toString()
+        return parts
     }
 
     fun stopSpeaking() {

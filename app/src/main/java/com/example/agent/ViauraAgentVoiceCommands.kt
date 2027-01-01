@@ -214,11 +214,14 @@ internal object ViauraAgentVoiceCommands {
     /** Questions about what is on the screen right now. */
     fun looksLikeScreenQuestion(text: String): Boolean {
         val s = normalize(text)
-        return listOf(
-            "screen", "स्क्रीन", "dekh", "देख", "dikh", "दिख", "scene", "सीन", "video", "वीडियो", "kaun", "कौन",
-            " yah ", " yeh ", " ye ", " isme ", " isko ", " यह ", " ये ", " इसमें ", " इसको ", "likha", "लिखा",
-            "explain", "batao", "samjhao", "बताओ", "समझाओ"
-        ).any { s.contains(it) }
+        if (listOf(
+                "screen", "स्क्रीन", "dekh", "देख", "dikh", "दिख", "scene", "सीन", "likha", "लिखा",
+                " isme ", " isko ", " इसमें ", " इसको ", " page ", " पेज "
+            ).any { s.contains(it) }
+        ) return true
+        // "yeh kya hai" / "ye video kiska hai": a pointing word together with a question
+        val points = s.has(listOf("yah", "yeh", "ye", "this", "यह", "ये"))
+        return points && s.has(listOf("kya", "kaun", "kiska", "kiski", "what", "who", "batao", "samjhao", "explain", "क्या", "कौन", "किसका", "किसकी", "बताओ", "समझाओ"))
     }
 
     private val fillers = setOf(
