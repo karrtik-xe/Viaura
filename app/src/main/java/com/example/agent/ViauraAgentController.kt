@@ -207,6 +207,8 @@ object ViauraAgentController {
 
     /** Speaks an app-made sentence; the call microphone is closed meanwhile so it is not heard back as the user. */
     fun speakAloud(text: String) {
+        // during a live Fola call never switch to the phone's robot voice; the text stays in chat
+        if (_state.value.isCallActive && !usingFallbackCall) return
         val engine = fallbackVoiceEngine ?: return
         val token = ++speakToken
         speakingOwnText = true
@@ -298,7 +300,10 @@ object ViauraAgentController {
         persist(app)
     }
 
-    fun setSheetVisible(visible: Boolean) = _state.update { it.copy(showAgentSheet = visible) }
+    fun setSheetVisible(visible: Boolean) {
+        if (visible && appContext?.let { com.example.ai.AiFeaturesSettingsStore.load(it).aiFeaturesEnabled } == false) return
+        _state.update { it.copy(showAgentSheet = visible) }
+    }
     fun recognizerIntent(): Intent? = fallbackVoiceEngine?.buildRecognizerIntent()
     private fun blankSession() = AgentChatSession(id = UUID.randomUUID().toString(), title = "New Chat")
 
@@ -576,6 +581,7 @@ object ViauraAgentController {
 
     fun startCall(context: Context) {
         val app = context.applicationContext
+        if (!com.example.ai.AiFeaturesSettingsStore.load(app).aiFeaturesEnabled) return
         usingFallbackCall = false
         liveUserMsgId = ""
         liveAgentMsgId = ""

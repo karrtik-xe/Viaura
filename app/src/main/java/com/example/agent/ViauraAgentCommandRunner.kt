@@ -24,6 +24,7 @@ internal object ViauraAgentCommandRunner {
 
     /** Returns true when the app answers by itself, so the live voice model should stay quiet for this turn. */
     fun onSpokenSentence(app: Context, text: String): Boolean {
+        if (controlDownloads(app, text)) return true
         val now = System.currentTimeMillis()
         val commands = ViauraAgentVoiceCommands.parse(text)
         val key = commands.toString()
@@ -54,6 +55,7 @@ internal object ViauraAgentCommandRunner {
 
     /** Typed chat: handles instant screen share & visible download without extra LLM wait. */
     fun onTypedSentence(app: Context, text: String): Boolean {
+        if (controlDownloads(app, text)) return true
         val commands = ViauraAgentVoiceCommands.parse(text)
         if (commands.isEmpty()) {
             if (!isScreenTranslate(text)) return false
@@ -68,6 +70,26 @@ internal object ViauraAgentCommandRunner {
             it is ViauraAgentVoiceCommands.Command.ScreenShare ||
                 it is ViauraAgentVoiceCommands.Command.Download && downloadDone
         }
+    }
+
+    /** "Download rok do" stops downloads only; the video that is playing is left alone. */
+    private fun controlDownloads(app: Context, text: String): Boolean {
+        val s = " " + text.lowercase().replace(Regex("[.,!?।]"), " ") + " "
+        if ("download" !in s && "डाउनलोड" !in s) return false
+        val resume = listOf("resume", "chalu", "dobara", "चालू", "दोबारा", "रिज्यूम").any { it in s }
+        val pause = listOf("pause", " rok", " roko", " band ", "stop", "रोक", "बंद", "पॉज").any { it in s }
+        if (!resume && !pause) return false
+        com.example.util.DownloadStore.init(app)
+        val items = com.example.util.DownloadStore.items.value.filter {
+            if (resume) it.status == com.example.util.DownloadStatus.PAUSED else it.isActive
+        }
+        items.forEach {
+            if (resume) com.example.util.DownloadManager.resume(app, it.id)
+            else com.example.util.DownloadManager.pause(app, it.id)
+        }
+        say(app, if (items.isEmpty()) "ऐसा कोई download नहीं मिला।"
+            else "${items.size} download ${if (resume) "फिर चालू कर दिए" else "रोक दिए"}।")
+        return true
     }
 
     /** "Translate this page / manga": answered from the picture. Subtitle translation stays with the agent. */
@@ -130,6 +152,7 @@ internal object ViauraAgentCommandRunner {
                     ViauraAgentClient.askAboutScreen(app, frame, question, hostCtx, modelId)
                 }.onSuccess { reply ->
                     if (!ViauraAgentController.state.value.isScreenShareOn && !isScreenTranslate(question)) return@onSuccess
+                    if (ViauraAgentController.state.value.isCallActive) ViauraAgentController.expandCallToChat()
                     val hasActions = (reply.actions?.length() ?: 0) > 0
                     if (hasActions) {
                         ViauraAgentController.runActions(app, reply)

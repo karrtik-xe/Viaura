@@ -123,7 +123,9 @@ internal fun BoxScope.HomeFloatingActionButtonsAndMiniPlayers(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-        ViauraAgentFabButton(
+        if (com.example.ai.AiFeaturesSettingsStore.masterState
+                ?: remember { com.example.ai.AiFeaturesSettingsStore.load(context).aiFeaturesEnabled }
+        ) ViauraAgentFabButton(
             isDark = isDark,
             onClick = { ViauraAgentController.setSheetVisible(true) }
         )

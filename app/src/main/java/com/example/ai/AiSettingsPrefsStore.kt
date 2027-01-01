@@ -1,5 +1,7 @@
 package com.example.ai
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.SharedPreferences
 
@@ -70,6 +72,10 @@ enum class MangaFontStyle(val id: String, val label: String) {
 data class MangaLetteringStyle(val fontId: String, val textScale: Float, val matchOriginalSize: Boolean)
 
 object AiFeaturesSettingsStore {
+    /** Live copy of the "Enable AI Features" switch, so AI buttons hide or show at once. */
+    var masterState by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+        private set
+
     private const val PREF = "viaura_ai_features_settings"
 
     private object Keys {
@@ -141,6 +147,7 @@ object AiFeaturesSettingsStore {
     }
 
     fun save(context: Context, settings: AiFeaturesSettings) {
+        masterState = settings.aiFeaturesEnabled
         prefs(context).edit().apply {
             putBoolean(Keys.AI_ENABLED, settings.aiFeaturesEnabled)
             putString(Keys.PROVIDER_ID, settings.providerId)

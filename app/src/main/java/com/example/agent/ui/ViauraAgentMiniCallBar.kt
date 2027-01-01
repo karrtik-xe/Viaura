@@ -89,7 +89,11 @@ internal object ViauraCallDock {
 internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Float) {
     val state by ViauraAgentController.state.collectAsState()
     val inPip by com.example.util.PipModeState.isInPictureInPicture
-    val visible = state.isCallActive && !state.showAgentSheet && !inPip
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val aiOn = com.example.ai.AiFeaturesSettingsStore.masterState
+        ?: remember { com.example.ai.AiFeaturesSettingsStore.load(context).aiFeaturesEnabled }
+    LaunchedEffect(aiOn, state.isCallActive) { if (!aiOn && state.isCallActive) ViauraAgentController.endCall() }
+    val visible = aiOn && state.isCallActive && !state.showAgentSheet && !inPip
     LaunchedEffect(visible) {
         if (visible) ViauraCallDock.collapsed = false else ViauraCallDock.barBounds = null
     }
@@ -106,7 +110,7 @@ internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Floa
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
-        val orbSize = 60.dp
+        val orbSize = 50.dp
         val orbPx = with(density) { orbSize.toPx() }
         val edge = with(density) { 10.dp.toPx() }
         val maxX = (constraints.maxWidth - orbPx - edge).coerceAtLeast(edge)
@@ -127,7 +131,7 @@ internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Floa
             Row(
                 modifier = Modifier
                     .onGloballyPositioned { if (!ViauraCallDock.collapsed) ViauraCallDock.barBounds = it.boundsInWindow() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -135,13 +139,13 @@ internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Floa
                     StyledIcon(
                         R.drawable.viaura_screen_share, "Screen share",
                         tint = if (state.isScreenShareOn) AccentSkyBlue else iconTint,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 VoiceLiquid(
                     state.micLevel, state.voiceLevel, state.isCallMuted, state.callPhase,
                     Modifier
-                        .size(width = 128.dp, height = 68.dp)
+                        .size(width = 104.dp, height = 48.dp)
                         .shadow(12.dp, CircleShape)
                         .clip(CircleShape)
                         .clickable { ViauraAgentController.expandCallToChat() }
@@ -150,7 +154,7 @@ internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Floa
                     StyledIcon(
                         R.drawable.viaura_microphone, if (state.isCallMuted) "Unmute" else "Mute",
                         tint = if (state.isCallMuted) AccentPink else iconTint,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -205,7 +209,7 @@ internal fun ViauraAgentCallOverlay(isDark: Boolean, glassBlurTransparency: Floa
 private fun DockButton(isDark: Boolean, blur: Float, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
-            .size(58.dp)
+            .size(46.dp)
             .liquidGlassOr(CircleShape, isDark, blur, elevation = 12.dp) {
                 this
                     .shadow(12.dp, CircleShape)
