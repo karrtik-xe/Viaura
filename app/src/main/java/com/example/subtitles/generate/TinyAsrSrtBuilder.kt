@@ -321,10 +321,14 @@ class TinyAsrSrtBuilder(
                 logger?.invoke("PASS2_DROP reason=hallucination text='$text' ${cue.startMs}..${cue.endMs}ms")
                 continue
             }
-            if (isCjkLanguage && rules.isLikelyPass2NoiseFiller(text) &&
-                (background || evidence.isSteadySound(cue.startMs, cue.endMs) || cue.endMs - cue.startMs < 220L)
+            if (rules.isLikelyPass2NoiseFiller(text) &&
+                (background || evidence.isSteadySound(cue.startMs, cue.endMs) || cue.endMs - cue.startMs < 250L)
             ) {
                 logger?.invoke("PASS2_DROP reason=noise_filler text='$text' ${cue.startMs}..${cue.endMs}ms")
+                continue
+            }
+            if (rules.isPureLatinNonLoanword(text)) {
+                logger?.invoke("PASS2_DROP reason=wrong_script_noise text='$text' ${cue.startMs}..${cue.endMs}ms")
                 continue
             }
             if (!background && evidence.isSteadySound(cue.startMs, cue.endMs)) {
@@ -494,7 +498,8 @@ class TinyAsrSrtBuilder(
                     val db = cueDbs[i]
                     val prevTop = i > 0 && merged[i - 1].isBackgroundTop
                     val cutoff = if (prevTop) quietCutoffDb + 1.5f else quietCutoffDb
-                    merged[i].isBackgroundTop = db.isFinite() && db <= cutoff && db > -50f
+                    val looksLikeSoloFiller = rules.isLikelyPass2NoiseFiller(merged[i].text) && !merged[i].fromSideSignal
+                    merged[i].isBackgroundTop = !looksLikeSoloFiller && db.isFinite() && db <= cutoff && db > -50f
                 }
             }
         }
@@ -529,10 +534,38 @@ class TinyAsrSrtBuilder(
         return validateCues(merged)
     }
 
-    /** Final validation stage: chronological order, valid positive durations, zero same-layer overlap. */
+    /** Drops sustained clusters of wrong-script Latin song/music hallucinations on non-Latin tracks. */
+    private fun dropWrongScriptMusicClusters(cues: List<SrtCue>): List<SrtCue> {
+        if (!rules.isNonLatinLanguage || cues.size < 3) return cues
+        val drop = BooleanArray(cues.size)
+        var i = 0
+        while (i < cues.size) {
+            if (!rules.isPureLatinNonLoanword(cues[i].text)) {
+                i++
+                continue
+            }
+            var j = i
+            while (j < cues.size && rules.isPureLatinNonLoanword(cues[j].text)) j++
+            val count = j - i
+            val spanMs = cues[j - 1].endMs - cues[i].startMs
+            if (count >= 3 && spanMs >= 2500L) {
+                for (k in i until j) {
+                    drop[k] = true
+                    logger?.invoke("FINAL_DROP reason=wrong_script_cluster text='${cues[k].text}' ${cues[k].startMs}..${cues[k].endMs}ms")
+                }
+            }
+            i = j
+        }
+        return cues.filterIndexed { idx, _ -> !drop[idx] }
+    }
+
+    /** Final validation stage: clean punctuation, drop stutter/music hallucinations, chronological order, zero same-layer overlap. */
     private fun validateCues(cues: MutableList<SrtCue>): List<SrtCue> {
-        val sorted = cues.filter { it.text.isNotBlank() }
-            .sortedWith(compareBy<SrtCue> { it.startMs }.thenBy { it.endMs })
+        val cleaned = cues.mapNotNull { cue ->
+            val fixed = rules.cleanCueText(cue.text)
+            if (fixed.isBlank()) null else { cue.text = fixed; cue }
+        }.sortedWith(compareBy<SrtCue> { it.startMs }.thenBy { it.endMs })
+        val sorted = dropWrongScriptMusicClusters(cleaned)
         val valid = ArrayList<SrtCue>(sorted.size)
         val previous = HashMap<Boolean, SrtCue>()
         for (cue in sorted) {
@@ -541,18 +574,24 @@ class TinyAsrSrtBuilder(
             val prev = previous[cue.isBackgroundTop]
             if (prev != null) {
                 val overlap = minOf(prev.endMs, cue.endMs) - cue.startMs
+                val gap = cue.startMs - prev.endMs
+                val prevDur = prev.endMs - prev.startMs
+                val cueDur = cue.endMs - cue.startMs
                 val sameDup = overlap > 0L && (
                     (rules.normalizeWord(prev.text) == rules.normalizeWord(cue.text) &&
-                        overlap * 2L > minOf(prev.endMs - prev.startMs, cue.endMs - cue.startMs)) ||
+                        overlap * 2L > minOf(prevDur, cueDur)) ||
                         (overlap >= 150L && rules.isSameLine(prev.text, cue.text))
                     )
-                if (sameDup) {
-                    // Keep whichever duplicate holds more complete text instead of chopping prev down to 120 ms.
+                val stutterDup = gap in -200L..100L &&
+                    minOf(prevDur, cueDur) <= 220L &&
+                    rules.isNearDuplicateFragment(prev.text, cue.text)
+                if (sameDup || stutterDup) {
+                    // Keep whichever duplicate holds more complete text instead of chopping prev/cue to a sliver.
                     if (cue.text.length > prev.text.length) {
                         prev.text = cue.text
-                        prev.endMs = maxOf(prev.endMs, cue.endMs)
                     }
-                    logger?.invoke("FINAL_DROP reason=duplicate text='${cue.text}' ${cue.startMs}..${cue.endMs}ms")
+                    prev.endMs = maxOf(prev.endMs, cue.endMs)
+                    logger?.invoke("FINAL_DROP reason=${if (stutterDup && !sameDup) "stutter_fragment" else "duplicate"} text='${cue.text}' ${cue.startMs}..${cue.endMs}ms")
                     continue
                 }
                 if (cue.startMs < prev.endMs + MIN_CUE_GAP_MS) {
@@ -571,6 +610,7 @@ class TinyAsrSrtBuilder(
                 }
             }
             if (cue.endMs - cue.startMs > 10_000L) cue.endMs = cue.startMs + 10_000L
+            if (cue.endMs - cue.startMs < 60L) cue.endMs = cue.startMs + 60L
             previous[cue.isBackgroundTop] = cue
             valid.add(cue)
         }

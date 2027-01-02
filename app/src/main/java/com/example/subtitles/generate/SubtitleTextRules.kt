@@ -82,6 +82,65 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         return letters.length * 1000L / durationMs.coerceAtLeast(300L) > 35L
     }
 
+    private val termPunctChars = ".?!।॥。？！۔؟។။።։"
+    private val termPairKeep = setOf("?!", "!?", "？！", "！？")
+    private val nonLatinLanguages = setOf(
+        "ja", "zh", "ko", "hi", "mr", "bn", "ne", "ur", "ar", "fa",
+        "ta", "te", "kn", "ml", "gu", "pa", "ru", "uk", "th", "el", "he"
+    )
+    private val commonIntlInterjections = setOf(
+        "ok", "okay", "yes", "no", "hey", "hi", "hello", "bye", "sorry", "thanks", "thank you",
+        "stop", "wait", "go", "nice", "good", "please", "oh", "wow", "cool", "yeah", "nope", "yep",
+        "start", "finish", "help", "run", "look", "come", "boom", "game", "over"
+    )
+    private val pass2NoiseFillers = setOf(
+        // CJK / Japanese / Chinese / Korean
+        "はい", "うん", "ええ", "ああ", "おお", "ん", "えっ", "あっ", "うっ", "は",
+        "啊", "嗯", "哦", "呃", "응", "어", "아", "음", "예",
+        // English / Latin hesitation sounds (real replies like yes/no/wait/stop are NEVER here)
+        "uh", "um", "ah", "eh", "oh", "hmm", "hm", "mm", "mhm", "huh",
+        // Indic / Devanagari
+        "अ", "आ", "उह", "हम्म", "हं", "अह",
+        // Urdu / Arabic
+        "آہ", "اُم", "ہم", "اه", "ام", "هم"
+    )
+
+    val isNonLatinLanguage: Boolean
+        get() = baseLanguage in nonLatinLanguages
+
+    /**
+     * Language-universal cleanup: collapses duplicate/mixed terminal punctuation (e.g. "。." -> "。",
+     * "।." -> "।", "!." -> "!", ".." -> ".") while preserving ellipses ("..." / "…") and
+     * intentional "!?" / "?!" pairs, and strips stray spaces before closing punctuation.
+     */
+    fun cleanCueText(raw: String): String {
+        if (raw.isEmpty()) return raw
+        val ellipsisToken = "\uE000"
+        var s = raw.replace("...", ellipsisToken).replace("…", ellipsisToken)
+        // Strip spaces before sentence/clause closing punctuation (except opening quotes).
+        s = s.replace(Regex("""\s+([.,!?;:।॥。？！۔؟、，])"""), "$1")
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c in termPunctChars) {
+                val prev = out.lastOrNull()
+                if (prev != null && prev in termPunctChars) {
+                    val pair = "$prev$c"
+                    if (pair in termPairKeep) {
+                        out.append(c)
+                    }
+                    // Otherwise drop the duplicate/trailing mixed terminator (e.g. "。." keeps "。").
+                    i++
+                    continue
+                }
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString().replace(ellipsisToken, "...").replace(Regex("""\s{2,}"""), " ").trim()
+    }
+
     /** Appends a standalone punctuation token without duplicating existing terminal punctuation (e.g. "。." -> "。"). */
     fun appendPunctuation(prevText: String, punct: String): String {
         val p = punct.trim()
@@ -90,17 +149,69 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         if (trimmedPrev.isEmpty()) return p
         val prevLast = stripTrailingClosers(trimmedPrev).lastOrNull()
         val pFirst = p.first()
-        val termChars = ".?!।॥。？！۔؟។။።։"
-        if (prevLast != null && prevLast in termChars && pFirst in termChars) {
+        if (prevLast != null && prevLast in termPunctChars && pFirst in termPunctChars && "$prevLast$pFirst" !in termPairKeep) {
             return trimmedPrev
         }
-        return "$trimmedPrev$p"
+        return cleanCueText("$trimmedPrev$p")
     }
 
-    /** Common backchannel fillers hallucinated by Japanese/CJK ASR when re-checking boosted noise/SFX. */
+    /**
+     * Common filler/grunt tokens hallucinated by ASR when re-checking boosted noise, clicks or SFX.
+     * Applied only to Pass-2 noise/side/brief candidates — never deletes genuine Pass-1 replies.
+     */
     fun isLikelyPass2NoiseFiller(text: String): Boolean {
-        val core = text.replace(Regex("""[\s.,!?;:…。！？、，।॥۔؟「」『』()（）\[\]]+"""), "").lowercase(Locale.ROOT)
-        return core in setOf("はい", "うん", "ええ", "ああ", "おお", "ん", "えっ", "あっ", "うっ", "は")
+        val core = text.replace(Regex("""[\s.,!?;:…。！？、，।॥۔؟「」『』()（）\[\]"']+"""), "").lowercase(Locale.ROOT)
+        return core in pass2NoiseFillers
+    }
+
+    /**
+     * True when a non-Latin language track produces pure ASCII/Latin words that are NOT a common
+     * international interjection/acronym (typical of OP/ED song or music-credit hallucinations).
+     * Mixed-script code-switching (e.g. "अरे भाई, what are you doing?") always returns false.
+     */
+    fun isPureLatinNonLoanword(text: String): Boolean {
+        if (!isNonLatinLanguage) return false
+        val stripped = text.trim()
+        if (stripped.isEmpty()) return false
+        var hasAsciiLetter = false
+        for (ch in stripped) {
+            if (ch in 'a'..'z' || ch in 'A'..'Z') {
+                hasAsciiLetter = true
+            } else if (ch.isLetter()) {
+                return false // Contains native script -> genuine code-switching, keep!
+            }
+        }
+        if (!hasAsciiLetter) return false
+        val core = stripped.replace(Regex("""[^a-zA-Z\s']+"""), " ").replace(Regex("""\s+"""), " ").trim().lowercase(Locale.ROOT)
+        if (core.isEmpty() || core in commonIntlInterjections) return false
+        // Keep short all-caps acronyms (e.g. "FBI", "TV", "OK", "HP").
+        val alphaOnly = stripped.filter { it.isLetter() }
+        if (alphaOnly.length in 2..4 && alphaOnly.all { it.isUpperCase() }) return false
+        return true
+    }
+
+    /**
+     * Detects rapid stutter/variant fragments of the same word (e.g. "組み替え!" / "組かえ!" / "組か!",
+     * or truncated ASR repeats right next to each other) across both spaced and CJK scripts.
+     */
+    fun isNearDuplicateFragment(a: String, b: String): Boolean {
+        val na = normalizeWord(a)
+        val nb = normalizeWord(b)
+        if (na.isEmpty() || nb.isEmpty()) return false
+        if (na == nb) return true
+        if (containsCjk(na) || containsCjk(nb)) {
+            val shortLen = minOf(na.length, nb.length)
+            if (shortLen >= 2 && (na.contains(nb) || nb.contains(na))) return true
+            // Shared opening kanji/kana stem (e.g. "組み替え" vs "組かえ" vs "組か")
+            if (shortLen >= 2 && na[0] == nb[0] && na[0] in '\u4E00'..'\u9FFF') {
+                val commonChars = na.toSet().intersect(nb.toSet()).size
+                if (commonChars * 2 >= shortLen) return true
+            }
+            return shortLen >= 3 && similarity(na, nb) >= 0.45f
+        }
+        val shortLen = minOf(na.length, nb.length)
+        if (shortLen >= 4 && (na.startsWith(nb) || nb.startsWith(na))) return true
+        return shortLen >= 4 && similarity(na, nb) >= 0.65f
     }
 
     /** Whole words for spaced scripts, 2-char bigrams for CJK (which has no spaces). */
@@ -137,7 +248,8 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         if (left.isEmpty()) return right
         if (right.isEmpty()) return left
         val cjkJoin = containsCjk(left.last().toString()) && containsCjk(right.first().toString())
-        return if (cjkJoin || startsWithClosingPunct(right)) "$left$right" else "$left $right"
+        val joined = if (cjkJoin || startsWithClosingPunct(right)) "$left$right" else "$left $right"
+        return cleanCueText(joined)
     }
 
     fun joinWords(words: List<TinyAsrSrtBuilder.TimedWord>): String {
@@ -153,7 +265,7 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
             sb.append(t)
             prevCjk = curCjk
         }
-        return sb.toString().replace(Regex("\\s{2,}"), " ").trim()
+        return cleanCueText(sb.toString().replace(Regex("\\s{2,}"), " ").trim())
     }
 
     fun wrapLines(text: String, isCjk: Boolean): String {
