@@ -47,6 +47,12 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         if (left.last() in '\u30A0'..'\u30FF' && right.first() in '\u30A0'..'\u30FF') return true
         // Avoid splitting a kanji compound/word mid-name (e.g. "魔法|騎士").
         if (left.last() in '\u4E00'..'\u9FFF' && right.first() in '\u4E00'..'\u9FFF') return true
+        // Japanese: never leave "っ" hanging or start a line with "ん".
+        if (baseLanguage == "ja" && (left.last() in "っッ" || right.first() in "んン")) return true
+        // Keep a kanji stem with its kana ending (e.g. "知|らない").
+        if (baseLanguage == "ja" && isKanji(left.last()) && isHiragana(right.first()) &&
+            right.first() !in "はがをにのでもとへやか"
+        ) return true
         return left.length > 1 && left.first().isUpperCase() && right.first().isUpperCase() &&
             left.last().isLetter()
     }
@@ -58,11 +64,66 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         "mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs.", "etc.", "e.g.", "i.e.", "prof."
     )
 
+    /** Cuts after every sentence end that still has text behind it. */
+    fun splitSentences(text: String): List<String> {
+        val out = ArrayList<String>()
+        var from = 0
+        for (i in 0 until text.length - 1) {
+            if (text[i] !in "。！？!?." || text[i + 1] in "。！？!?.…」』）)" ) continue
+            // "3.5" is a number, not two sentences.
+            if (text[i] == '.' && text[i + 1].isDigit()) continue
+            out.add(text.substring(from, i + 1).trim())
+            from = i + 1
+        }
+        out.add(text.substring(from).trim())
+        return out.filter { it.isNotEmpty() }
+    }
+
+    private fun isHiragana(c: Char) = c in '\u3041'..'\u309F'
+    private fun isKatakana(c: Char) = c in '\u30A0'..'\u30FF'
+    private fun isKanji(c: Char) = c in '\u4E00'..'\u9FFF'
+
+    /** How natural a CJK break between [left] and [right] is; negative means it would cut a word. */
+    private fun cjkBreakScore(left: Char, right: Char): Int = when {
+        right in "ゃゅょっぁぃぅぇぉんャュョッァィゥェォー。、！？!?.,…」』）" || left in "っッ「『（" -> -2
+        left in "。！？!?.…" -> 5
+        left in "、， ," || right == ' ' -> 4
+        isKatakana(left) && isKatakana(right) -> -2
+        isHiragana(left) && (isKanji(right) || isKatakana(right)) -> 3
+        left in "はがをにでへ" -> 2
+        left in "のもとてばらねよ" -> 1
+        isKanji(left) && (isKanji(right) || isHiragana(right)) -> -1
+        isHiragana(left) && isHiragana(right) -> -1
+        else -> 0
+    }
+
+    /** Best place in [text] to cut so that the first part is at most [limit] characters. */
+    fun cjkCutIndex(text: String, limit: Int): Int {
+        val pieces = (text.length + limit - 1) / limit
+        val target = (text.length + pieces - 1) / pieces.coerceAtLeast(1)
+        var best = limit.coerceIn(1, text.length - 1)
+        var bestScore = Int.MIN_VALUE
+        for (i in (limit / 3).coerceAtLeast(1)..limit.coerceAtMost(text.length - 1)) {
+            val score = cjkBreakScore(text[i - 1], text[i]) * 6 - kotlin.math.abs(i - target)
+            if (score > bestScore) {
+                bestScore = score
+                best = i
+            }
+        }
+        return best
+    }
+
     /** Splits at sentence / clause punctuation first, then spaces, then by length. */
     fun splitText(text: String, limit: Int): List<String> {
         val out = ArrayList<String>()
         var rest = text.trim()
         while (rest.length > limit) {
+            if (containsCjk(rest)) {
+                val at = cjkCutIndex(rest, limit)
+                out.add(rest.substring(0, at).trim())
+                rest = rest.substring(at).trim()
+                continue
+            }
             val head = rest.substring(0, limit)
             var cut = head.indexOfLast { it in ".?!。？！।۔" } + 1
             if (cut < limit / 3) cut = head.indexOfLast { it in ",;:、，…" } + 1
@@ -281,29 +342,9 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         val maxPerLine = if (isCjk) 16 else 42
         if (text.length <= maxPerLine) return text
         if (isCjk) {
-            val mid = text.length / 2
-            val searchStart = (mid - 5).coerceAtLeast(1)
-            val searchEnd = (mid + 5).coerceAtMost(text.length - 1)
-            var splitAt = mid
-            for (idx in searchStart..searchEnd) {
-                if (text[idx] in "、，。！？ ") {
-                    splitAt = idx + 1
-                    break
-                }
-            }
-            if (splitAt == mid) {
-                for (idx in searchStart..searchEnd) {
-                    if (text[idx] in "はがをにのでもとへ" && idx + 1 < text.length) {
-                        splitAt = idx + 1
-                        break
-                    }
-                }
-            }
-            while (splitAt < text.length && (
-                    startsWithClosingPunct(text.substring(splitAt)) ||
-                        text[splitAt] in "ゃゅょっぁぃぅぇぉゎャュョッァィゥェォヮー"
-                    )
-            ) splitAt++
+            // Two lines of similar length, broken between words or after a particle.
+            var splitAt = cjkCutIndex(text, (text.length * 2 / 3).coerceAtLeast(1))
+            while (splitAt < text.length && startsWithClosingPunct(text.substring(splitAt))) splitAt++
             val l1 = text.substring(0, splitAt).trim()
             val l2 = text.substring(splitAt).trim()
             return if (l2.isEmpty()) l1 else "$l1\n$l2"
@@ -329,6 +370,19 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         }
         return words.subList(0, bestIdx).joinToString(" ") + "\n" +
             words.subList(bestIdx, words.size).joinToString(" ")
+    }
+
+    private val japaneseGruntChars = "うウぐグぎギがガぁァぅゥわワぬヌふフっッー～〜"
+
+    /**
+     * A Japanese cry or grunt with no words ("うっ", "ぐあぁ", "うわぁ～"). Real replies such as
+     * "はい", "うん" or "ああ" contain other characters or no cry marker and are kept.
+     */
+    fun isJapaneseGrunt(text: String): Boolean {
+        if (baseLanguage != "ja") return false
+        val core = text.filterNot { it in " 、。！？!?.,…\n" }
+        if (core.isEmpty()) return false
+        return core.all { it in japaneseGruntChars || it in "あア" } && core.any { it in "っッぁァぐグぎギ" }
     }
 
     fun isNonSpeechNoise(text: String): Boolean {

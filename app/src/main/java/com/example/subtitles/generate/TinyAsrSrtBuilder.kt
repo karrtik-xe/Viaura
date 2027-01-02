@@ -49,6 +49,11 @@ class TinyAsrSrtBuilder(
         const val MIN_SPEECH_REGION_MS = 100L
         /** Pass-2 speech region detector: padding before & after each region (250–300 ms). */
         const val SPEECH_REGION_PAD_MS = 275L
+        /** Longest believable time span of one CJK token: base + per character, never trimmed below the minimum. */
+        private const val CJK_TOKEN_BASE_SEC = 1.2
+        private const val CJK_TOKEN_SEC_PER_CHAR = 0.25
+        private const val CJK_MIN_STRETCH_SEC = 3.0
+        private const val CJK_END_LINGER_MS = 500L
     }
 
     data class WordTimelineEntry(
@@ -248,7 +253,7 @@ class TinyAsrSrtBuilder(
                 wordTimeline.add(WordTimelineEntry(text, start, end, "pass1", join, languageCode))
                 logger?.invoke("RAW_WORD text='$text' start=${"%.3f".format(Locale.US, start)} end=${"%.3f".format(Locale.US, end)} join=$join")
             }
-            pendingWords.addAll(splitOversizedToken(TimedWord(text, start, end, join)))
+            prepareToken(TimedWord(text, start, end, join)).forEach { pendingWords.addAll(splitOversizedToken(it)) }
             added++
         }
         if (added > 0) {
@@ -259,6 +264,35 @@ class TinyAsrSrtBuilder(
 
     fun finalizeAll() {
         flushReadyPending(finalFlush = true)
+    }
+
+    /**
+     * Japanese / Chinese tokens can be a whole phrase. A time span far too long for its text was
+     * stretched back over music or silence, so its start moves up to the speech. Two sentences inside
+     * one token (often two speakers) are separated so each gets its own cue.
+     */
+    private fun prepareToken(word: TimedWord): List<TimedWord> {
+        if (!isCjkLanguage) return listOf(word)
+        val letters = word.text.count { it.isLetterOrDigit() }
+        if (letters == 0) return listOf(word)
+        val span = word.endSec - word.startSec
+        val pieces = rules.splitSentences(word.text.trim())
+        if (pieces.size <= 1) {
+            val allowed = maxOf(CJK_MIN_STRETCH_SEC, CJK_TOKEN_BASE_SEC + CJK_TOKEN_SEC_PER_CHAR * letters)
+            return listOf(if (span > allowed) word.copy(startSec = word.endSec - allowed) else word)
+        }
+        val needs = pieces.map { CJK_TOKEN_BASE_SEC / 2 + CJK_TOKEN_SEC_PER_CHAR * it.count(Char::isLetterOrDigit) }
+        // Time to spare means a silence between the sentences: the first keeps the start, the last the end.
+        val spare = maxOf(0.0, span - needs.sum())
+        val scale = minOf(1.0, span / needs.sum())
+        var from = word.startSec
+        return pieces.mapIndexed { index, piece ->
+            val length = needs[index] * scale
+            val to = from + length
+            val result = TimedWord(piece, from, minOf(to, word.endSec), if (index == 0) word.join else true)
+            from = to + spare / (pieces.size - 1)
+            result
+        }
     }
 
     /** The engine may return a whole phrase as one token: cut it so no cue can grow without limit. */
@@ -570,7 +604,7 @@ class TinyAsrSrtBuilder(
     private fun validateCues(cues: MutableList<SrtCue>): List<SrtCue> {
         val cleaned = cues.mapNotNull { cue ->
             val fixed = rules.cleanCueText(cue.text)
-            if (fixed.isBlank()) null else { cue.text = fixed; cue }
+            if (fixed.isBlank() || rules.isJapaneseGrunt(fixed)) null else { cue.text = fixed; cue }
         }.sortedWith(compareBy<SrtCue> { it.startMs }.thenBy { it.endMs })
         val sorted = dropWrongScriptMusicClusters(cleaned)
         val valid = ArrayList<SrtCue>(sorted.size)
@@ -616,7 +650,10 @@ class TinyAsrSrtBuilder(
                     }
                 }
             }
-            if (cue.endMs - cue.startMs > 10_000L) cue.endMs = cue.startMs + 10_000L
+            if (cue.endMs - cue.startMs > 10_000L) {
+                // CJK word times stretch backwards: keep the spoken end, not the silent beginning.
+                if (isCjkLanguage) cue.startMs = cue.endMs - 10_000L else cue.endMs = cue.startMs + 10_000L
+            }
             if (cue.endMs - cue.startMs < 60L) cue.endMs = cue.startMs + 60L
             previous[cue.isBackgroundTop] = cue
             valid.add(cue)
@@ -626,9 +663,12 @@ class TinyAsrSrtBuilder(
         for (i in valid.indices.reversed()) {
             val cue = valid[i]
             val wanted = (cue.text.length * READABLE_MS_PER_CHAR).coerceIn(MIN_READABLE_FLOOR_MS, MIN_READABLE_CEIL_MS)
-            if (cue.endMs - cue.startMs < wanted) {
+            // Broadcast-style CJK subtitles stay a moment after the voice; only free time is used.
+            val lingerEnd = if (isCjkLanguage) minOf(cue.endMs + CJK_END_LINGER_MS, cue.startMs + 10_000L) else cue.endMs
+            val wantedEnd = maxOf(cue.startMs + wanted, lingerEnd)
+            if (cue.endMs < wantedEnd) {
                 val limit = (nextStart[cue.isBackgroundTop] ?: Long.MAX_VALUE) - MIN_CUE_GAP_MS
-                cue.endMs = maxOf(cue.endMs, minOf(cue.startMs + wanted, limit))
+                cue.endMs = maxOf(cue.endMs, minOf(wantedEnd, limit))
             }
             nextStart[cue.isBackgroundTop] = cue.startMs
         }

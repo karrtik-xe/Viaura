@@ -246,7 +246,7 @@ internal class SubtitleSpeechEvidence {
                 val voicedSec = voicedFrames * frameMs / 1000.0
                 val cleanLen = c.text.filter { it.isLetterOrDigit() }.length
                 val wordsCount = c.text.split(Regex("\\s+")).count { it.isNotBlank() }
-                val sparse = if (isCjk) (voicedSec >= 1.5 && cleanLen / voicedSec < 1.8)
+                val sparse = if (isCjk) (voicedSec >= 1.5 && cleanLen / voicedSec < 2.5)
                 else (voicedSec >= 1.8 && wordsCount / voicedSec < 0.75)
                 if (sparse) {
                     logger?.invoke("PARTIAL_CUE_CANDIDATE ${c.startMs}..${c.endMs}ms voiced=${"%.2f".format(voicedSec)}s text='${c.text}'")
