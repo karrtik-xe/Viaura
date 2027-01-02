@@ -132,6 +132,8 @@ internal fun SwipeableTrackItem(
             selectionTag = selectionTag,
             translationStatus = translationStatus,
             generationStatus = generationStatus,
+            onCancelGenerate = onCancelGenerate,
+            onCancelTranslate = onCancelTranslate,
             segmentPosition = segmentPosition,
             onClick = onClick
         )
@@ -284,6 +286,8 @@ internal fun SwipeableTrackItem(
                     selectionTag = selectionTag,
                     translationStatus = translationStatus,
                     generationStatus = generationStatus,
+                    onCancelGenerate = onCancelGenerate,
+                    onCancelTranslate = onCancelTranslate,
                     segmentPosition = segmentPosition,
                     onClick = onClick
                 )
@@ -306,6 +310,8 @@ internal fun SelectableTrackItem(
     selectionTag: String? = null,
     translationStatus: TrackTranslationStatus = TrackTranslationStatus.Idle,
     generationStatus: TrackGenerationStatus = TrackGenerationStatus.Idle,
+    onCancelGenerate: (() -> Unit)? = null,
+    onCancelTranslate: (() -> Unit)? = null,
     segmentPosition: SegmentPosition = SegmentPosition.Single,
     onClick: () -> Unit
 ) {
