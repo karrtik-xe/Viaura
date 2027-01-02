@@ -23,7 +23,7 @@ class TinyAsrSrtBuilder(
         const val PAUSE_SPLIT_MS = 300L
         /** Max duration of a single cue even during unbroken speech. */
         const val MAX_CUE_DURATION_MS = 3000L
-        /** Max characters per cue even during unbroken speech (non-CJK). */
+        /** Max characters per cue even during unbroken speech (Latin / Indic / RTL scripts). */
         const val MAX_CUE_CHARS = 42
         /** Max characters per cue for CJK scripts. */
         const val MAX_CUE_CHARS_CJK = 20
@@ -36,6 +36,14 @@ class TinyAsrSrtBuilder(
         /** Pass-2 speech region detector: padding before & after each region (250–300 ms). */
         const val SPEECH_REGION_PAD_MS = 275L
     }
+
+    data class WordTimelineEntry(
+        val text: String,
+        val origStartSec: Double,
+        val origEndSec: Double,
+        val source: String,
+        val join: Boolean
+    )
 
     data class TimedWord(
         val text: String,
@@ -63,8 +71,12 @@ class TinyAsrSrtBuilder(
     private val pendingWords = ArrayList<TimedWord>()
     private val finalizedCues = ArrayList<SrtCue>()
     private val recoveredCues = ArrayList<SrtCue>()
+    private val wordTimeline = ArrayList<WordTimelineEntry>()
     private val rawRmsFrames = ArrayList<Float>(1024)
     private val speechRmsFrames = ArrayList<Float>(1024)
+
+    /** Read-only snapshot of every accepted word across Pass 1 and Pass 2 (for integrity checks). */
+    fun getWordTimeline(): List<WordTimelineEntry> = wordTimeline.toList()
 
     private val sfxNoiseRegex = Regex(
         pattern = """^(\s*[\[\(（【][^\]\)）】]{1,32}[\]\)）】]\s*|[♪♫♬♩★☆※\-—–…\.।。,\s]+)$""",
@@ -264,6 +276,7 @@ class TinyAsrSrtBuilder(
             val join = obj.optBoolean("join", false)
             if (text != "\n" && text != "\n\n") {
                 rawValidWordCount++
+                wordTimeline.add(WordTimelineEntry(text, start, end, "pass1", join))
                 logger?.invoke("RAW_WORD text='$text' start=${"%.3f".format(Locale.US, start)} end=${"%.3f".format(Locale.US, end)} join=$join")
             }
             pendingWords.addAll(splitOversizedToken(TimedWord(text, start, end, join)))
@@ -384,14 +397,20 @@ class TinyAsrSrtBuilder(
     @Synchronized
     fun findBackgroundVoiceWindows(maxWindows: Int = 120): List<SpeechGapWindow> {
         val windows = ArrayList<SpeechGapWindow>()
+        // Check variation across frames in each 2 s stereo/surround bin so steady music isn't treated as speech.
         val bins = sideFrames.groupBy { it.ptsMs / 2_000L }
         for ((bin, frames) in bins) {
-            val side = frames.map { it.side }.average().toFloat()
+            if (frames.size < 2) continue
+            val sideVals = frames.map { it.side }
+            val side = sideVals.average().toFloat()
             val mid = frames.map { it.mid }.average().toFloat()
-            if (side < 0.006f || side < mid * 0.10f) continue
+            if (side < 0.008f || side < mid * 0.12f) continue
+            val variance = sideVals.map { (it - side) * (it - side) }.average().toFloat()
+            val cv = sqrt(variance.coerceAtLeast(0f)) / side
+            if (cv < 0.18f) continue // steady music pad, not dynamic human speech
             val start = bin * 2_000L
             val end = start + 2_000L
-            windows.add(SpeechGapWindow(start, end, side))
+            windows.add(SpeechGapWindow(start, end, side * (0.5f + cv)))
         }
         val joined = ArrayList<SpeechGapWindow>()
         for (w in windows.sortedBy { it.startMs }) {
@@ -451,6 +470,9 @@ class TinyAsrSrtBuilder(
                     continue
                 }
             }
+            wordTimeline.add(
+                WordTimelineEntry(text, s, e, if (background) "pass2_side" else "pass2_gap", obj.optBoolean("join", false))
+            )
             logger?.invoke("PASS2_KEEP text='$text' start=${"%.3f".format(Locale.US, s)} end=${"%.3f".format(Locale.US, e)} bg=$background")
             missingWords.put(org.json.JSONObject(obj.toString()).put("start", s).put("end", e))
         }
@@ -542,22 +564,27 @@ class TinyAsrSrtBuilder(
         if (validDbs.size >= 4) {
             validDbs.sort()
             val baselineDb = validDbs[(validDbs.size * 60) / 100]
-            val quietCutoffDb = baselineDb - 8f
+            // Use a conservative -11 dB margin (plus neighbor hysteresis) so quiet solo scenes stay
+            // cleanly on BOTTOM instead of flickering to TOP.
+            val quietCutoffDb = baselineDb - 11f
             for (i in merged.indices) {
                 if (!merged[i].isBackgroundTop) {
                     val db = cueDbs[i]
-                    merged[i].isBackgroundTop = db.isFinite() && db <= quietCutoffDb && db > -50f
+                    val prevTop = i > 0 && merged[i - 1].isBackgroundTop
+                    val cutoff = if (prevTop) quietCutoffDb + 1.5f else quietCutoffDb
+                    merged[i].isBackgroundTop = db.isFinite() && db <= cutoff && db > -50f
                 }
             }
         }
 
-        // Lines spoken at the same time: the louder one stays at the bottom, the other goes to the top.
+        // Lines spoken simultaneously: keep louder speech on BOTTOM and secondary distinct speech on TOP.
         for (i in merged.indices) {
             for (j in i + 1 until merged.size) {
                 val a = merged[i]
                 val b = merged[j]
                 if (b.startMs >= a.endMs) break
-                if (minOf(a.endMs, b.endMs) - b.startMs < 300L || a.isBackgroundTop != b.isBackgroundTop) continue
+                val overlapMs = minOf(a.endMs, b.endMs) - b.startMs
+                if (overlapMs < 200L || a.isBackgroundTop != b.isBackgroundTop) continue
                 if (!a.fromSideSignal && !b.fromSideSignal) continue
                 val aLouder = computeCueRms(a.startMs, a.endMs, true) >= computeCueRms(b.startMs, b.endMs, true)
                 a.isBackgroundTop = !aLouder
@@ -566,7 +593,6 @@ class TinyAsrSrtBuilder(
         }
 
         // Refine cue boundaries on 10 ms speech-band frames: 10 ms before onset, 10 ms after end.
-        // Without audio frames (e.g. unit tests), pad word timestamps directly by CUE_EDGE_PAD_MS.
         if (speechRmsFrames.size >= 100) {
             alignToVoice(merged, MIN_CUE_GAP_MS)
         } else {
@@ -576,24 +602,29 @@ class TinyAsrSrtBuilder(
             }
         }
 
-        // Guarantee strict non-overlap per vertical layer without stretching into silence or deleting cues.
+        return validateCues(merged)
+    }
+
+    /** Final validation stage: chronological order, valid positive durations, zero same-layer overlap. */
+    private fun validateCues(cues: MutableList<SrtCue>): List<SrtCue> {
+        val valid = cues.filter { it.text.isNotBlank() }
+            .sortedWith(compareBy<SrtCue> { it.startMs }.thenBy { it.endMs })
         val lastEndByLayer = HashMap<Boolean, Long>()
-        for (cue in merged) {
+        for (cue in valid) {
+            if (cue.startMs < 0L) cue.startMs = 0L
             val prevEnd = lastEndByLayer[cue.isBackgroundTop]
             if (prevEnd != null && cue.startMs < prevEnd + MIN_CUE_GAP_MS) {
                 cue.startMs = prevEnd + MIN_CUE_GAP_MS
             }
-            if (cue.endMs <= cue.startMs) {
-                cue.endMs = cue.startMs + 20L
-            }
+            if (cue.endMs <= cue.startMs) cue.endMs = cue.startMs + 20L
+            if (cue.endMs - cue.startMs > 10_000L) cue.endMs = cue.startMs + 10_000L
             lastEndByLayer[cue.isBackgroundTop] = cue.endMs
         }
-
-        val finalWordCount = merged.sumOf { it.text.split(Regex("\\s+")).count(String::isNotBlank) }
+        val finalWordCount = valid.sumOf { it.text.split(Regex("\\s+")).count(String::isNotBlank) }
         logger?.invoke(
-            "FINAL_CUES rawValidWords=$rawValidWordCount droppedNoise=$droppedNoiseTokenCount cues=${merged.size} finalWords=$finalWordCount"
+            "FINAL_CUES rawValidWords=$rawValidWordCount droppedNoise=$droppedNoiseTokenCount cues=${valid.size} finalWords=$finalWordCount"
         )
-        return merged
+        return valid
     }
 
     @Synchronized
@@ -622,15 +653,21 @@ class TinyAsrSrtBuilder(
     private fun alignToVoice(cues: List<SrtCue>, minGapMs: Long) {
         if (speechRmsFrames.size < 100) return
         val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS
-        val audible = speechRmsFrames.filter { it > 0.001f }.sorted()
-        if (audible.isEmpty()) return
-        val noise = audible[audible.size / 5]
+        val globalAudible = speechRmsFrames.filter { it > 0.001f }.sorted()
+        if (globalAudible.isEmpty()) return
+        val globalNoise = globalAudible[globalAudible.size / 5]
         val last = speechRmsFrames.lastIndex
         fun frame(ms: Long) = (ms / frameMs).toInt().coerceIn(0, last)
+        // Use a local ±3 s noise floor per cue so loud action scenes don't skew quiet dialogue thresholds.
         fun threshold(cue: SrtCue): Float {
-            val inside = speechRmsFrames.subList(frame(cue.startMs), frame(cue.endMs) + 1).sorted()
+            val f0 = frame(cue.startMs)
+            val f1 = frame(cue.endMs)
+            val ctx = speechRmsFrames.subList((f0 - 300).coerceAtLeast(0), (f1 + 300).coerceAtMost(last) + 1)
+                .filter { it > 0.0005f }.sorted()
+            val localNoise = if (ctx.size >= 20) ctx[ctx.size / 5] else globalNoise
+            val inside = speechRmsFrames.subList(f0, f1 + 1).sorted()
             val level = inside[(inside.size * 3) / 4]
-            return maxOf(0.004f, noise + (level - noise) * 0.25f)
+            return maxOf(0.004f, localNoise + (level - localNoise) * 0.25f)
         }
         val thresholds = cues.map { threshold(it) }
         val rawEnds = cues.map { it.endMs }
@@ -861,31 +898,37 @@ class TinyAsrSrtBuilder(
     private fun isAbbreviation(t: String): Boolean {
         val core = stripTrailingClosers(t).lowercase(Locale.ROOT)
         if (core in commonAbbreviations) return true
-        // Single-letter initials like "A." / "J."
-        return core.length == 2 && core[0].isLetter() && core[1] == '.'
+        // Single-letter initials ("A.") and decimal numbers ("3.14") are not sentence boundaries.
+        if (core.length == 2 && core[0].isLetter() && core[1] == '.') return true
+        return core.any { it.isDigit() } && core.contains('.') && !core.endsWith('.')
+    }
+
+    private fun isEllipsisToken(t: String): Boolean {
+        val s = stripTrailingClosers(t)
+        return s.endsWith("...") || s.endsWith("…")
     }
 
     private fun endsWithStrongSentencePunct(t: String): Boolean {
         val s = stripTrailingClosers(t)
-        if (s.isEmpty()) return false
-        return s.last() in ".?!।。？！۔…" && !isAbbreviation(s)
+        if (s.isEmpty() || isEllipsisToken(s)) return false
+        return s.last() in ".?!।॥。？！۔؟" && !isAbbreviation(s)
     }
 
     private fun isSentenceEndToken(t: String): Boolean {
         val s = stripTrailingClosers(t)
-        if (s.isEmpty()) return false
-        return s.last() in ".?!।。？！۔…"
+        if (s.isEmpty() || isEllipsisToken(s)) return false
+        return s.last() in ".?!।॥。？！۔؟"
     }
 
     private fun isSoftBreakToken(t: String): Boolean {
         val s = stripTrailingClosers(t)
         if (s.isEmpty()) return false
-        return s.last() in ",;:、，—–…"
+        return s.last() in ",;:،؛、，—–…"
     }
 
     private fun startsWithClosingPunct(t: String): Boolean {
         val first = t.firstOrNull() ?: return false
-        return first in ".,!?;:)]}।。！？、，۔"
+        return first in ".,!?;:)]}।॥。！？、，۔؟،؛"
     }
 
     private fun containsCjk(s: String): Boolean = s.any { ch ->

@@ -418,9 +418,9 @@ object TinyAsrSubtitleGenerator {
             }
             // 1) gaps (1.5 s surrounding context so short single words/names get recognized accurately)
             // 2) off-centre background voices  3) final audit of whatever still has no subtitle.
-            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.40f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92)
+            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.60f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92)
             val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95)
-            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99)
+            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.40f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99)
             android.util.Log.i("TinyAsrPipeline", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
@@ -494,7 +494,11 @@ object TinyAsrSubtitleGenerator {
             for (w in batch) {
                 val from = (w.startMs - contextMs).coerceAtLeast(0L)
                 val samples = audio.read(from, w.endMs + contextMs)
-                if (!boost(samples)) continue
+                // Normalize strictly from the TARGET speech region (not loud neighboring context) so
+                // quiet short replies like "Haan"/"Ruko" aren't attenuated by loud adjacent dialogue.
+                val targetFromIdx = ((w.startMs - from).coerceAtLeast(0L) * rate / 1000L).toInt().coerceIn(0, samples.size)
+                val targetToIdx = ((w.endMs - from).coerceAtLeast(0L) * rate / 1000L).toInt().coerceIn(targetFromIdx, samples.size)
+                if (!boost(samples, targetFromIdx, targetToIdx)) continue
                 parts.add(FloatArray(silence))
                 position += silence
                 spans.add(
@@ -562,21 +566,30 @@ object TinyAsrSubtitleGenerator {
         return missed
     }
 
-    /** Voice-band emphasis and level boost in place. False when there is practically no sound. */
-    private fun boost(samples: FloatArray): Boolean {
-        if (samples.size < TinyAsrAudioExtractor.TARGET_SAMPLE_RATE / 5) return false
-        val filter = TinyAsrAudioExtractor.SpeechBandPassFilter(TinyAsrAudioExtractor.TARGET_SAMPLE_RATE)
-        var sum = 0.0
+    /**
+     * Gentle voice-band emphasis and level normalization computed strictly from [targetFrom]..[targetTo]
+     * so loud surrounding context never attenuates a quiet short word. Preserves crisp consonants.
+     */
+    private fun boost(samples: FloatArray, targetFrom: Int = 0, targetTo: Int = samples.size): Boolean {
+        val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
+        if (samples.size < rate / 10) return false
+        val filter = TinyAsrAudioExtractor.SpeechBandPassFilter(rate)
         for (i in samples.indices) {
-            samples[i] = filter.process(samples[i]) * 0.7f + samples[i] * 0.3f
-            sum += (samples[i] * samples[i]).toDouble()
+            samples[i] = filter.process(samples[i]) * 0.5f + samples[i] * 0.5f
         }
-        val rms = sqrt(sum / samples.size).toFloat()
+        val from = targetFrom.coerceIn(0, samples.size)
+        val to = targetTo.coerceIn(from, samples.size)
+        val refLen = to - from
+        val refFrom = if (refLen >= rate / 20) from else 0
+        val refTo = if (refLen >= rate / 20) to else samples.size
+        var sum = 0.0
+        for (i in refFrom until refTo) sum += (samples[i] * samples[i]).toDouble()
+        val rms = sqrt(sum / (refTo - refFrom).coerceAtLeast(1)).toFloat()
         if (rms < 0.0012f) return false
-        val gain = (0.18f / rms).coerceIn(0.6f, 10.0f)
+        val gain = (0.16f / rms).coerceIn(0.75f, 8.0f)
         for (i in samples.indices) {
             val v = samples[i] * gain
-            samples[i] = if (v > 0.85f || v < -0.85f) tanh(v) else v
+            samples[i] = if (v > 0.90f || v < -0.90f) tanh(v) else v
         }
         return true
     }
