@@ -222,11 +222,14 @@ object TinyAsrSubtitleGenerator {
 
         val langLabel = TinyAsrModelCatalog.formatCodeDisplayName(chosenLangCode)
         val isCjk = chosenLangCode.lowercase(Locale.ROOT).let {
-            it.startsWith("ja") || it.startsWith("zh") || it.startsWith("yue") || it.startsWith("ko")
+            it.startsWith("ja") || it.startsWith("zh") || it.startsWith("yue")
         }
+        // Per-word diagnostics only when asked: adb shell setprop log.tag.TinyAsrPipeline DEBUG
+        val verbose = android.util.Log.isLoggable("TinyAsrPipeline", android.util.Log.DEBUG)
         val srtBuilder = TinyAsrSrtBuilder(
             isCjkLanguage = isCjk,
-            logger = { msg -> android.util.Log.i("TinyAsrPipeline", msg) }
+            logger = if (verbose) { msg -> android.util.Log.d("TinyAsrPipeline", msg) } else null,
+            languageCode = chosenLangCode
         )
 
         val modelHandle = modelMutex.withLock {
@@ -418,9 +421,9 @@ object TinyAsrSubtitleGenerator {
             }
             // 1) gaps (1.5 s surrounding context so short single words/names get recognized accurately)
             // 2) off-centre background voices  3) final audit of whatever still has no subtitle.
-            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.60f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92)
+            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.80f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92)
             val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95)
-            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.40f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99)
+            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.50f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99)
             android.util.Log.i("TinyAsrPipeline", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
@@ -470,7 +473,7 @@ object TinyAsrSubtitleGenerator {
         onBatch: suspend (done: Int, total: Int) -> Unit
     ): List<TinyAsrSrtBuilder.SpeechGapWindow> {
         windows.take(30).forEach { w ->
-            android.util.Log.i("TinyAsrPipeline", "PASS2_REGION bg=$background ${w.startMs}..${w.endMs}ms score=${"%.4f".format(Locale.US, w.score)}")
+            android.util.Log.d("TinyAsrPipeline", "PASS2_REGION bg=$background ${w.startMs}..${w.endMs}ms score=${"%.4f".format(Locale.US, w.score)}")
         }
         val missed = ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>()
         val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
@@ -519,7 +522,13 @@ object TinyAsrSubtitleGenerator {
                 offset += part.size
             }
 
-            val handle = TinyAsrNative.nativeFileNew(modelHandle, lang, beam.coerceIn(1, 8), contextTitle, contextNames)
+            // A failed re-check batch must not throw away the subtitles already made.
+            val handle = try {
+                TinyAsrNative.nativeFileNew(modelHandle, lang, beam.coerceIn(1, 8), contextTitle, contextNames)
+            } catch (e: IllegalStateException) {
+                android.util.Log.w("TinyAsrPipeline", "re-check batch skipped: ${e.message}")
+                0L
+            }
             if (handle == 0L) continue
             try {
                 val results = listOf(
@@ -547,7 +556,7 @@ object TinyAsrSubtitleGenerator {
                 for ((idx, words) in perSpan.withIndex()) {
                     val span = spans[idx]
                     val added = if (words.length() > 0) {
-                        android.util.Log.i("TinyAsrPipeline", "PASS2_RAW ${span.window.startMs}..${span.window.endMs}ms words=$words")
+                        android.util.Log.d("TinyAsrPipeline", "PASS2_RAW ${span.window.startMs}..${span.window.endMs}ms words=$words")
                         builder.mergeRecoveredWords(
                             jsonArrayStr = words.toString(),
                             windowStartSec = 0.0,

@@ -30,7 +30,9 @@ Folders: `subtitles/ass/`, `subtitles/engine/`, `subtitles/fonts/`, `subtitles/o
 | `subtitles/generate/TinyAsrAudioExtractor.kt` | Streaming MediaExtractor+MediaCodec anti-aliased 16 kHz mono float32 PCM | `TinyAsrAudioExtractor` | 290 |
 | `subtitles/generate/TinyAsrModelCatalog.kt` | HuggingFace models.json resolver, downloader & ISO-to-tinyasr mapper | `TinyAsrCatalogEntry`, `TinyAsrLanguageOption`, `TinyAsrModelCatalog` | 562 |
 | `subtitles/generate/TinyAsrNative.kt` | JNI wrapper for native tinyasr & tinylid static library | `TinyAsrNative` | 65 |
-| `subtitles/generate/TinyAsrSrtBuilder.kt` | Word-level JSON to accurate, silence-clean, non-overlapping SRT builder | `TinyAsrSrtBuilder` | 256 |
+| `subtitles/generate/SubtitleSpeechEvidence.kt` | Decoded-audio evidence: pauses, cue edge timing, cue loudness, missed-speech and off-centre voice windows | `SubtitleSpeechEvidence` | 407 |
+| `subtitles/generate/SubtitleTextRules.kt` | Language-aware sentence ends, joining, line wrapping, noise and repeat detection | `SubtitleTextRules` | 242 |
+| `subtitles/generate/TinyAsrSrtBuilder.kt` | Word JSON to SRT cues: dialogue segmentation, recovery merge, TOP/BOTTOM layers, final validation | `TinyAsrSrtBuilder` | 684 |
 | `subtitles/generate/TinyAsrSubtitleGenerator.kt` | Orchestrates progressive on-device subtitle generation & live SRT updates | `TrackGenerationStatus`, `GenerateSubtitleRequest`, `GenerateSubtitleResult`, `TinyAsrSubtitleGenerator` | 366 |
 | `subtitles/panels/SubtitleDelayPanel.kt` | Subtitle sync delay adjustment sheet | `SubtitleDelayPanel` | 575 |
 | `subtitles/panels/SubtitleGeneratedSection.kt` | Collapsible Generated Subtitles (N) header and track list | `SubtitleGeneratedSectionHeader`, `SubtitleGeneratedSectionList` | 174 |

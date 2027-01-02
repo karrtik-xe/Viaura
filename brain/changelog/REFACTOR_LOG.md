@@ -152,3 +152,7 @@ Tracks every file move, split, zip reorganization, and doc migration in `Viaura`
 ## AI call, screen share and on-screen agent download
 - New: agent/ViauraAgentVoiceCommands.kt, ViauraAgentCommandRunner.kt, ViauraAgentDownloadDirector.kt, ui/ViauraAgentCallButtons.kt, online/ui/OnlineVideoAgentDownload.kt
 - New icons in viaura-icons.zip: viaura_call_end.xml, viaura_screen_share.xml
+
+## Subtitle generation repair (TinyASR)
+- New `subtitles/generate/SubtitleSpeechEvidence.kt` and `SubtitleTextRules.kt`, carved out of `TinyAsrSrtBuilder.kt` to stay under the size cap. The original file remains, so `.github/legacy-paths.txt` is unchanged.
+- Behaviour: acoustic pause segmentation, stretched-word timing trim, shorter missed-speech windows, stricter recovery de-duplication, spaced Korean, Chinese sentence ends.

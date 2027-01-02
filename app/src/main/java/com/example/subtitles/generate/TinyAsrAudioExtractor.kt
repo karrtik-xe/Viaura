@@ -92,7 +92,13 @@ object TinyAsrAudioExtractor {
         fun process(input: FloatArray): FloatArray {
             if (input.isEmpty() || sourceRate <= 0) return FloatArray(0)
             if (sourceRate == targetRate) return input
-            val out = ArrayList<Float>((input.size.toLong() * targetRate / sourceRate).toInt() + 4)
+            // Primitive buffer: boxing every sample costs millions of objects on a long video.
+            var out = FloatArray((input.size.toLong() * targetRate / sourceRate).toInt() + 8)
+            var size = 0
+            fun emit(v: Float) {
+                if (size == out.size) out = out.copyOf(size * 2)
+                out[size++] = v
+            }
             if (sourceRate > targetRate) {
                 val ratio = sourceRate.toDouble() / targetRate.toDouble()
                 val aa = antiAlias
@@ -106,7 +112,7 @@ object TinyAsrAudioExtractor {
                         downWeight += take
                         rem -= take
                         if (downWeight >= ratio - 1e-9) {
-                            out.add((downAcc / downWeight).toFloat().coerceIn(-1f, 1f))
+                            emit((downAcc / downWeight).toFloat().coerceIn(-1f, 1f))
                             downAcc = 0.0
                             downWeight = 0.0
                         }
@@ -120,14 +126,14 @@ object TinyAsrAudioExtractor {
                         hasPrevSample = true
                     }
                     while (upsamplePos < 1.0) {
-                        out.add((prevSample + ((cur - prevSample) * upsamplePos.toFloat())).coerceIn(-1f, 1f))
+                        emit((prevSample + ((cur - prevSample) * upsamplePos.toFloat())).coerceIn(-1f, 1f))
                         upsamplePos += ratio
                     }
                     upsamplePos -= 1.0
                     prevSample = cur
                 }
             }
-            return out.toFloatArray()
+            return out.copyOf(size)
         }
     }
 

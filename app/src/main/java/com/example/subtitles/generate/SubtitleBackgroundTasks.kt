@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,8 +140,10 @@ object SubtitleBackgroundTasks {
                     }
                 }
             } finally {
-                // Cancelled or failed: do not leave a half-written file behind.
-                if (!completed) output.delete()
+                // Cancelled or failed: do not leave a half-written file behind. A restarted run for the
+                // same video writes the same path, so leave it alone if a newer job owns it now.
+                val owner = jobs[id]
+                if (!completed && (owner == null || owner === currentCoroutineContext()[Job])) output.delete()
             }
         }
     }
