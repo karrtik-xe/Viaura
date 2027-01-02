@@ -767,6 +767,9 @@ internal fun ViauraPlayerController.reloadExternalSubtitleSourceImpl(trackId: In
 internal fun ViauraPlayerController.removeSubtitleTrackImpl(trackId: Int) {
     externalSubtitles.removeAll { it.id == trackId }
     subtitleTrackSourcePaths.remove(trackId)
+    // Remove synchronously from the exposed StateFlow so deleted generated/translated tracks
+    // never flash into "Uploaded Subtitles" while waiting for mainHandler refresh.
+    _subtitleTracks.value = _subtitleTracks.value.filterNot { it.id == trackId }
     if (selectedPrimarySubId == trackId) {
         selectSubtitleTracksAtomicImpl(0, selectedSecondarySubId)
     } else if (selectedSecondarySubId == trackId) {

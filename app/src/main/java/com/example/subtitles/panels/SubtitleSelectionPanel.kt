@@ -96,6 +96,8 @@ fun SubtitleSelectionPanel(
     onOpenSubtitleStyle: () -> Unit = {},
     translationStatusByTrackId: Map<Int, TrackTranslationStatus> = emptyMap(),
     generationStatusByTrackId: Map<Int, TrackGenerationStatus> = emptyMap(),
+    isSubtitleDelayActive: Boolean = false,
+    isSubtitleStyleActive: Boolean = false,
     onStartGenerate: () -> Unit = {},
     onCancelGenerate: () -> Unit = {},
     onStartTranslate: (Int) -> Unit = {},
@@ -278,6 +280,7 @@ fun SubtitleSelectionPanel(
                         }
 
                         // 1.5 AI Subtitle Translate button: only visible when AI Features are enabled
+                        val isAnyTranslating = translationStatusByTrackId.values.any { it is TrackTranslationStatus.Translating }
                         if (aiSettingsSnapshot.aiFeaturesEnabled) {
                             IconButton(
                                 onClick = {
@@ -293,7 +296,11 @@ fun SubtitleSelectionPanel(
                                 StyledIcon(
                                     drawableRes = R.drawable.viaura_aitranslate,
                                     contentDescription = "AI Subtitle Translate",
-                                    tint = if (aiTranslateReady) NormalItemColor else NormalItemColor.copy(alpha = 0.4f),
+                                    tint = when {
+                                        isAnyTranslating -> AccentSkyBlue
+                                        aiTranslateReady -> NormalItemColor
+                                        else -> NormalItemColor.copy(alpha = 0.4f)
+                                    },
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -314,7 +321,7 @@ fun SubtitleSelectionPanel(
                                 StyledIcon(
                                     imageVector = Icons.Outlined.Palette,
                                     contentDescription = "Subtitle Style & Colors",
-                                    tint = NormalItemColor,
+                                    tint = if (isSubtitleStyleActive) AccentSkyBlue else NormalItemColor,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -330,7 +337,7 @@ fun SubtitleSelectionPanel(
                             StyledIcon(
                                 imageVector = Icons.Outlined.Timelapse,
                                 contentDescription = "Subtitle Time Adjust",
-                                tint = NormalItemColor,
+                                tint = if (isSubtitleDelayActive) AccentSkyBlue else NormalItemColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -734,6 +741,7 @@ fun SubtitleSelectionPanel(
                                         selectedBgColor = selectedBg,
                                         selectionTag = null,
                                         translationStatus = translationStatusByTrackId[track.id] ?: TrackTranslationStatus.Idle,
+                                        onCancelTranslate = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
                                         segmentPosition = segmentPositionFor(idx, importantTracks.size),
                                         onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
                                         swipeLeftToRightToRemove = true,
@@ -781,6 +789,7 @@ fun SubtitleSelectionPanel(
                             generationStatusByTrackId = generationStatusByTrackId,
                             isPrimaryTrack = isPrimaryTrack,
                             isSecondaryTrack = isSecondaryTrack,
+                            onCancelGenerate = onCancelGenerate,
                             onRemoveTrack = onRemoveTrack,
                             onTrackClick = handleTrackToggle
                         )

@@ -253,6 +253,8 @@ fun AudioSelectionPanel(
     glassBlurTransparency: Float = 85f,
     showMediaInfo: Boolean = true,
     trackAudioConfigs: Map<Int, TrackAudioConfig> = emptyMap(),
+    isEqualizerActive: Boolean = false,
+    isAudioDelayActive: Boolean = false,
     onSelectTrack: (Int) -> Unit,
     onRemoveTrack: ((Int) -> Unit)? = null,
     onTrackChannelModeChange: (trackId: Int, mode: AudioChannelMode) -> Unit = { _, _ -> },
@@ -345,7 +347,7 @@ fun AudioSelectionPanel(
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.viaura_equalizer),
                             contentDescription = "Equalizer",
-                            tint = NormalItemColor,
+                            tint = if (isEqualizerActive) AccentSkyBlue else NormalItemColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -361,7 +363,7 @@ fun AudioSelectionPanel(
                             StyledIcon(
                                 imageVector = Icons.Outlined.Timelapse,
                                 contentDescription = "Audio Time Adjust",
-                                tint = NormalItemColor,
+                                tint = if (isAudioDelayActive) AccentSkyBlue else NormalItemColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

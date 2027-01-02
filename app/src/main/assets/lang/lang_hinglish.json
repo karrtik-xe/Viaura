@@ -1484,5 +1484,11 @@
   "No cached manga chapters yet": "Abhi koi cached manga chapter nahi hai",
   "Clear all manga translation cache": "Saara manga translation cache clear karein",
   "Older cached pages": "Purane cached pages",
-  "Manage cached manga chapters in AI Manga Translate Cache below.": "Neeche AI Manga Translate Cache me saved chapters manage karein."
+  "Manage cached manga chapters in AI Manga Translate Cache below.": "Neeche AI Manga Translate Cache me saved chapters manage karein.",
+  "Generated Subtitle Cache": "Generated Subtitle Cache",
+  "No generated subtitles saved": "Koi generated subtitle save nahi hai",
+  "No generated subtitles yet": "Abhi koi generated subtitle nahi hai",
+  "Clear all generated subtitles": "Saare generated subtitles clear karein",
+  "Save subtitle to folder": "Subtitle folder me save karein",
+  "Save here": "Yahan save karein"
 }

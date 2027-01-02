@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import com.example.ui.components.cardSurface
+import com.example.ui.components.rememberSegmentShape
+import com.example.ui.components.SegmentPosition
 import com.example.ui.components.selectionFrame
 import com.example.ui.theme.Neutral
 
@@ -75,6 +77,7 @@ internal fun DownloadingListCard(
     isDark: Boolean,
     isSelected: Boolean,
     isSelectionMode: Boolean,
+    segmentPosition: SegmentPosition = SegmentPosition.Single,
     onToggleSelect: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -87,7 +90,7 @@ internal fun DownloadingListCard(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val primaryColor = if (isDark) DarkTextPrimary else LightTextPrimary
     val secondaryColor = if (isDark) DarkTextSecondary else LightTextSecondary
-    val shape = RoundedCornerShape(20.dp)
+    val shape = rememberSegmentShape(segmentPosition, outer = 24.dp, inner = 6.dp, originalCorner = 16.dp)
 
     Row(
         modifier = Modifier

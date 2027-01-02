@@ -108,6 +108,8 @@ internal fun SwipeableTrackItem(
     selectionTag: String? = null,
     translationStatus: TrackTranslationStatus = TrackTranslationStatus.Idle,
     generationStatus: TrackGenerationStatus = TrackGenerationStatus.Idle,
+    onCancelGenerate: (() -> Unit)? = null,
+    onCancelTranslate: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     // false (default): swipe RIGHT -> LEFT removes the row (audio tracks).
     // true: swipe LEFT -> RIGHT removes the row (uploaded subtitles).
@@ -532,9 +534,9 @@ internal fun SelectableTrackItem(
                     }
 
                     if (translationStatus is TrackTranslationStatus.Translating) {
-                        SubtitleTranslateProgressRing(translationStatus.progressPercent)
+                        SubtitleTranslateProgressRing(translationStatus.progressPercent, onCancel = onCancelTranslate)
                     } else if (generationStatus is TrackGenerationStatus.Generating) {
-                        SubtitleGenerateProgressRing(generationStatus.progressPercent)
+                        SubtitleGenerateProgressRing(generationStatus.progressPercent, onCancel = onCancelGenerate)
                     }
 
                     if (!badgeTag.isNullOrBlank()) {

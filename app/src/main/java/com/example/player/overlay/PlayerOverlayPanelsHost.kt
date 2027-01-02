@@ -80,6 +80,11 @@ internal fun BoxScope.PlayerOverlayPanelsHost(
                     onOpenSubtitleStyle = { state.openPanel(PlayerPanelType.SUBTITLE_STYLE) },
                     translationStatusByTrackId = props.translationStatusByTrackId,
                     generationStatusByTrackId = props.generationStatusByTrackId,
+                    isSubtitleDelayActive = props.subtitleOffsetMs != 0L,
+                    isSubtitleStyleActive = props.playerSettings.let {
+                        it.subtitleFontSize != 52f || !it.subtitleBold || it.subtitleItalic ||
+                            it.subtitleBorderStyle != "outline_shadow" || it.subtitleTextColor != 0xFFFFFFFFL
+                    },
                     onStartGenerate = props.onStartGenerate,
                     onCancelGenerate = props.onCancelGenerate,
                     onStartTranslate = props.onStartTranslate,
@@ -135,6 +140,8 @@ internal fun BoxScope.PlayerOverlayPanelsHost(
                     glassBlurTransparency = props.glassBlurTransparency,
                     showMediaInfo = props.playerSettings.showMediaInfoChooser,
                     trackAudioConfigs = props.trackAudioConfigs,
+                    isEqualizerActive = props.equalizerEnabled || props.volumeBoostDb != 0f,
+                    isAudioDelayActive = props.audioDelayMs != 0L,
                     onSelectTrack = props.onSelectAudioTrack,
                     onRemoveTrack = props.onRemoveAudioTrack,
                     onTrackChannelModeChange = props.onTrackChannelModeChange,

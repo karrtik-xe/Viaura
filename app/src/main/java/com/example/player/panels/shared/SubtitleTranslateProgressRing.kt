@@ -9,15 +9,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
@@ -33,7 +36,7 @@ import com.example.ui.theme.AccentSkyBlue
  * while AI translation runs. Owned by PlayerTrackAndChapterItems.kt. See brain/categories.
  */
 @Composable
-internal fun SubtitleTranslateProgressRing(percent: Int) {
+internal fun SubtitleTranslateProgressRing(percent: Int, onCancel: (() -> Unit)? = null) {
     val progress by animateFloatAsState(
         targetValue = percent.coerceIn(0, 100) / 100f,
         animationSpec = tween(700, easing = FastOutSlowInEasing),
@@ -47,7 +50,13 @@ internal fun SubtitleTranslateProgressRing(percent: Int) {
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(text = "$percent%", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentSkyBlue)
-        Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .then(if (onCancel != null) Modifier.clickable { onCancel() } else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
             Canvas(modifier = Modifier.size(32.dp)) {
                 val w = 2.4.dp.toPx()
                 val arc = Size(size.width - w, size.height - w)

@@ -251,16 +251,62 @@ object MediaPluginStore {
         val engine: String = MediaPluginInfo.ENGINE_VEGA
     )
 
+    private fun freshRawUrl(url: String): String {
+        val isRaw = url.contains("://raw.githubusercontent.com/", ignoreCase = true) ||
+            url.contains("://cdn.jsdelivr.net/", ignoreCase = true)
+        if (!isRaw) return url
+        val sep = if (url.contains('?')) "&" else "?"
+        return "$url${sep}_v=${System.currentTimeMillis()}"
+    }
+
+    private fun stripCacheBuster(url: String): String {
+        if (!url.contains("_v=")) return url
+        return url.replace(Regex("""([?&])_v=\d+&?""")) { m ->
+            if (m.groupValues[1] == "?" && m.value.endsWith("&")) "?" else ""
+        }.trimEnd('?', '&')
+    }
+
+    private val noCacheHeaders = mapOf(
+        "Cache-Control" to "no-cache, no-store, must-revalidate",
+        "Pragma" to "no-cache"
+    )
+
+    private fun resolveGithubLatestSha(context: Context, user: String, repo: String, branch: String): String? = try {
+        val apiUrl = "https://api.github.com/repos/$user/$repo/commits/$branch"
+        val headers = noCacheHeaders + mapOf("Accept" to "application/vnd.github.sha")
+        HttpFetch.call(context, HttpFetch.request(apiUrl, headers), null) { r ->
+            if (r.code !in 200..299) null else r.body?.string()?.trim()?.takeIf { Regex("^[0-9a-f]{40}$", RegexOption.IGNORE_CASE).matches(it) }
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Replaces a GitHub raw branch URL with the latest commit SHA URL when available so CDN caches never return stale files. */
+    private fun rewriteRawToLatestSha(context: Context, url: String): String {
+        val m = Regex("^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/(?:refs/heads/)?([^/]+)/(.*)$", RegexOption.IGNORE_CASE).find(url)
+            ?: return url
+        val user = m.groupValues[1]
+        val repo = m.groupValues[2]
+        val branch = m.groupValues[3]
+        val rest = m.groupValues[4]
+        if (Regex("^[0-9a-f]{7,40}$", RegexOption.IGNORE_CASE).matches(branch)) return url
+        val sha = resolveGithubLatestSha(context, user, repo, branch) ?: return url
+        return "https://raw.githubusercontent.com/$user/$repo/$sha/$rest"
+    }
+
     private fun fetchText(context: Context, url: String): Fetched? = try {
-        HttpFetch.call(context, HttpFetch.request(url, emptyMap()), null) { r ->
-            if (r.code !in 200..299) null else Fetched(r.body?.string().orEmpty(), r.request.url.toString())
+        val resolved = if (url.substringBefore('?').lowercase().endsWith("/manifest.json")) rewriteRawToLatestSha(context, url) else url
+        val reqUrl = freshRawUrl(resolved)
+        HttpFetch.call(context, HttpFetch.request(reqUrl, noCacheHeaders), null) { r ->
+            if (r.code !in 200..299) null else Fetched(r.body?.string().orEmpty(), stripCacheBuster(r.request.url.toString()))
         }
     } catch (_: Throwable) {
         null
     }
 
     private fun fetchBytes(context: Context, url: String): ByteArray {
-        val bytes = HttpFetch.call(context, HttpFetch.request(url, emptyMap()), null) { r ->
+        val reqUrl = freshRawUrl(url)
+        val bytes = HttpFetch.call(context, HttpFetch.request(reqUrl, noCacheHeaders), null) { r ->
             if (r.code !in 200..299) throw IOException("HTTP ${r.code}")
             r.body?.bytes()
         }
@@ -301,8 +347,9 @@ object MediaPluginStore {
                     val repo = gh.groupValues[2]
                     for (branch in listOf("master", "main", "builds")) out.add("https://raw.githubusercontent.com/$user/$repo/$branch/repo.json")
                     for (branch in listOf("main", "master")) {
-                        out.add("https://cdn.jsdelivr.net/gh/$user/$repo@$branch/manifest.json")
+                        out.add("https://raw.githubusercontent.com/$user/$repo/refs/heads/$branch/manifest.json")
                         out.add("https://raw.githubusercontent.com/$user/$repo/$branch/manifest.json")
+                        out.add("https://cdn.jsdelivr.net/gh/$user/$repo@$branch/manifest.json")
                     }
                 }
                 cb != null -> {
@@ -360,9 +407,10 @@ object MediaPluginStore {
                         out.add("https://gitlab.com/$author/vega-providers/-/raw/master/manifest.json")
                     }
                     else -> {
+                        out.add("https://raw.githubusercontent.com/$author/vega-providers/refs/heads/main/manifest.json")
                         out.add("https://raw.githubusercontent.com/$author/vega-providers/main/manifest.json")
-                        out.add("https://cdn.jsdelivr.net/gh/$author/vega-providers@main/manifest.json")
                         out.add("https://raw.githubusercontent.com/$author/vega-providers/master/manifest.json")
+                        out.add("https://cdn.jsdelivr.net/gh/$author/vega-providers@main/manifest.json")
                     }
                 }
             }

@@ -940,18 +940,6 @@ fun AiFeaturesSettingsPanel(
 
                     segment { pos ->
                         GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                            AiSubtitleTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
-                        }
-                    }
-
-                    segment { pos ->
-                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
-                            AiMangaTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
-                        }
-                    }
-
-                    segment { pos ->
-                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             ToggleRow(
                                 icon = Icons.Outlined.DriveFileRenameOutline,
                                 title = "Bulk Rename", subtitle = "AI-assisted bulk rename (future feature)",

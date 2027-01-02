@@ -548,7 +548,10 @@ fun DownloadsTabContent(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(com.example.ui.components.expressiveListSpacing())
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (isSelectionMode && com.example.ui.components.LocalMaterial3Expressive.current) 4.dp
+                        else com.example.ui.components.expressiveListSpacing()
+                    )
                 ) {
                     itemsIndexed(
                         items = sectionedItems,
@@ -593,6 +596,7 @@ fun DownloadsTabContent(
                                         isDark = isDark,
                                         isSelected = isSelected,
                                         isSelectionMode = isSelectionMode,
+                                        segmentPosition = segPos,
                                         onToggleSelect = { toggleSelection(item.id) },
                                         onLongClick = { toggleSelection(item.id) }
                                     )

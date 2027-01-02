@@ -116,6 +116,7 @@ internal fun SubtitleGeneratedSectionList(
     generationStatusByTrackId: Map<Int, TrackGenerationStatus>,
     isPrimaryTrack: (Int) -> Boolean,
     isSecondaryTrack: (Int) -> Boolean,
+    onCancelGenerate: (() -> Unit)? = null,
     onRemoveTrack: ((Int) -> Unit)?,
     onTrackClick: (PlayerMediaTrack, String) -> Unit
 ) {
@@ -162,6 +163,7 @@ internal fun SubtitleGeneratedSectionList(
                         selectedBgColor = selectedBg,
                         selectionTag = null,
                         generationStatus = generationStatusByTrackId[track.id] ?: TrackGenerationStatus.Idle,
+                        onCancelGenerate = onCancelGenerate,
                         segmentPosition = segmentPositionFor(idx, tracks.size),
                         onRemove = if (onRemoveTrack != null) { { onRemoveTrack(track.id) } } else null,
                         swipeLeftToRightToRemove = true,

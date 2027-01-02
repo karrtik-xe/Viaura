@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.ui.state.AdvancedEngineSettings
 import com.example.ui.state.AppLanguage
 import com.example.ui.state.UiState
@@ -162,6 +163,7 @@ fun AdvancedEngineSections(
                 EngineSwitchRow(
                     position = pos,
                     icon = Icons.Outlined.History,
+                    iconRes = R.drawable.viaura_history,
                     title = tr(lang, "Recently played", "Recently played", "हाल ही में चलाए गए"),
                     subtitle = tr(lang, "When OFF no history and no resume position is saved", "OFF ho to history aur resume position save nahi hoti", "बंद होने पर हिस्ट्री और रिज़्यूम पोज़िशन सहेजी नहीं जाती"),
                     checked = recent,
@@ -174,6 +176,7 @@ fun AdvancedEngineSections(
                 EngineActionRow(
                     position = pos,
                     icon = Icons.Outlined.DeleteSweep,
+                    iconRes = R.drawable.viaura_broom,
                     title = tr(lang, "Clear playback history", "Playback history clear karo", "प्लेबैक हिस्ट्री साफ़ करें"),
                     subtitle = tr(lang, "Removes recents and all resume positions", "Recents aur saari resume positions hat jaati hain", "रीसेंट्स और सभी रिज़्यूम पोज़िशन हट जाती हैं"),
                     actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
@@ -186,6 +189,7 @@ fun AdvancedEngineSections(
                 EngineActionRow(
                     position = pos,
                     icon = Icons.Outlined.Image,
+                    iconRes = R.drawable.viaura_gallery,
                     title = tr(lang, "Clear thumbnail cache", "Thumbnail cache clear karo", "थंबनेल कैश साफ़ करें"),
                     subtitle = tr(lang, "Thumbnails are made again when needed", "Thumbnails zarurat par dobara ban jaate hain", "थंबनेल ज़रूरत पड़ने पर फिर बन जाते हैं"),
                     actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
@@ -203,6 +207,7 @@ fun AdvancedEngineSections(
                 EngineActionRow(
                     position = pos,
                     icon = Icons.Outlined.TextFields,
+                    iconRes = R.drawable.viaura_text,
                     title = tr(lang, "Clear fonts cache", "Fonts cache clear karo", "फ़ॉन्ट कैश साफ़ करें"),
                     subtitle = tr(lang, "Your own fonts are kept; the font index is rebuilt", "Aapke apne fonts bache rehte hain; font index dobara banta hai", "आपके अपने फ़ॉन्ट्स बने रहते हैं; फ़ॉन्ट इंडेक्स दोबारा बनता है"),
                     actionLabel = tr(lang, "Clear", "Clear", "साफ़ करें"),
@@ -215,6 +220,21 @@ fun AdvancedEngineSections(
                         }
                     }
                 )
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, transparency = transparency, offFill = cardBg, offBorderColor = borderColor) {
+                    AiMangaTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, transparency = transparency, offFill = cardBg, offBorderColor = borderColor) {
+                    AiSubtitleTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
+                }
+            }
+            segment { pos ->
+                GlassSegment(position = pos, isDark = isDark, transparency = transparency, offFill = cardBg, offBorderColor = borderColor) {
+                    GeneratedSubtitleCacheSection(isDark, primaryText, secondaryText, borderColor)
+                }
             }
         }
 
@@ -232,6 +252,7 @@ fun AdvancedEngineSections(
                 EngineSwitchRow(
                     position = pos,
                     icon = Icons.Outlined.BugReport,
+                    iconRes = R.drawable.viaura_bug,
                     title = tr(lang, "Verbose logging", "Verbose logging", "विस्तृत लॉगिंग"),
                     subtitle = tr(lang, "Player engine writes extra detail into the log", "Player log mein extra detail likhta hai", "प्लेयर लॉग में अतिरिक्त विवरण लिखता है"),
                     checked = verbose,
@@ -265,6 +286,7 @@ fun AdvancedEngineSections(
                 EngineActionRow(
                     position = pos,
                     icon = Icons.Outlined.FileDownload,
+                    iconRes = R.drawable.viaura_download_minimalistic,
                     title = tr(lang, "Dump logs", "Logs save karo", "लॉग सहेजें"),
                     subtitle = tr(lang, "Saves the latest log to Downloads/Viaura", "Latest log Downloads/Viaura mein save hota hai", "ताज़ा लॉग Downloads/Viaura में सहेजा जाता है"),
                     actionLabel = tr(lang, "Save", "Save", "सहेजें"),
@@ -400,7 +422,7 @@ private fun ConfirmGlassDialog(
 // ============================================================================================================
 
 @Composable
-private fun EngineIcon(icon: ImageVector, isDark: Boolean) {
+private fun EngineIcon(icon: ImageVector, isDark: Boolean, iconRes: Int? = null) {
     Box(
         modifier = Modifier
             .size(40.dp)
@@ -408,12 +430,21 @@ private fun EngineIcon(icon: ImageVector, isDark: Boolean) {
             .background(if (isDark) AccentSkyBlue.copy(alpha = 0.19f) else AccentSkyBlueStrong.copy(alpha = 0.09f)),
         contentAlignment = Alignment.Center
     ) {
-        StyledIcon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (isDark) AccentSkyBlue else AccentSkyBlueStrong,
-            modifier = Modifier.size(20.dp)
-        )
+        if (iconRes != null) {
+            StyledIcon(
+                drawableRes = iconRes,
+                contentDescription = null,
+                tint = if (isDark) AccentSkyBlue else AccentSkyBlueStrong,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            StyledIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isDark) AccentSkyBlue else AccentSkyBlueStrong,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -440,6 +471,7 @@ private fun EngineSwitchRow(
     primaryText: Color,
     secondaryText: Color,
     enabled: Boolean = true,
+    iconRes: Int? = null,
     onChange: (Boolean) -> Unit
 ) {
     GlassSegment(
@@ -455,7 +487,7 @@ private fun EngineSwitchRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EngineIcon(icon, isDark)
+            EngineIcon(icon, isDark, iconRes)
             Spacer(Modifier.width(14.dp))
             EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
@@ -477,6 +509,7 @@ private fun EngineActionRow(
     borderColor: Color,
     primaryText: Color,
     secondaryText: Color,
+    iconRes: Int? = null,
     onClick: () -> Unit
 ) {
     GlassSegment(
@@ -491,7 +524,7 @@ private fun EngineActionRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EngineIcon(icon, isDark)
+            EngineIcon(icon, isDark, iconRes)
             Spacer(Modifier.width(14.dp))
             EngineTexts(title, subtitle, primaryText, secondaryText, Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))

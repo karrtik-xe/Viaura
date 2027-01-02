@@ -1333,5 +1333,11 @@
   "No cached manga chapters yet": "No cached manga chapters yet",
   "Clear all manga translation cache": "Clear all manga translation cache",
   "Older cached pages": "Older cached pages",
-  "Manage cached manga chapters in AI Manga Translate Cache below.": "Manage cached manga chapters in AI Manga Translate Cache below."
+  "Manage cached manga chapters in AI Manga Translate Cache below.": "Manage cached manga chapters in AI Manga Translate Cache below.",
+  "Generated Subtitle Cache": "Generated Subtitle Cache",
+  "No generated subtitles saved": "No generated subtitles saved",
+  "No generated subtitles yet": "No generated subtitles yet",
+  "Clear all generated subtitles": "Clear all generated subtitles",
+  "Save subtitle to folder": "Save subtitle to folder",
+  "Save here": "Save here"
 }

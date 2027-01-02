@@ -126,6 +126,28 @@ object GeneratedSubtitleStore {
     }
 
     @Synchronized
+    fun listAll(context: Context): List<GeneratedSubtitleRecord> {
+        val all = getAll(context)
+        val valid = all.filter { File(it.filePath).let { f -> f.isFile && f.length() > 16L } }
+        if (valid.size != all.size) saveAll(context, valid)
+        return valid.sortedByDescending { it.createdAtMs }
+    }
+
+    @Synchronized
+    fun removeByFilePath(context: Context, filePath: String) {
+        val (gone, keep) = getAll(context).partition { it.filePath.equals(filePath, ignoreCase = true) }
+        gone.forEach { runCatching { File(it.filePath).delete() } }
+        runCatching { File(filePath).delete() }
+        saveAll(context, keep)
+    }
+
+    @Synchronized
+    fun clearAll(context: Context) {
+        getAll(context).forEach { runCatching { File(it.filePath).delete() } }
+        saveAll(context, emptyList())
+    }
+
+    @Synchronized
     fun save(context: Context, record: GeneratedSubtitleRecord) {
         val updated = getAll(context).filterNot {
             it.videoKey == record.videoKey && it.filePath.equals(record.filePath, ignoreCase = true)

@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +44,7 @@ import com.example.R
 import com.example.ai.MangaPageTranslator
 import com.example.ai.SubtitleTranslationMemory
 import com.example.ai.TranslateLanguages
+import com.example.subtitles.generate.GeneratedSubtitleStore
 import com.example.subtitles.generate.TranslatedSubtitleStore
 import com.example.ui.i18n.Text
 import com.example.ui.theme.AccentSkyBlue
@@ -69,6 +68,7 @@ internal fun AiSubtitleTranslateCacheSection(
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
+    var fileToSave by remember { mutableStateOf<Pair<File, String>?>(null) }
     val savedTracks = remember(revision) { TranslatedSubtitleStore.listAll(context) }
     val memoryEntries = remember(revision) { SubtitleTranslationMemory.listEntries(context) }
     val totalBytes = remember(savedTracks, memoryEntries) {
@@ -85,7 +85,7 @@ internal fun AiSubtitleTranslateCacheSection(
             isExpanded = expanded,
             icon = {
                 StyledIcon(
-                    imageVector = Icons.Outlined.Subtitles,
+                    drawableRes = R.drawable.viaura_subtitles,
                     contentDescription = null,
                     tint = AccentSkyBlue,
                     modifier = Modifier.size(20.dp)
@@ -110,14 +110,17 @@ internal fun AiSubtitleTranslateCacheSection(
                     Text("No cached subtitle translations yet", fontSize = 12.sp, color = secondaryText)
                 } else {
                     savedTracks.forEach { rec ->
-                        val bytes = runCatching { File(rec.filePath).length() }.getOrDefault(0L)
+                        val srcFile = File(rec.filePath)
+                        val bytes = runCatching { srcFile.length() }.getOrDefault(0L)
+                        val displayName = rec.title.ifBlank { srcFile.nameWithoutExtension }
                         CacheEntryRow(
-                            title = rec.title.ifBlank { File(rec.filePath).nameWithoutExtension },
-                            meta = "${rec.languageLabel} • ${formatCacheSize(bytes)}",
+                            title = displayName,
+                            meta = "${rec.languageLabel} • ${formatCacheSize(bytes)} • Tap to save",
                             isDark = isDark,
                             borderColor = borderColor,
                             primaryText = primaryText,
                             secondaryText = secondaryText,
+                            onRowClick = { fileToSave = srcFile to displayName },
                             onDelete = {
                                 TranslatedSubtitleStore.removeByFilePath(context, rec.filePath)
                                 revision++
@@ -161,6 +164,146 @@ internal fun AiSubtitleTranslateCacheSection(
             }
         }
     }
+
+    fileToSave?.let { (src, display) ->
+        SaveSubtitleToFolderSheet(
+            sourceFile = src,
+            displayTitle = display,
+            isDark = isDark,
+            onDismiss = { fileToSave = null }
+        )
+    }
+}
+
+@Composable
+internal fun GeneratedSubtitleCacheSection(
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
+    borderColor: Color
+) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    var fileToSave by remember { mutableStateOf<Pair<File, String>?>(null) }
+    val records = remember(revision) { GeneratedSubtitleStore.listAll(context) }
+    val totalBytes = remember(records) {
+        records.sumOf { runCatching { File(it.filePath).length() }.getOrDefault(0L) }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        CacheSectionHeader(
+            title = "Generated Subtitle Cache",
+            subtitle = if (records.isEmpty()) "No generated subtitles saved"
+            else "${records.size} saved • ${formatCacheSize(totalBytes)}",
+            isExpanded = expanded,
+            icon = {
+                StyledIcon(
+                    drawableRes = R.drawable.viaura_generate_subtitle,
+                    contentDescription = null,
+                    tint = AccentSkyBlue,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            primaryText = primaryText,
+            secondaryText = secondaryText,
+            onToggle = { expanded = !expanded }
+        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(180)) + expandVertically(tween(240, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (records.isEmpty()) {
+                    Text("No generated subtitles yet", fontSize = 12.sp, color = secondaryText)
+                } else {
+                    records.forEach { rec ->
+                        val srcFile = File(rec.filePath)
+                        val bytes = runCatching { srcFile.length() }.getOrDefault(0L)
+                        val displayName = rec.originalName.ifBlank { srcFile.name }
+                        CacheEntryRow(
+                            title = displayName,
+                            meta = "${rec.languageLabel} • ${rec.cueCount} lines • ${formatCacheSize(bytes)} • Tap to save",
+                            isDark = isDark,
+                            borderColor = borderColor,
+                            primaryText = primaryText,
+                            secondaryText = secondaryText,
+                            onRowClick = { fileToSave = srcFile to displayName },
+                            onDelete = {
+                                GeneratedSubtitleStore.removeByFilePath(context, rec.filePath)
+                                revision++
+                                Toast.makeText(context, "Generated subtitle removed", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+                    Text(
+                        "Clear all generated subtitles",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentSkyBlue,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                GeneratedSubtitleStore.clearAll(context)
+                                revision++
+                                Toast.makeText(context, "Generated subtitle cache cleared", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    fileToSave?.let { (src, display) ->
+        SaveSubtitleToFolderSheet(
+            sourceFile = src,
+            displayTitle = display,
+            isDark = isDark,
+            onDismiss = { fileToSave = null }
+        )
+    }
+}
+
+@Composable
+private fun SaveSubtitleToFolderSheet(
+    sourceFile: File,
+    displayTitle: String,
+    isDark: Boolean,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    FloatingDirectoryPickerSheet(
+        action = DirectoryPickerAction.EXPORT_SETTINGS,
+        itemCount = 1,
+        itemDescription = displayTitle,
+        isDark = isDark,
+        customTitle = "Save subtitle to folder",
+        customActionLabel = "Save here",
+        onConfirmTargetDir = { dir ->
+            onDismiss()
+            runCatching {
+                val ext = sourceFile.extension.ifBlank { "srt" }
+                val safe = displayTitle
+                    .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                    .trim()
+                    .ifBlank { sourceFile.nameWithoutExtension }
+                val finalName = if (safe.endsWith(".$ext", ignoreCase = true)) safe else "$safe.$ext"
+                val dest = File(dir, finalName)
+                sourceFile.copyTo(dest, overwrite = true)
+                Toast.makeText(context, "Saved to ${dest.absolutePath}", Toast.LENGTH_LONG).show()
+            }.onFailure { e ->
+                Toast.makeText(context, "Could not save subtitle: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        },
+        onDismiss = onDismiss
+    )
 }
 
 @Composable
@@ -304,6 +447,7 @@ private fun CacheEntryRow(
     borderColor: Color,
     primaryText: Color,
     secondaryText: Color,
+    onRowClick: (() -> Unit)? = null,
     onDelete: () -> Unit
 ) {
     val rowBg = if (isDark) Color.White.copy(alpha = 0.05f) else Neutral.D0F172A.copy(alpha = 0.04f)
@@ -313,6 +457,7 @@ private fun CacheEntryRow(
             .clip(RoundedCornerShape(12.dp))
             .background(rowBg)
             .border(0.8.dp, borderColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .then(if (onRowClick != null) Modifier.clickable { onRowClick() } else Modifier)
             .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
