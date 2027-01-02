@@ -4,6 +4,10 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -11,6 +15,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.sqrt
+import kotlin.math.tanh
+import org.json.JSONArray
 
 /**
  * Orchestrates progressive on-device subtitle generation using tinyasr (beam=4, Silero VAD,
@@ -123,6 +131,9 @@ object TinyAsrSubtitleGenerator {
         return targetFile
     }
 
+    /** One thread for all recognition: the big-core pinning done in JNI then stays in effect. */
+    private val asrThread = Executors.newSingleThreadExecutor { Thread(it, "viaura-asr") }.asCoroutineDispatcher()
+
     suspend fun generate(
         context: Context,
         request: GenerateSubtitleRequest,
@@ -134,7 +145,7 @@ object TinyAsrSubtitleGenerator {
             isFinalizing: Boolean,
             progressiveUpdated: Boolean
         ) -> Unit
-    ): Result<GenerateSubtitleResult> = withContext(Dispatchers.IO) {
+    ): Result<GenerateSubtitleResult> = withContext(asrThread) {
         if (!TinyAsrNative.isAvailable) {
             val reason = TinyAsrNative.loadError?.let { " ($it)" }.orEmpty()
             return@withContext Result.failure(
@@ -247,6 +258,8 @@ object TinyAsrSubtitleGenerator {
         var lastEtaSec: Int? = null
         var knownTotalDurationMs = request.totalVideoDurationMs.coerceAtLeast(0L)
         var wroteAnyRealSub = false
+        var mainAudio: SubtitleRecheckAudio? = null
+        var sideAudio: SubtitleRecheckAudio? = null
 
         try {
             val baseName = cleanVideoBaseName(request.videoDisplayName)
@@ -266,7 +279,7 @@ object TinyAsrSubtitleGenerator {
             fileHandle = TinyAsrNative.nativeFileNew(
                 modelHandle = modelHandle,
                 lang = chosenLangCode,
-                beam = request.beamWidth.coerceIn(1, 8),
+                beam = MAIN_PASS_BEAM.coerceAtMost(request.beamWidth.coerceAtLeast(1)),
                 contextTitle = contextHint.ifBlank { null }
             )
             if (fileHandle == 0L) {
@@ -275,6 +288,14 @@ object TinyAsrSubtitleGenerator {
 
             onProgress(0, null, langLabel, 0, false, false)
 
+            val scratchName = "asr_${System.nanoTime()}"
+            val main = SubtitleRecheckAudio(File(context.cacheDir, "${scratchName}_main.pcm")).also { mainAudio = it }
+            val side = SubtitleRecheckAudio(File(context.cacheDir, "${scratchName}_side.pcm")).also { sideAudio = it }
+
+            // Decoding runs on its own thread, ahead of recognition, so neither waits for the other.
+            val chunks = Channel<AudioChunk>(capacity = 6)
+            coroutineScope {
+            launch(Dispatchers.IO) {
             TinyAsrAudioExtractor.streamPcm16kMono(
                 context = context,
                 path = request.videoPath,
@@ -288,17 +309,30 @@ object TinyAsrSubtitleGenerator {
                 onRawRmsFrame = { rawRms, speechBandRms ->
                     srtBuilder.recordRmsFrame(rawRms, speechBandRms)
                 },
-                onSideEnergy = { ptsMs, side, mid -> srtBuilder.recordSideEnergy(ptsMs, side, mid) },
+                onSideEnergy = { ptsMs, sideRms, midRms -> srtBuilder.recordSideEnergy(ptsMs, sideRms, midRms) },
+                onRawPcm = { pcm, count -> main.append(pcm, count) },
+                onSidePcm = { start, pcm -> side.writeAt(start, pcm) },
                 onChunk = { pcm, count, currentAudioPtsMs, extractorDurationMs ->
+                    chunks.send(AudioChunk(pcm.copyOf(count), currentAudioPtsMs, extractorDurationMs))
+                }
+            )
+            chunks.close()
+            }
+
+                for (chunk in chunks) {
+                    val pcm = chunk.pcm
+                    val count = pcm.size
+                    val currentAudioPtsMs = chunk.ptsMs
+                    val extractorDurationMs = chunk.durationMs
                     currentCoroutineContext().ensureActive()
                     val wordsJson = TinyAsrNative.nativeFilePush(fileHandle, pcm, 0, count)
                     val gotNewWords = srtBuilder.appendWordsJson(wordsJson)
 
-                    // Pass 1 maps strictly monotonically 0% -> 90% based on real audio PTS / total video length.
-                    // (90% -> 99% is reserved for Pass 2 missing-dialogue gap recovery!)
+                    // Pass 1 maps 0% -> 85% from real audio PTS / total length.
+                    // (85% -> 99% is for the re-check passes.)
                     val effectiveTotalMs = maxOf(knownTotalDurationMs, extractorDurationMs)
                     val rawPct = if (effectiveTotalMs > 0L) {
-                        ((currentAudioPtsMs * 90L) / effectiveTotalMs).toInt().coerceIn(0, 90)
+                        ((currentAudioPtsMs * 85L) / effectiveTotalMs).toInt().coerceIn(0, 85)
                     } else {
                         0
                     }
@@ -308,7 +342,7 @@ object TinyAsrSubtitleGenerator {
                     val now = System.currentTimeMillis()
                     val hasNewFinalCues = srtBuilder.finalizedCueCount > lastFlushedFinalCues
                     var flushed = false
-                    if (gotNewWords && (!wroteAnyRealSub || (hasNewFinalCues && now - lastFlushMs >= 2000L))) {
+                    if (gotNewWords && (!wroteAnyRealSub || (hasNewFinalCues && now - lastFlushMs >= 6000L))) {
                         flushed = srtBuilder.writeAtomic(request.targetOutputFile)
                         if (flushed) {
                             wroteAnyRealSub = true
@@ -334,7 +368,7 @@ object TinyAsrSubtitleGenerator {
                         onProgress(percent, lastEtaSec, langLabel, srtBuilder.cueCount, false, flushed)
                     }
                 }
-            )
+            }
 
             currentCoroutineContext().ensureActive()
             val tailJson = TinyAsrNative.nativeFileFinish(fileHandle)
@@ -343,48 +377,21 @@ object TinyAsrSubtitleGenerator {
             TinyAsrNative.nativeFileFree(fileHandle)
             fileHandle = 0L
 
-            // ---- Pass 2: uncovered gaps. Pass 3: off-centre (background) voices. 90% -> 99% ----
-            val gaps = srtBuilder.findMissingSpeechGaps(knownTotalDurationMs).map { it to false }
-            val background = srtBuilder.findBackgroundVoiceWindows().map { it to true }
-            val recheck = gaps + background
-            for ((idx, item) in recheck.withIndex()) {
-                val (gap, isBackground) = item
-                currentCoroutineContext().ensureActive()
-                val pct = 90 + (((idx + 1) * 9) / recheck.size).coerceIn(0, 9)
-                maxSeenPercent = maxOf(maxSeenPercent, pct)
-                onProgress(maxSeenPercent, null, langLabel, srtBuilder.cueCount, true, false)
-
-                val winPcm = TinyAsrAudioExtractor.extractBoostedSpeechWindow(
-                    context = context,
-                    path = request.videoPath,
-                    uri = request.videoUri,
-                    headers = request.requestHeaders,
-                    preferredAudioOrdinal = request.selectedAudioOrdinal,
-                    preferredLanguage = request.selectedAudioLanguage,
-                    windowStartMs = gap.startMs,
-                    windowEndMs = gap.endMs,
-                    sideOnly = isBackground
-                )
-                if (winPcm.isEmpty()) continue
-
-                val gapHandle = TinyAsrNative.nativeFileNew(
-                    modelHandle = modelHandle,
-                    lang = chosenLangCode,
-                    beam = request.beamWidth.coerceIn(1, 8),
-                    contextTitle = contextHint.ifBlank { null }
-                )
-                if (gapHandle == 0L) continue
-                try {
-                    val pushWords = TinyAsrNative.nativeFilePush(gapHandle, winPcm, 0, winPcm.size)
-                    val finWords = TinyAsrNative.nativeFileFinish(gapHandle)
-                    val winStartSec = gap.startMs / 1000.0 -
-                        TinyAsrAudioExtractor.WINDOW_PAD_SAMPLES.toDouble() / TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
-                    srtBuilder.mergeRecoveredWords(pushWords, winStartSec, isBackground)
-                    srtBuilder.mergeRecoveredWords(finWords, winStartSec, isBackground)
-                } finally {
-                    try { TinyAsrNative.nativeFileFree(gapHandle) } catch (_: Throwable) {}
+            // Re-checks read the saved audio; the video is not decoded again.
+            suspend fun recheck(windows: List<TinyAsrSrtBuilder.SpeechGapWindow>, audio: SubtitleRecheckAudio,
+                                background: Boolean, contextMs: Long, fromPct: Int, toPct: Int) {
+                recheckWindows(
+                    modelHandle, chosenLangCode, request.beamWidth, contextHint.ifBlank { null },
+                    windows, audio, background, contextMs, srtBuilder
+                ) { done, total ->
+                    val pct = fromPct + ((toPct - fromPct) * done) / total.coerceAtLeast(1)
+                    onProgress(pct, null, langLabel, srtBuilder.cueCount, true, false)
                 }
             }
+            // 1) gaps  2) off-centre background voices  3) final audit of whatever still has no subtitle.
+            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.20f, 1.9f), main, false, 250L, 85, 92)
+            recheck(srtBuilder.findBackgroundVoiceWindows(), side, true, 250L, 92, 95)
+            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.12f, 1.5f), main, false, 1200L, 95, 99)
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
             if (!finalOk && !wroteAnyRealSub) {
@@ -406,11 +413,138 @@ object TinyAsrSubtitleGenerator {
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
+            mainAudio?.delete()
+            sideAudio?.delete()
             if (fileHandle != 0L) {
                 try { TinyAsrNative.nativeFileFree(fileHandle) } catch (_: Throwable) {}
             }
         }
     }
+
+    /**
+     * Recognises many short windows in batches of up to ~28 s (one session each), every window
+     * level-adjusted on its own. Only words inside the window itself are kept; [contextMs] of
+     * surrounding audio just helps the recogniser.
+     */
+    private suspend fun recheckWindows(
+        modelHandle: Long,
+        lang: String,
+        beam: Int,
+        contextTitle: String?,
+        windows: List<TinyAsrSrtBuilder.SpeechGapWindow>,
+        audio: SubtitleRecheckAudio,
+        background: Boolean,
+        contextMs: Long,
+        builder: TinyAsrSrtBuilder,
+        onBatch: suspend (done: Int, total: Int) -> Unit
+    ) {
+        val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
+        val silence = rate * 6 / 10
+        val batches = ArrayList<ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>>()
+        var length = 0L
+        for (w in windows) {
+            val size = w.endMs - w.startMs + contextMs * 2 + 600L
+            if (batches.isEmpty() || length + size > 28_000L) {
+                batches.add(ArrayList())
+                length = 0L
+            }
+            batches.last().add(w)
+            length += size
+        }
+        for ((index, batch) in batches.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            val parts = ArrayList<FloatArray>()
+            val spans = ArrayList<BatchSpan>()
+            var position = 0
+            for (w in batch) {
+                val from = (w.startMs - contextMs).coerceAtLeast(0L)
+                val samples = audio.read(from, w.endMs + contextMs)
+                if (!boost(samples)) continue
+                parts.add(FloatArray(silence))
+                position += silence
+                spans.add(
+                    BatchSpan(
+                        position.toDouble() / rate, (position + samples.size).toDouble() / rate, from / 1000.0,
+                        w.startMs / 1000.0 - 0.15, w.endMs / 1000.0 + 0.15
+                    )
+                )
+                parts.add(samples)
+                position += samples.size
+            }
+            if (spans.isEmpty()) continue
+            parts.add(FloatArray(silence))
+            val pcm = FloatArray(position + silence)
+            var offset = 0
+            for (part in parts) {
+                part.copyInto(pcm, offset)
+                offset += part.size
+            }
+
+            val handle = TinyAsrNative.nativeFileNew(modelHandle, lang, beam.coerceIn(1, 8), contextTitle)
+            if (handle == 0L) continue
+            try {
+                val results = listOf(
+                    TinyAsrNative.nativeFilePush(handle, pcm, 0, pcm.size),
+                    TinyAsrNative.nativeFileFinish(handle)
+                )
+                val perSpan = List(spans.size) { JSONArray() }
+                for (json in results) {
+                    if (json.isNullOrBlank()) continue
+                    val words = JSONArray(json)
+                    for (i in 0 until words.length()) {
+                        val word = words.optJSONObject(i) ?: continue
+                        val start = word.optDouble("start", -1.0)
+                        val end = word.optDouble("end", -1.0)
+                        if (start < 0.0 || end < start) continue
+                        val middle = (start + end) / 2
+                        val s = spans.indexOfFirst { middle >= it.batchStart && middle <= it.batchEnd }
+                        if (s < 0) continue
+                        val span = spans[s]
+                        val shift = span.sourceStart - span.batchStart
+                        if (middle + shift < span.keepFrom || middle + shift > span.keepTo) continue
+                        perSpan[s].put(word.put("start", start + shift).put("end", end + shift))
+                    }
+                }
+                for (words in perSpan) {
+                    if (words.length() > 0) builder.mergeRecoveredWords(words.toString(), 0.0, background)
+                }
+            } finally {
+                try { TinyAsrNative.nativeFileFree(handle) } catch (_: Throwable) {}
+            }
+            onBatch(index + 1, batches.size)
+        }
+    }
+
+    /** Voice-band emphasis and level boost in place. False when there is practically no sound. */
+    private fun boost(samples: FloatArray): Boolean {
+        if (samples.size < TinyAsrAudioExtractor.TARGET_SAMPLE_RATE / 5) return false
+        val filter = TinyAsrAudioExtractor.SpeechBandPassFilter(TinyAsrAudioExtractor.TARGET_SAMPLE_RATE)
+        var sum = 0.0
+        for (i in samples.indices) {
+            samples[i] = filter.process(samples[i]) * 0.7f + samples[i] * 0.3f
+            sum += (samples[i] * samples[i]).toDouble()
+        }
+        val rms = sqrt(sum / samples.size).toFloat()
+        if (rms < 0.0012f) return false
+        val gain = (0.18f / rms).coerceIn(0.6f, 10.0f)
+        for (i in samples.indices) {
+            val v = samples[i] * gain
+            samples[i] = if (v > 0.85f || v < -0.85f) tanh(v) else v
+        }
+        return true
+    }
+
+    private class AudioChunk(val pcm: FloatArray, val ptsMs: Long, val durationMs: Long)
+
+    private class BatchSpan(
+        val batchStart: Double,
+        val batchEnd: Double,
+        val sourceStart: Double,
+        val keepFrom: Double,
+        val keepTo: Double
+    )
+
+    private const val MAIN_PASS_BEAM = 2
 
     private suspend fun autoDetectLanguageWithTinylid(
         context: Context,

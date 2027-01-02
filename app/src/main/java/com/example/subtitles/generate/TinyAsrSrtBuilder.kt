@@ -4,6 +4,7 @@ import org.json.JSONArray
 import java.io.File
 import java.util.Locale
 import kotlin.math.log10
+import kotlin.math.sqrt
 
 /**
  * Converts tinyasr's VAD-aligned word-level timestamps into tightly synced SRT cues:
@@ -26,7 +27,8 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         var endMs: Long,
         var text: String,
         var wordCount: Int,
-        var isBackgroundTop: Boolean = false
+        var isBackgroundTop: Boolean = false,
+        var fromSideSignal: Boolean = false
     )
 
     data class SpeechGapWindow(
@@ -137,47 +139,66 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     }
 
     /**
-     * Every uncovered gap with voice-band energy, including very short ones (single shouts / replies).
-     * Long gaps are cut into several windows so nothing after the first 20 s is lost.
+     * Stretches that have voice-band energy but no subtitle. Speech rises and falls, steady music does
+     * not, so windows are ranked by level and variation, up to [budgetShare] of the whole duration.
      */
     @Synchronized
-    fun findMissingSpeechGaps(totalDurationMs: Long, maxWindows: Int = 180): List<SpeechGapWindow> {
+    fun findUncoveredSpeech(totalDurationMs: Long, budgetShare: Float, sensitivity: Float): List<SpeechGapWindow> {
         if (speechRmsFrames.isEmpty()) return emptyList()
         val endLimitMs = if (totalDurationMs > 0L) totalDurationMs else speechRmsFrames.size * 40L
         val nonZero = speechRmsFrames.filter { it > 0.001f }.sorted()
         if (nonZero.size < 20) return emptyList()
-        val activeCutoff = maxOf(0.006f, nonZero[(nonZero.size * 20) / 100] * 1.9f)
+        val cutoff = maxOf(0.005f, nonZero[(nonZero.size * 20) / 100] * sensitivity)
 
         val candidates = ArrayList<SpeechGapWindow>()
         fun checkGap(gapStart: Long, gapEnd: Long) {
             var start = gapStart
-            while (gapEnd - start >= 500L) {
-                val end = minOf(gapEnd, start + 20_000L)
+            while (gapEnd - start >= 400L) {
+                val end = minOf(gapEnd, start + 12_000L)
                 val f0 = (start / 40L).toInt().coerceIn(0, speechRmsFrames.lastIndex)
                 val f1 = (end / 40L).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
+                var first = -1
+                var last = -1
                 var active = 0
                 var sum = 0f
+                var squares = 0f
                 for (f in f0..f1) {
-                    if (speechRmsFrames[f] >= activeCutoff) {
+                    val v = speechRmsFrames[f]
+                    if (v >= cutoff) {
+                        if (first < 0) first = f
+                        last = f
                         active++
-                        sum += speechRmsFrames[f]
+                        sum += v
+                        squares += v * v
                     }
                 }
                 if (active >= 5) {
-                    candidates.add(
-                        SpeechGapWindow((start - 250L).coerceAtLeast(0L), (end + 250L).coerceAtMost(endLimitMs), sum / active)
-                    )
+                    val mean = sum / active
+                    val variation = sqrt((squares / active - mean * mean).coerceAtLeast(0f)) / mean
+                    // Trim to where the sound actually is, so silence is not re-checked.
+                    val from = maxOf(start, first * 40L)
+                    val to = minOf(end, (last + 1) * 40L)
+                    candidates.add(SpeechGapWindow(from, to, mean * (0.5f + variation)))
                 }
                 start = end
             }
         }
         var cursorMs = 0L
-        for (c in finalizedCues.sortedBy { it.startMs }) {
+        for (c in (finalizedCues + recoveredCues).sortedBy { it.startMs }) {
             if (c.startMs > cursorMs) checkGap(cursorMs, c.startMs)
             cursorMs = maxOf(cursorMs, c.endMs)
         }
         if (endLimitMs > cursorMs) checkGap(cursorMs, endLimitMs)
-        return candidates.sortedByDescending { it.score }.take(maxWindows).sortedBy { it.startMs }
+
+        var budget = (endLimitMs * budgetShare).toLong()
+        val picked = ArrayList<SpeechGapWindow>()
+        for (window in candidates.sortedByDescending { it.score }) {
+            val length = window.endMs - window.startMs
+            if (length > budget) continue
+            budget -= length
+            picked.add(window)
+        }
+        return picked.sortedBy { it.startMs }
     }
 
     /**
@@ -185,16 +206,15 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
      * the stereo side / surround signal is strong during an existing cue.
      */
     @Synchronized
-    fun findBackgroundVoiceWindows(maxWindows: Int = 60): List<SpeechGapWindow> {
+    fun findBackgroundVoiceWindows(maxWindows: Int = 30): List<SpeechGapWindow> {
         val windows = ArrayList<SpeechGapWindow>()
         val bins = sideFrames.groupBy { it.ptsMs / 2_000L }
         for ((bin, frames) in bins) {
             val side = frames.map { it.side }.average().toFloat()
             val mid = frames.map { it.mid }.average().toFloat()
-            if (side < 0.012f || side < mid * 0.18f) continue
+            if (side < 0.008f || side < mid * 0.12f) continue
             val start = bin * 2_000L
             val end = start + 2_000L
-            if (finalizedCues.none { it.startMs < end && it.endMs > start }) continue
             windows.add(SpeechGapWindow(start, end, side))
         }
         val joined = ArrayList<SpeechGapWindow>()
@@ -232,13 +252,14 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         var added = 0
         for (cue in temp.finalizedCues) {
             val text = cue.text.trim()
-            if (text.isBlank() || isNonSpeechNoise(text)) continue
+            if (text.isBlank() || isNonSpeechNoise(text) || isLikelyHallucination(text, cue.endMs - cue.startMs)) continue
             val existing = finalizedCues + recoveredCues
             val overlapping = existing.filter { it.startMs < cue.endMs && it.endMs > cue.startMs }
             if (background) {
                 if (if (isCjkLanguage) text.length < 3 else cue.wordCount < 2) continue
                 if (overlapping.any { similarity(it.text, text) >= 0.35f }) continue
-                cue.isBackgroundTop = true
+                cue.isBackgroundTop = overlapping.isNotEmpty()
+                cue.fromSideSignal = true
             } else {
                 val covered = overlapping.sumOf { minOf(it.endMs, cue.endMs) - maxOf(it.startMs, cue.startMs) }
                 if (covered * 2 > (cue.endMs - cue.startMs)) continue
@@ -248,6 +269,15 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             added++
         }
         return added
+    }
+
+    /** Re-checks of noise sometimes produce looping text, or far more words than fit in the time. */
+    private fun isLikelyHallucination(text: String, durationMs: Long): Boolean {
+        val letters = text.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        if (letters.length >= 12 && letters.toSet().size <= 3) return true
+        val words = text.lowercase(Locale.ROOT).split(' ').filter { it.isNotBlank() }
+        if (words.size >= 6 && words.toSet().size * 3 <= words.size) return true
+        return letters.length * 1000L / durationMs.coerceAtLeast(300L) > 35L
     }
 
     /** Share of the shorter text's character pairs that also occur in the other text. */
@@ -351,22 +381,24 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             }
         }
 
-        // 4) Tight acoustic endpoint refinement (ZERO cascading forward delay!)
+        // 4) Lines spoken at the same time: the louder one stays at the bottom, the other goes to the top.
         val minGapMs = 40L
         for (i in merged.indices) {
-            val cue = merged[i]
-            val next = merged.getOrNull(i + 1)
-            cue.startMs = cue.startMs.coerceAtLeast(0L)
-            refineEndWithEnergy(cue, next)
-            if (next != null) {
-                // Allow quiet TOP cue and main BOTTOM cue to coexist cleanly without cutting either one off!
-                if (cue.isBackgroundTop == next.isBackgroundTop && cue.endMs > next.startMs - minGapMs) {
-                    cue.endMs = (next.startMs - minGapMs).coerceAtLeast(cue.startMs + 100L)
-                }
-            } else {
-                cue.endMs = cue.endMs.coerceAtLeast(cue.startMs + 180L)
+            for (j in i + 1 until merged.size) {
+                val a = merged[i]
+                val b = merged[j]
+                if (b.startMs >= a.endMs) break
+                if (minOf(a.endMs, b.endMs) - b.startMs < 300L || a.isBackgroundTop != b.isBackgroundTop) continue
+                // Only a line found on the side / surround signal is a real second voice.
+                if (!a.fromSideSignal && !b.fromSideSignal) continue
+                val aLouder = computeCueRms(a.startMs, a.endMs, true) >= computeCueRms(b.startMs, b.endMs, true)
+                a.isBackgroundTop = !aLouder
+                b.isBackgroundTop = aLouder
             }
         }
+
+        // 5) Snap every line to the sound itself: the engine's word times tend to lag the voice.
+        alignToVoice(merged, minGapMs)
 
         // Short replies stay long enough to be read, without running into the next line.
         for (i in merged.indices) {
@@ -396,36 +428,73 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         return if (cnt > 0) sum / cnt else 0f
     }
 
+    /**
+     * Moves each start back to where the voice really begins and each end to where it stops, using
+     * the 40 ms voice-band energy frames. Movements are limited, so music cannot drag a line far.
+     */
     @Synchronized
-    private fun refineEndWithEnergy(cue: SrtCue, next: SrtCue?) {
-        if (rawRmsFrames.isEmpty()) return
-        val cueMeanRms = computeCueRms(cue.startMs, cue.endMs, useSpeechBand = false)
-        if (cueMeanRms < 0.004f) return
-        val activeThreshold = (cueMeanRms * 0.28f).coerceAtLeast(0.003f)
-
-        val rawEndFrame = (cue.endMs / 40L).toInt().coerceIn(0, rawRmsFrames.lastIndex)
-        val startFrame = (cue.startMs / 40L).toInt().coerceIn(0, rawEndFrame)
-
-        var lastActive = rawEndFrame
-        var trimCount = 0
-        while (lastActive > startFrame + 4 && trimCount < 8 && rawRmsFrames[lastActive] < activeThreshold) {
-            lastActive--
-            trimCount++
+    private fun alignToVoice(cues: List<SrtCue>, minGapMs: Long) {
+        if (speechRmsFrames.size < 25) return
+        val audible = speechRmsFrames.filter { it > 0.001f }.sorted()
+        if (audible.isEmpty()) return
+        val noise = audible[audible.size / 5]
+        val last = speechRmsFrames.lastIndex
+        fun frame(ms: Long) = (ms / 40L).toInt().coerceIn(0, last)
+        fun threshold(cue: SrtCue): Float {
+            val inside = speechRmsFrames.subList(frame(cue.startMs), frame(cue.endMs) + 1).sorted()
+            val level = inside[(inside.size * 3) / 4]
+            return maxOf(0.004f, noise + (level - noise) * 0.22f)
         }
-        if (trimCount >= 2) {
-            cue.endMs = maxOf(cue.startMs + 160L, (lastActive + 1) * 40L)
-            return
+        val thresholds = cues.map { threshold(it) }
+        val rawEnds = cues.map { it.endMs }
+
+        // All starts first, so that no line's end is stretched over the next line's first word.
+        for ((i, cue) in cues.withIndex()) {
+            val active = thresholds[i]
+            var floor = 0L
+            for (p in i - 1 downTo 0) {
+                if (cues[p].isBackgroundTop == cue.isBackgroundTop) {
+                    floor = minOf(rawEnds[p], cue.startMs) + minGapMs
+                    break
+                }
+            }
+            val original = frame(cue.startMs)
+            var f = original
+            if (speechRmsFrames[f] >= active) {
+                // Walk back to the onset, stepping over dips of up to two frames (80 ms).
+                var quiet = 0
+                var onset = f
+                while (f > 0 && original - f < 22 && quiet <= 2) {
+                    f--
+                    if (speechRmsFrames[f] >= active) {
+                        onset = f
+                        quiet = 0
+                    } else quiet++
+                }
+                cue.startMs = maxOf(floor, onset * 40L - 80L).coerceIn(0L, cue.startMs)
+            } else {
+                // Shown before the voice: wait for it (at most 600 ms).
+                while (f < last && f - original < 15 && speechRmsFrames[f] < active) f++
+                if (speechRmsFrames[f] >= active) {
+                    cue.startMs = maxOf(cue.startMs, minOf(f * 40L - 80L, cue.endMs - 200L))
+                }
+            }
         }
 
-        val maxFrame = if (next != null && next.isBackgroundTop == cue.isBackgroundTop) {
-            ((next.startMs - 50L) / 40L).toInt().coerceAtMost(rawEndFrame + 4)
-        } else {
-            minOf(rawRmsFrames.lastIndex, rawEndFrame + 4)
-        }
-        var f = rawEndFrame + 1
-        while (f <= maxFrame && f <= rawRmsFrames.lastIndex && rawRmsFrames[f] >= activeThreshold) {
-            cue.endMs = (f + 1) * 40L
-            f++
+        for ((i, cue) in cues.withIndex()) {
+            val active = thresholds[i]
+            val nextStart = cues.asSequence().drop(i + 1)
+                .firstOrNull { it.isBackgroundTop == cue.isBackgroundTop }?.startMs ?: Long.MAX_VALUE
+            val original = frame(cue.endMs)
+            var f = original
+            if (speechRmsFrames[f] >= active) {
+                while (f < last && f - original < 20 && speechRmsFrames[f + 1] >= active) f++
+            } else {
+                while (f > frame(cue.startMs) && original - f < 15 && speechRmsFrames[f] < active) f--
+            }
+            // A short tail so the line does not vanish on the last syllable.
+            val end = (f + 1) * 40L + 200L
+            cue.endMs = minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 200L)
         }
     }
 

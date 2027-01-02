@@ -35,6 +35,17 @@ static int pin_to_big_cores(void) {
             big++;
         }
     }
+    // A single "prime" core would leave recognition on one thread: add the next-fastest cluster.
+    if (big < 2) {
+        CPU_ZERO(&set);
+        big = 0;
+        for (int i = 0; i < n; i++) {
+            if (cap[i] * 10 >= max * 6) {
+                CPU_SET(i, &set);
+                big++;
+            }
+        }
+    }
     if (big > 0) {
         sched_setaffinity(0, sizeof(set), &set);
     }
