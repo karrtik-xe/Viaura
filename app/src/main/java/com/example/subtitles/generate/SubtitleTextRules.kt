@@ -82,9 +82,38 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
         return letters.length * 1000L / durationMs.coerceAtLeast(300L) > 35L
     }
 
-    /** Whole words, not letter pairs: two different sentences of one language share many letter pairs. */
+    /** Appends a standalone punctuation token without duplicating existing terminal punctuation (e.g. "。." -> "。"). */
+    fun appendPunctuation(prevText: String, punct: String): String {
+        val p = punct.trim()
+        if (p.isEmpty()) return prevText
+        val trimmedPrev = prevText.trimEnd()
+        if (trimmedPrev.isEmpty()) return p
+        val prevLast = stripTrailingClosers(trimmedPrev).lastOrNull()
+        val pFirst = p.first()
+        val termChars = ".?!।॥。？！۔؟។။።։"
+        if (prevLast != null && prevLast in termChars && pFirst in termChars) {
+            return trimmedPrev
+        }
+        return "$trimmedPrev$p"
+    }
+
+    /** Common backchannel fillers hallucinated by Japanese/CJK ASR when re-checking boosted noise/SFX. */
+    fun isLikelyPass2NoiseFiller(text: String): Boolean {
+        val core = text.replace(Regex("""[\s.,!?;:…。！？、，।॥۔؟「」『』()（）\[\]]+"""), "").lowercase(Locale.ROOT)
+        return core in setOf("はい", "うん", "ええ", "ああ", "おお", "ん", "えっ", "あっ", "うっ", "は")
+    }
+
+    /** Whole words for spaced scripts, 2-char bigrams for CJK (which has no spaces). */
     fun isSameLine(a: String, b: String): Boolean {
-        if (isCjkLanguage) return similarity(a, b) >= 0.5f
+        if (isCjkLanguage || containsCjk(a) || containsCjk(b)) {
+            val na = normalizeWord(a)
+            val nb = normalizeWord(b)
+            if (na.isEmpty() || nb.isEmpty()) return false
+            if (na == nb) return true
+            if (na.length < 3 || nb.length < 3) return false
+            if (nb.contains(na) || na.contains(nb)) return true
+            return similarity(na, nb) >= 0.42f
+        }
         fun words(s: String) = s.lowercase(Locale.ROOT).split(Regex("\\s+"))
             .map { w -> w.trim { it in ".,!?;:\"'।…-" } }.filter { it.isNotEmpty() }.toSet()
         val x = words(a)

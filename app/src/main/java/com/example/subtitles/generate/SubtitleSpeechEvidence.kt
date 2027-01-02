@@ -166,7 +166,9 @@ internal class SubtitleSpeechEvidence {
         cues: List<TinyAsrSrtBuilder.SrtCue>,
         totalDurationMs: Long,
         budgetShare: Float,
-        sensitivity: Float
+        sensitivity: Float,
+        isCjk: Boolean = false,
+        logger: ((String) -> Unit)? = null
     ): List<TinyAsrSrtBuilder.SpeechGapWindow> {
         if (speechRmsFrames.isEmpty()) return emptyList()
         val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS
@@ -231,19 +233,46 @@ internal class SubtitleSpeechEvidence {
             if (first >= 0) addRegion(first, last)
         }
         var cursorMs = 0L
-        for (c in cues.sortedBy { it.startMs }) {
+        val sortedCues = cues.sortedBy { it.startMs }
+        for (c in sortedCues) {
             if (c.startMs > cursorMs) checkGap(cursorMs, c.startMs)
+            // Also inspect long cues whose voiced speech is suspiciously sparse in text (missed internal words).
+            val cueDurMs = c.endMs - c.startMs
+            if (cueDurMs >= 1600L && !c.fromSideSignal) {
+                val f0 = (c.startMs / frameMs).toInt().coerceIn(0, speechRmsFrames.lastIndex)
+                val f1 = (c.endMs / frameMs).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
+                var voicedFrames = 0
+                for (f in f0..f1) if (speechRmsFrames[f] >= cutoffs[f / block]) voicedFrames++
+                val voicedSec = voicedFrames * frameMs / 1000.0
+                val cleanLen = c.text.filter { it.isLetterOrDigit() }.length
+                val wordsCount = c.text.split(Regex("\\s+")).count { it.isNotBlank() }
+                val sparse = if (isCjk) (voicedSec >= 1.5 && cleanLen / voicedSec < 1.8)
+                else (voicedSec >= 1.8 && wordsCount / voicedSec < 0.75)
+                if (sparse) {
+                    logger?.invoke("PARTIAL_CUE_CANDIDATE ${c.startMs}..${c.endMs}ms voiced=${"%.2f".format(voicedSec)}s text='${c.text}'")
+                    // Lower priority than truly empty speech gaps so uncaptioned lines always claim budget first.
+                    candidates.add(TinyAsrSrtBuilder.SpeechGapWindow(c.startMs, c.endMs, 0.012f))
+                }
+            }
             cursorMs = maxOf(cursorMs, c.endMs)
         }
         if (endLimitMs > cursorMs) checkGap(cursorMs, endLimitMs)
 
         var budget = (endLimitMs * budgetShare).toLong()
         val picked = ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>()
+        var skippedForBudget = 0
         for (window in candidates.sortedByDescending { it.score }) {
             val length = window.endMs - window.startMs
-            if (length > budget) continue
+            if (length > budget) {
+                skippedForBudget++
+                logger?.invoke("SKIP_BUDGET ${window.startMs}..${window.endMs}ms score=${"%.4f".format(window.score)}")
+                continue
+            }
             budget -= length
             picked.add(window)
+        }
+        if (skippedForBudget > 0) {
+            logger?.invoke("BUDGET_SUMMARY kept=${picked.size} skipped=$skippedForBudget total=${candidates.size}")
         }
         return picked.sortedBy { it.startMs }
     }
@@ -334,7 +363,7 @@ internal class SubtitleSpeechEvidence {
         // Use a local ±3 s noise floor per cue so loud action scenes don't skew quiet dialogue thresholds.
         fun threshold(cue: TinyAsrSrtBuilder.SrtCue): Float {
             val f0 = frame(cue.startMs)
-            val f1 = frame(cue.endMs)
+            val f1 = frame(cue.endMs).coerceAtLeast(f0)
             val ctx = speechRmsFrames.subList((f0 - 300).coerceAtLeast(0), (f1 + 300).coerceAtMost(last) + 1)
                 .filter { it > 0.0005f }.sorted()
             val localNoise = if (ctx.size >= 20) ctx[ctx.size / 5] else globalNoise
@@ -382,23 +411,38 @@ internal class SubtitleSpeechEvidence {
 
         for ((i, cue) in cues.withIndex()) {
             if (cue.fromSideSignal) continue
-            val active = thresholds[i] * 0.75f
+            // Use a softer adaptive trailing threshold so quiet ending syllables/whispers don't cut off early.
+            val f0 = frame(cue.startMs)
+            val f1 = frame(cue.endMs).coerceAtLeast(f0)
+            val ctx = speechRmsFrames.subList((f0 - 300).coerceAtLeast(0), (f1 + 300).coerceAtMost(last) + 1)
+                .filter { it > 0.0005f }.sorted()
+            val localNoise = if (ctx.size >= 20) ctx[ctx.size / 5] else globalNoise
+            val inside = speechRmsFrames.subList(f0, f1 + 1).sorted()
+            val level = inside[(inside.size * 3) / 4]
+            val trailingActive = maxOf(0.003f, localNoise + (level - localNoise) * 0.14f)
+
             val nextStart = cues.asSequence().drop(i + 1)
                 .firstOrNull { it.isBackgroundTop == cue.isBackgroundTop }?.startMs ?: Long.MAX_VALUE
             val original = frame(cue.endMs)
             var f = original
             var lastVoiced = original
             var quiet = 0
-            // Allow up to 80 ms micro-dips inside the final syllable; stop once silence settles.
-            while (f < last && f - original < 60 && quiet < 8) {
+            // Adaptively follow speech until genuine sustained silence (180 ms) settles,
+            // allowing 140 ms micro-dips inside stop consonants without stopping at a fixed 600 ms wall.
+            val maxLookAheadFrames = 250 // 2.5 s safety cap against continuous background music
+            while (f < last && f - original < maxLookAheadFrames && quiet < 18) {
                 f++
-                if (speechRmsFrames[f] >= active) {
+                if (speechRmsFrames[f] >= trailingActive) {
                     lastVoiced = f
                     quiet = 0
                 } else quiet++
             }
-            val end = maxOf(cue.endMs, (lastVoiced + 1) * frameMs) + 10L
-            cue.endMs = minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 120L)
+            val end = maxOf(cue.endMs, (lastVoiced + 1) * frameMs) + TinyAsrSrtBuilder.CUE_EDGE_PAD_MS
+            cue.endMs = if (nextStart != Long.MAX_VALUE && end > nextStart - minGapMs) {
+                minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 120L)
+            } else {
+                end.coerceAtLeast(cue.startMs + 120L)
+            }
         }
     }
 

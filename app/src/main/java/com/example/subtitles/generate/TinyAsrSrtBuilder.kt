@@ -91,9 +91,9 @@ class TinyAsrSrtBuilder(
 
     fun recordPitchFrame(pcm: FloatArray, count: Int) = evidence.recordPitchFrame(pcm, count)
 
-    /** Stretches with voice-band energy but no subtitle yet, to be recognised again. */
+    /** Stretches with voice-band energy (including sparse cues) still needing recognition. */
     fun findUncoveredSpeech(totalDurationMs: Long, budgetShare: Float, sensitivity: Float): List<SpeechGapWindow> =
-        evidence.findUncoveredSpeech(finalizedCues + recoveredCues, totalDurationMs, budgetShare, sensitivity)
+        evidence.findUncoveredSpeech(finalizedCues + recoveredCues, totalDurationMs, budgetShare, sensitivity, isCjkLanguage, logger)
 
     fun findBackgroundVoiceWindows(maxWindows: Int = 120): List<SpeechGapWindow> =
         evidence.findBackgroundVoiceWindows(maxWindows)
@@ -216,11 +216,11 @@ class TinyAsrSrtBuilder(
                 logger?.invoke("DROP_RAW reason=blank start=$start end=$end")
                 continue
             }
-            // Keep punctuation tokens: they carry the sentence ends used for splitting.
+            // Keep punctuation tokens without duplicating terminal punctuation (e.g. "。." -> "。").
             if (rules.punctOnlyRegex.matches(text.trim())) {
                 val last = pendingWords.lastOrNull()
                 if (last != null) {
-                    pendingWords[pendingWords.lastIndex] = last.copy(text = last.text + text.trim())
+                    pendingWords[pendingWords.lastIndex] = last.copy(text = rules.appendPunctuation(last.text, text))
                 } else {
                     logger?.invoke("DROP_RAW reason=leading_punct text='$text' start=$start end=$end")
                 }
@@ -321,11 +321,21 @@ class TinyAsrSrtBuilder(
                 logger?.invoke("PASS2_DROP reason=hallucination text='$text' ${cue.startMs}..${cue.endMs}ms")
                 continue
             }
+            if (isCjkLanguage && rules.isLikelyPass2NoiseFiller(text) &&
+                (background || evidence.isSteadySound(cue.startMs, cue.endMs) || cue.endMs - cue.startMs < 220L)
+            ) {
+                logger?.invoke("PASS2_DROP reason=noise_filler text='$text' ${cue.startMs}..${cue.endMs}ms")
+                continue
+            }
             if (!background && evidence.isSteadySound(cue.startMs, cue.endMs)) {
                 logger?.invoke("PASS2_DROP reason=steady_sound text='$text' ${cue.startMs}..${cue.endMs}ms")
                 continue
             }
             val overlapping = existing.filter { it.startMs < cue.endMs && it.endMs > cue.startMs }
+            if (!background && isCjkLanguage && overlapping.any { rules.isSameLine(it.text, text) }) {
+                logger?.invoke("PASS2_DROP reason=cjk_duplicate text='$text' ${cue.startMs}..${cue.endMs}ms")
+                continue
+            }
             if (background) {
                 val letters = rules.normalizeWord(text)
                 // Keep short replies ("No", "Go", "हाँ", "好"); a lone Latin letter is noise.
@@ -355,27 +365,42 @@ class TinyAsrSrtBuilder(
     }
 
     /**
-     * A re-checked word is a repeat when the main cues already cover most of its time, or the same word
-     * sits at the facing edge of a cue right next to it. The same reply said again later is kept.
+     * Checks textual duplicate separately from temporal overlap. A recovered word is rejected ONLY
+     * when the same normalized text already appears in an overlapping or immediately touching cue
+     * (never purely because its timestamp overlaps another cue's window).
      */
     private fun isAlreadyCovered(norm: String, startMs: Long, endMs: Long, cues: List<SrtCue>): Boolean {
-        val length = (endMs - startMs).coerceAtLeast(1L)
-        var covered = 0L
+        if (norm.isEmpty()) return false
         for (cue in cues) {
             if (cue.isBackgroundTop) continue
-            covered += (minOf(endMs, cue.endMs) - maxOf(startMs, cue.startMs)).coerceAtLeast(0L)
-            if (norm.isEmpty()) continue
             val distance = maxOf(cue.startMs - endMs, startMs - cue.endMs)
-            if (distance > 250L) continue
+            if (isCjkLanguage || rules.containsCjk(norm)) {
+                val cueNorm = rules.normalizeWord(cue.text)
+                if (cueNorm.isEmpty()) continue
+                if (distance <= 0L) {
+                    if (cueNorm == norm) return true
+                    if (norm.length >= 3 && cueNorm.contains(norm)) return true
+                    if (cueNorm.length >= 3 && norm.contains(cueNorm)) return true
+                    if (norm.length >= 3 && cueNorm.length >= 3 && rules.similarity(cueNorm, norm) >= 0.45f) return true
+                } else if (distance <= 200L && cueNorm == norm) {
+                    return true
+                } else if (distance <= 600L && norm.length >= 3 && cueNorm.length >= 3 &&
+                    (cueNorm.contains(norm) || norm.contains(cueNorm))
+                ) {
+                    return true
+                }
+                continue
+            }
+            if (distance > 120L) continue
             val words = cue.text.split(Regex("\\s+"))
-            // A partly overlapping or touching copy of a word the cue already has.
+            // Duplicate only if the exact normalized word is already inside the overlapping/adjacent cue.
             if (distance <= 0L && words.any { rules.normalizeWord(it) == norm }) return true
             if (distance <= 120L) {
                 val edge = if (startMs >= cue.endMs) words.lastOrNull() else words.firstOrNull()
                 if (edge != null && rules.normalizeWord(edge) == norm) return true
             }
         }
-        return covered * 2L >= length
+        return false
     }
 
     /** A word the first pass dropped from the start or end of a line goes back into that line. */
@@ -405,12 +430,27 @@ class TinyAsrSrtBuilder(
         return false
     }
 
-    /** Main dialogue leaking into the side signal comes back as the same words at about the same time. */
+    /** Main dialogue leaking into the side signal comes back as the same words/characters near that time. */
     private fun echoesMainLine(text: String, startMs: Long, endMs: Long): Boolean {
+        if (isCjkLanguage || rules.containsCjk(text)) {
+            val target = rules.normalizeWord(text)
+            if (target.isEmpty()) return false
+            val padMs = if (target.length >= 3) 3500L else 1200L
+            val nearbyTokens = wordTimeline.asSequence()
+                .filter { it.source == "pass1" && it.origEndSec * 1000.0 > startMs - padMs && it.origStartSec * 1000.0 < endMs + padMs }
+                .map { rules.normalizeWord(it.text) }
+                .filter { it.isNotEmpty() }
+                .toList()
+            if (nearbyTokens.isEmpty()) return false
+            val nearbyJoined = nearbyTokens.joinToString("")
+            if (target.length < 3) return nearbyTokens.any { it == target } || nearbyJoined == target
+            if (nearbyJoined.contains(target)) return true
+            return target.length >= 4 && rules.similarity(target, nearbyJoined) >= 0.35f
+        }
         val words = text.split(Regex("\\s+")).map { rules.normalizeWord(it) }.filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
         val nearby = wordTimeline.asSequence()
-            .filter { it.origEndSec * 1000.0 > startMs - 600L && it.origStartSec * 1000.0 < endMs + 600L }
+            .filter { it.origEndSec * 1000.0 > startMs - 1200L && it.origStartSec * 1000.0 < endMs + 1200L }
             .map { rules.normalizeWord(it.text) }.toSet()
         return words.count { it in nearby } * 10 >= words.size * 6
     }
@@ -501,15 +541,28 @@ class TinyAsrSrtBuilder(
             val prev = previous[cue.isBackgroundTop]
             if (prev != null) {
                 val overlap = minOf(prev.endMs, cue.endMs) - cue.startMs
-                if (rules.normalizeWord(prev.text) == rules.normalizeWord(cue.text) &&
-                    overlap * 2L > minOf(prev.endMs - prev.startMs, cue.endMs - cue.startMs)
-                ) {
+                val sameDup = overlap > 0L && (
+                    (rules.normalizeWord(prev.text) == rules.normalizeWord(cue.text) &&
+                        overlap * 2L > minOf(prev.endMs - prev.startMs, cue.endMs - cue.startMs)) ||
+                        (overlap >= 150L && rules.isSameLine(prev.text, cue.text))
+                    )
+                if (sameDup) {
+                    // Keep whichever duplicate holds more complete text instead of chopping prev down to 120 ms.
+                    if (cue.text.length > prev.text.length) {
+                        prev.text = cue.text
+                        prev.endMs = maxOf(prev.endMs, cue.endMs)
+                    }
                     logger?.invoke("FINAL_DROP reason=duplicate text='${cue.text}' ${cue.startMs}..${cue.endMs}ms")
                     continue
                 }
                 if (cue.startMs < prev.endMs + MIN_CUE_GAP_MS) {
-                    // Shorten the earlier line; delaying this one would push every following line late.
-                    if (cue.startMs - MIN_CUE_GAP_MS - prev.startMs >= 100L) {
+                    // Genuine side-signal overlap goes to TOP if free; otherwise trim the earlier line
+                    // instead of delaying the next cue's onset (same-layer overlap never pushes cues late).
+                    val topPrev = previous[!cue.isBackgroundTop]
+                    val topFree = topPrev == null || cue.startMs >= topPrev.endMs + MIN_CUE_GAP_MS
+                    if (!cue.isBackgroundTop && (cue.fromSideSignal || prev.fromSideSignal) && overlap >= 200L && topFree) {
+                        cue.isBackgroundTop = true
+                    } else if (cue.startMs - MIN_CUE_GAP_MS - prev.startMs >= 100L) {
                         prev.endMs = cue.startMs - MIN_CUE_GAP_MS
                     } else {
                         cue.startMs = prev.endMs + MIN_CUE_GAP_MS

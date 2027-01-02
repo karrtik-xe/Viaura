@@ -501,7 +501,7 @@ object TinyAsrSubtitleGenerator {
                 // quiet short replies like "Haan"/"Ruko" aren't attenuated by loud adjacent dialogue.
                 val targetFromIdx = ((w.startMs - from).coerceAtLeast(0L) * rate / 1000L).toInt().coerceIn(0, samples.size)
                 val targetToIdx = ((w.endMs - from).coerceAtLeast(0L) * rate / 1000L).toInt().coerceIn(targetFromIdx, samples.size)
-                if (!boost(samples, targetFromIdx, targetToIdx)) continue
+                if (!boost(samples, targetFromIdx, targetToIdx, minRms = if (background) 0.0028f else 0.0014f)) continue
                 parts.add(FloatArray(silence))
                 position += silence
                 spans.add(
@@ -579,7 +579,7 @@ object TinyAsrSubtitleGenerator {
      * Gentle voice-band emphasis and level normalization computed strictly from [targetFrom]..[targetTo]
      * so loud surrounding context never attenuates a quiet short word. Preserves crisp consonants.
      */
-    private fun boost(samples: FloatArray, targetFrom: Int = 0, targetTo: Int = samples.size): Boolean {
+    private fun boost(samples: FloatArray, targetFrom: Int = 0, targetTo: Int = samples.size, minRms: Float = 0.0014f): Boolean {
         val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
         if (samples.size < rate / 10) return false
         val filter = TinyAsrAudioExtractor.SpeechBandPassFilter(rate)
@@ -594,7 +594,7 @@ object TinyAsrSubtitleGenerator {
         var sum = 0.0
         for (i in refFrom until refTo) sum += (samples[i] * samples[i]).toDouble()
         val rms = sqrt(sum / (refTo - refFrom).coerceAtLeast(1)).toFloat()
-        if (rms < 0.0012f) return false
+        if (rms < minRms) return false
         val gain = (0.16f / rms).coerceIn(0.75f, 8.0f)
         for (i in samples.indices) {
             val v = samples[i] * gain
