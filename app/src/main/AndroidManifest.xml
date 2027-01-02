@@ -263,6 +263,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Subtitle generation / translation that continues after the player is closed -->
+        <service
+            android:name=".subtitles.generate.SubtitleTaskForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Antigravity (agy): Google sign-in, background subtitle translation, and optional voice-call screen share -->
         <service
             android:name=".ai.AntigravityForegroundService"

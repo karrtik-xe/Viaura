@@ -905,6 +905,13 @@ internal fun ViauraPlayerController.onGoogleFontsInstalledImpl() {
     }
 }
 
+internal suspend fun ViauraPlayerController.translationSourceFile(context: Context, trackId: Int): File? {
+    val track = _subtitleTracks.value.firstOrNull { it.id == trackId } ?: return null
+    subtitleTrackSourcePaths[trackId]?.let(::File)?.takeIf { it.isFile }?.let { return it }
+    val video = currentFilePath?.let(::File)?.takeIf { it.isFile } ?: return null
+    return extractEmbeddedSubtitleToTemp(context, video, track)
+}
+
 internal suspend fun ViauraPlayerController.translateSubtitleTrackImpl(
     context: Context,
     trackId: Int,

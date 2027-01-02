@@ -26,6 +26,7 @@ import kotlin.math.tanh
 object TinyAsrAudioExtractor {
     const val TARGET_SAMPLE_RATE = 16_000
     const val RMS_FRAME_SAMPLES = 640 // 40ms frames @ 16 kHz (matches tinyasr frame grid)
+    const val WINDOW_PAD_SAMPLES = TARGET_SAMPLE_RATE / 2
     private const val CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 2
     private const val TIMEOUT_US = 10_000L
     private const val MAX_EMPTY_EOS_POLLS = 180
@@ -73,6 +74,7 @@ object TinyAsrAudioExtractor {
         preferredLanguage: String = "",
         onDurationKnown: (Long) -> Unit = {},
         onRawRmsFrame: (rawRms: Float, speechBandRms: Float) -> Unit = { _, _ -> },
+        onSideEnergy: (ptsMs: Long, sideRms: Float, midRms: Float) -> Unit = { _, _, _ -> },
         onChunk: suspend (pcm: FloatArray, count: Int, currentAudioPtsMs: Long, totalDurationMs: Long) -> Unit
     ) {
         val extractor = MediaExtractor()
@@ -209,6 +211,11 @@ object TinyAsrAudioExtractor {
                             outByteBuf.position(info.offset)
                             outByteBuf.limit(info.offset + info.size)
                             val ch = channelCount.coerceAtLeast(1)
+                            if (ch >= 2) {
+                                val side = decodeToMonoFloat(outByteBuf.duplicate(), pcmEncoding, ch, sideMix = true)
+                                val mid = decodeToMonoFloat(outByteBuf.duplicate(), pcmEncoding, ch)
+                                onSideEnergy(info.presentationTimeUs.coerceAtLeast(0L) / 1000L, rmsOf(side), rmsOf(mid))
+                            }
                             var mono = decodeToMonoFloat(outByteBuf, pcmEncoding, ch)
                             if (mono.isNotEmpty()) {
                                 val bufPtsUs = info.presentationTimeUs
@@ -330,7 +337,8 @@ object TinyAsrAudioExtractor {
         preferredAudioOrdinal: Int = 0,
         preferredLanguage: String = "",
         windowStartMs: Long,
-        windowEndMs: Long
+        windowEndMs: Long,
+        sideOnly: Boolean = false
     ): FloatArray {
         val startUs = (windowStartMs * 1000L).coerceAtLeast(0L)
         val endUs = (windowEndMs * 1000L).coerceAtLeast(startUs + 500_000L)
@@ -395,7 +403,7 @@ object TinyAsrAudioExtractor {
                         if (info.size > 0 && outByteBuf != null && info.presentationTimeUs + 150_000L >= startUs) {
                             outByteBuf.position(info.offset)
                             outByteBuf.limit(info.offset + info.size)
-                            val mono = decodeToMonoFloat(outByteBuf, pcmEncoding, channelCount.coerceAtLeast(1))
+                            val mono = decodeToMonoFloat(outByteBuf, pcmEncoding, channelCount.coerceAtLeast(1), sideMix = sideOnly)
                             val bufStartUs = info.presentationTimeUs
                             val skipSrc = if (bufStartUs < startUs) {
                                 ((startUs - bufStartUs) * sampleRate / 1_000_000L).toInt().coerceIn(0, mono.size)
@@ -448,8 +456,10 @@ object TinyAsrAudioExtractor {
         val rms = sqrt(sumSq / out.size).toFloat()
         if (rms < 0.0012f) return FloatArray(0)
         val gain = (0.20f / rms).coerceIn(0.6f, 10.0f)
-        return FloatArray(out.size) { i ->
-            val v = out[i] * gain
+        // Half a second of silence on both sides lets the VAD catch a very short shout or reply.
+        val pad = WINDOW_PAD_SAMPLES
+        return FloatArray(out.size + pad * 2) { i ->
+            val v = if (i < pad || i >= pad + out.size) 0f else out[i - pad] * gain
             if (v > 0.85f || v < -0.85f) tanh(v.toDouble()).toFloat() else v
         }
     }
@@ -521,10 +531,26 @@ object TinyAsrAudioExtractor {
         return (sum / ch).coerceIn(-1f, 1f)
     }
 
+    private fun rmsOf(samples: FloatArray): Float {
+        if (samples.isEmpty()) return 0f
+        var sum = 0.0
+        for (s in samples) sum += (s * s).toDouble()
+        return sqrt(sum / samples.size).toFloat()
+    }
+
+    /** Off-centre content: L−R cancels the centred main voice; surround channels are added for 5.1 / 7.1. */
+    private fun mixChannelsForBackground(samples: FloatArray, ch: Int): Float {
+        if (ch < 2) return 0f
+        var mixed = (samples[0] - samples[1]) * 0.5f
+        if (ch >= 6) mixed += (samples[4] + samples[5]) * 0.35f
+        return mixed.coerceIn(-1f, 1f)
+    }
+
     private fun decodeToMonoFloat(
         buffer: java.nio.ByteBuffer,
         pcmEncoding: Int,
-        channels: Int
+        channels: Int,
+        sideMix: Boolean = false
     ): FloatArray {
         buffer.order(ByteOrder.LITTLE_ENDIAN)
         val scratch = FloatArray(channels)
@@ -536,7 +562,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = fb.get()
-                    out[f] = mixChannelsForDialogue(scratch, channels).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
                 }
                 out
             }
@@ -546,7 +572,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = ((buffer.get().toInt() and 0xFF) - 128) / 128f
-                    out[f] = mixChannelsForDialogue(scratch, channels).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
                 }
                 out
             }
@@ -557,7 +583,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = sb.get() / 32768f
-                    out[f] = mixChannelsForDialogue(scratch, channels).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
                 }
                 out
             }

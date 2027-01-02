@@ -288,6 +288,7 @@ object TinyAsrSubtitleGenerator {
                 onRawRmsFrame = { rawRms, speechBandRms ->
                     srtBuilder.recordRmsFrame(rawRms, speechBandRms)
                 },
+                onSideEnergy = { ptsMs, side, mid -> srtBuilder.recordSideEnergy(ptsMs, side, mid) },
                 onChunk = { pcm, count, currentAudioPtsMs, extractorDurationMs ->
                     currentCoroutineContext().ensureActive()
                     val wordsJson = TinyAsrNative.nativeFilePush(fileHandle, pcm, 0, count)
@@ -342,46 +343,47 @@ object TinyAsrSubtitleGenerator {
             TinyAsrNative.nativeFileFree(fileHandle)
             fileHandle = 0L
 
-            // ---- Pass 2 (90% -> 99%): Re-check missed blank gaps with strong speech-band boost ----
-            val gaps = srtBuilder.findMissingSpeechGaps(knownTotalDurationMs)
-            if (gaps.isNotEmpty()) {
-                for ((idx, gap) in gaps.withIndex()) {
-                    currentCoroutineContext().ensureActive()
-                    val gapPct = 90 + (((idx + 1) * 9) / gaps.size).coerceIn(0, 9)
-                    onProgress(maxOf(maxSeenPercent, gapPct), null, langLabel, srtBuilder.cueCount, true, false)
-                    maxSeenPercent = maxOf(maxSeenPercent, gapPct)
+            // ---- Pass 2: uncovered gaps. Pass 3: off-centre (background) voices. 90% -> 99% ----
+            val gaps = srtBuilder.findMissingSpeechGaps(knownTotalDurationMs).map { it to false }
+            val background = srtBuilder.findBackgroundVoiceWindows().map { it to true }
+            val recheck = gaps + background
+            for ((idx, item) in recheck.withIndex()) {
+                val (gap, isBackground) = item
+                currentCoroutineContext().ensureActive()
+                val pct = 90 + (((idx + 1) * 9) / recheck.size).coerceIn(0, 9)
+                maxSeenPercent = maxOf(maxSeenPercent, pct)
+                onProgress(maxSeenPercent, null, langLabel, srtBuilder.cueCount, true, false)
 
-                    val winPcm = TinyAsrAudioExtractor.extractBoostedSpeechWindow(
-                        context = context,
-                        path = request.videoPath,
-                        uri = request.videoUri,
-                        headers = request.requestHeaders,
-                        preferredAudioOrdinal = request.selectedAudioOrdinal,
-                        preferredLanguage = request.selectedAudioLanguage,
-                        windowStartMs = gap.startMs,
-                        windowEndMs = gap.endMs
-                    )
-                    if (winPcm.isEmpty()) continue
+                val winPcm = TinyAsrAudioExtractor.extractBoostedSpeechWindow(
+                    context = context,
+                    path = request.videoPath,
+                    uri = request.videoUri,
+                    headers = request.requestHeaders,
+                    preferredAudioOrdinal = request.selectedAudioOrdinal,
+                    preferredLanguage = request.selectedAudioLanguage,
+                    windowStartMs = gap.startMs,
+                    windowEndMs = gap.endMs,
+                    sideOnly = isBackground
+                )
+                if (winPcm.isEmpty()) continue
 
-                    val gapHandle = TinyAsrNative.nativeFileNew(
-                        modelHandle = modelHandle,
-                        lang = chosenLangCode,
-                        beam = request.beamWidth.coerceIn(1, 8),
-                        contextTitle = contextHint.ifBlank { null }
-                    )
-                    if (gapHandle == 0L) continue
-                    try {
-                        val pushWords = TinyAsrNative.nativeFilePush(gapHandle, winPcm, 0, winPcm.size)
-                        val finWords = TinyAsrNative.nativeFileFinish(gapHandle)
-                        val winStartSec = gap.startMs / 1000.0
-                        srtBuilder.mergeRecoveredWords(pushWords, winStartSec)
-                        srtBuilder.mergeRecoveredWords(finWords, winStartSec)
-                    } finally {
-                        try { TinyAsrNative.nativeFileFree(gapHandle) } catch (_: Throwable) {}
-                    }
+                val gapHandle = TinyAsrNative.nativeFileNew(
+                    modelHandle = modelHandle,
+                    lang = chosenLangCode,
+                    beam = request.beamWidth.coerceIn(1, 8),
+                    contextTitle = contextHint.ifBlank { null }
+                )
+                if (gapHandle == 0L) continue
+                try {
+                    val pushWords = TinyAsrNative.nativeFilePush(gapHandle, winPcm, 0, winPcm.size)
+                    val finWords = TinyAsrNative.nativeFileFinish(gapHandle)
+                    val winStartSec = gap.startMs / 1000.0 -
+                        TinyAsrAudioExtractor.WINDOW_PAD_SAMPLES.toDouble() / TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
+                    srtBuilder.mergeRecoveredWords(pushWords, winStartSec, isBackground)
+                    srtBuilder.mergeRecoveredWords(finWords, winStartSec, isBackground)
+                } finally {
+                    try { TinyAsrNative.nativeFileFree(gapHandle) } catch (_: Throwable) {}
                 }
-            } else {
-                onProgress(99, null, langLabel, srtBuilder.cueCount, true, false)
             }
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)

@@ -270,7 +270,9 @@ internal class VideoPlayerScreenState(
     var lastTouchedSubtitleTrackId by lastTouchedSubtitleTrackIdState
     var translationStatusByTrackId by translationStatusByTrackIdState
     var generationStatusByTrackId by generationStatusByTrackIdState
-    var activeGenerateJob: kotlinx.coroutines.Job? = null
+    var subtitleTaskObserverJob: kotlinx.coroutines.Job? = null
+    /** Last file revision loaded into the player for each generated track. */
+    val subtitleTaskRevisions = HashMap<Int, Int>()
     var isSubtitleVisible by isSubtitleVisibleState
     var subtitleOffsetMs by subtitleOffsetMsState
     var audioDelayMs by audioDelayMsState

@@ -46,6 +46,17 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         option = RegexOption.IGNORE_CASE
     )
 
+    private val maxCueChars = if (isCjkLanguage) 28 else 64
+    private val punctOnlyRegex = Regex("""^[.,!?;:…。！？、，।۔」』"')\]\-—–]+$""")
+    private val sideFrames = ArrayList<SideEnergy>(4096)
+
+    private data class SideEnergy(val ptsMs: Long, val side: Float, val mid: Float)
+
+    @Synchronized
+    fun recordSideEnergy(ptsMs: Long, sideRms: Float, midRms: Float) {
+        sideFrames.add(SideEnergy(ptsMs, sideRms, midRms))
+    }
+
     private val commonAbbreviations = setOf("mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs.", "etc.")
 
     val finalizedCueCount: Int
@@ -68,12 +79,18 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             val obj = arr.optJSONObject(i) ?: continue
             val text = obj.optString("text", "").replace("\r", "")
             if (text.isBlank() && text != "\n" && text != "\n\n") continue
+            // Keep punctuation tokens: they carry the sentence ends used for splitting.
+            if (punctOnlyRegex.matches(text.trim())) {
+                val last = pendingWords.lastOrNull()
+                if (last != null) pendingWords[pendingWords.lastIndex] = last.copy(text = last.text + text.trim())
+                continue
+            }
             if (isNonSpeechNoise(text)) continue
             val start = obj.optDouble("start", -1.0)
             val end = obj.optDouble("end", -1.0)
             if (start < 0.0 || end < start) continue
             val join = obj.optBoolean("join", false)
-            pendingWords.add(TimedWord(text, start, end, join))
+            pendingWords.addAll(splitOversizedToken(TimedWord(text, start, end, join)))
             added++
         }
         if (added > 0) {
@@ -86,67 +103,116 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         flushReadyPending(finalFlush = true)
     }
 
+    /** The engine may return a whole phrase as one token: cut it so no cue can grow without limit. */
+    private fun splitOversizedToken(word: TimedWord): List<TimedWord> {
+        val limit = if (isCjkLanguage) 14 else 32
+        val text = word.text.trim()
+        if (text.length <= limit) return listOf(word)
+        val pieces = splitText(text, limit)
+        val total = pieces.sumOf { it.length }.coerceAtLeast(1)
+        var done = 0
+        return pieces.mapIndexed { index, piece ->
+            val start = word.startSec + (word.endSec - word.startSec) * done / total
+            done += piece.length
+            val end = word.startSec + (word.endSec - word.startSec) * done / total
+            TimedWord(piece, start, end, if (index == 0) word.join else isCjkLanguage)
+        }
+    }
+
+    /** Splits at sentence / clause punctuation first, then spaces, then by length. */
+    private fun splitText(text: String, limit: Int): List<String> {
+        val out = ArrayList<String>()
+        var rest = text.trim()
+        while (rest.length > limit) {
+            val head = rest.substring(0, limit)
+            var cut = head.indexOfLast { it in ".?!。？！।۔" } + 1
+            if (cut < limit / 3) cut = head.indexOfLast { it in ",;:、，…" } + 1
+            if (cut < limit / 3) cut = head.lastIndexOf(' ') + 1
+            if (cut < limit / 3) cut = limit
+            out.add(rest.substring(0, cut).trim())
+            rest = rest.substring(cut).trim()
+        }
+        if (rest.isNotEmpty()) out.add(rest)
+        return out
+    }
+
     /**
-     * Scans uncovered gaps >= 1.8s after Pass 1 where the 220–3400 Hz speech band shows
-     * sustained vocal energy (possible missed quiet/background/crowd dialogue).
+     * Every uncovered gap with voice-band energy, including very short ones (single shouts / replies).
+     * Long gaps are cut into several windows so nothing after the first 20 s is lost.
      */
     @Synchronized
-    fun findMissingSpeechGaps(totalDurationMs: Long, maxWindows: Int = 22): List<SpeechGapWindow> {
+    fun findMissingSpeechGaps(totalDurationMs: Long, maxWindows: Int = 180): List<SpeechGapWindow> {
         if (speechRmsFrames.isEmpty()) return emptyList()
         val endLimitMs = if (totalDurationMs > 0L) totalDurationMs else speechRmsFrames.size * 40L
-        val sortedExisting = ArrayList<SrtCue>(finalizedCues).sortedBy { it.startMs }
-
-        // Compute adaptive noise threshold from speech-band energy
         val nonZero = speechRmsFrames.filter { it > 0.001f }.sorted()
         if (nonZero.size < 20) return emptyList()
-        val noiseFloor = nonZero[(nonZero.size * 20) / 100]
-        val activeCutoff = maxOf(0.008f, noiseFloor * 2.4f)
+        val activeCutoff = maxOf(0.006f, nonZero[(nonZero.size * 20) / 100] * 1.9f)
 
         val candidates = ArrayList<SpeechGapWindow>()
-        var cursorMs = 0L
-        val checkGap: (Long, Long) -> Unit = { gStart, gEnd ->
-            val len = gEnd - gStart
-            if (len >= 1800L) {
-                val f0 = (gStart / 40L).toInt().coerceIn(0, speechRmsFrames.lastIndex)
-                val f1 = (gEnd / 40L).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
-                var activeFrames = 0
-                var sumSpeech = 0f
+        fun checkGap(gapStart: Long, gapEnd: Long) {
+            var start = gapStart
+            while (gapEnd - start >= 500L) {
+                val end = minOf(gapEnd, start + 20_000L)
+                val f0 = (start / 40L).toInt().coerceIn(0, speechRmsFrames.lastIndex)
+                val f1 = (end / 40L).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
+                var active = 0
+                var sum = 0f
                 for (f in f0..f1) {
-                    val v = speechRmsFrames[f]
-                    if (v >= activeCutoff) {
-                        activeFrames++
-                        sumSpeech += v
+                    if (speechRmsFrames[f] >= activeCutoff) {
+                        active++
+                        sum += speechRmsFrames[f]
                     }
                 }
-                // At least ~0.36s (9 frames) of real vocal-band energy in this missed gap
-                if (activeFrames >= 9) {
-                    val winStart = (gStart - 250L).coerceAtLeast(0L)
-                    val winEnd = (gEnd + 250L).coerceAtMost(endLimitMs).coerceAtMost(winStart + 24_000L)
-                    candidates.add(SpeechGapWindow(winStart, winEnd, sumSpeech / activeFrames))
+                if (active >= 5) {
+                    candidates.add(
+                        SpeechGapWindow((start - 250L).coerceAtLeast(0L), (end + 250L).coerceAtMost(endLimitMs), sum / active)
+                    )
                 }
+                start = end
             }
         }
-
-        for (c in sortedExisting) {
+        var cursorMs = 0L
+        for (c in finalizedCues.sortedBy { it.startMs }) {
             if (c.startMs > cursorMs) checkGap(cursorMs, c.startMs)
             cursorMs = maxOf(cursorMs, c.endMs)
         }
         if (endLimitMs > cursorMs) checkGap(cursorMs, endLimitMs)
-
-        // Pick top-scoring vocal gaps (sorted chronologically for clean progress)
-        return candidates
-            .sortedByDescending { it.score }
-            .take(maxWindows)
-            .sortedBy { it.startMs }
+        return candidates.sortedByDescending { it.score }.take(maxWindows).sortedBy { it.startMs }
     }
 
     /**
-     * Merges cues recovered from Pass 2 boosted speech windows into the subtitle timeline.
-     * Recovered cues that were missed in Pass 1 are tagged {\an8} (Top) as background/quiet speech!
+     * Places where someone may be speaking off-centre while the main line is being spoken:
+     * the stereo side / surround signal is strong during an existing cue.
      */
-    fun mergeRecoveredWords(jsonArrayStr: String?, windowStartSec: Double): Int {
+    @Synchronized
+    fun findBackgroundVoiceWindows(maxWindows: Int = 60): List<SpeechGapWindow> {
+        val windows = ArrayList<SpeechGapWindow>()
+        val bins = sideFrames.groupBy { it.ptsMs / 2_000L }
+        for ((bin, frames) in bins) {
+            val side = frames.map { it.side }.average().toFloat()
+            val mid = frames.map { it.mid }.average().toFloat()
+            if (side < 0.012f || side < mid * 0.18f) continue
+            val start = bin * 2_000L
+            val end = start + 2_000L
+            if (finalizedCues.none { it.startMs < end && it.endMs > start }) continue
+            windows.add(SpeechGapWindow(start, end, side))
+        }
+        val joined = ArrayList<SpeechGapWindow>()
+        for (w in windows.sortedBy { it.startMs }) {
+            val last = joined.lastOrNull()
+            if (last != null && w.startMs <= last.endMs && w.endMs - last.startMs <= 16_000L) {
+                joined[joined.lastIndex] = SpeechGapWindow(last.startMs, w.endMs, maxOf(last.score, w.score))
+            } else joined.add(w)
+        }
+        return joined.sortedByDescending { it.score }.take(maxWindows).sortedBy { it.startMs }
+    }
+
+    /**
+     * Merges words recognised from a re-checked window. [background] = taken from the side / surround
+     * signal: those go to the TOP and must differ from what the main voice says at that moment.
+     */
+    fun mergeRecoveredWords(jsonArrayStr: String?, windowStartSec: Double, background: Boolean = false): Int {
         if (jsonArrayStr.isNullOrBlank()) return 0
-        val temp = TinyAsrSrtBuilder(isCjkLanguage = isCjkLanguage)
         val arr = try { JSONArray(jsonArrayStr) } catch (_: Throwable) { return 0 }
         val shifted = JSONArray()
         for (i in 0 until arr.length()) {
@@ -155,29 +221,42 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             val s = copy.optDouble("start", -1.0)
             val e = copy.optDouble("end", -1.0)
             if (s < 0.0 || e < s) continue
-            copy.put("start", s + windowStartSec)
-            copy.put("end", e + windowStartSec)
+            copy.put("start", maxOf(0.0, s + windowStartSec))
+            copy.put("end", maxOf(0.0, e + windowStartSec))
             shifted.put(copy)
         }
         if (shifted.length() == 0) return 0
+        val temp = TinyAsrSrtBuilder(isCjkLanguage = isCjkLanguage)
         temp.appendWordsJson(shifted.toString())
         temp.finalizeAll()
         var added = 0
         for (cue in temp.finalizedCues) {
             val text = cue.text.trim()
             if (text.isBlank() || isNonSpeechNoise(text)) continue
-            val overlapsExisting = finalizedCues.any { existing ->
-                val overlapStart = maxOf(existing.startMs, cue.startMs)
-                val overlapEnd = minOf(existing.endMs, cue.endMs)
-                (overlapEnd - overlapStart) > 250L
-            }
-            if (!overlapsExisting) {
+            val existing = finalizedCues + recoveredCues
+            val overlapping = existing.filter { it.startMs < cue.endMs && it.endMs > cue.startMs }
+            if (background) {
+                if (if (isCjkLanguage) text.length < 3 else cue.wordCount < 2) continue
+                if (overlapping.any { similarity(it.text, text) >= 0.35f }) continue
                 cue.isBackgroundTop = true
-                recoveredCues.add(cue)
-                added++
+            } else {
+                val covered = overlapping.sumOf { minOf(it.endMs, cue.endMs) - maxOf(it.startMs, cue.startMs) }
+                if (covered * 2 > (cue.endMs - cue.startMs)) continue
+                if (overlapping.any { similarity(it.text, text) >= 0.6f }) continue
             }
+            recoveredCues.add(cue)
+            added++
         }
         return added
+    }
+
+    /** Share of the shorter text's character pairs that also occur in the other text. */
+    private fun similarity(a: String, b: String): Float {
+        fun pairs(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.windowed(2).toSet()
+        val x = pairs(a)
+        val y = pairs(b)
+        if (x.isEmpty() || y.isEmpty()) return if (a.trim().equals(b.trim(), ignoreCase = true)) 1f else 0f
+        return x.intersect(y).size.toFloat() / minOf(x.size, y.size)
     }
 
     private fun buildPolishedCues(): List<SrtCue> {
@@ -206,8 +285,8 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
 
         // 2) Orphan-word rescue: merge stray 1-word fragments back into continuous speech
         val merged = ArrayList<SrtCue>(deduped.size)
-        val maxMergedChars = if (isCjkLanguage) 40 else 84
-        val maxMergedDurMs = 5800L
+        val maxMergedChars = maxCueChars
+        val maxMergedDurMs = 5000L
         var idx = 0
         while (idx < deduped.size) {
             val cur = deduped[idx]
@@ -263,7 +342,7 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         if (validDbs.size >= 4) {
             validDbs.sort()
             val baselineDb = validDbs[(validDbs.size * 60) / 100]
-            val quietCutoffDb = baselineDb - 6.5f
+            val quietCutoffDb = baselineDb - 8f
             for (i in merged.indices) {
                 if (!merged[i].isBackgroundTop) {
                     val db = cueDbs[i]
@@ -287,6 +366,16 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             } else {
                 cue.endMs = cue.endMs.coerceAtLeast(cue.startMs + 180L)
             }
+        }
+
+        // Short replies stay long enough to be read, without running into the next line.
+        for (i in merged.indices) {
+            val cue = merged[i]
+            val wanted = cue.startMs + maxOf(900L, cue.text.length * if (isCjkLanguage) 110L else 55L)
+            if (cue.endMs >= wanted) continue
+            val nextStart = merged.asSequence().drop(i + 1)
+                .firstOrNull { it.isBackgroundTop == cue.isBackgroundTop }?.startMs ?: Long.MAX_VALUE
+            cue.endMs = maxOf(cue.endMs, minOf(wanted, nextStart - minGapMs))
         }
 
         return merged
@@ -376,10 +465,10 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     }
 
     private fun flushReadyPending(finalFlush: Boolean) {
-        val hardPauseSec = if (isCjkLanguage) 0.50 else 0.56
-        val phrasePauseSec = if (isCjkLanguage) 0.32 else 0.36
-        val maxDurationSec = 5.2
-        val maxChars = if (isCjkLanguage) 36 else 76
+        val hardPauseSec = if (isCjkLanguage) 0.42 else 0.48
+        val phrasePauseSec = if (isCjkLanguage) 0.26 else 0.30
+        val maxDurationSec = 4.5
+        val maxChars = maxCueChars
 
         var i = 0
         while (i < pendingWords.size) {
@@ -398,17 +487,19 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             val isPhrasePause = next != null && gapAfter >= phrasePauseSec && hasSubstantialPhrase
             val isSentenceEnd = isSentenceEndToken(w.text) && !isAbbreviation(w.text) &&
                 (next == null || gapAfter >= 0.18 || (if (isCjkLanguage) textSoFar.length >= 4 else wordCount >= 2))
-            val reachedLimit = textSoFar.length >= maxChars || durationSec >= maxDurationSec
             val isLast = (i == pendingWords.lastIndex)
 
+            // Adding the next token would overflow the cue: cut before it, whatever the pauses are.
+            val nextOverflows = next != null && textSoFar.length + next.text.trim().length > maxChars
             val shouldSplit = when {
                 isParaBreak -> true
                 isSoftLineBreak -> true
                 isHardPause -> true
                 isPhrasePause -> true
                 isSentenceEnd -> true
-                reachedLimit && (next == null || isSoftBreakToken(w.text) || gapAfter >= 0.12 ||
-                    textSoFar.length >= maxChars + 10 || durationSec >= maxDurationSec + 0.9) -> true
+                nextOverflows -> true
+                textSoFar.length >= maxChars * 2 / 3 && isSoftBreakToken(w.text) -> true
+                durationSec >= maxDurationSec -> true
                 finalFlush && isLast -> true
                 else -> false
             }
@@ -459,7 +550,7 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     }
 
     private fun wrapLines(text: String, isCjk: Boolean): String {
-        val maxPerLine = if (isCjk) 19 else 40
+        val maxPerLine = if (isCjk) 16 else 38
         if (text.length <= maxPerLine) return text
         if (isCjk) {
             val mid = text.length / 2

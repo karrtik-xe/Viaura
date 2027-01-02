@@ -4,8 +4,8 @@ import com.example.ai.AiFeaturesSettingsStore
 import com.example.ai.TrackTranslationStatus
 import com.example.ai.TranslateLanguages
 import com.example.subtitles.generate.GenerateSubtitleRequest
-import com.example.subtitles.generate.GeneratedSubtitleRecord
 import com.example.subtitles.generate.GeneratedSubtitleStore
+import com.example.subtitles.generate.SubtitleBackgroundTasks
 import com.example.subtitles.generate.TinyAsrSubtitleGenerator
 import com.example.subtitles.generate.TrackGenerationStatus
 import com.example.player.AudioLanguageMatcher
@@ -375,6 +375,9 @@ internal fun VideoPlayerScreenState.restoreSubtitlesForVideo(
                     generationStatusByTrackId = generationStatusByTrackId + restoredStatuses
                 }
             }
+            restoreTranslatedSubtitles(targetVideo, loadKey)
+            attachBackgroundSubtitleTasks(targetVideo, loadKey)
+            observeSubtitleTasks()
             // Wait until track discovery actually completes on Main so both embedded & external tracks exist.
             controller.refreshTracksAndChaptersAndAwait()
             if (lastLoadedVideoKey != loadKey) return@launch
@@ -530,79 +533,49 @@ internal suspend fun VideoPlayerScreenState.importSubtitleFileSafely(selectedFil
 }
 
 internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: Int) {
-    if (translationStatusByTrackId[sourceTrackId] is TrackTranslationStatus.Translating) {
-        // Already running translation for this track
-    } else {
-        val settings = AiFeaturesSettingsStore.load(context)
-        if (!settings.hasUsableModel) {
-            showNotification(
-                if (settings.provider == com.example.ai.AiProvider.ANTIGRAVITY) "Install and sign in to Antigravity in Settings > Advanced > AI Features"
-                else "Configure a usable API model or installed offline model first"
-            )
-        } else {
-            val targetLang = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode
-            coroutineScope.launch {
-                val startTime = System.currentTimeMillis()
-                translationStatusByTrackId = translationStatusByTrackId +
-                    (sourceTrackId to TrackTranslationStatus.Translating(0, null))
-
-                val result = controller.translateSubtitleTrack(
-                    context = context,
-                    trackId = sourceTrackId,
-                    settings = settings,
-                    targetLanguageLabel = targetLang,
-                    onProgress = { p ->
-                        val percent = if (p.total == 0) 0 else ((p.completed * 100) / p.total).coerceIn(0, 100)
-                        val elapsedMs = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
-                        val etaSeconds = if (percent in 1..99) {
-                            val totalEstimateMs = elapsedMs / (percent / 100.0)
-                            val remainingMs = (totalEstimateMs - elapsedMs).coerceAtLeast(0.0)
-                            (remainingMs / 1000.0).toInt().coerceAtLeast(1)
-                        } else null
-                        translationStatusByTrackId = translationStatusByTrackId +
-                            (sourceTrackId to TrackTranslationStatus.Translating(percent, etaSeconds))
-                    }
-                )
-                result.fold(
-                    onSuccess = { translatedTrackId ->
-                        val status = TrackTranslationStatus.Completed(targetLang, translatedTrackId)
-                        translationStatusByTrackId = translationStatusByTrackId + (translatedTrackId to status)
-                        if (translatedTrackId != sourceTrackId) {
-                            translationStatusByTrackId = translationStatusByTrackId - sourceTrackId
-                        }
-                        showNotification("Translated to $targetLang · ${com.example.ai.SubtitleTranslationMemory.lastRunSummary}")
-                    },
-                    onFailure = { error ->
-                        val msg = error.localizedMessage ?: "Translation failed"
-                        translationStatusByTrackId = translationStatusByTrackId +
-                            (sourceTrackId to TrackTranslationStatus.Failed(msg))
-                        showNotification("Translation failed: $msg")
-                    }
-                )
-            }
-        }
+    if (translationStatusByTrackId[sourceTrackId] is TrackTranslationStatus.Translating) return
+    val settings = AiFeaturesSettingsStore.load(context)
+    if (!settings.hasUsableModel) {
+        showNotification(
+            if (settings.provider == com.example.ai.AiProvider.ANTIGRAVITY) "Install and sign in to Antigravity in Settings > Advanced > AI Features"
+            else "Configure a usable API model or installed offline model first"
+        )
+        return
     }
+    val video = currentVideo ?: return
+    val track = controller.subtitleTracks.value.firstOrNull { it.id == sourceTrackId } ?: return
+    val targetLang = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode
+    val sourceTitle = track.title.ifBlank { "Subtitle $sourceTrackId" }
+    translationStatusByTrackId = translationStatusByTrackId + (sourceTrackId to TrackTranslationStatus.Translating(0, null))
+    // Captured now: the job outlives this screen.
+    val player = controller
+    val appContext = context.applicationContext
+    SubtitleBackgroundTasks.startTranslation(
+        context = appContext,
+        videoKey = subtitleTaskVideoKey(video),
+        sourceTitle = sourceTitle,
+        settings = settings,
+        languageLabel = targetLang,
+        languageCode = settings.translateLanguageCode,
+        resolveSource = { player.resolveTranslationSource(appContext, sourceTrackId) }
+    )
+    observeSubtitleTasks()
 }
 
 internal fun VideoPlayerScreenState.cancelGenerateSubtitleAction() {
-    val job = activeGenerateJob
-    if (job != null && job.isActive) {
-        job.cancel()
-        activeGenerateJob = null
-        val generatingIds = generationStatusByTrackId
-            .filterValues { it is TrackGenerationStatus.Generating }
-            .keys
-        for (id in generatingIds) {
-            controller.removeSubtitleTrack(id)
-        }
-        generationStatusByTrackId = generationStatusByTrackId - generatingIds
-        showNotification("Subtitle generation cancelled")
-    }
+    val video = currentVideo ?: return
+    val id = SubtitleBackgroundTasks.generationId(subtitleTaskVideoKey(video))
+    if (!SubtitleBackgroundTasks.isRunning(id)) return
+    SubtitleBackgroundTasks.cancel(id)
+    val generating = generationStatusByTrackId.filterValues { it is TrackGenerationStatus.Generating }.keys
+    for (trackId in generating) controller.removeSubtitleTrack(trackId)
+    generationStatusByTrackId = generationStatusByTrackId - generating
+    showNotification("Subtitle generation cancelled")
 }
 
 internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
-    if (activeGenerateJob?.isActive == true ||
-        generationStatusByTrackId.values.any { it is TrackGenerationStatus.Generating }
+    if (generationStatusByTrackId.values.any { it is TrackGenerationStatus.Generating } ||
+        currentVideo?.let { SubtitleBackgroundTasks.isRunning(SubtitleBackgroundTasks.generationId(subtitleTaskVideoKey(it))) } == true
     ) {
         showNotification("Subtitle generation is already running")
         return
@@ -664,78 +637,6 @@ internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
     )
 
     showNotification("Generating subtitles...")
-    activeGenerateJob = coroutineScope.launch {
-        var finished = false
-        try {
-            val result = TinyAsrSubtitleGenerator.generate(
-                context = context,
-                request = request,
-                onProgress = { percent, etaSec, langLabel, cueCount, isFinalizing, progressiveUpdated ->
-                    withContext(Dispatchers.Main) {
-                        // Monotonic guard: never overwrite Completed/Failed with Generating
-                        if (!finished && generationStatusByTrackId[addedTrackId] !is TrackGenerationStatus.Completed) {
-                            generationStatusByTrackId = generationStatusByTrackId + (
-                                addedTrackId to TrackGenerationStatus.Generating(
-                                    progressPercent = percent.coerceIn(0, 99),
-                                    etaSeconds = etaSec,
-                                    languageLabel = langLabel,
-                                    cueCount = cueCount,
-                                    isFinalizing = isFinalizing
-                                )
-                            )
-                            if (progressiveUpdated) {
-                                controller.reloadExternalSubtitleSource(addedTrackId)
-                            }
-                        }
-                    }
-                }
-            )
-            finished = true
-            result.fold(
-                onSuccess = { res ->
-                    controller.reloadExternalSubtitleSource(addedTrackId)
-                    generationStatusByTrackId = generationStatusByTrackId +
-                        (addedTrackId to TrackGenerationStatus.Completed(res.languageLabel, addedTrackId, res.cueCount))
-                    withContext(Dispatchers.IO) {
-                        GeneratedSubtitleStore.save(
-                            context,
-                            GeneratedSubtitleRecord(
-                                videoKey = GeneratedSubtitleStore.buildVideoKey(
-                                    path = video.path,
-                                    videoId = video.id,
-                                    uriString = video.uri.toString(),
-                                    title = video.displayName
-                                ),
-                                filePath = res.outputFile.absolutePath,
-                                originalName = res.outputFile.name,
-                                languageLabel = res.languageLabel,
-                                cueCount = res.cueCount,
-                                createdAtMs = System.currentTimeMillis()
-                            )
-                        )
-                    }
-                    saveSubtitleSelection(
-                        primaryId = addedTrackId,
-                        secondaryId = controller.secondarySubtitleTrackId.value.takeIf { it != addedTrackId } ?: 0
-                    )
-                    showNotification("Generated ${res.languageLabel} subtitles (${res.cueCount} lines)")
-                },
-                onFailure = { error ->
-                    val msg = error.localizedMessage ?: "Subtitle generation failed"
-                    generationStatusByTrackId = generationStatusByTrackId - addedTrackId
-                    controller.removeSubtitleTrack(addedTrackId)
-                    outputFile.delete()
-                    showNotification(msg)
-                }
-            )
-        } catch (e: CancellationException) {
-            finished = true
-            generationStatusByTrackId = generationStatusByTrackId - addedTrackId
-            controller.removeSubtitleTrack(addedTrackId)
-            outputFile.delete()
-            throw e
-        } finally {
-            activeGenerateJob = null
-        }
-    }
+    SubtitleBackgroundTasks.startGeneration(context, subtitleTaskVideoKey(video), request)
+    observeSubtitleTasks()
 }

@@ -100,8 +100,20 @@ internal fun VideoPlayerScreenState.handleRemoveSubtitleTrack(trackId: Int) {
     val trackToRemove = realSubtitleTracks.firstOrNull { it.id == trackId }
     val wasGenerated = generationStatusByTrackId.containsKey(trackId)
     if (generationStatusByTrackId[trackId] is com.example.subtitles.generate.TrackGenerationStatus.Generating) {
-        activeGenerateJob?.cancel()
-        activeGenerateJob = null
+        currentVideo?.let {
+            com.example.subtitles.generate.SubtitleBackgroundTasks.cancel(
+                com.example.subtitles.generate.SubtitleBackgroundTasks.generationId(subtitleTaskVideoKey(it))
+            )
+        }
+    }
+    // A removed translation (or one still running from this track) must not come back.
+    val video = currentVideo
+    if (video != null && trackToRemove != null) {
+        val key = subtitleTaskVideoKey(video)
+        com.example.subtitles.generate.TranslatedSubtitleStore.remove(context, key, trackToRemove.title)
+        com.example.subtitles.generate.SubtitleBackgroundTasks.cancel(
+            com.example.subtitles.generate.SubtitleBackgroundTasks.translationId(key, trackToRemove.title)
+        )
     }
     controller.removeSubtitleTrack(trackId)
     translationStatusByTrackId = translationStatusByTrackId - trackId
