@@ -215,7 +215,7 @@ Java_com_example_subtitles_generate_TinyAsrNative_nativeModelLangs(JNIEnv *env, 
 
 JNIEXPORT jlong JNICALL
 Java_com_example_subtitles_generate_TinyAsrNative_nativeFileNew(
-        JNIEnv *env, jclass clazz, jlong modelHandle, jstring langJ, jint beam, jstring contextTitleJ) {
+        JNIEnv *env, jclass clazz, jlong modelHandle, jstring langJ, jint beam, jstring contextTitleJ, jstring contextNamesJ) {
     (void)clazz;
     if (modelHandle == 0 || !langJ) {
         throw_runtime(env, "Model handle or language is null");
@@ -232,13 +232,17 @@ Java_com_example_subtitles_generate_TinyAsrNative_nativeFileNew(
         throw_runtime(env, err[0] ? err : "Failed to create tinyasr transcription session");
         return 0;
     }
-    if (contextTitleJ) {
-        const char *title = (*env)->GetStringUTFChars(env, contextTitleJ, NULL);
-        if (title && title[0] != '\0') {
-            tinyasr_file_set_context(f, title, NULL, NULL, 1.5f);
-        }
-        (*env)->ReleaseStringUTFChars(env, contextTitleJ, title);
+    const char *title = contextTitleJ ? (*env)->GetStringUTFChars(env, contextTitleJ, NULL) : NULL;
+    const char *names = contextNamesJ ? (*env)->GetStringUTFChars(env, contextNamesJ, NULL) : NULL;
+    int hasTitle = title && title[0] != '\0';
+    int hasNames = names && names[0] != '\0';
+    if (hasTitle || hasNames) {
+        // Character names in description get stronger context biasing so rare names aren't dropped.
+        float score = hasNames ? 2.0f : 1.5f;
+        tinyasr_file_set_context(f, hasTitle ? title : NULL, hasNames ? names : NULL, NULL, score);
     }
+    if (contextTitleJ && title) (*env)->ReleaseStringUTFChars(env, contextTitleJ, title);
+    if (contextNamesJ && names) (*env)->ReleaseStringUTFChars(env, contextNamesJ, names);
     return (jlong)(intptr_t)f;
 }
 

@@ -54,7 +54,9 @@ data class GenerateSubtitleRequest(
     val selectedAudioOrdinal: Int = 0,
     val selectedAudioLanguage: String = "",
     val targetOutputFile: File,
-    val beamWidth: Int = 4
+    val beamWidth: Int = 4,
+    /** Optional comma-separated character/proper names passed to tinyasr_file_set_context. */
+    val contextNames: String = ""
 )
 
 data class GenerateSubtitleResult(
@@ -222,7 +224,10 @@ object TinyAsrSubtitleGenerator {
         val isCjk = chosenLangCode.lowercase(Locale.ROOT).let {
             it.startsWith("ja") || it.startsWith("zh") || it.startsWith("yue") || it.startsWith("ko")
         }
-        val srtBuilder = TinyAsrSrtBuilder(isCjkLanguage = isCjk)
+        val srtBuilder = TinyAsrSrtBuilder(
+            isCjkLanguage = isCjk,
+            logger = { msg -> android.util.Log.i("TinyAsrPipeline", msg) }
+        )
 
         val modelHandle = modelMutex.withLock {
             if (cachedModelHandle != 0L &&
@@ -282,7 +287,8 @@ object TinyAsrSubtitleGenerator {
                 modelHandle = modelHandle,
                 lang = chosenLangCode,
                 beam = MAIN_PASS_BEAM.coerceAtMost(request.beamWidth.coerceAtLeast(1)),
-                contextTitle = contextHint.ifBlank { null }
+                contextTitle = contextHint.ifBlank { null },
+                contextNames = request.contextNames.trim().ifBlank { null }
             )
             if (fileHandle == 0L) {
                 return@withContext Result.failure(IllegalStateException("Could not start tinyasr session for $langLabel"))
@@ -396,24 +402,26 @@ object TinyAsrSubtitleGenerator {
                 val before = srtBuilder.finalizedCueCount
                 val missed = recheckWindows(
                     modelHandle, chosenLangCode, request.beamWidth, contextHint.ifBlank { null },
+                    request.contextNames.trim().ifBlank { null },
                     windows, audio, background, contextMs, srtBuilder
                 ) { done, total ->
                     val pct = fromPct + ((toPct - fromPct) * done) / total.coerceAtLeast(1)
                     onProgress(pct, null, langLabel, srtBuilder.cueCount, true, false)
                 }
                 val added = (srtBuilder.finalizedCueCount - before).coerceAtLeast(0)
-                android.util.Log.i("TinyAsr", "$label: windows=${windows.size}, recovered=$added, still_empty=${missed.size}")
+                android.util.Log.i("TinyAsrPipeline", "$label: windows=${windows.size}, recovered=$added, still_empty=${missed.size}")
                 if (missed.isNotEmpty()) {
                     val sample = missed.take(20).joinToString { "${it.startMs / 1000.0}s..${it.endMs / 1000.0}s" }
-                    android.util.Log.i("TinyAsr", "$label unrecognized windows: $sample")
+                    android.util.Log.i("TinyAsrPipeline", "$label unrecognized windows: $sample")
                 }
                 return added
             }
-            // 1) gaps (0.5 s padding)  2) off-centre background voices  3) final audit of whatever still has no subtitle.
-            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.35f, 1.6f), main, false, 500L, 85, 92)
+            // 1) gaps (1.5 s surrounding context so short single words/names get recognized accurately)
+            // 2) off-centre background voices  3) final audit of whatever still has no subtitle.
+            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.40f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92)
             val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95)
-            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.3f), main, false, 1200L, 95, 99)
-            android.util.Log.i("TinyAsr", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
+            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99)
+            android.util.Log.i("TinyAsrPipeline", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
             if (!finalOk && !wroteAnyRealSub) {
@@ -453,6 +461,7 @@ object TinyAsrSubtitleGenerator {
         lang: String,
         beam: Int,
         contextTitle: String?,
+        contextNames: String?,
         windows: List<TinyAsrSrtBuilder.SpeechGapWindow>,
         audio: SubtitleRecheckAudio,
         background: Boolean,
@@ -460,6 +469,9 @@ object TinyAsrSubtitleGenerator {
         builder: TinyAsrSrtBuilder,
         onBatch: suspend (done: Int, total: Int) -> Unit
     ): List<TinyAsrSrtBuilder.SpeechGapWindow> {
+        windows.take(30).forEach { w ->
+            android.util.Log.i("TinyAsrPipeline", "PASS2_REGION bg=$background ${w.startMs}..${w.endMs}ms score=${"%.4f".format(Locale.US, w.score)}")
+        }
         val missed = ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>()
         val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
         val silence = rate * 6 / 10
@@ -503,7 +515,7 @@ object TinyAsrSubtitleGenerator {
                 offset += part.size
             }
 
-            val handle = TinyAsrNative.nativeFileNew(modelHandle, lang, beam.coerceIn(1, 8), contextTitle)
+            val handle = TinyAsrNative.nativeFileNew(modelHandle, lang, beam.coerceIn(1, 8), contextTitle, contextNames)
             if (handle == 0L) continue
             try {
                 val results = listOf(
@@ -529,8 +541,18 @@ object TinyAsrSubtitleGenerator {
                     }
                 }
                 for ((idx, words) in perSpan.withIndex()) {
-                    val added = if (words.length() > 0) builder.mergeRecoveredWords(words.toString(), 0.0, background) else 0
-                    if (added == 0 && !background) missed.add(spans[idx].window)
+                    val span = spans[idx]
+                    val added = if (words.length() > 0) {
+                        android.util.Log.i("TinyAsrPipeline", "PASS2_RAW ${span.window.startMs}..${span.window.endMs}ms words=$words")
+                        builder.mergeRecoveredWords(
+                            jsonArrayStr = words.toString(),
+                            windowStartSec = 0.0,
+                            background = background,
+                            targetStartSec = span.keepFrom,
+                            targetEndSec = span.keepTo
+                        )
+                    } else 0
+                    if (added == 0 && !background) missed.add(span.window)
                 }
             } finally {
                 try { TinyAsrNative.nativeFileFree(handle) } catch (_: Throwable) {}
@@ -571,6 +593,7 @@ object TinyAsrSubtitleGenerator {
     )
 
     private const val MAIN_PASS_BEAM = 4
+    private const val RECHECK_CONTEXT_MS = 1500L
 
     private suspend fun autoDetectLanguageWithTinylid(
         context: Context,

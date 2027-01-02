@@ -35,7 +35,8 @@ object TinyAsrNative {
         modelHandle: Long,
         lang: String,
         beam: Int,
-        contextTitle: String?
+        contextTitle: String?,
+        contextNames: String? = null
     ): Long
 
     @JvmStatic external fun nativeFilePush(
