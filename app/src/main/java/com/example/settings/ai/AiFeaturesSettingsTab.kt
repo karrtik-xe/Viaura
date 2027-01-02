@@ -925,21 +925,8 @@ fun AiFeaturesSettingsPanel(
                                         }
                                     }
 
-                                    Spacer(Modifier.height(10.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     Text("Saved translations are reused to save AI tokens", fontSize = 11.5.sp, color = secondaryText)
-                                    Text(
-                                        "Clear saved translations",
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AccentSkyBlue,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                com.example.ai.SubtitleTranslationMemory.clear(context)
-                                                Toast.makeText(context, "Saved translations cleared", Toast.LENGTH_SHORT).show()
-                                            }
-                                            .padding(vertical = 6.dp)
-                                    )
                                 }
                             }
                         }
@@ -948,6 +935,18 @@ fun AiFeaturesSettingsPanel(
                     segment { pos ->
                         GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
                             AiMangaTranslateSettingsSection(settings, isDark, primaryText, secondaryText, borderColor, ::update)
+                        }
+                    }
+
+                    segment { pos ->
+                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                            AiSubtitleTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
+                        }
+                    }
+
+                    segment { pos ->
+                        GlassSegment(position = pos, isDark = isDark, offFill = cardBg, offBorderColor = borderColor) {
+                            AiMangaTranslateCacheSection(isDark, primaryText, secondaryText, borderColor)
                         }
                     }
 

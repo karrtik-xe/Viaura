@@ -47,8 +47,19 @@ data class MangaBubble(
     val lines: List<MangaRect> = emptyList()
 )
 
+data class CachedMangaChapter(
+    val key: String,
+    val title: String,
+    val languageCode: String,
+    val pageKeys: List<String>,
+    val sizeBytes: Long,
+    val updatedAtMs: Long
+)
+
 object MangaPageTranslator {
     private const val CACHE_DIR = "manga_translations"
+    private const val INDEX_FILE = "manga_translations_index.json"
+    private const val LEGACY_GROUP_KEY = "__legacy_unindexed__"
     private const val MAX_IMAGE_DIM = 1600
     private const val JPEG_QUALITY = 82
     private const val CHUNK_MAX_HEIGHT_RATIO = 2.4f
@@ -145,9 +156,134 @@ object MangaPageTranslator {
         files.size to files.sumOf { it.length() }
     }.getOrDefault(0 to 0L)
 
+    private fun indexFile(context: Context): File = File(context.filesDir, INDEX_FILE)
+
+    private fun readIndexLocked(context: Context): MutableList<CachedMangaChapter> {
+        val file = indexFile(context)
+        if (!file.isFile) return mutableListOf()
+        return runCatching {
+            val arr = JSONArray(file.readText(Charsets.UTF_8))
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val key = obj.optString("key")
+                    if (key.isBlank()) continue
+                    val pagesArr = obj.optJSONArray("pages") ?: JSONArray()
+                    val pageKeys = (0 until pagesArr.length()).mapNotNull { pagesArr.optString(it).takeIf(String::isNotBlank) }
+                    add(
+                        CachedMangaChapter(
+                            key = key,
+                            title = obj.optString("title").ifBlank { "Manga Chapter" },
+                            languageCode = obj.optString("lang"),
+                            pageKeys = pageKeys,
+                            sizeBytes = 0L,
+                            updatedAtMs = obj.optLong("updatedAt", 0L)
+                        )
+                    )
+                }
+            }.toMutableList()
+        }.getOrDefault(mutableListOf())
+    }
+
+    private fun writeIndexLocked(context: Context, list: List<CachedMangaChapter>) {
+        runCatching {
+            val arr = JSONArray()
+            list.forEach { ch ->
+                arr.put(
+                    JSONObject()
+                        .put("key", ch.key)
+                        .put("title", ch.title)
+                        .put("lang", ch.languageCode)
+                        .put("updatedAt", ch.updatedAtMs)
+                        .put("pages", JSONArray().also { p -> ch.pageKeys.forEach { p.put(it) } })
+                )
+            }
+            indexFile(context).writeText(arr.toString(), Charsets.UTF_8)
+        }
+    }
+
+    @Synchronized
+    private fun recordChapterPage(context: Context, chapterTitle: String, langCode: String, pageKey: String) {
+        val cleanTitle = chapterTitle.trim().ifBlank { return }
+        val chKey = MessageDigest.getInstance("SHA-256")
+            .digest("${cleanTitle.lowercase()}|$langCode".toByteArray(Charsets.UTF_8))
+            .take(10)
+            .joinToString("") { "%02x".format(it) }
+        val list = readIndexLocked(context)
+        val existingIdx = list.indexOfFirst { it.key == chKey }
+        val now = System.currentTimeMillis()
+        if (existingIdx >= 0) {
+            val cur = list[existingIdx]
+            val merged = if (pageKey in cur.pageKeys) cur.pageKeys else cur.pageKeys + pageKey
+            list[existingIdx] = cur.copy(pageKeys = merged, updatedAtMs = now)
+        } else {
+            list.add(CachedMangaChapter(chKey, cleanTitle, langCode, listOf(pageKey), 0L, now))
+        }
+        writeIndexLocked(context, list)
+    }
+
+    @Synchronized
+    fun listCachedChapters(context: Context): List<CachedMangaChapter> {
+        val dir = File(context.filesDir, CACHE_DIR)
+        val diskByKey = dir.listFiles().orEmpty()
+            .filter { it.isFile && it.extension == "json" }
+            .associateBy { it.nameWithoutExtension }
+        val raw = readIndexLocked(context)
+        val valid = ArrayList<CachedMangaChapter>(raw.size)
+        val indexedKeys = HashSet<String>()
+        var dirty = false
+        for (ch in raw) {
+            val existingPages = ch.pageKeys.filter { it in diskByKey }
+            if (existingPages.isEmpty()) {
+                dirty = true
+                continue
+            }
+            if (existingPages.size != ch.pageKeys.size) dirty = true
+            indexedKeys.addAll(existingPages)
+            val bytes = existingPages.sumOf { diskByKey[it]?.length() ?: 0L }
+            valid.add(ch.copy(pageKeys = existingPages, sizeBytes = bytes))
+        }
+        if (dirty) writeIndexLocked(context, valid)
+
+        val unindexed = diskByKey.keys.filter { it !in indexedKeys }
+        val out = valid.sortedByDescending { it.updatedAtMs }.toMutableList()
+        if (unindexed.isNotEmpty()) {
+            val legacyBytes = unindexed.sumOf { diskByKey[it]?.length() ?: 0L }
+            val newest = unindexed.maxOfOrNull { diskByKey[it]?.lastModified() ?: 0L } ?: 0L
+            out.add(CachedMangaChapter(LEGACY_GROUP_KEY, "Older cached pages", "", unindexed, legacyBytes, newest))
+        }
+        return out
+    }
+
+    @Synchronized
+    fun deleteCachedChapter(context: Context, chapterKey: String) {
+        val dir = File(context.filesDir, CACHE_DIR)
+        if (chapterKey == LEGACY_GROUP_KEY) {
+            val indexed = readIndexLocked(context).flatMapTo(HashSet()) { it.pageKeys }
+            dir.listFiles().orEmpty().forEach { f ->
+                val k = f.nameWithoutExtension
+                if (k !in indexed) {
+                    ramCache.remove(k)
+                    runCatching { f.delete() }
+                }
+            }
+            return
+        }
+        val list = readIndexLocked(context)
+        val target = list.firstOrNull { it.key == chapterKey } ?: return
+        target.pageKeys.forEach { k ->
+            ramCache.remove(k)
+            runCatching { File(dir, "$k.json").delete() }
+        }
+        list.removeAll { it.key == chapterKey }
+        writeIndexLocked(context, list)
+    }
+
+    @Synchronized
     fun clearCache(context: Context) {
         ramCache.clear()
         runCatching { File(context.filesDir, CACHE_DIR).deleteRecursively() }
+        runCatching { indexFile(context).delete() }
     }
 
     private class ScannedPage(val url: String, val bytes: ByteArray, val ocr: OcrPage?) {
@@ -168,7 +304,8 @@ object MangaPageTranslator {
         settings: AiFeaturesSettings,
         loadBytes: suspend (String) -> ByteArray?,
         onPage: (String, List<MangaBubble>) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        chapterTitle: String = ""
     ) = coroutineScope {
         val scanned = Channel<ScannedPage>(capacity = PAGES_PER_REQUEST * 2)
         launch(Dispatchers.IO) {
@@ -213,7 +350,11 @@ object MangaPageTranslator {
                     translateBatch(context, pages, settings).forEach { (url, bubbles) ->
                         // image-mode results made because detection broke are not kept, so they are redone later
                         if (pages.none { it.url == url && it.ocr == null }) {
-                            saveCache(context, cacheKey(url, settings.mangaTargetLanguageCode, settings.mangaCustomPrompt), bubbles)
+                            val key = cacheKey(url, settings.mangaTargetLanguageCode, settings.mangaCustomPrompt)
+                            saveCache(context, key, bubbles)
+                            if (chapterTitle.isNotBlank()) {
+                                recordChapterPage(context, chapterTitle, settings.mangaTargetLanguageCode, key)
+                            }
                         }
                         onPage(url, bubbles)
                     }

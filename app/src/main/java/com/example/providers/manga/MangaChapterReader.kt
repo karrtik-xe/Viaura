@@ -284,6 +284,11 @@ private fun MangaReaderContent(
             var failed = false
             try {
                 val byUrl = uncached.associate { pages[it].link to pages[it] }
+                val chapterCacheTitle = if (mangaName.isNotBlank() && !title.contains(mangaName, ignoreCase = true)) {
+                    "$mangaName — $title"
+                } else {
+                    title.ifBlank { "Chapter ${chapterIndex + 1}" }
+                }
                 MangaPageTranslator.translateChapter(
                     context = context,
                     pageUrls = uncached.map { pages[it].link },
@@ -296,7 +301,8 @@ private fun MangaReaderContent(
                     onError = { message ->
                         failed = true
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                    }
+                    },
+                    chapterTitle = chapterCacheTitle
                 )
                 if (!failed) Toast.makeText(context, "Chapter translated & cached", Toast.LENGTH_SHORT).show()
             } catch (_: CancellationException) {

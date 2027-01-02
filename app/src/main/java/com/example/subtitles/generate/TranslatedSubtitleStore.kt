@@ -48,12 +48,34 @@ object TranslatedSubtitleStore {
     }
 
     @Synchronized
+    fun listAll(context: Context): List<TranslatedSubtitleRecord> {
+        val all = getAll(context)
+        val valid = all.filter { File(it.filePath).let { f -> f.isFile && f.length() > 0L } }
+        if (valid.size != all.size) saveAll(context, valid)
+        return valid
+    }
+
+    @Synchronized
     fun getForVideo(context: Context, videoKey: String): List<TranslatedSubtitleRecord> =
         getAll(context).filter { it.videoKey == videoKey && File(it.filePath).length() > 0L }
 
     @Synchronized
     fun save(context: Context, record: TranslatedSubtitleRecord) {
         saveAll(context, getAll(context).filterNot { it.videoKey == record.videoKey && it.title == record.title } + record)
+    }
+
+    @Synchronized
+    fun removeByFilePath(context: Context, filePath: String) {
+        val (gone, keep) = getAll(context).partition { it.filePath.equals(filePath, ignoreCase = true) }
+        gone.forEach { runCatching { File(it.filePath).delete() } }
+        runCatching { File(filePath).delete() }
+        saveAll(context, keep)
+    }
+
+    @Synchronized
+    fun clearAll(context: Context) {
+        getAll(context).forEach { runCatching { File(it.filePath).delete() } }
+        saveAll(context, emptyList())
     }
 
     /** Called only when the user removes the track. */

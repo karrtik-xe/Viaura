@@ -50,6 +50,7 @@ Folders: `settings/`, `settings/about/`, `settings/advanced/`, `settings/ai/`, `
 | `settings/ai/AiMangaLetteringCard.kt` | Font and text size for translated manga | `AiMangaLetteringCard` | 105 |
 | `settings/ai/AiMangaTranslateSettingsSection.kt` | AI Manga Translate toggle, language picker, custom prompt & cache reset | `AiMangaTranslateSettingsSection` | 409 |
 | `settings/ai/AiSettingsRowWidgets.kt` | Shared glass cards and toggle rows for AI settings | `SectionHeader`, `GlassCard`, `SettingsDivider`, `ToggleRow` | 370 |
+| `settings/ai/AiTranslationCacheSections.kt` | Separate AI Subtitle & Manga Translate cache sections with chapter names & delete | `AiSubtitleTranslateCacheSection`, `AiMangaTranslateCacheSection` | 358 |
 | `settings/ai/AntigravitySettingsCard.kt` | Full-width Antigravity CLI setup, sign-in & model selector sections | `AntigravitySetupSection`, `AntigravityModelSection` | 312 |
 | `settings/appearance/AppearanceExtraSections.kt` | Extra appearance section cards and choice chips | `SectionLabel`, `SectionCard`, `ChoiceChip` | 280 |
 | `settings/appearance/ThemeGradientEditorPanel.kt` | 3-color gradient editor for custom app themes | `ThemeGradientEditorPanel` | 418 |

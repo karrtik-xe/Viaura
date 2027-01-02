@@ -119,18 +119,52 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         return if (voiced.size >= 5) voiced[voiced.size / 2] else 0f
     }
 
-    /** A clear jump in voice pitch after word [i] (a small pause included) = most likely another speaker. */
+    /**
+     * Checks the 10 ms speech-band RMS frames around [endSec]..[nextStartSec] for a real quiet valley
+     * (breath / pause), even when tinyasr stretched the word timestamps so they appear to touch.
+     */
+    @Synchronized
+    private fun acousticPauseSec(endSec: Double, nextStartSec: Double): Double {
+        if (speechRmsFrames.size < 40) return 0.0
+        val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS.toDouble()
+        val from = ((endSec * 1000.0 - 50.0) / frameMs).toInt().coerceIn(0, speechRmsFrames.lastIndex)
+        val to = ((nextStartSec * 1000.0 + 50.0) / frameMs).toInt().coerceIn(from, speechRmsFrames.lastIndex)
+        if (to - from < 8) return 0.0
+
+        val ctxFrom = (from - 40).coerceAtLeast(0)
+        val ctxTo = (to + 40).coerceAtMost(speechRmsFrames.lastIndex)
+        val window = speechRmsFrames.subList(ctxFrom, ctxTo + 1).sorted()
+        val noise = window[window.size / 10]
+        val peak = window[(window.size * 9) / 10]
+        val quietLevel = maxOf(0.0045f, noise + (peak - noise) * 0.16f)
+
+        var longestQuiet = 0
+        var run = 0
+        for (f in from..to) {
+            if (speechRmsFrames[f] <= quietLevel) {
+                run++
+                if (run > longestQuiet) longestQuiet = run
+            } else {
+                run = 0
+            }
+        }
+        return (longestQuiet * frameMs) / 1000.0
+    }
+
+    /** A clear jump in voice pitch after word [i] (or a short pause) = most likely another speaker. */
     private fun isSpeakerChange(i: Int): Boolean {
         val w = pendingWords[i]
         val next = pendingWords.getOrNull(i + 1) ?: return false
-        if (next.join || next.startSec - w.endSec < 0.08) return false
+        if (next.join) return false
+        val effectiveGap = maxOf(next.startSec - w.endSec, acousticPauseSec(w.endSec, next.startSec))
+        if (effectiveGap < 0.06) return false
         val before = medianPitch(pendingWords[maxOf(0, i - 3)].startSec, w.endSec)
         val after = medianPitch(next.startSec, pendingWords[minOf(pendingWords.lastIndex, i + 2)].endSec)
         if (before <= 0f || after <= 0f) return false
         return maxOf(before, after) / minOf(before, after) >= 1.45f
     }
 
-    /** Where a too long line is best cut: the biggest breath between words, punctuation preferred. */
+    /** Where a too long line is best cut: biggest real pause, sentence/clause punctuation, or safe boundary. */
     private fun bestBreakIndex(last: Int): Int {
         var best = last
         var bestScore = -1.0
@@ -140,9 +174,13 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             if (length < maxCueChars / 3) continue
             val next = pendingWords.getOrNull(j + 1) ?: continue
             if (next.join && !isCjkLanguage) continue
-            val score = (next.startSec - pendingWords[j].endSec).coerceIn(0.0, 1.0) +
-                (if (isSoftBreakToken(pendingWords[j].text)) 0.15 else 0.0) +
-                0.05 * j / (last + 1)
+            val gap = maxOf(next.startSec - pendingWords[j].endSec, acousticPauseSec(pendingWords[j].endSec, next.startSec))
+            val punctBonus = when {
+                isSentenceEndToken(pendingWords[j].text) -> 0.8
+                isSoftBreakToken(pendingWords[j].text) -> 0.25
+                else -> 0.0
+            }
+            val score = gap.coerceIn(0.0, 1.0) + punctBonus + 0.05 * j / (last + 1)
             if (score > bestScore) {
                 bestScore = score
                 best = j
@@ -151,7 +189,9 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         return best
     }
 
-    private val commonAbbreviations = setOf("mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs.", "etc.")
+    private val commonAbbreviations = setOf(
+        "mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs.", "etc.", "e.g.", "i.e.", "prof."
+    )
 
     val finalizedCueCount: Int
         get() = finalizedCues.size + recoveredCues.size
@@ -433,14 +473,15 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
 
                 val canMergePrev = prev != null && !cur.newSpeaker &&
                     prev.isBackgroundTop == cur.isBackgroundTop &&
-                    gapPrev in -50L..420L &&
+                    gapPrev in -50L..240L &&
                     !endsWithStrongSentencePunct(prev.text) &&
                     (prev.text.length + cur.text.length + 1) <= maxMergedChars &&
                     (cur.endMs - prev.startMs) <= maxMergedDurMs
 
                 val canMergeNext = next != null && !next.newSpeaker &&
                     next.isBackgroundTop == cur.isBackgroundTop &&
-                    gapNext in -50L..420L &&
+                    gapNext in -50L..240L &&
+                    !endsWithStrongSentencePunct(cur.text) &&
                     (cur.text.length + next.text.length + 1) <= maxMergedChars &&
                     (next.endMs - cur.startMs) <= maxMergedDurMs
 
@@ -645,8 +686,8 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     }
 
     private fun flushReadyPending(finalFlush: Boolean) {
-        val hardPauseSec = if (isCjkLanguage) 0.34 else 0.36
-        val phrasePauseSec = if (isCjkLanguage) 0.22 else 0.24
+        val hardPauseSec = if (isCjkLanguage) 0.28 else 0.30
+        val phrasePauseSec = if (isCjkLanguage) 0.16 else 0.18
         val maxDurationSec = 4.2
         val maxChars = maxCueChars
 
@@ -659,21 +700,25 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             val wordCount = chunk.count { it.text.isNotBlank() && it.text != "\n" && it.text != "\n\n" }
             val hasSubstantialPhrase = if (isCjkLanguage) textSoFar.length >= 6 else wordCount >= 3
             val durationSec = w.endSec - chunk.first().startSec
-            val gapAfter = if (next != null) (next.startSec - w.endSec) else Double.MAX_VALUE
+            val wordGap = if (next != null) (next.startSec - w.endSec) else Double.MAX_VALUE
+            val effectiveGap = if (next != null) maxOf(wordGap, acousticPauseSec(w.endSec, next.startSec)) else Double.MAX_VALUE
 
             val isParaBreak = w.text == "\n\n"
             val isSoftLineBreak = w.text == "\n" && (if (isCjkLanguage) textSoFar.length >= 8 else wordCount >= 4)
-            val isHardPause = next != null && gapAfter >= hardPauseSec
-            val isPhrasePause = next != null && gapAfter >= phrasePauseSec && hasSubstantialPhrase
-            val isSentenceEnd = isSentenceEndToken(w.text) && !isAbbreviation(w.text) &&
-                (next == null || gapAfter >= 0.18 || (if (isCjkLanguage) textSoFar.length >= 4 else wordCount >= 2))
+            // Always break on real sentence endings (".", "?", "!", "।", "。", "？", "！"), even after a 1-word reply.
+            val isSentenceEnd = isSentenceEndToken(w.text) && !isAbbreviation(w.text) && (next == null || !next.join)
+            val isClausePause = next != null && isSoftBreakToken(w.text) && effectiveGap >= phrasePauseSec &&
+                (if (isCjkLanguage) textSoFar.length >= 4 else wordCount >= 2)
+            val isHardPause = next != null && effectiveGap >= hardPauseSec
+            val isPhrasePause = next != null && effectiveGap >= phrasePauseSec && hasSubstantialPhrase
             val isLast = (i == pendingWords.lastIndex)
 
-            // Adding the next token would overflow the cue: cut before it, whatever the pauses are.
+            // Adding the next token would overflow the cue: cut at the best breath/punctuation before it.
             val nextOverflows = next != null && textSoFar.length + next.text.trim().length > maxChars
             val speakerChange = next != null && isSpeakerChange(i)
-            val naturalSplit = isParaBreak || isSoftLineBreak || isHardPause || isPhrasePause || isSentenceEnd ||
-                speakerChange || (textSoFar.length >= maxChars * 2 / 3 && isSoftBreakToken(w.text)) ||
+            val naturalSplit = isParaBreak || isSoftLineBreak || isSentenceEnd || isClausePause ||
+                isHardPause || isPhrasePause || speakerChange ||
+                (textSoFar.length >= maxChars * 2 / 3 && isSoftBreakToken(w.text)) ||
                 (finalFlush && isLast)
             val forcedSplit = !naturalSplit && (nextOverflows || durationSec >= maxDurationSec)
 
@@ -783,25 +828,32 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         return sfxNoiseRegex.matches(trimmed)
     }
 
-    private fun isAbbreviation(t: String): Boolean =
-        t.trim().lowercase(Locale.ROOT) in commonAbbreviations
+    private fun stripTrailingClosers(t: String): String =
+        t.trim().trimEnd('"', '\'', '”', '’', ')', ']', '}', '」', '』', '】', '〉', '》')
+
+    private fun isAbbreviation(t: String): Boolean {
+        val core = stripTrailingClosers(t).lowercase(Locale.ROOT)
+        if (core in commonAbbreviations) return true
+        // Single-letter initials like "A." / "J."
+        return core.length == 2 && core[0].isLetter() && core[1] == '.'
+    }
 
     private fun endsWithStrongSentencePunct(t: String): Boolean {
-        val s = t.trim()
+        val s = stripTrailingClosers(t)
         if (s.isEmpty()) return false
-        return s.last() in ".?!।。？！۔" && !isAbbreviation(s)
+        return s.last() in ".?!।。？！۔…" && !isAbbreviation(s)
     }
 
     private fun isSentenceEndToken(t: String): Boolean {
-        val s = t.trim()
+        val s = stripTrailingClosers(t)
         if (s.isEmpty()) return false
-        return s.last() in ".?!।。？！۔"
+        return s.last() in ".?!।。？！۔…"
     }
 
     private fun isSoftBreakToken(t: String): Boolean {
-        val s = t.trim()
+        val s = stripTrailingClosers(t)
         if (s.isEmpty()) return false
-        return s.last() in ",;:、，—…"
+        return s.last() in ",;:、，—–…"
     }
 
     private fun startsWithClosingPunct(t: String): Boolean {

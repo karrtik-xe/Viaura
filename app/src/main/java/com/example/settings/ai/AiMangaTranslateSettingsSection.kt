@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ai.AiFeaturesSettings
 import com.example.ai.AiProvider
-import com.example.ai.MangaPageTranslator
 import com.example.ai.TranslateLanguages
 import com.example.ui.i18n.Text
 import com.example.ui.theme.AccentContainerLight
@@ -80,8 +78,6 @@ internal fun AiMangaTranslateSettingsSection(
     var languageSearchQuery by remember { mutableStateOf("") }
     var customPromptText by remember(settings.mangaCustomPrompt) { mutableStateOf(settings.mangaCustomPrompt) }
     var showPromptFilePicker by remember { mutableStateOf(false) }
-    var cacheRevision by remember { mutableIntStateOf(0) }
-    val (cachedPages, cachedBytes) = remember(cacheRevision) { MangaPageTranslator.cacheStats(context) }
 
     ToggleRow(
         drawableRes = R.drawable.viaura_aitranslate,
@@ -362,26 +358,11 @@ internal fun AiMangaTranslateSettingsSection(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-            val cacheMb = cachedBytes / (1024f * 1024f)
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Translated manga pages are cached on disk ($cachedPages pages, ${"%.1f".format(cacheMb)} MB) to save internet & AI quota",
+                "Manage cached manga chapters in AI Manga Translate Cache below.",
                 fontSize = 11.5.sp,
                 color = secondaryText
-            )
-            Text(
-                "Clear saved manga translations",
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = AccentSkyBlue,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        MangaPageTranslator.clearCache(context)
-                        cacheRevision++
-                        Toast.makeText(context, "Saved manga translations cleared", Toast.LENGTH_SHORT).show()
-                    }
-                    .padding(vertical = 6.dp)
             )
         }
     }

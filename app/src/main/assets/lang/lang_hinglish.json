@@ -1474,5 +1474,15 @@
   "Generating...": "Generate ho raha hai...",
   "Generating subtitles...": "Subtitles generate ho rahe hain...",
   "Finalizing...": "Complete ho raha hai...",
-  "Finalizing subtitles…": "Subtitles finalize ho rahe hain…"
+  "Finalizing subtitles…": "Subtitles finalize ho rahe hain…",
+  "AI Subtitle Translate Cache": "AI Subtitle Translate Cache",
+  "AI Manga Translate Cache": "AI Manga Translate Cache",
+  "No cached subtitle translations": "Koi cached subtitle translation nahi hai",
+  "No cached subtitle translations yet": "Abhi koi cached subtitle translation nahi hai",
+  "Clear all subtitle translation cache": "Saara subtitle translation cache clear karein",
+  "No cached manga chapters": "Koi cached manga chapter nahi hai",
+  "No cached manga chapters yet": "Abhi koi cached manga chapter nahi hai",
+  "Clear all manga translation cache": "Saara manga translation cache clear karein",
+  "Older cached pages": "Purane cached pages",
+  "Manage cached manga chapters in AI Manga Translate Cache below.": "Neeche AI Manga Translate Cache me saved chapters manage karein."
 }

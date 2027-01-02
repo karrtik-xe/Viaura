@@ -1474,5 +1474,15 @@
   "Generating...": "जनरेट हो रहा है...",
   "Generating subtitles...": "सबटाइटल जनरेट हो रहे हैं...",
   "Finalizing...": "पूरा हो रहा है...",
-  "Finalizing subtitles…": "सबटाइटल फ़ाइनलाइज़ हो रहे हैं…"
+  "Finalizing subtitles…": "सबटाइटल फ़ाइनलाइज़ हो रहे हैं…",
+  "AI Subtitle Translate Cache": "AI सबटाइटल ट्रांसलेट कैश",
+  "AI Manga Translate Cache": "AI मंगा ट्रांसलेट कैश",
+  "No cached subtitle translations": "कोई कैश सबटाइटल अनुवाद नहीं है",
+  "No cached subtitle translations yet": "अभी कोई कैश सबटाइटल अनुवाद नहीं है",
+  "Clear all subtitle translation cache": "सारा सबटाइटल अनुवाद कैश साफ़ करें",
+  "No cached manga chapters": "कोई कैश मंगा चैप्टर नहीं है",
+  "No cached manga chapters yet": "अभी कोई कैश मंगा चैप्टर नहीं है",
+  "Clear all manga translation cache": "सारा मंगा अनुवाद कैश साफ़ करें",
+  "Older cached pages": "पुराने कैश पेज",
+  "Manage cached manga chapters in AI Manga Translate Cache below.": "नीचे AI मंगा ट्रांसलेट कैश में सेव्ड चैप्टर मैनेज करें।"
 }

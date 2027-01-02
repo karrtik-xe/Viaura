@@ -1323,5 +1323,15 @@
   "Generating...": "Generating...",
   "Generating subtitles...": "Generating subtitles...",
   "Finalizing...": "Finalizing...",
-  "Finalizing subtitles…": "Finalizing subtitles…"
+  "Finalizing subtitles…": "Finalizing subtitles…",
+  "AI Subtitle Translate Cache": "AI Subtitle Translate Cache",
+  "AI Manga Translate Cache": "AI Manga Translate Cache",
+  "No cached subtitle translations": "No cached subtitle translations",
+  "No cached subtitle translations yet": "No cached subtitle translations yet",
+  "Clear all subtitle translation cache": "Clear all subtitle translation cache",
+  "No cached manga chapters": "No cached manga chapters",
+  "No cached manga chapters yet": "No cached manga chapters yet",
+  "Clear all manga translation cache": "Clear all manga translation cache",
+  "Older cached pages": "Older cached pages",
+  "Manage cached manga chapters in AI Manga Translate Cache below.": "Manage cached manga chapters in AI Manga Translate Cache below."
 }
