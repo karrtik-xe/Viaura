@@ -60,13 +60,25 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         sideFrames.add(SideEnergy(ptsMs, sideRms, midRms))
     }
 
-    /** Voice pitch (Hz) of every 40 ms frame, 0 = no clear voice. Same frame grid as the RMS lists. */
+    /** Voice pitch (Hz) of every 40 ms window, 0 = no clear voice. Internally buffers 10 ms frames. */
     private val pitchFrames = ArrayList<Float>(1024)
+    private val pitchBuf = FloatArray(640)
+    private var pitchBufCount = 0
     private var nextCueIsNewSpeaker = false
 
     fun recordPitchFrame(pcm: FloatArray, count: Int) {
-        val pitch = estimatePitch(pcm, count)
-        synchronized(this) { pitchFrames.add(pitch) }
+        var idx = 0
+        while (idx < count) {
+            val take = minOf(count - idx, pitchBuf.size - pitchBufCount)
+            pcm.copyInto(pitchBuf, pitchBufCount, idx, idx + take)
+            pitchBufCount += take
+            idx += take
+            if (pitchBufCount >= pitchBuf.size) {
+                val pitch = estimatePitch(pitchBuf, pitchBufCount)
+                synchronized(this) { pitchFrames.add(pitch) }
+                pitchBufCount = 0
+            }
+        }
     }
 
     /** Autocorrelation at 8 kHz, 80..400 Hz. */
@@ -225,9 +237,10 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     @Synchronized
     fun findUncoveredSpeech(totalDurationMs: Long, budgetShare: Float, sensitivity: Float): List<SpeechGapWindow> {
         if (speechRmsFrames.isEmpty()) return emptyList()
-        val endLimitMs = if (totalDurationMs > 0L) totalDurationMs else speechRmsFrames.size * 40L
+        val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS
+        val endLimitMs = if (totalDurationMs > 0L) totalDurationMs else speechRmsFrames.size * frameMs
         val nonZero = speechRmsFrames.filter { it > 0.001f }.sorted()
-        if (nonZero.size < 20) return emptyList()
+        if (nonZero.size < 80) return emptyList()
         val cutoff = maxOf(0.005f, nonZero[(nonZero.size * 20) / 100] * sensitivity)
 
         val candidates = ArrayList<SpeechGapWindow>()
@@ -235,8 +248,8 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             var start = gapStart
             while (gapEnd - start >= 300L) {
                 val end = minOf(gapEnd, start + 12_000L)
-                val f0 = (start / 40L).toInt().coerceIn(0, speechRmsFrames.lastIndex)
-                val f1 = (end / 40L).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
+                val f0 = (start / frameMs).toInt().coerceIn(0, speechRmsFrames.lastIndex)
+                val f1 = (end / frameMs).toInt().coerceIn(f0, speechRmsFrames.lastIndex)
                 var first = -1
                 var last = -1
                 var active = 0
@@ -252,12 +265,12 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
                         squares += v * v
                     }
                 }
-                if (active >= 5) {
+                if (active >= 20) {
                     val mean = sum / active
                     val variation = sqrt((squares / active - mean * mean).coerceAtLeast(0f)) / mean
                     // Trim to where the sound actually is, so silence is not re-checked.
-                    val from = maxOf(start, first * 40L)
-                    val to = minOf(end, (last + 1) * 40L)
+                    val from = maxOf(start, first * frameMs)
+                    val to = minOf(end, (last + 1) * frameMs)
                     candidates.add(SpeechGapWindow(from, to, mean * (0.5f + variation)))
                 }
                 start = end
@@ -473,7 +486,7 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
         }
 
         // 4) Lines spoken at the same time: the louder one stays at the bottom, the other goes to the top.
-        val minGapMs = 80L
+        val minGapMs = 10L
         for (i in merged.indices) {
             for (j in i + 1 until merged.size) {
                 val a = merged[i]
@@ -488,18 +501,17 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             }
         }
 
-        // 5) Check every line against the sound itself: never earlier than the voice, never gone before it ends.
+        // 5) Refine every cue on 10 ms speech-band frames: start 10 ms before voice, end 10 ms after voice.
         alignToVoice(merged, minGapMs)
 
-        // Reading rules: at least 1 s (about 17 characters a second), at most 7 s, and no short blink
-        // between two lines that follow each other closely.
+        // Enforce only a safe minimum visibility floor without stretching past real speech into silence.
         for (i in merged.indices) {
             val cue = merged[i]
             val nextStart = merged.asSequence().drop(i + 1)
                 .firstOrNull { it.isBackgroundTop == cue.isBackgroundTop }?.startMs ?: Long.MAX_VALUE
-            val wanted = cue.startMs + maxOf(1000L, cue.text.length * if (isCjkLanguage) 110L else 60L)
-            if (cue.endMs < wanted) cue.endMs = maxOf(cue.endMs, minOf(wanted, nextStart - minGapMs))
-            if (nextStart != Long.MAX_VALUE && nextStart - cue.endMs in (minGapMs + 1)..350L) {
+            val minEnd = cue.startMs + 350L
+            if (cue.endMs < minEnd) cue.endMs = minOf(minEnd, nextStart - minGapMs).coerceAtLeast(cue.startMs + 120L)
+            if (cue.endMs > nextStart - minGapMs && nextStart > cue.startMs + minGapMs) {
                 cue.endMs = nextStart - minGapMs
             }
             cue.endMs = minOf(cue.endMs, cue.startMs + 7000L)
@@ -512,8 +524,9 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     private fun computeCueRms(startMs: Long, endMs: Long, useSpeechBand: Boolean): Float {
         val frames = if (useSpeechBand) speechRmsFrames else rawRmsFrames
         if (frames.isEmpty()) return 0f
-        val f0 = (startMs / 40L).toInt().coerceIn(0, frames.lastIndex)
-        val f1 = (endMs / 40L).toInt().coerceIn(f0, frames.lastIndex)
+        val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS
+        val f0 = (startMs / frameMs).toInt().coerceIn(0, frames.lastIndex)
+        val f1 = (endMs / frameMs).toInt().coerceIn(f0, frames.lastIndex)
         var sum = 0f
         var cnt = 0
         for (f in f0..f1) {
@@ -524,27 +537,29 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
     }
 
     /**
-     * Fits the engine's word times to the 40 ms voice-band energy frames. A start moves earlier only by a
-     * few frames and only when a real silence precedes the voice there; it moves later while there is no
-     * sound yet. An end is never pulled earlier: it follows the voice on and keeps a short tail.
+     * Refines each cue's start and end on 10 ms speech-band energy frames:
+     * - Cue start = 10 ms before real voice onset (requires sustained voice so brief music hits do not trigger early).
+     * - Cue end   = 10 ms after real voice end (no artificial long trailing tail).
+     * - Same-position cues never overlap (minimum gap [minGapMs]).
      */
     @Synchronized
     private fun alignToVoice(cues: List<SrtCue>, minGapMs: Long) {
-        if (speechRmsFrames.size < 25) return
+        if (speechRmsFrames.size < 100) return
+        val frameMs = TinyAsrAudioExtractor.ENERGY_FRAME_MS
         val audible = speechRmsFrames.filter { it > 0.001f }.sorted()
         if (audible.isEmpty()) return
         val noise = audible[audible.size / 5]
         val last = speechRmsFrames.lastIndex
-        fun frame(ms: Long) = (ms / 40L).toInt().coerceIn(0, last)
+        fun frame(ms: Long) = (ms / frameMs).toInt().coerceIn(0, last)
         fun threshold(cue: SrtCue): Float {
             val inside = speechRmsFrames.subList(frame(cue.startMs), frame(cue.endMs) + 1).sorted()
             val level = inside[(inside.size * 3) / 4]
-            return maxOf(0.004f, noise + (level - noise) * 0.22f)
+            return maxOf(0.004f, noise + (level - noise) * 0.25f)
         }
         val thresholds = cues.map { threshold(it) }
         val rawEnds = cues.map { it.endMs }
 
-        // All starts first, so that no line's end is stretched over the next line's first word.
+        // All starts first, so that no line's end is pushed over the next line's first word.
         for ((i, cue) in cues.withIndex()) {
             val active = thresholds[i]
             var floor = 0L
@@ -558,13 +573,18 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             fun voiced(f: Int) = speechRmsFrames[f] >= active
             if (voiced(original)) {
                 var f = original
-                while (f > 0 && original - f < 6 && voiced(f - 1)) f--
-                val silenceBefore = f >= 2 && !voiced(f - 1) && !voiced(f - 2)
-                if (silenceBefore) cue.startMs = maxOf(floor, f * 40L).coerceIn(0L, cue.startMs)
+                while (f > 0 && original - f < 24 && voiced(f - 1)) f--
+                val silenceBefore = f >= 4 && !voiced(f - 1) && !voiced(f - 2) && !voiced(f - 3)
+                if (silenceBefore) {
+                    cue.startMs = maxOf(floor, f * frameMs - 10L).coerceIn(0L, cue.startMs)
+                }
             } else {
+                // Require 2 consecutive voiced frames so short music transients don't snap start early.
                 var f = original
-                while (f < last && f - original < 20 && !voiced(f)) f++
-                if (voiced(f)) cue.startMs = maxOf(cue.startMs, minOf(f * 40L, cue.endMs - 200L))
+                while (f < last - 1 && f - original < 80 && !(voiced(f) && voiced(f + 1))) f++
+                if (f < last - 1 && voiced(f) && voiced(f + 1)) {
+                    cue.startMs = maxOf(cue.startMs, minOf(f * frameMs - 10L, cue.endMs - 120L))
+                }
             }
         }
 
@@ -576,15 +596,16 @@ class TinyAsrSrtBuilder(private val isCjkLanguage: Boolean = false) {
             var f = original
             var lastVoiced = original
             var quiet = 0
-            while (f < last && f - original < 20 && quiet < 5) {
+            // Allow up to 80 ms micro-dips inside the final syllable; stop once silence settles.
+            while (f < last && f - original < 60 && quiet < 8) {
                 f++
                 if (speechRmsFrames[f] >= active) {
                     lastVoiced = f
                     quiet = 0
                 } else quiet++
             }
-            val end = maxOf(cue.endMs, (lastVoiced + 1) * 40L) + 350L
-            cue.endMs = minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 200L)
+            val end = maxOf(cue.endMs, (lastVoiced + 1) * frameMs) + 10L
+            cue.endMs = minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 120L)
         }
     }
 

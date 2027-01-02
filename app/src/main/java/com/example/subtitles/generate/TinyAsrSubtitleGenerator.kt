@@ -383,20 +383,37 @@ object TinyAsrSubtitleGenerator {
             fileHandle = 0L
 
             // Re-checks read the saved audio; the video is not decoded again.
-            suspend fun recheck(windows: List<TinyAsrSrtBuilder.SpeechGapWindow>, audio: SubtitleRecheckAudio,
-                                background: Boolean, contextMs: Long, fromPct: Int, toPct: Int) {
-                recheckWindows(
+            val cuesAfterPass1 = srtBuilder.finalizedCueCount
+            suspend fun recheck(
+                label: String,
+                windows: List<TinyAsrSrtBuilder.SpeechGapWindow>,
+                audio: SubtitleRecheckAudio,
+                background: Boolean,
+                contextMs: Long,
+                fromPct: Int,
+                toPct: Int
+            ): Int {
+                val before = srtBuilder.finalizedCueCount
+                val missed = recheckWindows(
                     modelHandle, chosenLangCode, request.beamWidth, contextHint.ifBlank { null },
                     windows, audio, background, contextMs, srtBuilder
                 ) { done, total ->
                     val pct = fromPct + ((toPct - fromPct) * done) / total.coerceAtLeast(1)
                     onProgress(pct, null, langLabel, srtBuilder.cueCount, true, false)
                 }
+                val added = (srtBuilder.finalizedCueCount - before).coerceAtLeast(0)
+                android.util.Log.i("TinyAsr", "$label: windows=${windows.size}, recovered=$added, still_empty=${missed.size}")
+                if (missed.isNotEmpty()) {
+                    val sample = missed.take(20).joinToString { "${it.startMs / 1000.0}s..${it.endMs / 1000.0}s" }
+                    android.util.Log.i("TinyAsr", "$label unrecognized windows: $sample")
+                }
+                return added
             }
-            // 1) gaps  2) off-centre background voices  3) final audit of whatever still has no subtitle.
-            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.35f, 1.6f), main, false, 250L, 85, 92)
-            recheck(srtBuilder.findBackgroundVoiceWindows(), side, true, 250L, 92, 95)
-            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.3f), main, false, 1200L, 95, 99)
+            // 1) gaps (0.5 s padding)  2) off-centre background voices  3) final audit of whatever still has no subtitle.
+            val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.35f, 1.6f), main, false, 500L, 85, 92)
+            val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95)
+            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.3f), main, false, 1200L, 95, 99)
+            android.util.Log.i("TinyAsr", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
             if (!finalOk && !wroteAnyRealSub) {
@@ -442,7 +459,8 @@ object TinyAsrSubtitleGenerator {
         contextMs: Long,
         builder: TinyAsrSrtBuilder,
         onBatch: suspend (done: Int, total: Int) -> Unit
-    ) {
+    ): List<TinyAsrSrtBuilder.SpeechGapWindow> {
+        val missed = ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>()
         val rate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
         val silence = rate * 6 / 10
         val batches = ArrayList<ArrayList<TinyAsrSrtBuilder.SpeechGapWindow>>()
@@ -470,7 +488,7 @@ object TinyAsrSubtitleGenerator {
                 spans.add(
                     BatchSpan(
                         position.toDouble() / rate, (position + samples.size).toDouble() / rate, from / 1000.0,
-                        w.startMs / 1000.0 - 0.15, w.endMs / 1000.0 + 0.15
+                        w.startMs / 1000.0 - 0.15, w.endMs / 1000.0 + 0.15, w
                     )
                 )
                 parts.add(samples)
@@ -510,14 +528,16 @@ object TinyAsrSubtitleGenerator {
                         perSpan[s].put(word.put("start", start + shift).put("end", end + shift))
                     }
                 }
-                for (words in perSpan) {
-                    if (words.length() > 0) builder.mergeRecoveredWords(words.toString(), 0.0, background)
+                for ((idx, words) in perSpan.withIndex()) {
+                    val added = if (words.length() > 0) builder.mergeRecoveredWords(words.toString(), 0.0, background) else 0
+                    if (added == 0 && !background) missed.add(spans[idx].window)
                 }
             } finally {
                 try { TinyAsrNative.nativeFileFree(handle) } catch (_: Throwable) {}
             }
             onBatch(index + 1, batches.size)
         }
+        return missed
     }
 
     /** Voice-band emphasis and level boost in place. False when there is practically no sound. */
@@ -546,10 +566,11 @@ object TinyAsrSubtitleGenerator {
         val batchEnd: Double,
         val sourceStart: Double,
         val keepFrom: Double,
-        val keepTo: Double
+        val keepTo: Double,
+        val window: TinyAsrSrtBuilder.SpeechGapWindow
     )
 
-    private const val MAIN_PASS_BEAM = 2
+    private const val MAIN_PASS_BEAM = 4
 
     private suspend fun autoDetectLanguageWithTinylid(
         context: Context,
@@ -558,7 +579,8 @@ object TinyAsrSubtitleGenerator {
         vadFile: File,
         candidates: List<String>
     ): String? {
-        val sampleTarget = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE * 60
+        val sampleRate = TinyAsrAudioExtractor.TARGET_SAMPLE_RATE
+        val sampleTarget = sampleRate * 60
         val collected = ArrayList<Float>(sampleTarget / 4)
         try {
             TinyAsrAudioExtractor.streamPcm16kMono(
@@ -584,19 +606,55 @@ object TinyAsrSubtitleGenerator {
             if (collected.isEmpty()) return null
         }
 
-        if (collected.size < TinyAsrAudioExtractor.TARGET_SAMPLE_RATE * 2) return null
+        if (collected.size < sampleRate) return null
         val pcmArr = collected.toFloatArray()
         val lidHandle = TinyAsrNative.nativeLidLoad(lidFile.absolutePath, vadFile.absolutePath)
         if (lidHandle == 0L) return null
         return try {
-            val csv = candidates
-                .distinctBy { it.substringBefore('-').lowercase(Locale.ROOT) }
-                .joinToString(",")
-            val raw = TinyAsrNative.nativeLidDetect(lidHandle, pcmArr, csv) ?: return null
-            val parts = raw.split('|')
-            val detected = parts.getOrNull(0)?.trim().orEmpty()
-            val prob = parts.getOrNull(1)?.toFloatOrNull() ?: 0f
-            if (detected.isNotBlank() && prob >= 0.35f) detected else null
+            // Per INTEGRATION.md: pass plain "ku" if Kurdish variants exist so tinylid hears the dialect.
+            val normalizedCandidates = candidates
+                .map { code ->
+                    val base = code.substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
+                    if (base == "ku") "ku" else code
+                }
+                .distinctBy { it.substringBefore('-').substringBefore('_').lowercase(Locale.ROOT) }
+            val csv = normalizedCandidates.joinToString(",")
+
+            // Progressive confidence check matching INTEGRATION.md rules (1s: 0.85, 2s: 0.75, 5s+: 0.60, end: 0.40).
+            val checkpointsSec = intArrayOf(1, 2, 5, 10, 20)
+            var bestLang: String? = null
+            var bestProb = 0f
+            for (sec in checkpointsSec) {
+                val n = minOf(pcmArr.size, sec * sampleRate)
+                if (n < sampleRate) continue
+                val slice = if (n == pcmArr.size) pcmArr else pcmArr.copyOf(n)
+                val raw = TinyAsrNative.nativeLidDetect(lidHandle, slice, csv) ?: continue
+                val parts = raw.split('|')
+                val detected = parts.getOrNull(0)?.trim().orEmpty()
+                val prob = parts.getOrNull(1)?.toFloatOrNull() ?: 0f
+                if (detected.isBlank()) continue
+                bestLang = detected
+                bestProb = prob
+                val minProb = when {
+                    sec <= 1 -> 0.85f
+                    sec <= 2 -> 0.75f
+                    else -> 0.60f
+                }
+                if (prob >= minProb) return detected
+                if (n == pcmArr.size) break
+            }
+            // Final full-window check if clip is longer than 20 s
+            if (pcmArr.size > 20 * sampleRate) {
+                val raw = TinyAsrNative.nativeLidDetect(lidHandle, pcmArr, csv)
+                val parts = raw?.split('|')
+                val detected = parts?.getOrNull(0)?.trim().orEmpty()
+                val prob = parts?.getOrNull(1)?.toFloatOrNull() ?: 0f
+                if (detected.isNotBlank() && prob >= bestProb) {
+                    bestLang = detected
+                    bestProb = prob
+                }
+            }
+            if (!bestLang.isNullOrBlank() && bestProb >= 0.40f) bestLang else null
         } finally {
             try { TinyAsrNative.nativeLidFree(lidHandle) } catch (_: Throwable) {}
         }

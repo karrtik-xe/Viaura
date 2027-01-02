@@ -533,7 +533,6 @@ internal suspend fun VideoPlayerScreenState.importSubtitleFileSafely(selectedFil
 }
 
 internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: Int) {
-    if (translationStatusByTrackId[sourceTrackId] is TrackTranslationStatus.Translating) return
     val settings = AiFeaturesSettingsStore.load(context)
     if (!settings.hasUsableModel) {
         showNotification(
@@ -544,19 +543,39 @@ internal fun VideoPlayerScreenState.translateSubtitleTrackAction(sourceTrackId: 
     }
     val video = currentVideo ?: return
     val track = controller.subtitleTracks.value.firstOrNull { it.id == sourceTrackId } ?: return
-    val targetLang = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode
+    val videoKey = subtitleTaskVideoKey(video)
     val sourceTitle = track.title.ifBlank { "Subtitle $sourceTrackId" }
-    translationStatusByTrackId = translationStatusByTrackId + (sourceTrackId to TrackTranslationStatus.Translating(0, null))
+    val taskId = SubtitleBackgroundTasks.translationId(videoKey, sourceTitle)
+    if (SubtitleBackgroundTasks.isRunning(taskId)) {
+        showNotification("Translation is already running for this track")
+        return
+    }
+    val targetLang = TranslateLanguages.ALL.firstOrNull { it.code == settings.translateLanguageCode }?.label ?: settings.translateLanguageCode
+    val resultTitle = "$sourceTitle • $targetLang"
+    // Create a temporary placeholder track right away so "Translated Subtitles" shows immediately
+    // with the spinning progress ring without moving or hiding the source track.
+    val placeholderFile = SubtitleBackgroundTasks.placeholderFile(context, videoKey, sourceTitle, settings.translateLanguageCode)
+    SubtitleBackgroundTasks.writePlaceholderSrt(placeholderFile, resultTitle)
+    val tempTrackId = controller.addExternalSubtitle(
+        placeholderFile.absolutePath,
+        context,
+        originalName = resultTitle,
+        select = false
+    )
+    if (tempTrackId != null && tempTrackId > 0) {
+        translationStatusByTrackId = translationStatusByTrackId + (tempTrackId to TrackTranslationStatus.Translating(0, null))
+    }
     // Captured now: the job outlives this screen.
     val player = controller
     val appContext = context.applicationContext
     SubtitleBackgroundTasks.startTranslation(
         context = appContext,
-        videoKey = subtitleTaskVideoKey(video),
+        videoKey = videoKey,
         sourceTitle = sourceTitle,
         settings = settings,
         languageLabel = targetLang,
         languageCode = settings.translateLanguageCode,
+        placeholderPath = placeholderFile.absolutePath,
         resolveSource = { player.resolveTranslationSource(appContext, sourceTrackId) }
     )
     observeSubtitleTasks()

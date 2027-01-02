@@ -114,6 +114,7 @@ internal fun VideoPlayerScreenState.handleRemoveSubtitleTrack(trackId: Int) {
         com.example.subtitles.generate.SubtitleBackgroundTasks.cancel(
             com.example.subtitles.generate.SubtitleBackgroundTasks.translationId(key, trackToRemove.title)
         )
+        com.example.subtitles.generate.SubtitleBackgroundTasks.cancelTranslationByResultTitle(key, trackToRemove.title)
     }
     controller.removeSubtitleTrack(trackId)
     translationStatusByTrackId = translationStatusByTrackId - trackId

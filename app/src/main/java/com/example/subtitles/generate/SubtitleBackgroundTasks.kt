@@ -34,6 +34,7 @@ data class SubtitleTask(
     val cueCount: Int = 0,
     val isFinalizing: Boolean = false,
     val outputPath: String? = null,
+    val placeholderPath: String? = null,
     val resultTitle: String = "",
     val revision: Int = 0,
     val done: Boolean = false,
@@ -59,6 +60,28 @@ object SubtitleBackgroundTasks {
     fun cancel(id: String) {
         jobs.remove(id)?.cancel()
         _tasks.update { it - id }
+    }
+
+    fun cancelTranslationByResultTitle(videoKey: String, resultTitle: String) {
+        val matches = _tasks.value.values.filter {
+            it.isTranslation && it.videoKey == videoKey && it.resultTitle == resultTitle
+        }
+        matches.forEach { task ->
+            jobs.remove(task.id)?.cancel()
+            task.placeholderPath?.let { runCatching { File(it).delete() } }
+            _tasks.update { it - task.id }
+        }
+    }
+
+    fun placeholderFile(context: Context, videoKey: String, sourceTitle: String, languageCode: String): File {
+        val dir = File(context.cacheDir, "translated_placeholders").apply { mkdirs() }
+        return File(dir, "${videoKey.hashCode()}_${sourceTitle.hashCode()}.${languageCode.replace("-", "_")}.srt")
+    }
+
+    fun writePlaceholderSrt(file: File, title: String): File {
+        file.parentFile?.mkdirs()
+        file.writeText("1\n00:00:00,000 --> 00:00:00,500\nTranslating subtitles...\n\n", Charsets.UTF_8)
+        return file
     }
 
     private fun change(id: String, block: (SubtitleTask) -> SubtitleTask) {
@@ -129,13 +152,15 @@ object SubtitleBackgroundTasks {
         settings: AiFeaturesSettings,
         languageLabel: String,
         languageCode: String,
+        placeholderPath: String? = null,
         resolveSource: suspend () -> File?
     ) {
         val app = context.applicationContext
         val id = translationId(videoKey, sourceTitle)
         if (isRunning(id)) return
         val title = "$sourceTitle • $languageLabel"
-        launchTask(app, SubtitleTask(id, videoKey, true, sourceTitle, languageLabel = languageLabel, resultTitle = title)) {
+        val resolvedPlaceholder = placeholderPath ?: placeholderFile(app, videoKey, sourceTitle, languageCode).absolutePath
+        launchTask(app, SubtitleTask(id, videoKey, true, sourceTitle, languageLabel = languageLabel, resultTitle = title, placeholderPath = resolvedPlaceholder)) {
             val source = resolveSource() ?: error("Could not read the selected subtitle track")
             val dir = File(app.filesDir, "translated_subtitles").apply { mkdirs() }
             // One file per source track: Hindi etc. names must not collapse into the same file name.

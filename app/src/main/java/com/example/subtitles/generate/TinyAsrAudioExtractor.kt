@@ -25,20 +25,16 @@ import kotlin.math.tanh
  */
 object TinyAsrAudioExtractor {
     const val TARGET_SAMPLE_RATE = 16_000
-    const val RMS_FRAME_SAMPLES = 640 // 40ms frames @ 16 kHz (matches tinyasr frame grid)
+    const val ENERGY_FRAME_MS = 10L
+    const val RMS_FRAME_SAMPLES = 160 // 10ms frames @ 16 kHz (tight cue start/end energy refinement)
     private const val CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 2
     private const val TIMEOUT_US = 10_000L
     private const val MAX_EMPTY_EOS_POLLS = 180
-    private const val PTS_GAP_INSERT_THRESHOLD_US = 80_000L
-    private const val PTS_OVERLAP_DROP_THRESHOLD_US = -250_000L
+    private const val PTS_GAP_INSERT_THRESHOLD_US = 150_000L
+    private const val PTS_OVERLAP_DROP_THRESHOLD_US = -20_000L
     /** A first timestamp beyond this is a stream offset (e.g. .ts recordings), not leading silence. */
     private const val MAX_LEADING_SILENCE_US = 60_000_000L
     private const val MAX_SINGLE_GAP_SAMPLES = TARGET_SAMPLE_RATE * 600
-
-    private const val AGC_NOISE_FLOOR = 0.0020f
-    private const val AGC_TARGET_RMS = 0.17f
-    private const val AGC_MAX_GAIN = 5.5f  // ~ +14.8 dB boost for soft/background speech
-    private const val AGC_MIN_GAIN = 0.65f
 
     data class AudioTrackInfo(
         val extractorIndex: Int,
@@ -64,6 +60,74 @@ object TinyAsrAudioExtractor {
             hpPrevOut = hp
             lpPrevOut += aLp * (hp - lpPrevOut)
             return lpPrevOut
+        }
+    }
+
+    internal class AntiAliasLowPass(sampleRate: Int, cutoffHz: Double = 7200.0) {
+        private val alpha = ((1.0 / sampleRate.toDouble()) /
+            ((1.0 / (2.0 * PI * cutoffHz)) + (1.0 / sampleRate.toDouble()))).toFloat()
+        private var prev = 0f
+
+        fun process(x: Float): Float {
+            prev += alpha * (x - prev)
+            return prev
+        }
+    }
+
+    internal class StatefulResampler(private var sourceRate: Int, private val targetRate: Int = TARGET_SAMPLE_RATE) {
+        private var downAcc = 0.0
+        private var downWeight = 0.0
+        private var upsamplePos = 0.0
+        private var prevSample = 0f
+        private var hasPrevSample = false
+        private var antiAlias: AntiAliasLowPass? = if (sourceRate > targetRate) AntiAliasLowPass(sourceRate) else null
+
+        fun updateSourceRate(newRate: Int) {
+            if (newRate > 0 && newRate != sourceRate) {
+                sourceRate = newRate
+                antiAlias = if (sourceRate > targetRate) AntiAliasLowPass(sourceRate) else null
+            }
+        }
+
+        fun process(input: FloatArray): FloatArray {
+            if (input.isEmpty() || sourceRate <= 0) return FloatArray(0)
+            if (sourceRate == targetRate) return input
+            val out = ArrayList<Float>((input.size.toLong() * targetRate / sourceRate).toInt() + 4)
+            if (sourceRate > targetRate) {
+                val ratio = sourceRate.toDouble() / targetRate.toDouble()
+                val aa = antiAlias
+                for (raw in input) {
+                    val s = aa?.process(raw) ?: raw
+                    var rem = 1.0
+                    while (rem > 0.0) {
+                        val need = ratio - downWeight
+                        val take = if (rem < need) rem else need
+                        downAcc += s * take
+                        downWeight += take
+                        rem -= take
+                        if (downWeight >= ratio - 1e-9) {
+                            out.add((downAcc / downWeight).toFloat().coerceIn(-1f, 1f))
+                            downAcc = 0.0
+                            downWeight = 0.0
+                        }
+                    }
+                }
+            } else {
+                val ratio = sourceRate.toDouble() / targetRate.toDouble()
+                for (cur in input) {
+                    if (!hasPrevSample) {
+                        prevSample = cur
+                        hasPrevSample = true
+                    }
+                    while (upsamplePos < 1.0) {
+                        out.add((prevSample + ((cur - prevSample) * upsamplePos.toFloat())).coerceIn(-1f, 1f))
+                        upsamplePos += ratio
+                    }
+                    upsamplePos -= 1.0
+                    prevSample = cur
+                }
+            }
+            return out.toFloatArray()
         }
     }
 
@@ -98,6 +162,7 @@ object TinyAsrAudioExtractor {
 
             var sampleRate = try { format.getInteger(MediaFormat.KEY_SAMPLE_RATE) } catch (_: Throwable) { TARGET_SAMPLE_RATE }
             var channelCount = try { format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) } catch (_: Throwable) { 1 }
+            var channelMask = try { format.getInteger(MediaFormat.KEY_CHANNEL_MASK) } catch (_: Throwable) { 0 }
             var pcmEncoding = try { format.getInteger(MediaFormat.KEY_PCM_ENCODING) } catch (_: Throwable) { AudioFormat.ENCODING_PCM_16BIT }
 
             val outBuf = FloatArray(CHUNK_SAMPLES)
@@ -110,10 +175,11 @@ object TinyAsrAudioExtractor {
             var rmsSumSq = 0.0
             var speechSumSq = 0.0
             var rmsSamples = 0
-            var currentGain = 1.0f
-            val agcFrameBuf = FloatArray(RMS_FRAME_SAMPLES)
-            var agcFrameCount = 0
+            val frameBuf = FloatArray(RMS_FRAME_SAMPLES)
+            var frameCount = 0
             val bandFilter = SpeechBandPassFilter(TARGET_SAMPLE_RATE)
+            var mainAntiAlias: AntiAliasLowPass? = if (sampleRate > TARGET_SAMPLE_RATE) AntiAliasLowPass(sampleRate) else null
+            val sideResampler = StatefulResampler(sampleRate, TARGET_SAMPLE_RATE)
 
             var downAcc = 0.0
             var downWeight = 0.0
@@ -121,35 +187,27 @@ object TinyAsrAudioExtractor {
             var prevSample = 0f
             var hasPrevSample = false
 
+            // Feed clean mono 16 kHz float [-1, 1] to tinyasr/tinylid per INTEGRATION.md (no heavy AGC pumping
+            // before Silero VAD). Only soft-limit peaks above 0.95 so surround mixes never hard-clip.
             suspend fun pushNormalizedSample(rawSample: Float) {
-                val speechSample = bandFilter.process(rawSample)
-                rmsSumSq += (rawSample * rawSample).toDouble()
+                val clean = if (rawSample > 0.95f || rawSample < -0.95f) {
+                    tanh(rawSample.toDouble()).toFloat().coerceIn(-1f, 1f)
+                } else {
+                    rawSample.coerceIn(-1f, 1f)
+                }
+                val speechSample = bandFilter.process(clean)
+                rmsSumSq += (clean * clean).toDouble()
                 speechSumSq += (speechSample * speechSample).toDouble()
                 rmsSamples++
-                agcFrameBuf[agcFrameCount++] = rawSample
-                if (agcFrameCount >= RMS_FRAME_SAMPLES) {
+                frameBuf[frameCount++] = clean
+                if (frameCount >= RMS_FRAME_SAMPLES) {
                     val rawRms = sqrt(rmsSumSq / rmsSamples.coerceAtLeast(1)).toFloat()
                     val speechRms = sqrt(speechSumSq / rmsSamples.coerceAtLeast(1)).toFloat()
                     onRawRmsFrame(rawRms, speechRms)
-                    onRawPcm(agcFrameBuf, agcFrameCount)
+                    onRawPcm(frameBuf, frameCount)
 
-                    val refRms = maxOf(rawRms, speechRms * 1.15f)
-                    val targetGain = if (refRms < AGC_NOISE_FLOOR) {
-                        1.0f
-                    } else {
-                        (AGC_TARGET_RMS / refRms).coerceIn(AGC_MIN_GAIN, AGC_MAX_GAIN)
-                    }
-                    val alpha = if (targetGain < currentGain) 0.45f else 0.22f
-                    currentGain += (targetGain - currentGain) * alpha
-
-                    for (k in 0 until agcFrameCount) {
-                        val boosted = agcFrameBuf[k] * currentGain
-                        val limited = if (boosted > 0.85f || boosted < -0.85f) {
-                            tanh(boosted.toDouble()).toFloat()
-                        } else {
-                            boosted
-                        }
-                        outBuf[outCount++] = limited.coerceIn(-1f, 1f)
+                    for (k in 0 until frameCount) {
+                        outBuf[outCount++] = frameBuf[k]
                         totalEmittedSamples++
                         if (outCount >= CHUNK_SAMPLES) {
                             val ptsMs = maxOf(
@@ -163,7 +221,7 @@ object TinyAsrAudioExtractor {
                     rmsSumSq = 0.0
                     speechSumSq = 0.0
                     rmsSamples = 0
-                    agcFrameCount = 0
+                    frameCount = 0
                 }
             }
 
@@ -208,7 +266,10 @@ object TinyAsrAudioExtractor {
                         val outFmt = codec.outputFormat
                         sampleRate = try { outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) } catch (_: Throwable) { sampleRate }
                         channelCount = try { outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) } catch (_: Throwable) { channelCount }
+                        channelMask = try { outFmt.getInteger(MediaFormat.KEY_CHANNEL_MASK) } catch (_: Throwable) { channelMask }
                         pcmEncoding = try { outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING) } catch (_: Throwable) { AudioFormat.ENCODING_PCM_16BIT }
+                        mainAntiAlias = if (sampleRate > TARGET_SAMPLE_RATE) AntiAliasLowPass(sampleRate) else null
+                        sideResampler.updateSourceRate(sampleRate)
                     }
                     outIdx >= 0 -> {
                         emptyEosPolls = 0
@@ -217,16 +278,8 @@ object TinyAsrAudioExtractor {
                             outByteBuf.position(info.offset)
                             outByteBuf.limit(info.offset + info.size)
                             val ch = channelCount.coerceAtLeast(1)
-                            if (ch >= 2) {
-                                val side = decodeToMonoFloat(outByteBuf.duplicate(), pcmEncoding, ch, sideMix = true)
-                                val mid = decodeToMonoFloat(outByteBuf.duplicate(), pcmEncoding, ch)
-                                val rawPtsUs = info.presentationTimeUs.coerceAtLeast(0L)
-                                val ptsUs = if (rawPtsUs >= MAX_LEADING_SILENCE_US && !timelineAnchored) 0L
-                                    else (rawPtsUs - ptsOffsetUs).coerceAtLeast(0L)
-                                onSideEnergy(ptsUs / 1000L, rmsOf(side), rmsOf(mid))
-                                onSidePcm(ptsUs * TARGET_SAMPLE_RATE / 1_000_000L, resampleTo16k(side, sampleRate))
-                            }
-                            var mono = decodeToMonoFloat(outByteBuf, pcmEncoding, ch)
+                            val sideSrcDup = if (ch >= 2) outByteBuf.duplicate() else null
+                            var mono = decodeToMonoFloat(outByteBuf, pcmEncoding, ch, channelMask = channelMask)
                             if (mono.isNotEmpty()) {
                                 val bufPtsUs = info.presentationTimeUs
                                 currentPtsUs = bufPtsUs.coerceAtLeast(0L)
@@ -250,15 +303,25 @@ object TinyAsrAudioExtractor {
                                         emitSilence(currentPtsUs * TARGET_SAMPLE_RATE.toLong() / 1_000_000L)
                                     }
                                 } else {
-                                    val expectedUs = (totalEmittedSamples + agcFrameCount) * 1_000_000L / TARGET_SAMPLE_RATE.toLong()
+                                    val expectedUs = (totalEmittedSamples + frameCount) * 1_000_000L / TARGET_SAMPLE_RATE.toLong()
                                     val gapUs = currentPtsUs - ptsOffsetUs - expectedUs
                                     if (gapUs < PTS_OVERLAP_DROP_THRESHOLD_US) {
-                                        // Repeated audio would push every later subtitle late.
+                                        // Drop repeated samples so subtitles never drift late cumulatively.
                                         val repeated = (-gapUs * sampleRate / 1_000_000L).toInt().coerceIn(0, mono.size)
                                         mono = mono.copyOfRange(repeated, mono.size)
-                                    }
-                                    if (gapUs > PTS_GAP_INSERT_THRESHOLD_US) {
+                                    } else if (gapUs > PTS_GAP_INSERT_THRESHOLD_US) {
                                         emitSilence(gapUs * TARGET_SAMPLE_RATE.toLong() / 1_000_000L)
+                                    }
+                                }
+
+                                // Emit side/surround energy & PCM AFTER timeline anchoring so timestamps match main.
+                                if (sideSrcDup != null) {
+                                    val side = decodeToMonoFloat(sideSrcDup, pcmEncoding, ch, sideMix = true, channelMask = channelMask)
+                                    val anchoredPtsUs = (currentPtsUs - ptsOffsetUs).coerceAtLeast(0L)
+                                    onSideEnergy(anchoredPtsUs / 1000L, rmsOf(side), rmsOf(mono))
+                                    val side16k = sideResampler.process(side)
+                                    if (side16k.isNotEmpty()) {
+                                        onSidePcm(anchoredPtsUs * TARGET_SAMPLE_RATE / 1_000_000L, side16k)
                                     }
                                 }
 
@@ -266,7 +329,9 @@ object TinyAsrAudioExtractor {
                                     for (s in mono) pushNormalizedSample(s)
                                 } else if (sampleRate > TARGET_SAMPLE_RATE) {
                                     val ratio = sampleRate.toDouble() / TARGET_SAMPLE_RATE.toDouble()
-                                    for (s in mono) {
+                                    val aa = mainAntiAlias
+                                    for (raw in mono) {
+                                        val s = aa?.process(raw) ?: raw
                                         var rem = 1.0
                                         while (rem > 0.0) {
                                             val need = ratio - downWeight
@@ -316,19 +381,18 @@ object TinyAsrAudioExtractor {
             if (downWeight > 0.0) {
                 pushNormalizedSample((downAcc / downWeight).toFloat().coerceIn(-1f, 1f))
             }
-            if (agcFrameCount > 0) {
+            if (frameCount > 0) {
                 val rawRms = sqrt(rmsSumSq / rmsSamples.coerceAtLeast(1)).toFloat()
                 val speechRms = sqrt(speechSumSq / rmsSamples.coerceAtLeast(1)).toFloat()
                 onRawRmsFrame(rawRms, speechRms)
-                onRawPcm(agcFrameBuf, agcFrameCount)
-                for (k in 0 until agcFrameCount) {
-                    val boosted = (agcFrameBuf[k] * currentGain).coerceIn(-1f, 1f)
+                onRawPcm(frameBuf, frameCount)
+                for (k in 0 until frameCount) {
                     if (outCount >= CHUNK_SAMPLES) {
                         val ptsMs = maxOf(totalDurationMs, totalEmittedSamples * 1000L / TARGET_SAMPLE_RATE.toLong())
                         onChunk(outBuf, outCount, ptsMs, totalDurationMs)
                         outCount = 0
                     }
-                    outBuf[outCount++] = boosted
+                    outBuf[outCount++] = frameBuf[k]
                     totalEmittedSamples++
                 }
             }
@@ -393,35 +457,23 @@ object TinyAsrAudioExtractor {
         return tracks.first()
     }
 
-    private fun mixChannelsForDialogue(samples: FloatArray, ch: Int): Float {
+    private fun mixChannelsForDialogue(samples: FloatArray, ch: Int, channelMask: Int = 0): Float {
         if (ch == 1) return samples[0]
         if (ch == 2) return (samples[0] + samples[1]) * 0.5f
-        if (ch == 6) {
-            val mixed = samples[2] * 0.72f + (samples[0] + samples[1]) * 0.34f + (samples[4] + samples[5]) * 0.24f
-            return if (mixed > 0.9f || mixed < -0.9f) tanh(mixed.toDouble()).toFloat() else mixed
+        val isOutMask = (channelMask and AudioFormat.CHANNEL_OUT_FRONT_LEFT) != 0
+        val hasCenter = !isOutMask || (channelMask and AudioFormat.CHANNEL_OUT_FRONT_CENTER) != 0
+        if (ch == 6 && hasCenter) {
+            // Prioritize centre channel (dialogue) while keeping subtle front context if dialogue pans.
+            val mixed = samples[2] * 0.85f + (samples[0] + samples[1]) * 0.15f
+            return if (mixed > 0.95f || mixed < -0.95f) tanh(mixed.toDouble()).toFloat() else mixed
         }
-        if (ch == 8) {
-            val mixed = samples[2] * 0.70f + (samples[0] + samples[1]) * 0.30f +
-                (samples[4] + samples[5] + samples[6] + samples[7]) * 0.18f
-            return if (mixed > 0.9f || mixed < -0.9f) tanh(mixed.toDouble()).toFloat() else mixed
+        if (ch == 8 && hasCenter) {
+            val mixed = samples[2] * 0.85f + (samples[0] + samples[1]) * 0.15f
+            return if (mixed > 0.95f || mixed < -0.95f) tanh(mixed.toDouble()).toFloat() else mixed
         }
         var sum = 0f
         for (c in 0 until ch) sum += samples[c]
         return (sum / ch).coerceIn(-1f, 1f)
-    }
-
-    private fun resampleTo16k(samples: FloatArray, sourceRate: Int): FloatArray {
-        if (sourceRate == TARGET_SAMPLE_RATE || sourceRate <= 0) return samples
-        val ratio = sourceRate.toDouble() / TARGET_SAMPLE_RATE
-        val out = FloatArray((samples.size / ratio).toInt())
-        for (i in out.indices) {
-            val from = (i * ratio).toInt()
-            val to = ((i + 1) * ratio).toInt().coerceIn(from + 1, samples.size)
-            var sum = 0f
-            for (k in from until to) sum += samples[k]
-            out[i] = sum / (to - from)
-        }
-        return out
     }
 
     private fun rmsOf(samples: FloatArray): Float {
@@ -435,10 +487,10 @@ object TinyAsrAudioExtractor {
     private fun mixChannelsForBackground(samples: FloatArray, ch: Int): Float {
         if (ch < 2) return 0f
         // 5.1 / 7.1 keep dialogue in the centre channel, so every other speaker channel is "background".
-        val mixed = if (ch >= 6) {
-            (samples[0] + samples[1] + samples[4] + samples[5]) * 0.35f
-        } else {
-            (samples[0] - samples[1]) * 0.5f
+        val mixed = when {
+            ch >= 8 -> (samples[0] + samples[1] + samples[4] + samples[5] + samples[6] + samples[7]) * 0.25f
+            ch >= 6 -> (samples[0] + samples[1] + samples[4] + samples[5]) * 0.35f
+            else -> (samples[0] - samples[1]) * 0.5f
         }
         return mixed.coerceIn(-1f, 1f)
     }
@@ -447,7 +499,8 @@ object TinyAsrAudioExtractor {
         buffer: java.nio.ByteBuffer,
         pcmEncoding: Int,
         channels: Int,
-        sideMix: Boolean = false
+        sideMix: Boolean = false,
+        channelMask: Int = 0
     ): FloatArray {
         buffer.order(ByteOrder.LITTLE_ENDIAN)
         val scratch = FloatArray(channels)
@@ -459,7 +512,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = fb.get()
-                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels, channelMask)).coerceIn(-1f, 1f)
                 }
                 out
             }
@@ -469,7 +522,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = ((buffer.get().toInt() and 0xFF) - 128) / 128f
-                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels, channelMask)).coerceIn(-1f, 1f)
                 }
                 out
             }
@@ -480,7 +533,7 @@ object TinyAsrAudioExtractor {
                 val out = FloatArray(frames)
                 for (f in 0 until frames) {
                     for (c in 0 until channels) scratch[c] = sb.get() / 32768f
-                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels)).coerceIn(-1f, 1f)
+                    out[f] = (if (sideMix) mixChannelsForBackground(scratch, channels) else mixChannelsForDialogue(scratch, channels, channelMask)).coerceIn(-1f, 1f)
                 }
                 out
             }

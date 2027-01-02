@@ -92,38 +92,57 @@ private fun VideoPlayerScreenState.applyGenerationTask(task: SubtitleTask) {
 private fun VideoPlayerScreenState.applyTranslationTask(task: SubtitleTask) {
     val tracks = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
     val sourceId = tracks.firstOrNull { it.title == task.sourceTitle }?.id
+    val tempId = tracks.firstOrNull {
+        it.isExternal && it.title == task.resultTitle && translationStatusByTrackId[it.id] is TrackTranslationStatus.Translating
+    }?.id ?: tracks.firstOrNull {
+        it.isExternal && it.title == task.resultTitle && it.id != sourceId &&
+            TranslatedSubtitleStore.getForVideo(context, task.videoKey).none { rec -> rec.title == it.title }
+    }?.id
     val error = task.error
+    val placeholderFile = task.placeholderPath?.let(::File)
     // The source may itself be an earlier translation: it must stay in "Translated Subtitles".
     val sourceRecord = TranslatedSubtitleStore.getForVideo(context, task.videoKey)
         .firstOrNull { it.title == task.sourceTitle }
     fun keptStatuses(map: Map<Int, TrackTranslationStatus>): Map<Int, TrackTranslationStatus> = when {
         sourceId == null -> map
         sourceRecord != null -> map + (sourceId to TrackTranslationStatus.Completed(sourceRecord.languageLabel, sourceId))
-        else -> map - sourceId
+        else -> map
     }
     if (error != null) {
-        if (sourceId != null && sourceRecord != null) {
-            translationStatusByTrackId = keptStatuses(translationStatusByTrackId)
-        } else if (sourceId != null) {
-            translationStatusByTrackId = translationStatusByTrackId + (sourceId to TrackTranslationStatus.Failed(error))
+        var statuses = keptStatuses(translationStatusByTrackId)
+        if (tempId != null) {
+            controller.removeSubtitleTrack(tempId)
+            statuses = statuses - tempId
         }
+        placeholderFile?.delete()
+        translationStatusByTrackId = statuses
         SubtitleBackgroundTasks.consume(task.id)
         showNotification("Translation failed: $error")
         return
     }
     val output = task.outputPath
     if (task.done && output != null) {
+        if (tempId != null) controller.removeSubtitleTrack(tempId)
+        placeholderFile?.delete()
         val newId = controller.addExternalSubtitle(output, context, originalName = task.resultTitle, select = false) ?: return
         var statuses = translationStatusByTrackId
+        if (tempId != null) statuses = statuses - tempId
         if (sourceId != null && sourceId != newId) statuses = keptStatuses(statuses)
         translationStatusByTrackId = statuses + (newId to TrackTranslationStatus.Completed(task.languageLabel, newId))
         controller.reloadExternalSubtitleSource(newId)
         SubtitleBackgroundTasks.consume(task.id)
         showNotification("Translated to ${task.languageLabel}")
-    } else if (sourceId != null) {
-        val status = TrackTranslationStatus.Translating(task.percent, task.etaSeconds)
-        if (translationStatusByTrackId[sourceId] != status) {
-            translationStatusByTrackId = translationStatusByTrackId + (sourceId to status)
+    } else {
+        // Ensure the temporary row exists even if the player was closed and reopened mid-translation.
+        val activeTempId = tempId ?: placeholderFile?.let { file ->
+            if (!file.isFile) SubtitleBackgroundTasks.writePlaceholderSrt(file, task.resultTitle)
+            controller.addExternalSubtitle(file.absolutePath, context, originalName = task.resultTitle, select = false)
+        }
+        if (activeTempId != null) {
+            val status = TrackTranslationStatus.Translating(task.percent, task.etaSeconds)
+            if (translationStatusByTrackId[activeTempId] != status) {
+                translationStatusByTrackId = translationStatusByTrackId + (activeTempId to status)
+            }
         }
     }
 }
