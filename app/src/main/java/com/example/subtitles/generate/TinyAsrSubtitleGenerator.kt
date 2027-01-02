@@ -421,10 +421,10 @@ object TinyAsrSubtitleGenerator {
                 return added
             }
             // 1) gaps (1.5 s surrounding context so short single words/names get recognized accurately)
-            // 2) off-centre background voices  3) final audit with stronger speech-band focus for BGM/shouting.
+            // 2) off-centre background voices  3) final audit (keep balanced 0.50f speech focus so no voices are filtered out).
             val g1 = recheck("pass2_gaps", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.80f, 1.4f), main, false, RECHECK_CONTEXT_MS, 85, 92, speechFocus = 0.50f)
-            val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95, speechFocus = 0.65f)
-            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.50f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99, speechFocus = 0.72f)
+            val bg = recheck("pass2_side", srtBuilder.findBackgroundVoiceWindows(), side, true, 500L, 92, 95, speechFocus = 0.50f)
+            val g2 = recheck("pass2_audit", srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.50f, 1.25f), main, false, RECHECK_CONTEXT_MS, 95, 99, speechFocus = 0.50f)
             android.util.Log.i("TinyAsrPipeline", "Summary: pass1=$cuesAfterPass1, gaps_added=${g1 + g2}, background_added=$bg, total=${srtBuilder.finalizedCueCount}")
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)

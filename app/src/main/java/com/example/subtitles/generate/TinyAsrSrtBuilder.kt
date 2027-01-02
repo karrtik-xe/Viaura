@@ -28,6 +28,8 @@ class TinyAsrSrtBuilder(
         const val PAUSE_AFTER_ELLIPSIS_MS = 900L
         /** Quiet run inside a word's own time span that means the span was stretched over silence. */
         private const val STRETCH_SILENCE_MS = 200L
+        /** Slightly longer quiet run required before trimming a word's trailing end (protects soft final syllables). */
+        private const val END_STRETCH_SILENCE_MS = 300L
         /** Korean is spaced but double width. */
         const val MAX_CUE_CHARS_KO = 24
         private const val MIN_READABLE_FLOOR_MS = 400L
@@ -37,8 +39,8 @@ class TinyAsrSrtBuilder(
         const val MAX_CUE_DURATION_MS = 3000L
         /** Max characters per cue even during unbroken speech (Latin / Indic / RTL scripts). */
         const val MAX_CUE_CHARS = 42
-        /** Max characters per cue for CJK scripts. */
-        const val MAX_CUE_CHARS_CJK = 20
+        /** Max characters per cue for CJK scripts (fits 2 lines × 15–16 chars without mid-word cuts). */
+        const val MAX_CUE_CHARS_CJK = 30
         /** Start cue 10 ms before voice onset; end 10 ms after voice end. */
         const val CUE_EDGE_PAD_MS = 10L
         /** Minimum gap between two cues on the same vertical position (no overlap). */
@@ -181,13 +183,18 @@ class TinyAsrSrtBuilder(
             val next = pendingWords.getOrNull(j + 1) ?: continue
             if (next.join && !isCjkLanguage) continue
             val gap = maxOf(next.startSec - word.endSec, acousticPause(word, next)?.lengthSec ?: 0.0)
+            val leftTrim = word.text.trim()
+            val rightTrim = next.text.trim()
             val punctBonus = when {
                 rules.isSentenceEndToken(word.text) -> 1.0
-                rules.isSoftBreakToken(word.text) -> 0.45
+                rules.isSoftBreakToken(word.text) -> 0.55
+                isCjkLanguage && leftTrim.lastOrNull()?.let { rules.isCjkBreakBoundary(it) } == true -> 0.38
                 else -> 0.0
             }
             val balance = 1.0 - (kotlin.math.abs(length - target).toDouble() / target).coerceAtMost(1.0)
-            val penalty = if (rules.splitsWordGroup(word.text.trim(), next.text.trim())) 0.3 else 0.0
+            // Strongly protect character names, joined CJK words/katakana and word groups from mid-word splits.
+            val joinPenalty = if (next.join && isCjkLanguage && gap < 0.08) 0.9 else 0.0
+            val penalty = (if (rules.splitsWordGroup(leftTrim, rightTrim)) 0.85 else 0.0) + joinPenalty
             val score = gap.coerceIn(0.0, 1.0) + punctBonus + 0.4 * balance - penalty + 0.02 * j / (last + 1)
             if (score > bestScore) {
                 bestScore = score
@@ -256,7 +263,7 @@ class TinyAsrSrtBuilder(
 
     /** The engine may return a whole phrase as one token: cut it so no cue can grow without limit. */
     private fun splitOversizedToken(word: TimedWord): List<TimedWord> {
-        val limit = if (isCjkLanguage) 14 else 32
+        val limit = if (isCjkLanguage) 28 else 32
         val text = word.text.trim()
         if (text.length <= limit) return listOf(word)
         val pieces = rules.splitText(text, limit)
@@ -582,8 +589,8 @@ class TinyAsrSrtBuilder(
                         overlap * 2L > minOf(prevDur, cueDur)) ||
                         (overlap >= 150L && rules.isSameLine(prev.text, cue.text))
                     )
-                val stutterDup = gap in -200L..100L &&
-                    minOf(prevDur, cueDur) <= 220L &&
+                val stutterDup = (gap in -200L..100L && minOf(prevDur, cueDur) <= 220L ||
+                    gap in -200L..20L && minOf(prevDur, cueDur) <= 420L) &&
                     rules.isNearDuplicateFragment(prev.text, cue.text)
                 if (sameDup || stutterDup) {
                     // Keep whichever duplicate holds more complete text instead of chopping prev/cue to a sliver.
@@ -760,11 +767,11 @@ class TinyAsrSrtBuilder(
                 }
             }
         }
-        // A word stretched forward over silence ends where its sound ends.
+        // A word stretched forward over silence ends where its sound ends (higher bar preserves soft final syllables).
         evidence.analyzeRange(maxOf(last.startSec, startSec), endSec)?.let { a ->
             for (r in a.runs.indices) {
                 val run = a.runs[r]
-                if (a.voicedBefore[r] && !a.voicedAfter[r] && run.lengthSec * 1000.0 >= STRETCH_SILENCE_MS) {
+                if (a.voicedBefore[r] && !a.voicedAfter[r] && run.lengthSec * 1000.0 >= END_STRETCH_SILENCE_MS) {
                     endSec = run.startSec
                     break
                 }

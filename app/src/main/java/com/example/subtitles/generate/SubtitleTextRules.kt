@@ -36,14 +36,23 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
     fun isConnector(token: String): Boolean =
         token.lowercase(Locale.ROOT) in connectors
 
-    /** Breaking here would separate words that belong together (article + noun, name, number + unit). */
+    /** Breaking here would separate words that belong together (article + noun, name, number + unit, CJK word/katakana). */
     fun splitsWordGroup(left: String, right: String): Boolean {
         if (left.isEmpty() || right.isEmpty()) return false
         if (isConnector(left) || isAbbreviation(left)) return true
         if (left.last().isDigit()) return true
+        // Never split a small kana or prolonged sound mark from the syllable before it.
+        if (right.first() in "ゃゅょっぁぃぅぇぉゎャュョッァィゥェォヮー") return true
+        // Never slice inside a katakana proper name/loanword (e.g. "バンダイ|ナムコ", "ア|スタ").
+        if (left.last() in '\u30A0'..'\u30FF' && right.first() in '\u30A0'..'\u30FF') return true
+        // Avoid splitting a kanji compound/word mid-name (e.g. "魔法|騎士").
+        if (left.last() in '\u4E00'..'\u9FFF' && right.first() in '\u4E00'..'\u9FFF') return true
         return left.length > 1 && left.first().isUpperCase() && right.first().isUpperCase() &&
             left.last().isLetter()
     }
+
+    /** True when breaking right after [ch] is a natural CJK clause or particle boundary. */
+    fun isCjkBreakBoundary(ch: Char): Boolean = ch in "、，。！？はがをにのでもとへば"
 
     val commonAbbreviations = setOf(
         "mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs.", "etc.", "e.g.", "i.e.", "prof."
@@ -290,7 +299,11 @@ internal class SubtitleTextRules(private val isCjkLanguage: Boolean, private val
                     }
                 }
             }
-            while (splitAt < text.length && startsWithClosingPunct(text.substring(splitAt))) splitAt++
+            while (splitAt < text.length && (
+                    startsWithClosingPunct(text.substring(splitAt)) ||
+                        text[splitAt] in "ゃゅょっぁぃぅぇぉゎャュョッァィゥェォヮー"
+                    )
+            ) splitAt++
             val l1 = text.substring(0, splitAt).trim()
             val l2 = text.substring(splitAt).trim()
             return if (l2.isEmpty()) l1 else "$l1\n$l2"

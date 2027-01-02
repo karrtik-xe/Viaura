@@ -394,7 +394,8 @@ internal class SubtitleSpeechEvidence {
             fun voiced(f: Int) = speechRmsFrames[f] >= active
             if (voiced(original)) {
                 var f = original
-                while (f > 0 && original - f < 24 && voiced(f - 1)) f--
+                // Look back up to 300 ms so fast dialogue openings don't start late.
+                while (f > 0 && original - f < 30 && voiced(f - 1)) f--
                 val silenceBefore = f >= 4 && !voiced(f - 1) && !voiced(f - 2) && !voiced(f - 3)
                 if (silenceBefore) {
                     cue.startMs = maxOf(floor, f * frameMs - 10L).coerceIn(0L, cue.startMs)
@@ -411,7 +412,8 @@ internal class SubtitleSpeechEvidence {
 
         for ((i, cue) in cues.withIndex()) {
             if (cue.fromSideSignal) continue
-            // Use a softer adaptive trailing threshold so quiet ending syllables/whispers don't cut off early.
+            // Balanced adaptive trailing threshold: catches quiet final syllables/whispers
+            // without latching onto continuous BGM and stretching cues 2.5–4 s over the next line.
             val f0 = frame(cue.startMs)
             val f1 = frame(cue.endMs).coerceAtLeast(f0)
             val ctx = speechRmsFrames.subList((f0 - 300).coerceAtLeast(0), (f1 + 300).coerceAtMost(last) + 1)
@@ -419,7 +421,7 @@ internal class SubtitleSpeechEvidence {
             val localNoise = if (ctx.size >= 20) ctx[ctx.size / 5] else globalNoise
             val inside = speechRmsFrames.subList(f0, f1 + 1).sorted()
             val level = inside[(inside.size * 3) / 4]
-            val trailingActive = maxOf(0.003f, localNoise + (level - localNoise) * 0.14f)
+            val trailingActive = maxOf(0.0035f, localNoise + (level - localNoise) * 0.20f)
 
             val nextStart = cues.asSequence().drop(i + 1)
                 .firstOrNull { it.isBackgroundTop == cue.isBackgroundTop }?.startMs ?: Long.MAX_VALUE
@@ -427,17 +429,19 @@ internal class SubtitleSpeechEvidence {
             var f = original
             var lastVoiced = original
             var quiet = 0
-            // Adaptively follow speech until genuine sustained silence (180 ms) settles,
-            // allowing 140 ms micro-dips inside stop consonants without stopping at a fixed 600 ms wall.
-            val maxLookAheadFrames = 250 // 2.5 s safety cap against continuous background music
-            while (f < last && f - original < maxLookAheadFrames && quiet < 18) {
+            // Allow up to 130 ms micro-dips inside stop consonants, cap lookahead at 1.0 s so BGM
+            // never balloons a short cue into 6–9 s and hides the following missed dialogue.
+            val maxLookAheadFrames = 100
+            while (f < last && f - original < maxLookAheadFrames && quiet < 14) {
                 f++
                 if (speechRmsFrames[f] >= trailingActive) {
                     lastVoiced = f
                     quiet = 0
                 } else quiet++
             }
-            val end = maxOf(cue.endMs, (lastVoiced + 1) * frameMs) + TinyAsrSrtBuilder.CUE_EDGE_PAD_MS
+            val origDur = (cue.endMs - cue.startMs).coerceAtLeast(200L)
+            val maxEnd = cue.endMs + maxOf(1000L, (origDur * 6L) / 10L)
+            val end = minOf(maxOf(cue.endMs, (lastVoiced + 1) * frameMs) + TinyAsrSrtBuilder.CUE_EDGE_PAD_MS, maxEnd)
             cue.endMs = if (nextStart != Long.MAX_VALUE && end > nextStart - minGapMs) {
                 minOf(end, nextStart - minGapMs).coerceAtLeast(cue.startMs + 120L)
             } else {
