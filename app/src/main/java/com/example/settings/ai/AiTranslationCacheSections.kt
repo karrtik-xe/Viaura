@@ -306,7 +306,7 @@ private fun CacheEntryRow(
     secondaryText: Color,
     onDelete: () -> Unit
 ) {
-    val rowBg = if (isDark) Color.White.copy(alpha = 0.05f) else Neutral.S0F172A.copy(alpha = 0.04f)
+    val rowBg = if (isDark) Color.White.copy(alpha = 0.05f) else Neutral.D0F172A.copy(alpha = 0.04f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
