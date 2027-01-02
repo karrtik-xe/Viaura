@@ -588,15 +588,20 @@ internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
     val videoDisplayName = video.displayName.ifBlank {
         video.path.substringAfterLast('/').ifBlank { "Generated Subtitle" }
     }
-    val outputFile = TinyAsrSubtitleGenerator.buildOutputFileForVideo(context, videoDisplayName)
+    val audioOrdinal = realAudioTracks.indexOfFirst { it.id == selectedAudioTrackId }.coerceAtLeast(0)
+    val selectedAudioLang = realAudioTracks.getOrNull(audioOrdinal)?.language.orEmpty()
+    val audioTag = "Audio ${audioOrdinal + 1} ${selectedAudioLang.filter { it.isLetterOrDigit() || it == '-' }}".trim()
+    val outputFile = TinyAsrSubtitleGenerator.buildOutputFileForVideo(context, videoDisplayName, audioTag)
 
-    // If a generated subtitle already exists for this video, cleanly replace it for re-transcription
-    val existingGenIds = generationStatusByTrackId.keys.toList()
-    for (oldId in existingGenIds) {
+    // Only the subtitle of this same audio track is replaced; those of other audio tracks stay.
+    val sameAudioIds = controller.subtitleTracks.value
+        .filter { it.id in generationStatusByTrackId && it.title.equals(outputFile.name, ignoreCase = true) }
+        .map { it.id }
+    for (oldId in sameAudioIds) {
         controller.removeSubtitleTrack(oldId)
     }
-    if (existingGenIds.isNotEmpty()) {
-        generationStatusByTrackId = emptyMap()
+    if (sameAudioIds.isNotEmpty()) {
+        generationStatusByTrackId = generationStatusByTrackId - sameAudioIds.toSet()
     }
     GeneratedSubtitleStore.removeByPathOrName(
         context = context,
@@ -607,7 +612,9 @@ internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
 
     TinyAsrSubtitleGenerator.createPlaceholderSrt(outputFile, TinyAsrSubtitleGenerator.cleanVideoBaseName(videoDisplayName))
 
-    val previousPrimaryId = controller.subtitleTracks.value.firstOrNull { it.isSelected }?.id ?: selectedSubtitleTrackId
+    // The subtitle of another audio language must not stay on screen as Secondary.
+    val previousPrimaryId = (controller.subtitleTracks.value.firstOrNull { it.isSelected }?.id ?: selectedSubtitleTrackId)
+        .takeUnless { it in generationStatusByTrackId } ?: 0
     val addedTrackId = controller.addExternalSubtitle(
         outputFile.absolutePath,
         context,
@@ -622,8 +629,6 @@ internal fun VideoPlayerScreenState.generateSubtitleTrackAction() {
     generationStatusByTrackId = generationStatusByTrackId +
         (addedTrackId to TrackGenerationStatus.Generating(0, null, "", 0, false))
 
-    val audioOrdinal = realAudioTracks.indexOfFirst { it.id == selectedAudioTrackId }.coerceAtLeast(0)
-    val selectedAudioLang = realAudioTracks.getOrNull(audioOrdinal)?.language.orEmpty()
     val request = GenerateSubtitleRequest(
         videoPath = video.path.takeIf { it.isNotBlank() },
         videoUri = video.uri,

@@ -93,8 +93,18 @@ private fun VideoPlayerScreenState.applyTranslationTask(task: SubtitleTask) {
     val tracks = controller.subtitleTracks.value.ifEmpty { realSubtitleTracks }
     val sourceId = tracks.firstOrNull { it.title == task.sourceTitle }?.id
     val error = task.error
+    // The source may itself be an earlier translation: it must stay in "Translated Subtitles".
+    val sourceRecord = TranslatedSubtitleStore.getForVideo(context, task.videoKey)
+        .firstOrNull { it.title == task.sourceTitle }
+    fun keptStatuses(map: Map<Int, TrackTranslationStatus>): Map<Int, TrackTranslationStatus> = when {
+        sourceId == null -> map
+        sourceRecord != null -> map + (sourceId to TrackTranslationStatus.Completed(sourceRecord.languageLabel, sourceId))
+        else -> map - sourceId
+    }
     if (error != null) {
-        if (sourceId != null) {
+        if (sourceId != null && sourceRecord != null) {
+            translationStatusByTrackId = keptStatuses(translationStatusByTrackId)
+        } else if (sourceId != null) {
             translationStatusByTrackId = translationStatusByTrackId + (sourceId to TrackTranslationStatus.Failed(error))
         }
         SubtitleBackgroundTasks.consume(task.id)
@@ -104,9 +114,9 @@ private fun VideoPlayerScreenState.applyTranslationTask(task: SubtitleTask) {
     val output = task.outputPath
     if (task.done && output != null) {
         val newId = controller.addExternalSubtitle(output, context, originalName = task.resultTitle, select = false) ?: return
-        var statuses = translationStatusByTrackId + (newId to TrackTranslationStatus.Completed(task.languageLabel, newId))
-        if (sourceId != null && sourceId != newId) statuses = statuses - sourceId
-        translationStatusByTrackId = statuses
+        var statuses = translationStatusByTrackId
+        if (sourceId != null && sourceId != newId) statuses = keptStatuses(statuses)
+        translationStatusByTrackId = statuses + (newId to TrackTranslationStatus.Completed(task.languageLabel, newId))
         controller.reloadExternalSubtitleSource(newId)
         SubtitleBackgroundTasks.consume(task.id)
         showNotification("Translated to ${task.languageLabel}")

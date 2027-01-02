@@ -55,7 +55,7 @@ object GeneratedSubtitleStore {
         title: String?
     ): Boolean {
         if (rec.videoKey == key) return true
-        val fileName = File(rec.filePath).nameWithoutExtension
+        val fileName = File(rec.filePath).nameWithoutExtension.replace(Regex("^\\[Audio [^\\]]*]\\s*"), "")
         val titleBase = title?.substringAfterLast('/')?.substringBeforeLast('.')?.trim().orEmpty()
         val pathBase = path?.substringAfterLast('/')?.substringBeforeLast('.')?.trim().orEmpty()
         if (titleBase.isNotBlank() && fileName.equals(titleBase, ignoreCase = true)) return true

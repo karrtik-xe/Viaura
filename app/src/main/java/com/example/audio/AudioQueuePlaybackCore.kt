@@ -493,80 +493,65 @@ object AudioPlaybackManager {
     internal suspend fun prefetchLyricsFor(context: Context, track: AudioTrackItem) = prefetchLyricsForImpl(context, track)
 
     fun togglePlayPause(context: Context? = null) {
-        val targetContext = context ?: applicationContext
-        val player = mediaPlayer ?: return
-        if (!mediaPlayerPrepared) return
-        try {
-            if (player.isPlaying) {
-                userExplicitlyPaused = true
-                resumeOnFocusGain = false
-                abandonAudioFocus()
-                val exactPos = runCatching { player.currentPosition.toLong() }.getOrNull() ?: _currentPositionMs.value
-                _currentPositionMs.value = exactPos
-                targetContext?.let { ctx -> AudioPlaybackHistoryManager.savePosition(ctx, _currentTrack.value, exactPos, _durationMs.value, force = true) }
-                player.pause()
-                _isPlaying.value = false
-                _isBuffering.value = false
-                stopProgressTracker()
-                targetContext?.let { updateNotification(it, _currentTrack.value, playing = false, isBuffering = false) }
-            } else {
-                userExplicitlyPaused = false
-                resumeOnFocusGain = false
-                requestAudioFocus()
-                startFadePlayer = player
-                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
-                player.start()
-                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
-                applySpeedTo(player, _playbackSpeed.value)
-                fadeInPlayer(player, durationMs = 110L, preWaitMs = 28L)
-                _isPlaying.value = true
-                _isBuffering.value = false
-                startProgressTracker()
-                targetContext?.let { updateNotification(it, _currentTrack.value, playing = true, isBuffering = false) }
-            }
-        } catch (e: IllegalStateException) {
-            Log.w(TAG, "Ignoring rapid play/pause while MediaPlayer is not ready: ${e.message}")
+        val player = mediaPlayer
+        if (player == null || !mediaPlayerPrepared) {
+            // Still loading: remember the wish, so the button answers at once and the song respects it.
+            if (_currentTrack.value == null) return
+            if (userExplicitlyPaused) resume(context) else pause(context)
+            return
         }
+        // A fade-out for a call / other app is still running: the song counts as stopped already.
+        val playing = runCatching { player.isPlaying }.getOrDefault(false) && focusPauseJob?.isActive != true
+        if (playing) pause(context) else resume(context)
     }
 
     fun pause(context: Context? = null) {
         val targetContext = context ?: applicationContext
         userExplicitlyPaused = true
         resumeOnFocusGain = false
+        focusPauseJob?.cancel()
         abandonAudioFocus()
-        mediaPlayer?.let { player ->
-            if (!mediaPlayerPrepared) return
-            if (player.isPlaying) {
-                val exactPos = runCatching { player.currentPosition.toLong() }.getOrNull() ?: _currentPositionMs.value
-                _currentPositionMs.value = exactPos
-                targetContext?.let { ctx -> AudioPlaybackHistoryManager.savePosition(ctx, _currentTrack.value, exactPos, _durationMs.value, force = true) }
-                player.pause()
-                _isPlaying.value = false
-                _isBuffering.value = false
-                stopProgressTracker()
-                targetContext?.let { updateNotification(it, _currentTrack.value, playing = false, isBuffering = false) }
-            }
+        val player = mediaPlayer
+        if (player != null && mediaPlayerPrepared && runCatching { player.isPlaying }.getOrDefault(false)) {
+            val exactPos = runCatching { player.currentPosition.toLong() }.getOrNull() ?: _currentPositionMs.value
+            _currentPositionMs.value = exactPos
+            targetContext?.let { ctx -> AudioPlaybackHistoryManager.savePosition(ctx, _currentTrack.value, exactPos, _durationMs.value, force = true) }
+            runCatching { player.pause() }
         }
+        // State and notification are synced even when nothing was playing, so a wrong button corrects itself.
+        _isPlaying.value = false
+        stopProgressTracker()
+        if (mediaPlayerPrepared) _isBuffering.value = false
+        targetContext?.let { updateNotification(it, _currentTrack.value, playing = false, isBuffering = false) }
     }
 
     fun resume(context: Context? = null) {
         val targetContext = context ?: applicationContext
         userExplicitlyPaused = false
         resumeOnFocusGain = false
-        mediaPlayer?.let { player ->
-            if (!mediaPlayerPrepared) return
+        focusPauseJob?.cancel()
+        requestAudioFocus()
+        val player = mediaPlayer
+        if (player == null || !mediaPlayerPrepared) {
+            targetContext?.let { updateNotification(it, _currentTrack.value, playing = false, isBuffering = true) }
+            return
+        }
+        try {
             if (!player.isPlaying) {
-                requestAudioFocus()
                 startFadePlayer = player
                 try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
                 player.start()
-                try { player.setVolume(0f, 0f); volumeAppliedTo = player; volumeApplied = 0f } catch (_: Throwable) {}
                 applySpeedTo(player, _playbackSpeed.value)
                 fadeInPlayer(player, durationMs = 110L, preWaitMs = 28L)
-                _isPlaying.value = true
-                startProgressTracker()
-                targetContext?.let { updateNotification(it, _currentTrack.value, true) }
+            } else {
+                rampOutputVolume(150L)
             }
+            _isPlaying.value = true
+            _isBuffering.value = false
+            startProgressTracker()
+            targetContext?.let { updateNotification(it, _currentTrack.value, playing = true, isBuffering = false) }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "Ignoring play while MediaPlayer is not ready: ${e.message}")
         }
     }
 
@@ -603,6 +588,7 @@ object AudioPlaybackManager {
 
     fun skipNext(context: Context? = null, crossfadeMs: Long = 0L) {
         val targetContext = context ?: applicationContext
+        userExplicitlyPaused = false
         playbackGeneration++
         mediaPlayerPrepared = false
         val q = _queue.value
@@ -652,6 +638,7 @@ object AudioPlaybackManager {
             return
         }
 
+        userExplicitlyPaused = false
         playbackGeneration++
         mediaPlayerPrepared = false
         val q = _queue.value

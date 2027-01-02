@@ -179,6 +179,18 @@ internal fun AudioPlaybackManager.startMediaPlayer(
             runCatching { mp.release() }
             return
         }
+        // Pause was pressed while this song was still loading: get it ready but do not start it.
+        val gaplessRunning = (mp === standby) && runCatching { mp.isPlaying }.getOrDefault(false)
+        if (!seamless && userExplicitlyPaused && !gaplessRunning) {
+            mediaPlayerPrepared = true
+            _isBuffering.value = false
+            _isPlaying.value = false
+            _durationMs.value = mp.duration.toLong().takeIf { it > 0L } ?: track.durationMs
+            _currentPositionMs.value = runCatching { mp.currentPosition.toLong() }.getOrDefault(0L)
+            setupAudioEffects(mp.audioSessionId)
+            updateNotification(context, track, false, isBuffering = false)
+            return
+        }
         if (seamless) mediaPlayer = mp
         mediaPlayerPrepared = true
         _isBuffering.value = false

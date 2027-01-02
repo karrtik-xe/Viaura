@@ -49,7 +49,6 @@ object AudioNotificationManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var channelCreated = false
     private var mediaSession: MediaSessionCompat? = null
-    private var notificationGeneration: Long = 0L
     private var currentNotificationJob: kotlinx.coroutines.Job? = null
 
     fun initChannel(context: Context) {
@@ -233,13 +232,15 @@ object AudioNotificationManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Action: Play/Pause Toggle
+        // Play / Pause: the button does exactly what it shows, even if the card is a moment old.
+        // While a song is loading it already shows Pause (no Play -> Pause flicker on every skip).
+        val showPause = isPlaying || isBuffering
         val playPauseIntent = Intent(appContext, AudioNotificationReceiver::class.java).apply {
-            action = AudioNotificationReceiver.ACTION_PLAY_PAUSE
+            action = if (showPause) AudioNotificationReceiver.ACTION_PAUSE else AudioNotificationReceiver.ACTION_PLAY
         }
         val playPausePendingIntent = PendingIntent.getBroadcast(
             appContext,
-            102,
+            if (showPause) 104 else 102,
             playPauseIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -298,8 +299,8 @@ object AudioNotificationManager {
                 prevPendingIntent
             )
             .addAction(
-                if (isPlaying) R.drawable.viaura_pause_solid else R.drawable.viaura_play_solid,
-                if (isPlaying) "Pause" else "Play",
+                if (showPause) R.drawable.viaura_pause_solid else R.drawable.viaura_play_solid,
+                if (showPause) "Pause" else "Play",
                 playPausePendingIntent
             )
             .addAction(
@@ -360,6 +361,9 @@ object AudioNotificationManager {
             cancelNotification(context)
             return
         }
+        // Paused while still loading: show it as paused.
+        @Suppress("NAME_SHADOWING")
+        val isBuffering = isBuffering && !AudioPlaybackManager.userExplicitlyPaused
 
         val appContext = context.applicationContext
         initChannel(appContext)
@@ -377,7 +381,7 @@ object AudioNotificationManager {
             isBuffering = isBuffering
         )
 
-        // Build immediate notification and start or update foreground service immediately
+        // One post per change: Android drops updates that come in bursts, which left a stale button.
         val initialNotification = buildNotification(
             context = appContext,
             track = track,
@@ -388,69 +392,37 @@ object AudioNotificationManager {
             isBuffering = isBuffering,
             artworkBitmap = immediateArtwork
         )
+        val service = AudioPlaybackService.activeService
+        if (service == null && (isPlaying || isBuffering)) AudioPlaybackService.startService(appContext)
+        post(appContext, initialNotification)
 
-        if (isPlaying || isBuffering) {
-            if (AudioPlaybackService.activeService != null) {
-                AudioPlaybackService.activeService?.updateForegroundNotification(initialNotification)
-            } else {
-                AudioPlaybackService.startService(appContext)
-            }
-        } else if (AudioPlaybackService.activeService != null) {
-            AudioPlaybackService.activeService?.updateForegroundNotification(initialNotification)
-        }
-
-        if (hasNotificationPermission(appContext)) {
-            try {
-                NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, initialNotification)
-            } catch (e: Exception) {
-                Log.w(TAG, "Notification notify failed: ${e.message}")
-            }
-        }
-
-        val jobGen = ++notificationGeneration
         currentNotificationJob?.cancel()
+        if (immediateArtwork != null && !immediateArtwork.isRecycled) return
+
+        // The cover was not cached: load it, then refresh once with whatever is true at that moment.
         currentNotificationJob = scope.launch {
             try {
-                // Look for cached album artwork or load asynchronously in background
-                var artworkBitmap: Bitmap? = immediateArtwork
-                if (artworkBitmap == null || artworkBitmap.isRecycled) {
-                    val cacheKey = if (!track.thumbnailUrl.isNullOrBlank()) {
-                        "remote_audio_${track.thumbnailUrl}_384"
-                    } else {
-                        "audio_${track.id}_${track.path}_300"
-                    }
-                    artworkBitmap = ThumbnailCache.memoryCache.get(cacheKey)
-                    if (artworkBitmap == null || artworkBitmap.isRecycled) {
-                        artworkBitmap = if (!track.thumbnailUrl.isNullOrBlank()) {
-                            com.example.ui.components.loadRemoteAudioThumbnail(
-                                url = track.thumbnailUrl,
-                                targetSizePx = 384
-                            )
-                        } else {
-                            com.example.ui.components.loadAudioThumbnail(
-                                context = appContext,
-                                audioId = track.id,
-                                uri = track.uri,
-                                path = track.path,
-                                targetSizePx = 384
-                            )
-                        }
-                    }
+                val artworkBitmap: Bitmap? = if (!track.thumbnailUrl.isNullOrBlank()) {
+                    com.example.ui.components.loadRemoteAudioThumbnail(url = track.thumbnailUrl, targetSizePx = 384)
+                } else {
+                    com.example.ui.components.loadAudioThumbnail(
+                        context = appContext,
+                        audioId = track.id,
+                        uri = track.uri,
+                        path = track.path,
+                        targetSizePx = 384
+                    )
                 }
-
-                // If a newer notification update has been issued or track changed, cancel stale job
-                if (jobGen != notificationGeneration) return@launch
-                val liveTrack = AudioPlaybackManager.currentTrack.value
-                if (liveTrack == null || liveTrack.id != track.id) return@launch
-
-                val liveIsPlaying = AudioPlaybackManager.isPlaying.value
-                val liveIsBuffering = AudioPlaybackManager.isBuffering.value
-                val livePosition = AudioPlaybackManager.currentPositionMs.value
-                val liveDuration = AudioPlaybackManager.durationMs.value
-                val liveSpeed = AudioPlaybackManager.playbackSpeed.value
-
-                // If freshly resolved artwork bitmap differs or was loaded, update media session with LIVE values
-                if (artworkBitmap != null && !artworkBitmap.isRecycled && artworkBitmap != immediateArtwork) {
+                if (artworkBitmap == null || artworkBitmap.isRecycled) return@launch
+                // On the main thread, like play / pause, so an old state can never be posted after a new one.
+                withContext(Dispatchers.Main) {
+                    val liveTrack = AudioPlaybackManager.currentTrack.value
+                    if (liveTrack == null || liveTrack.id != track.id) return@withContext
+                    val liveIsPlaying = AudioPlaybackManager.isPlaying.value
+                    val liveIsBuffering = AudioPlaybackManager.isBuffering.value && !AudioPlaybackManager.userExplicitlyPaused
+                    val livePosition = AudioPlaybackManager.currentPositionMs.value
+                    val liveDuration = AudioPlaybackManager.durationMs.value
+                    val liveSpeed = AudioPlaybackManager.playbackSpeed.value
                     updateMediaSessionState(
                         context = appContext,
                         track = liveTrack,
@@ -461,39 +433,43 @@ object AudioNotificationManager {
                         artworkBitmap = artworkBitmap,
                         isBuffering = liveIsBuffering
                     )
+                    post(
+                        appContext,
+                        buildNotification(
+                            context = appContext,
+                            track = liveTrack,
+                            isPlaying = liveIsPlaying,
+                            positionMs = livePosition,
+                            durationMs = liveDuration,
+                            playbackSpeed = liveSpeed,
+                            isBuffering = liveIsBuffering,
+                            artworkBitmap = artworkBitmap
+                        )
+                    )
                 }
-
-                val finalNotification = buildNotification(
-                    context = appContext,
-                    track = liveTrack,
-                    isPlaying = liveIsPlaying,
-                    positionMs = livePosition,
-                    durationMs = liveDuration,
-                    playbackSpeed = liveSpeed,
-                    isBuffering = liveIsBuffering,
-                    artworkBitmap = artworkBitmap
-                )
-
-                if (AudioPlaybackService.activeService != null) {
-                    AudioPlaybackService.activeService?.updateForegroundNotification(finalNotification)
-                }
-
-                if (hasNotificationPermission(appContext)) {
-                    withContext(Dispatchers.Main) {
-                        try {
-                            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, finalNotification)
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Notification notify failed: ${e.message}")
-                        }
-                    }
-                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error building notification: ${e.message}", e)
             }
         }
     }
 
+    private fun post(context: Context, notification: Notification) {
+        val service = AudioPlaybackService.activeService
+        if (service != null) {
+            service.updateForegroundNotification(notification)
+        } else if (hasNotificationPermission(context)) {
+            try {
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            } catch (e: Exception) {
+                Log.w(TAG, "Notification notify failed: ${e.message}")
+            }
+        }
+    }
+
     fun cancelNotification(context: Context) {
+        currentNotificationJob?.cancel()
         try {
             AudioPlaybackService.stopService(context)
             NotificationManagerCompat.from(context.applicationContext).cancel(NOTIFICATION_ID)

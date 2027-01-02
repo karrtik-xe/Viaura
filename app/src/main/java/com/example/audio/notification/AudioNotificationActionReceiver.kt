@@ -11,6 +11,8 @@ import android.util.Log
 class AudioNotificationReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_PLAY_PAUSE = "com.example.player.ACTION_PLAY_PAUSE"
+        const val ACTION_PLAY = "com.example.player.ACTION_PLAY"
+        const val ACTION_PAUSE = "com.example.player.ACTION_PAUSE"
         const val ACTION_PREV = "com.example.player.ACTION_PREV"
         const val ACTION_NEXT = "com.example.player.ACTION_NEXT"
         const val ACTION_STOP = "com.example.player.ACTION_STOP"
@@ -25,6 +27,8 @@ class AudioNotificationReceiver : BroadcastReceiver() {
             ACTION_PLAY_PAUSE -> {
                 AudioPlaybackManager.togglePlayPause(context)
             }
+            ACTION_PLAY -> AudioPlaybackManager.resume(context)
+            ACTION_PAUSE -> AudioPlaybackManager.pause(context)
             ACTION_PREV -> {
                 AudioPlaybackManager.skipPrevious(context)
             }

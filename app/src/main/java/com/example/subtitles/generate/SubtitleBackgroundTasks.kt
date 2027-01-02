@@ -138,8 +138,8 @@ object SubtitleBackgroundTasks {
         launchTask(app, SubtitleTask(id, videoKey, true, sourceTitle, languageLabel = languageLabel, resultTitle = title)) {
             val source = resolveSource() ?: error("Could not read the selected subtitle track")
             val dir = File(app.filesDir, "translated_subtitles").apply { mkdirs() }
-            val safeBase = source.nameWithoutExtension.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
-            val output = File(dir, "${videoKey.hashCode()}_$safeBase.${languageCode.replace("-", "_")}.${source.extension.ifBlank { "srt" }}")
+            // One file per source track: Hindi etc. names must not collapse into the same file name.
+            val output = File(dir, "${videoKey.hashCode()}_${sourceTitle.hashCode()}.${languageCode.replace("-", "_")}.${source.extension.ifBlank { "srt" }}")
             val started = System.currentTimeMillis()
             val result = SubtitleTranslationService.translateFile(
                 context = app,

@@ -90,7 +90,8 @@ object TinyAsrSubtitleGenerator {
     fun generatedSubtitlesDir(context: Context): File =
         File(context.filesDir, "generated_subtitles").apply { mkdirs() }
 
-    fun buildOutputFileForVideo(context: Context, videoDisplayName: String): File {
+    /** [audioTag] keeps one file (and one track) per audio track of the same video. */
+    fun buildOutputFileForVideo(context: Context, videoDisplayName: String, audioTag: String = ""): File {
         val base = videoDisplayName
             .substringAfterLast('/')
             .substringBeforeLast('.')
@@ -98,7 +99,8 @@ object TinyAsrSubtitleGenerator {
             .trim()
             .ifBlank { "generated_subtitle" }
         // Standard .srt with {\an8} tag for quiet/background/crowd speech (renders cleanly on TOP in Viaura!)
-        return File(generatedSubtitlesDir(context), "$base.srt")
+        val prefix = if (audioTag.isBlank()) "" else "[$audioTag] "
+        return File(generatedSubtitlesDir(context), "$prefix$base.srt")
     }
 
     fun cleanVideoBaseName(videoDisplayName: String): String =
@@ -310,7 +312,10 @@ object TinyAsrSubtitleGenerator {
                     srtBuilder.recordRmsFrame(rawRms, speechBandRms)
                 },
                 onSideEnergy = { ptsMs, sideRms, midRms -> srtBuilder.recordSideEnergy(ptsMs, sideRms, midRms) },
-                onRawPcm = { pcm, count -> main.append(pcm, count) },
+                onRawPcm = { pcm, count ->
+                    main.append(pcm, count)
+                    srtBuilder.recordPitchFrame(pcm, count)
+                },
                 onSidePcm = { start, pcm -> side.writeAt(start, pcm) },
                 onChunk = { pcm, count, currentAudioPtsMs, extractorDurationMs ->
                     chunks.send(AudioChunk(pcm.copyOf(count), currentAudioPtsMs, extractorDurationMs))
@@ -389,9 +394,9 @@ object TinyAsrSubtitleGenerator {
                 }
             }
             // 1) gaps  2) off-centre background voices  3) final audit of whatever still has no subtitle.
-            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.20f, 1.9f), main, false, 250L, 85, 92)
+            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.35f, 1.6f), main, false, 250L, 85, 92)
             recheck(srtBuilder.findBackgroundVoiceWindows(), side, true, 250L, 92, 95)
-            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.12f, 1.5f), main, false, 1200L, 95, 99)
+            recheck(srtBuilder.findUncoveredSpeech(knownTotalDurationMs, 0.25f, 1.3f), main, false, 1200L, 95, 99)
 
             val finalOk = srtBuilder.writeAtomic(request.targetOutputFile)
             if (!finalOk && !wroteAnyRealSub) {
